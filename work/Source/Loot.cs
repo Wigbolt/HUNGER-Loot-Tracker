@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.7")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.8")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -812,7 +812,7 @@ class Loot : Form
             foreach (var e in entries)
             {
                 if (e.bounds.IsEmpty || !e.bounds.Contains(cursor) || (!full && e.slot >= 100) ||
-                    e.item == null || e.item.price <= 0)
+                    e.item == null || e.item.price <= 0 || e.count < 1)
                     continue;
                 if (target != e.bounds || item == null || item.name != e.item.name)
                 {
@@ -825,9 +825,8 @@ class Loot : Form
                 quantity = e.count;
                 if ((!Visible && dwell.ElapsedMilliseconds >= 225) || (Visible && changed))
                 {
-                    stackWidth = MoneyWidth((long)item.price * Math.Max(1,quantity)) +
-                        (item.name == KeyLabel ? 14 : 0) + (quantity < 1 ? 28 : 0);
-                    Size = new Size(stackWidth + 12 + (quantity > 1 ? MoneyWidth(item.price)+38 : 0), 30);
+                    stackWidth = MoneyWidth((long)item.price * quantity);
+                    Size = new Size(stackWidth + 12, 30);
                     Left = Math.Max(0, Math.Min(Screen.PrimaryScreen.Bounds.Right - Width,
                         target.Left + (target.Width - Width) / 2));
                     Top = target.Top - Height - 3;
@@ -850,13 +849,7 @@ class Loot : Form
             if (item == null) return;
             e.Graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             PriceLayer.Money(e.Graphics,new Rectangle(6,0,stackWidth,Height),
-                (long)item.price*Math.Max(1,quantity),false,item.name==KeyLabel ? "~" : "",quantity<1 ? "/ea" : "");
-            if (quantity > 1)
-            {
-                int x = stackWidth+11;
-                using (var divider = new Pen(Muted)) e.Graphics.DrawLine(divider,x,8,x,21);
-                PriceLayer.Money(e.Graphics,new Rectangle(x+5,0,Width-x-11,Height),item.price,false,"","/ea");
-            }
+                (long)item.price * quantity,false,"","");
         }
     }
     readonly List<double> timings = new List<double>();
@@ -1681,7 +1674,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.7 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.8 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -3223,7 +3216,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.7";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.8";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -3235,7 +3228,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = new Font("Segoe UI", 10);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia", 19);
-        Heading("L O O T   T R A C K E R    /    1.0 RC7", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC8", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate

@@ -1,6 +1,6 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.7** · Private Windows test build
+**1.0.0-rc.8** · Private Windows test build
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. It does not read process memory or contact a server.
 
@@ -30,7 +30,7 @@ Coins and named items get separate gain lines. Repeated gains from the same sour
 
 ## Hover prices and reports
 
-With Auto scan, HUD and Hover prices enabled, pause over a recognized player slot for about a quarter second. The tag shows stack value and unit price for stacks. It uses existing scans. Hidden or unrecognized items do not show prices.
+With Auto scan, HUD and Hover prices enabled, pause over a recognized player slot for about a quarter second. The tag shows only the total stack value with coins. Unreadable quantities are skipped. It uses existing scans. Hidden or unrecognized items do not show prices.
 
 Before returning to the hub, open full inventory for a final check when possible. With Auto scan on and the HUD locked and visible, open the full inventory after establishing a baseline. Click End raid below the coin counter or press Ctrl + F11. Select Extracted or Died to save and pause updates. Copy image copies the PNG content to your clipboard. Close returns to the frozen result. View report reopens it. New run clears it for the next baseline. Discarding an active raid asks for confirmation. The PNG shows the most recently tracked loot, not guaranteed proceeds, and elapsed time since the baseline. Reports opens the folder containing PNGs and history.txt. Each run can be recorded once. Select New run for the next expedition. Personal best and average comparisons use prior complete extractions only. No automatic uploads.
 

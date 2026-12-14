@@ -4,6 +4,9 @@ using System.Windows.Forms;
 using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
+[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.1")]
+[assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
     static int G(Bitmap b, int x, int y)
@@ -760,7 +763,7 @@ class Loot : Form
         if (showGain.Checked && hud.Visible)
         {
             animatedEstimate = hud.estimate;
-            gain.Pop(hud, animatedEstimate);
+            gain.Pop(hud, animatedEstimate, "~ " + tag.product.name);
         }
     }
     void EndContainer()
@@ -1089,7 +1092,8 @@ class Loot : Form
         captureFailed = false;
         observed = null;
         lastNotice = "";
-        logLabel.Text = "Logging locally   |   Ctrl + F10   Mark an issue";
+        logLabel.ForeColor = Muted;
+        logLabel.Text = "Ctrl + F10   Mark an issue";
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(logFile));
@@ -1097,7 +1101,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 0.9.0 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.1 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -1195,32 +1199,62 @@ class Loot : Form
         totals.Text = "Awaiting baseline";
         status.Text = "New run ready. Keep your inventory open for two scans.";
         hud.message = "Open inventory to start tracking";
+        runState.Text = "Waiting for inventory";
         hud.value = 0;
+        Invalidate();
         hud.Invalidate();
     }
     static readonly string positionFile = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HungerLootTracker", "position.txt");
-    static Image coins = Image.FromStream(Resource("coins"));
-    static void Coin(Graphics g, int index, int x, int y, int size)
+    // Strike the three denominations once per size. Opaque pixel edges keep color-key windows clean.
+    static readonly Dictionary<int, Bitmap> mint = new Dictionary<int, Bitmap>();
+    static Bitmap Strike(int index, int size)
     {
-        int[] left = { 25, 135, 241 };
-        var state = g.Save();
-        using (var path = new System.Drawing.Drawing2D.GraphicsPath())
+        int key = index * 1000 + size;
+        Bitmap result;
+        if (mint.TryGetValue(key, out result))
+            return result;
+        Color[] low = { Color.FromArgb(86,40,5), Color.FromArgb(41,54,76), Color.FromArgb(87,31,16) };
+        Color[] mid = { Color.FromArgb(236,161,29), Color.FromArgb(169,191,209), Color.FromArgb(212,103,47) };
+        Color[] high = { Color.FromArgb(255,251,181), Color.FromArgb(255,255,255), Color.FromArgb(255,213,147) };
+        result = new Bitmap(size, size);
+        var random = new Random(332 + index);
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
         {
-            if (index < 2)
-                path.AddEllipse(x + 1, y + (index == 0 ? 1 : 3), size - 3, size - (index == 0 ? 4 : 8));
+            double u = (2*x+1-size)/(double)size, v = (2*y+1-size)/(double)size;
+            double r = Math.Sqrt(u*u+v*v);
+            if (r > .995) continue;
+            double a = Math.Atan2(v,u), light = -.57*Math.Cos(a) - .81*Math.Sin(a);
+            double shine = Math.Cos(2*a-1.6);
+            double tone = .45 - .21*v - .11*u + .13*shine;
+            if (r > .95) tone = .15 + .33*light;
+            else if (r > .85) tone = .63 + .38*light + .21*shine;
+            else if (r > .78) tone = .24 - .26*light;
+            else if (r > .65)
+                tone = .45 + .22*light + .34*Math.Cos(a*(size < 28 ? 16 : 32));
+            else if (r > .59) tone = .24 + .19*light;
             else
             {
-                path.AddEllipse(x + size * 4 / 46, y + size * 9 / 46, size * 42 / 100, size * 43 / 100);
-                path.AddEllipse(x + size * 21 / 46, y + size * 2 / 46, size * 38 / 100, size * 38 / 100);
-                path.AddEllipse(x + size * 19 / 46, y + size * 15 / 46, size * 45 / 100, size * 48 / 100);
-                path.AddEllipse(x + size * 14 / 46, y + size * 20 / 46, size * 42 / 100, size * 43 / 100);
-                path.FillMode = System.Drawing.Drawing2D.FillMode.Winding;
+                double d = Math.Abs(u) + Math.Abs(v);
+                if (index == 0) d = r - .095*Math.Cos(8*a);
+                if (index == 1) d = Math.Max(Math.Abs(u),Math.Abs(v))*1.18 + .16*r;
+                if (index == 2) d = Math.Abs(u)*1.38 + Math.Abs(v);
+                if (d < .57) tone = .12;
+                if (d < .47) tone = .69 + .29*light + .12*shine;
+                if (r < .14) tone = .25 - .2*light;
             }
-            g.SetClip(path);
+            tone = Math.Max(0, Math.Min(1, tone + (random.NextDouble()-.5)*.11));
+            Color l = tone < .5 ? low[index] : mid[index], h = tone < .5 ? mid[index] : high[index];
+            double t = tone < .5 ? tone*2 : tone*2-1;
+            result.SetPixel(x,y,Color.FromArgb((int)(l.R+(h.R-l.R)*t),(int)(l.G+(h.G-l.G)*t),(int)(l.B+(h.B-l.B)*t)));
         }
-        g.DrawImage(coins, new Rectangle(x, y, size, size), new Rectangle(left[index], 22, 51, 51), GraphicsUnit.Pixel);
-        g.Restore(state);
+        mint.Add(key,result);
+        return result;
+    }
+    static void Coin(Graphics g, int index, int x, int y, int size)
+    {
+        g.DrawImage(Strike(index,size), new Rectangle(x,y,size,size));
     }
     static List<byte[]> eyes = new List<byte[]>();
     static void LoadEyes()
@@ -1539,7 +1573,7 @@ class Loot : Form
             {
                 fmt.LineAlignment = StringAlignment.Center;
                 fmt.FormatFlags |= StringFormatFlags.NoWrap;
-                int dot = large ? 15 : 10, gap = large ? 16 : 6;
+                int dot = large ? 28 : 18, gap = large ? 12 : 4;
                 float width = 0;
                 foreach (string s in new[] { prefix, suffix })
                     if (s.Length > 0)
@@ -1564,7 +1598,7 @@ class Loot : Form
                         continue;
                     using (var ink = new SolidBrush(metal[i]))
                     {
-                        g.FillEllipse(ink, left, -dot / 2f, dot, dot);
+                        Coin(g, i, (int)Math.Round(left), -dot / 2, dot);
                         left += dot + 4;
                         string s = part[i].ToString();
                         g.DrawString(s, face, ink, left, 0, fmt);
@@ -1671,7 +1705,7 @@ class Loot : Form
         long[] parts = { value / 10000, value / 100 % 100, value % 100 };
         using (var font = new Font("Bahnschrift Condensed", popup ? 23 : 17))
         {
-            const int icon = 42;
+            int icon = popup ? 46 : 40;
             int gap = popup ? 14 : 8;
             int plus = popup ? 31 : 0;
             int[] widths = new int[3];
@@ -1702,6 +1736,7 @@ class Loot : Form
         Timer animation = new Timer { Interval = 25 };
         DateTime began;
         long amount;
+        public readonly List<KeyValuePair<string, long>> lines = new List<KeyValuePair<string, long>>();
         int anchor;
         public Gain()
         {
@@ -1723,16 +1758,28 @@ class Loot : Form
             animation.Stop();
             Hide();
             amount = 0;
+            lines.Clear();
         }
-        public void Pop(Hud h, long delta)
+        public void Pop(Hud h, long delta, string source)
         {
             if (!h.Visible || delta <= 0)
                 return;
-            amount = (DateTime.UtcNow - began).TotalMilliseconds < 460 ? amount + delta : delta;
+            if ((DateTime.UtcNow - began).TotalMilliseconds >= 1800 || lines.Count >= 30)
+            {
+                lines.Clear();
+                amount = 0;
+            }
+            amount += delta;
+            int index = lines.FindIndex(line => line.Key == source);
+            if (index >= 0)
+                lines[index] = new KeyValuePair<string, long>(source, lines[index].Value + delta);
+            else
+                lines.Add(new KeyValuePair<string, long>(source, delta));
             began = DateTime.UtcNow;
-            Width = amount < 1000000 ? 320 : 380;
-            Left = Math.Max(0, Math.Min(Screen.PrimaryScreen.Bounds.Right - Width, h.Left + (h.Width - Width) / 2));
-            anchor = h.Bottom + 29 < Screen.PrimaryScreen.Bounds.Bottom - Height ? h.Bottom + 29 : h.Top - Height - 2;
+            var screen = Screen.FromControl(h).WorkingArea;
+            Size = new Size(504, 54 * Math.Min(5, lines.Count));
+            Left = Math.Max(screen.Left, Math.Min(screen.Right - Width, h.Left + (h.Width - Width) / 2));
+            anchor = h.Bottom + 29 + Height <= screen.Bottom ? h.Bottom + 29 : h.Top - Height - 2;
             Top = anchor;
             Opacity = .96;
             if (!Visible)
@@ -1748,7 +1795,36 @@ class Loot : Form
         }
         protected override void OnPaint(PaintEventArgs e)
         {
-            DrawMoney(e.Graphics, amount, true, Width, Height);
+            PaintLines(e.Graphics);
+        }
+        public void PaintLines(Graphics g)
+        {
+            using (var face = new Font("Segoe UI", 13, FontStyle.Bold))
+            for (int i = 0; i < Math.Min(lines.Count, 5); i++)
+            {
+                long value = lines[i].Value;
+                string name = lines[i].Key;
+                if (i == 4 && lines.Count > 5)
+                {
+                    name = (lines.Count - 4) + " more gains";
+                    for (int j = 5; j < lines.Count; j++)
+                        value += lines[j].Value;
+                }
+                int w = 31;
+                foreach (long part in new[] { value / 10000, value / 100 % 100, value % 100 })
+                    if (part > 0)
+                        w += 70 + 18 * part.ToString().Length;
+                while (name.Length > 3 && g.MeasureString(name, face).Width > Width - w - 18)
+                    name = name.Substring(0, name.Length - 2) + "…";
+                int label = (int)g.MeasureString(name, face).Width + 8;
+                var state = g.Save();
+                g.TranslateTransform((Width - w - label) / 2, i * 54);
+                DrawMoney(g, value, true, w, 54);
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
+                g.DrawString(name, face, Brushes.Black, w + 1, 15);
+                g.DrawString(name, face, Brushes.Ivory, w, 14);
+                g.Restore(state);
+            }
         }
     }
     PriceLayer prices = new PriceLayer();
@@ -1831,6 +1907,8 @@ class Loot : Form
         bool partial = !pouchKnown || hud.caption.Contains("!") || data.slots.Exists(e => e.count < 1);
         long coinsNow = Math.Max(0, cash - initialCash);
         long amount = Math.Max(0, coinsNow - gainCash);
+        var parts = new List<KeyValuePair<string, long>>();
+        long coinGain = amount;
         long alreadyShown = 0;
         foreach (var kv in counts)
         {
@@ -1843,11 +1921,19 @@ class Loot : Form
             var product = kv.Key == KeyLabel ? AverageKey() : products.Find(p => p.name == kv.Key);
             if (product != null)
             {
-                amount += (long)added * product.price;
+                long itemGain = (long)added * product.price;
+                amount += itemGain;
                 if (preview != null && kv.Key == preview.product.name)
-                    alreadyShown = Math.Min(animatedEstimate, (long)Math.Min(added, Math.Max(0, kv.Value - beforeClick)) * product.price);
+                {
+                    int received = Math.Min(added, Math.Max(0, kv.Value - beforeClick));
+                    alreadyShown = Math.Min(animatedEstimate, (long)received * product.price);
+                    itemGain -= alreadyShown;
+                }
+                if (itemGain > 0)
+                    parts.Add(new KeyValuePair<string, long>(kv.Key, itemGain));
             }
         }
+        long gross = amount;
         if (!partial)
         {
             amount = Math.Min(amount, Math.Max(0, loot - confirmedLoot));
@@ -1877,7 +1963,20 @@ class Loot : Form
         if (amount > 0 && showGain.Checked)
         {
             WriteLog("GAIN  +" + amount + "c partial=" + partial);
-            gain.Pop(hud, amount);
+            // Preserve the net cap on scans that also contain removals.
+            if (amount < gross - alreadyShown)
+            {
+                gain.Pop(hud, amount, "Net gain");
+                WriteLog("GAIN SOURCE  Net gain +" + amount + "c");
+                return;
+            }
+            if (coinGain > 0)
+                parts.Insert(0, new KeyValuePair<string, long>("Coins", coinGain));
+            foreach (var part in parts)
+            {
+                gain.Pop(hud, part.Value, part.Key);
+                WriteLog("GAIN SOURCE  " + part.Key + " +" + part.Value + "c");
+            }
         }
     }
     class Hud : Form
@@ -1981,19 +2080,52 @@ class Loot : Form
     {
         return String.Format("{0}g {1:00}s {2:00}c", amount / 10000, amount / 100 % 100, amount % 100);
     }
+    static readonly Color Gold = Color.FromArgb(229, 193, 128);
+    static readonly Color Muted = Color.FromArgb(164, 183, 179);
+    static readonly Color Paper = Color.FromArgb(238, 233, 212);
+    static readonly Color Rail = Color.FromArgb(22, 38, 40);
+    static readonly Color Surface = Color.FromArgb(26, 34, 36);
+    Label runState;
+    Label Heading(string text, int x, int y, int width)
+    {
+        var label = Caption(text, x, y, width, 22);
+        label.Font = new Font("Segoe UI", 9, FontStyle.Bold);
+        label.ForeColor = Gold;
+        return label;
+    }
     Label Caption(string text, int x, int y, int width, int h)
     {
-        var l = new Label { Text = text, ForeColor = Color.Gainsboro };
+        var l = new Label { Text = text, ForeColor = Paper, BackColor = Color.Transparent, TextAlign = ContentAlignment.MiddleLeft };
         l.SetBounds(x, y, width, h);
         Controls.Add(l);
         return l;
     }
+    sealed class PanelButton : Button
+    {
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (Enabled)
+            {
+                base.OnPaint(e);
+                return;
+            }
+            e.Graphics.Clear(Surface);
+            using (var border = new Pen(Color.FromArgb(54, 68, 68)))
+                e.Graphics.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
+            TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, Color.FromArgb(132, 147, 147),
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+    }
     Button ActionButton(string text, int x, int y, int w, EventHandler click)
     {
-        var b = new Button { Text = text, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(46, 40, 34),
-                             ForeColor = Color.Wheat };
-        b.FlatAppearance.BorderColor = Color.FromArgb(126, 104, 72);
-        b.SetBounds(x, y, w, 35);
+        bool primary = text == "New run";
+        var b = new PanelButton { Text = text, FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand,
+                             Font = new Font("Segoe UI", 9, primary ? FontStyle.Bold : FontStyle.Regular),
+                             BackColor = primary ? Gold : Color.FromArgb(32, 48, 50),
+                             ForeColor = primary ? BackColor : Paper };
+        b.FlatAppearance.BorderColor = primary ? Gold : Color.FromArgb(64, 83, 82);
+        b.FlatAppearance.MouseOverBackColor = primary ? Paper : Color.FromArgb(50, 72, 72);
+        b.SetBounds(x, y, w, 36);
         b.Click += click;
         Controls.Add(b);
         return b;
@@ -2268,7 +2400,9 @@ class Loot : Form
             LogReading(issues, estimated);
             // A new reading replaces the estimate immediately. Keep its popup receipt until stable.
             hud.estimate = 0;
+            runState.Text = start == null ? "No baseline" : "Run value";
             hud.value = start == null ? total : loot;
+            Invalidate(new Rectangle(696, 90, 310, 110));
             hud.caption =
                 (start == null ? "BAG + COIN" : "LOOT") + (estimated ? " ~" : "") + (issues > 0 && !held ? " !" : "");
             hud.Invalidate();
@@ -2414,19 +2548,20 @@ class Loot : Form
     }
     Loot()
     {
-        Text = "HUNGER   /   Loot Tracker   0.9.0";
-        ClientSize = new Size(660, 841);
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.1";
+        ClientSize = new Size(1024, 754);
+        StartPosition = FormStartPosition.CenterScreen;
+        AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
-        BackColor = Color.FromArgb(24, 22, 22);
-        ForeColor = Color.Wheat;
+        DoubleBuffered = true;
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
+        BackColor = Color.FromArgb(15, 23, 26);
+        ForeColor = Paper;
         Font = new Font("Segoe UI", 10);
-        var brand = Caption("H U N G E R", 24, 16, 230, 34);
-        brand.Font = new Font("Georgia", 19);
-        brand.ForeColor = Color.Wheat;
-        var sub = Caption("E X P E D I T I O N    /    L O O T    T R A C K E R", 27, 53, 370, 19);
-        sub.Font = new Font("Segoe UI", 8);
-        automatic.SetBounds(413, 21, 106, 32);
+        Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia", 19);
+        Heading("L O O T   T R A C K E R    /    1.0 RC1", 96, 47, 300);
+        automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate
         {
@@ -2436,39 +2571,73 @@ class Loot : Form
             WriteLog("AUTO enabled=" + automatic.Checked);
             status.Text = automatic.Checked ? "Auto scan on. Focus HUNGER to resume." : "Auto scan off. Use Ctrl + F8.";
         };
-        ActionButton("New run", 529, 19, 105, delegate { ResetRun(); });
+        ActionButton("New run", 860, 24, 136, delegate { ResetRun(); });
         Paint += delegate(object o, PaintEventArgs e)
         {
-            using (var pen = new Pen(Color.FromArgb(130, 105, 68)))
+            var g = e.Graphics;
+            using (var side = new SolidBrush(Rail))
+            using (var trim = new Pen(Color.FromArgb(66, 78, 72)))
+            using (var accent = new Pen(Gold))
             {
-                e.Graphics.DrawLine(pen, 26, 84, 634, 84);
-                e.Graphics.DrawLine(pen, 26, 511, 634, 511);
+                g.FillRectangle(side, 696, 86, 328, 668);
+                g.DrawIcon(Icon, new Rectangle(28, 16, 52, 52));
+                g.DrawLine(trim, 0, 85, 1024, 85);
+                g.DrawLine(accent, 28, 85, 142, 85);
+                g.DrawLine(trim, 696, 86, 696, 754);
+                foreach (int y in new[] { 207, 393, 523, 642 })
+                    g.DrawLine(trim, 724, y, 996, y);
+                g.DrawLine(trim, 28, 598, 668, 598);
+                for (int i = 0; i < 3; i++)
+                    Coin(g, i, 28 + 122 * i, 542, 36);
+                var state = g.Save();
+                g.TranslateTransform(708, 137);
+                DrawMoney(g, hud.value, false, 304, 54);
+                g.Restore(state);
             }
-            for (int i = 0; i < 3; i++)
-                Coin(e.Graphics, i, 27 + 137 * i, 455, 39);
         };
-        Caption("Ctrl + F8   Scan       Ctrl + F9   Overlay", 355, 100, 295, 25);
-        summary = Caption("Open your full inventory to begin.", 26, 100, 325, 46);
-        table.SetBounds(26, 151, 608, 287);
-        table.BackgroundColor = Color.FromArgb(30, 27, 26);
+        Caption("Inventory", 26, 100, 236, 48).Font = new Font("Georgia", 20);
+        summary = Caption("Open your full inventory to begin.", 300, 98, 368, 54);
+        summary.TextAlign = ContentAlignment.MiddleRight;
+        summary.ForeColor = Muted;
+        runState = Heading("Waiting for inventory", 724, 106, 270);
+        Heading("O V E R L A Y", 724, 220, 260);
+        Heading("S C A N S", 724, 404, 260);
+        Heading("D I A G N O S T I C S", 724, 534, 268);
+        Heading("S H O R T C U T S", 724, 654, 260);
+        Caption("Ctrl + F8     Scan      ·      Ctrl + F9     HUD", 724, 676, 278, 26).Font = new Font("Segoe UI",9);
+        table.SetBounds(28, 162, 640, 342);
+        table.BackgroundColor = Surface;
+        table.DefaultCellStyle.SelectionForeColor = Color.White;
+        table.Paint += delegate(object sender, PaintEventArgs args) {
+            if (table.Rows.Count != 0) return;
+            var g = args.Graphics;
+            using (var title = new Font("Georgia", 16))
+            using (var brush = new SolidBrush(Gold))
+            using (var format = new StringFormat { Alignment = StringAlignment.Center })
+            {
+                g.DrawIcon(Icon, new Rectangle(294, 109, 52, 52));
+                g.DrawString("Ready for an expedition", title, brush, 320, 180, format);
+                g.DrawString("Open your inventory in HUNGER or drop a screenshot here.", Font, Brushes.Gainsboro, 320, 222, format);
+            }
+        };
         table.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
         table.EnableHeadersVisualStyles = false;
-        table.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(56, 47, 37);
+        table.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(38, 55, 55);
         table.ColumnHeadersDefaultCellStyle.ForeColor = Color.Wheat;
         table.ColumnHeadersDefaultCellStyle.Font = new Font("Georgia", 10);
         table.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
         table.ColumnHeadersHeight = 34;
         table.RowTemplate.Height = 28;
         table.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-        table.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(40, 36, 33);
+        table.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(30, 40, 42);
         table.BorderStyle = BorderStyle.None;
         table.AllowUserToAddRows = table.AllowUserToDeleteRows = table.RowHeadersVisible = false;
-        table.DefaultCellStyle.BackColor = Color.FromArgb(35, 32, 31);
+        table.DefaultCellStyle.BackColor = Color.FromArgb(26, 34, 36);
         table.DefaultCellStyle.ForeColor = Color.WhiteSmoke;
-        table.DefaultCellStyle.SelectionBackColor = Color.FromArgb(85, 67, 43);
-        table.GridColor = Color.FromArgb(64, 56, 48);
+        table.DefaultCellStyle.SelectionBackColor = Color.FromArgb(47, 84, 82);
+        table.GridColor = Color.FromArgb(47, 58, 57);
         string[] headers = { "Slot", "Item", "Qty", "Each (c)", "Value" };
-        int[] widths = { 49, 229, 56, 85, 157 };
+        int[] widths = { 58, 242, 64, 98, 156 };
         for (int i = 0; i < 5; i++)
         {
             table.Columns.Add("C" + i, headers[i]);
@@ -2493,10 +2662,13 @@ class Loot : Form
             }
             Calculate();
         };
+        table.Columns[4].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+        table.DefaultCellStyle.Padding = new Padding(6,0,0,0);
+        table.ColumnHeadersDefaultCellStyle.Padding = new Padding(6,0,0,0);
         Controls.Add(table);
         for (int i = 0; i < 3; i++)
         {
-            int x = 18 + 137 * i;
+            int x = 14 + 122 * i;
 
             money[i] = new TextBox { MaxLength = 4,
                                      BackColor = BackColor,
@@ -2504,30 +2676,38 @@ class Loot : Form
                                      BorderStyle = BorderStyle.FixedSingle,
                                      Font = new Font("Georgia", 13),
                                      TextAlign = HorizontalAlignment.Center };
-            money[i].SetBounds(x + 57, 461, 60, 28);
+            money[i].SetBounds(x + 57, 546, 60, 28);
             Controls.Add(money[i]);
             money[i].TextChanged += delegate
             {
                 Calculate();
             };
         }
-        baseline = ActionButton("Set baseline", 477, 457, 157, delegate {
+        baseline = ActionButton("Set baseline", 519, 542, 149, delegate {
             if (start == null || MessageBox.Show(this, "Replace the current baseline?", "New run",
                                                  MessageBoxButtons.YesNo) == DialogResult.Yes)
                 SetBase();
         });
+        Heading("C O I N   P O U C H", 26, 511, 240);
+        foreach (var check in new[] { automatic, showPrices, showGain, captureIssues })
+        {
+            check.FlatStyle = FlatStyle.Standard;
+            check.BackColor = Color.Transparent;
+            check.ForeColor = Paper;
+            check.Font = new Font("Segoe UI", 9);
+        }
         baseline.Enabled = false;
-        totals = Caption("Waiting for scan", 26, 527, 608, 30);
+        totals = Caption("Waiting for scan", 26, 610, 642, 38);
         totals.ForeColor = Color.Wheat;
         totals.Font = new Font("Georgia", 13);
-        status = Caption("Minimize this window to keep only the overlay visible.", 26, 562, 608, 42);
-        ActionButton("Open image", 26, 613, 141, delegate {
+        status = Caption("Minimize this window to keep only the overlay visible.", 26, 651, 640, 46);
+        ActionButton("Open image", 724, 432, 132, delegate {
             using (var d = new OpenFileDialog {
                 InitialDirectory = folder, Title = "Open inventory screenshot",
                 Filter = "Screenshots|*.png;*.jpg;*.jpeg;*.bmp"
             }) if (d.ShowDialog(this) == DialogResult.OK) Open(d.FileName);
         });
-        save = ActionButton("Save scan", 177, 613, 141, delegate {
+        save = ActionButton("Save scan", 864, 432, 132, delegate {
             try
             {
                 Directory.CreateDirectory(folder);
@@ -2547,20 +2727,20 @@ class Loot : Form
             }
         });
         save.Enabled = false;
-        ActionButton("Toggle HUD", 328, 613, 141, delegate { Toggle(); });
-        ActionButton("Move HUD", 479, 613, 155, delegate(object s, EventArgs e) {
+        ActionButton("Toggle HUD", 724, 296, 132, delegate { Toggle(); });
+        ActionButton("Move HUD", 864, 296, 132, delegate(object s, EventArgs e) {
             if (!hud.Visible)
                 hud.Show();
             DismissPrices();
             hud.Lock(!hud.locked);
             ((Button)s).Text = hud.locked ? "Move HUD" : "Lock HUD";
         });
-        Caption("Base prices via MetaForge   •   Edit item, quantity or unit price to correct a scan.", 26, 663, 608,
+        Caption("Base prices via MetaForge   •   Edit item, quantity or unit price to correct a scan.", 26, 704, 640,
                 30)
             .Font = new Font("Segoe UI", 9);
-        logLabel = Caption("", 26, 710, 440, 28);
+        logLabel = Caption("", 724, 702, 270, 28);
         BeginLog();
-        ActionButton("Open log", 479, 699, 155, delegate {
+        ActionButton("Open log", 724, 597, 112, delegate {
             try
             {
                 System.Diagnostics.Process.Start("notepad.exe", Convert.ToChar(34) + logFile + Convert.ToChar(34));
@@ -2570,15 +2750,15 @@ class Loot : Form
                 status.Text = "Could not open log.";
             }
         });
-        exportLabels = ActionButton("Save labels", 334, 699, 132, delegate { ExportLabels(); });
+        exportLabels = ActionButton("Save labels", 724, 475, 272, delegate { ExportLabels(); });
         exportLabels.Enabled = false;
-        logLabel.Width = 302;
-        showPrices.SetBounds(26, 747, 170, 32);
-        showGain.SetBounds(201, 747, 124, 32);
-        ActionButton("Learn coins", 334, 745, 132, delegate { LearnCoins(); });
+        logLabel.Font = new Font("Segoe UI",9);
+        showPrices.SetBounds(724, 249, 156, 32);
+        showGain.SetBounds(880, 249, 116, 32);
+        ActionButton("Learn coins", 394, 542, 115, delegate { LearnCoins(); });
         Controls.Add(showPrices);
         Controls.Add(showGain);
-        captureIssues.SetBounds(26, 792, 300, 32);
+        captureIssues.SetBounds(724, 559, 277, 32);
         Controls.Add(captureIssues);
         captureIssues.CheckedChanged += delegate {
             lastIssue.Clear();
@@ -2586,7 +2766,7 @@ class Loot : Form
             captureFailed = false;
             WriteLog("DIAGNOSTICS enabled=" + captureIssues.Checked);
         };
-        ActionButton("Open diagnostics", 457, 790, 177, delegate {
+        ActionButton("Open diagnostics", 844, 597, 152, delegate {
             try
             {
                 Directory.CreateDirectory(IssueFolder);
@@ -2602,10 +2782,12 @@ class Loot : Form
         {
             gain.Stop();
         };
-        ActionButton("Preview gain", 479, 745, 155, delegate {
+        ActionButton("Preview gains", 724, 340, 272, delegate {
             if (!hud.Visible)
                 hud.Show();
-            gain.Pop(hud, 1730);
+            gain.Stop();
+            gain.Pop(hud, 23, "Coins");
+            gain.Pop(hud, 50, "Shambler Hand");
         });
         AllowDrop = true;
         DragEnter += delegate(object o, DragEventArgs e)

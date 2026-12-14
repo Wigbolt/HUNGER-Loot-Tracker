@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.13
+# HUNGER Loot Tracker 1.0.0-rc.14
 
-Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.13.exe. No installation required.
+Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.14.exe. No installation required.
 
 ## Changes
+
+- RC14 opens on the expedition overview with recent reports, statistics and HUD controls. Developer options reveals the full scanner. Diagnostic image capture is opt-in. The stone frames use a local Friz Quadrata Std Medium font when available.
 
 - RC13 adds a drag handle to the full inventory, screen snapping, a compact counter with measured spacing, and seven more font choices.
 

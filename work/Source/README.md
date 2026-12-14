@@ -1,13 +1,19 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.13** · Private Windows test build
+**1.0.0-rc.14** · Private Windows test build
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. It does not read process memory or contact a server.
+
+## Overview
+
+The home screen shows the current expedition, number of saved runs, extraction rate and best complete extraction. View report opens a recent PNG for copying. Reports opens the folder with all runs. Developer options reveals manual scans, inventory corrections, logs and diagnostic controls. Choose Back to overview to return.
+
+The optional local font file is %LOCALAPPDATA%/HungerLootTracker/Friz Quadrata Std Medium.otf. It is not bundled. The app uses Palatino Linotype when Friz Quadrata Std is unavailable. Customize HUD changes the counter and gain font independently of the rest of the interface.
 
 ## Start a run
 
 1. Close any previous tracker. Use Windows x64, a 2560 × 1440 primary display and borderless HUNGER with English UI.
-2. Launch the executable, leave Auto scan on and minimize the tracker. Open your full inventory before looting. Wait for Tracking active.
+2. Launch the executable, minimize the tracker while automatic scanning is active. Open your full inventory before looting. Wait for Tracking active.
 3. Loot normally. Open your full inventory to verify any uncertain transfers. Select New run between expeditions. Returning to the hub does not automatically end a run.
 
 | Shortcut | Action |
@@ -32,13 +38,13 @@ Coins and named items get separate gain lines. Repeated gains from the same sour
 
 With Auto scan, HUD and Hover prices enabled, pause over a recognized player slot for about a quarter second. The tag shows only the total stack value with coins. Unreadable quantities are skipped. It uses existing scans. Hidden or unrecognized items do not show prices.
 
-Before returning to the hub, open full inventory for a final check when possible. With Auto scan on and the HUD locked and visible, open the full inventory after establishing a baseline. Click End raid below the coin counter or press Ctrl + F11. Select Extracted or Died to save and pause updates. Copy image copies the PNG content to your clipboard. Close returns to the frozen result. View report reopens it. New run clears it for the next baseline. Discarding an active raid asks for confirmation. The PNG shows the most recently tracked loot, not guaranteed proceeds, and elapsed time since the baseline. Reports opens the folder containing PNGs and history.txt. Each run can be recorded once. Select New run for the next expedition. Personal best and average comparisons use prior complete extractions only. No automatic uploads.
+Before returning to the hub, open full inventory for a final check when possible. With Auto scan on and the HUD locked and visible, open the full inventory after establishing a baseline. Click End raid beside the coin counter or press Ctrl + F11. Select Extracted or Died to save and pause updates. Copy image copies the PNG content to your clipboard. Close returns to the frozen result. View report reopens it. New run clears it for the next baseline. Discarding an active raid asks for confirmation. The PNG shows the most recently tracked loot, not guaranteed proceeds, and elapsed time since the baseline. Reports opens the folder containing PNGs and history.txt. Each run can be recorded once. Select New run for the next expedition. Personal best and average comparisons use prior complete extractions only. No automatic uploads.
 
 SCAN TIME log entries show median and 95th percentile processing time by scanner mode, not game FPS.
 
 ## Local data
 
-Run logs and optional diagnostic crops are stored under %LOCALAPPDATA%/HungerLootTracker/Logs. Open diagnostics opens the current run folder. Repeated recognition failures can save up to 90 automatic crops per run, 100 including manual markers. Similar samples are filtered. A candidate in the log is a hint, not a confirmed match. Files remain on disk until deleted. Disable Save diagnostic crops locally to stop new captures. Saved images can include overlapping windows or desktop content.
+Run logs and optional diagnostic crops are stored under %LOCALAPPDATA%/HungerLootTracker/Logs. Open diagnostics opens the current run folder. Repeated recognition failures can save up to 90 automatic crops per run, 100 including manual markers. Similar samples are filtered. A candidate in the log is a hint, not a confirmed match. Files remain on disk until deleted. Diagnostic crops are off by default. To enable them for this session, select Save diagnostic crops locally in Developer options. Saved images can include overlapping windows or desktop content.
 
 ## Build and release status
 
@@ -53,4 +59,4 @@ Choose Customize HUD for a live preview. Adjust font, bold weight, counter size,
 
 The coin frame is off by default. During a tracked run, open the full inventory with Tab and click the eye at the upper right of the locked counter to toggle the frame immediately. The eye hides when you leave inventory. In Customize HUD, click the preview eye or select Coin frame, then Save.
 
-With the full inventory open during tracking, hold the four arrows at the top left of the counter and drag. The HUD snaps within 10 pixels of the screen edges or center. Release to save. Move HUD in the desktop app is still available. Customize HUD offers 12 font choices for the counter and gains.
+With the full inventory open during tracking, hold the four arrows at the top left of the counter and drag. The HUD snaps within 10 pixels of the screen edges or center. Release to save. Move HUD is available in Developer options. Customize HUD offers 13 font choices for the counter and gains.

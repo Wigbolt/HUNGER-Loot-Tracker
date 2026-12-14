@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.20")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.21")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -1450,6 +1450,67 @@ class Loot : Form
         using(var fade=new System.Drawing.Drawing2D.LinearGradientBrush(new Point(0,204),new Point(0,370),
             Color.Transparent,Color.FromArgb(21,19,17))) g.FillRectangle(fade,0,205,1200,165);
     }
+    // Index the packed PNGs on first report and decode only the displayed items.
+    static readonly Lazy<Dictionary<string,long>> findOffsets=new Lazy<Dictionary<string,long>>(() => {
+        var offsets=new Dictionary<string,long>(StringComparer.OrdinalIgnoreCase);
+        using(var reader=new BinaryReader(Resource("finds"))) {
+            var stream=reader.BaseStream;
+            while(stream.Position<stream.Length) {
+                string name=reader.ReadString();
+                offsets[name]=stream.Position;
+                stream.Seek(reader.ReadInt32(),SeekOrigin.Current);
+            }
+        }
+        return offsets;
+    });
+    static bool FindIcon(Graphics g,string name,int y)
+    {
+        long offset;
+        if(!findOffsets.Value.TryGetValue(name,out offset)) return false;
+        using(var reader=new BinaryReader(Resource("finds"))) {
+            reader.BaseStream.Position=offset;
+            using(var data=new MemoryStream(reader.ReadBytes(reader.ReadInt32())))
+            using(var icon=new Bitmap(data)) {
+                var state=g.Save();
+                g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.None;
+                g.FillRectangle(Brushes.Black,91,y-20,40,40);
+                using(var rim=new Pen(Color.FromArgb(97,83,65))) g.DrawRectangle(rim,91,y-20,39,39);
+                g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                int w=38*icon.Width/Math.Max(icon.Width,icon.Height);
+                int h=38*icon.Height/Math.Max(icon.Width,icon.Height);
+                using(var tones=new System.Drawing.Imaging.ImageAttributes()) {
+                    // Lift shadow detail on small, dark items without clipping highlights.
+                    tones.SetGamma(0.76f);
+                    g.DrawImage(icon,new Rectangle(111-w/2,y-h/2,w,h),0,0,icon.Width,icon.Height,GraphicsUnit.Pixel,tones);
+                }
+                g.Restore(state);
+            }
+        }
+        return true;
+    }
+    static List<FindValue> SortedFinds(Expedition run)
+    {
+        var finds=new List<FindValue>(run.finds);
+        finds.Sort((a,b)=>a.value==b.value?String.CompareOrdinal(a.name,b.name):b.value.CompareTo(a.value));
+        return finds;
+    }
+    static void DrawFinds(Graphics g,List<FindValue> finds,Color accent,Pen divider)
+    {
+        for(int i=0;i<Math.Min(3,finds.Count);i++) {
+            int y=440+i*49;
+            var find=finds[i];
+            g.DrawLine(divider,56,y-24,547,y-24);
+            CardText(g,"0"+(i+1),17,74,y,i==0?accent:Muted);
+            bool image=FindIcon(g,find.name,y);
+            using(var f=GameFace(19))
+            using(var ink=new SolidBrush(i==0?accent:Paper))
+            using(var fmt=new StringFormat{LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter})
+                g.DrawString(find.name,f,ink,new RectangleF(image?138:103,y-22,image?176:211,44),fmt);
+            CardText(g,"×"+find.quantity,16,337,y,Muted);
+            CardMoney(g,find.value,462,y,20,168);
+        }
+    }
     static Bitmap RunCard(Expedition run,List<Expedition> history)
     {
         long best=-1,previous=-1;
@@ -1469,8 +1530,7 @@ class Loot : Form
         bool ranking=success && !run.partial;
         bool record=ranking && compared>0 && run.value>best;
         Color accent=success?Gold:Color.FromArgb(228,148,121);
-        var finds=new List<FindValue>(run.finds);
-        finds.Sort((a,b)=>a.value==b.value?String.CompareOrdinal(a.name,b.name):b.value.CompareTo(a.value));
+        var finds=SortedFinds(run);
         var card=new Bitmap(1200,675);
         using(var g=Graphics.FromImage(card))
         using(var border=new Pen(Color.FromArgb(128,115,92)))
@@ -1526,18 +1586,9 @@ class Loot : Form
                 JournalText(g,new[]{"Item value","Loose coins","Time in raid"}[i],650,y,19,Muted);
                 if(i==2) CardText(g,String.Format("{0:00}:{1:00}",run.seconds/60,run.seconds%60),24,1039,y,Paper);
                 else CardMoney(g,i==0?Math.Max(0,run.value-run.pouch):run.pouch,1039,y,22,208);
-                if(i>=finds.Count) continue;
-                var find=finds[i];
-                g.DrawLine(divider,56,y-24,547,y-24);
-                CardText(g,"0"+(i+1),17,74,y,i==0?accent:Muted);
-                using(var f=GameFace(19))
-                using(var ink=new SolidBrush(i==0?accent:Paper))
-                using(var fmt=new StringFormat{LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter})
-                    g.DrawString(find.name,f,ink,new RectangleF(103,y-22,208,44),fmt);
-                CardText(g,"×"+find.quantity,16,337,y,Muted);
-                CardMoney(g,find.value,462,y,20,168);
             }
-            if(finds.Count==0) {
+            DrawFinds(g,finds,accent,divider);
+            if(run.finds.Count==0) {
                 bool unavailable=run.value>run.pouch;
                 JournalText(g,unavailable?"Item details unavailable":run.pouch>0?"All value came from coins":"No new items confirmed",56,452,21,Paper);
                 JournalText(g,unavailable?"The saved totals are shown on the right.":"Only items above your starting count appear here.",56,493,16,Muted);
@@ -1705,6 +1756,8 @@ class Loot : Form
                     final.Clear();
                 }
                 if(!started || !line.StartsWith("  SLOT ")) continue;
+                // Partial runs exclude unpriced slots. The known items must still reconcile exactly.
+                if(run.partial && !initial && line.Contains(" | Unknown x ") && line.EndsWith(" @ ?c | Check")) continue;
                 var m=slot.Match(line);
                 int n,price;
                 if(!m.Success || !int.TryParse(m.Groups[2].Value,out n) || n>9999 ||
@@ -1736,8 +1789,27 @@ class Loot : Form
         string id=Path.GetFileNameWithoutExtension(path);
         int index=journal.FindIndex(r=>r.id==id);
         if(File.Exists(path)) {
-            using(var saved=new Bitmap(path))
-                if(index<0 || !OldReport(saved)) return new Bitmap(saved);
+            using(var saved=new Bitmap(path)) {
+                if(index<0) return new Bitmap(saved);
+                if(!OldReport(saved)) {
+                    // Upgrade only the finds area of an earlier castle report with verified totals.
+                    if(saved.Width!=1200 || saved.Height!=675 ||
+                       saved.GetPixel(91,420).ToArgb()!=Color.FromArgb(21,19,17).ToArgb()) return new Bitmap(saved);
+                    var entry=Expedition.Parse(journal[index].Record());
+                    RecoverFinds(entry,Path.Combine(Path.GetDirectoryName(reportFolder),"Logs",id+".txt"));
+                    if(entry.finds.Count==0) return new Bitmap(saved);
+                    var preview=new Bitmap(saved);
+                    using(var g=Graphics.FromImage(preview))
+                    using(var bg=new SolidBrush(Color.FromArgb(21,19,17)))
+                    using(var divider=new Pen(Color.FromArgb(71,63,53))) {
+                        g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                        g.FillRectangle(bg,54,416,496,148);
+                        DrawFinds(g,SortedFinds(entry),entry.result=="Extracted"?Gold:Color.FromArgb(228,148,121),divider);
+                    }
+                    rebuilt=true;
+                    return preview;
+                }
+            }
         }
         if(index<0) throw new FileNotFoundException("No report or history entry found.",path);
         // Journal is newest first. Only earlier expeditions count for records and streaks.
@@ -2193,7 +2265,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.20 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.21 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -4259,7 +4331,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.20";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.21";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -4271,7 +4343,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia",25,GraphicsUnit.Pixel);
-        Heading("L O O T   T R A C K E R    /    1.0 RC20", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC21", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate

@@ -1,6 +1,6 @@
-# HUNGER Loot Tracker 1.0.0-rc.9
+# HUNGER Loot Tracker 1.0.0-rc.10
 
-Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.9.exe. No installation required.
+Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.10.exe. No installation required.
 
 ## Changes
 
@@ -32,3 +32,4 @@ Private release candidate for Windows x64. Close previous versions and run LootT
 
 Supported test setup: 2560 × 1440 primary screen, English game UI, borderless mode. The executable is unsigned. No automatic extraction or death detection. This build has not been published.
 RC9 adds hover diagnostics and a short grace period for weak matches on the same slot.
+RC10 adds HUD customization, bold gain labels and fixed side buttons. Hovering a shared epic key icon uses the group average when the highlighted key markings match.

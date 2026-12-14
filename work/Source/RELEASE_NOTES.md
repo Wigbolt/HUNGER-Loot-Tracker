@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.18
+# HUNGER Loot Tracker 1.0.0-rc.19
 
-Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.18.exe. No installation required.
+Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.19.exe. No installation required.
 
 ## Changes
+
+- RC19 aligns gain notifications with the left edge of the HUD, including in the preview. Long labels truncate at the edge.
 
 - RC18 checks dark single-item icons before marking them as searching. Gain lines now center on the counter near screen edges. Beta 1080p and 4K capture corrects small header shifts. Fixed-size labels use pixel font sizes to avoid clipping at higher DPI.
 

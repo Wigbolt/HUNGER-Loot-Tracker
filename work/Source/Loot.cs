@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.18")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.19")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -2179,7 +2179,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.18 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.19 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -2977,11 +2977,9 @@ class Loot : Form
             g.Restore(saved);
             saved=g.Save();
             preview.style=draft;
-            preview.Width=draft.PopupWidth;
-            int popupLeft=Math.Max(0,Math.Min(surface.Width-preview.Width,h.X+(h.Width-preview.Width)/2));
-            g.TranslateTransform(popupLeft,
-                draft.above?h.Top-2*draft.Row-12:h.Bottom+2);
-            preview.PaintLines(g,h.X+h.Width/2-popupLeft);
+            preview.Width=Gain.AvailableWidth(draft,h.X,surface.Right);
+            g.TranslateTransform(h.X,draft.above?h.Top-2*draft.Row-12:h.Bottom+2);
+            preview.PaintLines(g);
             g.Restore(saved);
         };
         EventHandler update=delegate {
@@ -3091,7 +3089,6 @@ class Loot : Form
         long amount;
         public readonly List<KeyValuePair<string, long>> lines = new List<KeyValuePair<string, long>>();
         int anchor;
-        int? counterCenter;
         public Gain()
         {
             Size = new Size(352, RowHeight);
@@ -3143,17 +3140,21 @@ class Loot : Form
             else
                 lines.Add(new KeyValuePair<string, long>(source, delta));
             lastUpdate = age.ElapsedMilliseconds;
-            Size = new Size(style.PopupWidth, RowHeight * Math.Min(5, lines.Count));
+            Height = RowHeight * Math.Min(5, lines.Count);
             Align(h);
             if (!Visible) Show();
             Invalidate();
             animation.Start();
         }
+        public static int AvailableWidth(HudStyle style,int left,int right)
+        {
+            return Math.Min(style.PopupWidth,Math.Max(style.HudWidth,right-left));
+        }
         public void Align(Hud h)
         {
             var screen = Screen.FromControl(h).Bounds;
-            Left = Math.Max(screen.Left, Math.Min(screen.Right - Width, h.Left + (h.Width - Width) / 2));
-            counterCenter=h.Left+h.Width/2-Left;
+            Left=h.Left;
+            Width=AvailableWidth(style,Left,screen.Right);
             Invalidate();
             anchor = style.GainsAbove(h.Bounds,screen) ? h.Top - Height - 12 : h.Bottom + 2;
             Animate();
@@ -3166,9 +3167,9 @@ class Loot : Form
         }
         protected override void OnPaint(PaintEventArgs e)
         {
-            PaintLines(e.Graphics,counterCenter);
+            PaintLines(e.Graphics);
         }
-        public void PaintLines(Graphics g,int? center=null)
+        public void PaintLines(Graphics g)
         {
             using (var face = style.Face(style.gains-1))
             using (var format = new StringFormat { LineAlignment = StringAlignment.Center,
@@ -3180,22 +3181,21 @@ class Loot : Form
                 long tail = 0;
                 for (int i = 4; i < lines.Count; i++)
                     tail += lines[i].Value;
+                // Keep the plus signs on the HUD's left edge and share one label column.
+                int column=0;
+                for(int i=0;i<count;i++)
+                    column=Math.Max(column,GainWidth(i==4 && lines.Count>5 ? tail : lines[i].Value,style.gains));
+                int label=Math.Max(0,Width-column-14);
                 for (int i = 0; i < count; i++)
                 {
                     bool more = i == 4 && lines.Count > 5;
                     long value = more ? tail : lines[i].Value;
                     string name = more ? (lines.Count - 4) + " more gains" : lines[i].Key;
-                    int w = GainWidth(value,style.gains);
-                    // The popup is clipped to the monitor. Anchor to the actual HUD
-                    // center inside that window and constrain only the visible row.
-                    int label=Math.Min(Width-w-16,(int)Math.Ceiling(g.MeasureString(name,face).Width)+3);
-                    int rowWidth=w+10+label;
-                    int x=Math.Max(3,Math.Min(Width-rowWidth-3,(center ?? Width/2)-rowWidth/2));
                     var row = g.Save();
-                    g.TranslateTransform(x, i * RowHeight);
-                    DrawMoney(g, value, true, w, RowHeight,style);
-                    g.DrawString(name, face, Brushes.Black, new RectangleF(w+11, 1, label, RowHeight), format);
-                    g.DrawString(name, face, Brushes.Ivory, new RectangleF(w+10, 0, label, RowHeight), format);
+                    g.TranslateTransform(0,i*RowHeight);
+                    DrawMoney(g,value,true,GainWidth(value,style.gains),RowHeight,style);
+                    g.DrawString(name, face, Brushes.Black, new RectangleF(column+11, 1, label, RowHeight), format);
+                    g.DrawString(name, face, Brushes.Ivory, new RectangleF(column+10, 0, label, RowHeight), format);
                     g.Restore(row);
                 }
                 g.Restore(state);
@@ -4203,7 +4203,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.18";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.19";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -4215,7 +4215,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia",25,GraphicsUnit.Pixel);
-        Heading("L O O T   T R A C K E R    /    1.0 RC18", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC19", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate

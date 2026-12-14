@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.20
+# HUNGER Loot Tracker 1.0.0-rc.21
 
-Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.20.exe. No installation required.
+Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.21.exe. No installation required.
 
 ## Changes
+
+- RC21 adds local item icons to Top finds and refreshes earlier report previews when logs verify the finds.
 
 - RC20 separates numbered price rows from multi-row container frames, verifies search icons and uses rarity borders to resolve similar item icons.
 

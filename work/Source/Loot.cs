@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.4")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.5")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -896,16 +896,119 @@ class Loot : Form
             return r;
         }
     }
-    static void CardText(Graphics g, string text, float size, int y, Color color, bool serif = false)
+    static void CardText(Graphics g, string text, float size, int x, int y, Color color, bool title = false)
     {
-        using (var f = new Font(serif ? "Georgia" : "Segoe UI", size, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var f = new Font(title ? "Georgia" : "Segoe UI Semibold", size, FontStyle.Regular, GraphicsUnit.Pixel))
         using (var ink = new SolidBrush(color))
-        using (var align = new StringFormat { Alignment = StringAlignment.Center })
-            g.DrawString(text, f, ink, 480, y, align);
+        using (var align = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+            g.DrawString(text, f, ink, x, y, align);
+    }
+    static void CardMoney(Graphics g, long amount, int center, int y, int size, int limit)
+    {
+        long[] parts = { amount/10000, amount/100%100, amount%100 };
+        var tones = new[] { Color.FromArgb(255,222,141), Color.FromArgb(233,239,247), Color.FromArgb(255,180,123) };
+        using (var font = new Font("Segoe UI Semibold",size,GraphicsUnit.Pixel))
+        using (var fmt = (StringFormat)StringFormat.GenericTypographic.Clone())
+        {
+            fmt.LineAlignment = StringAlignment.Center;
+            int gap = size/2, pad = size/5, width = -gap;
+            int[] lengths = new int[3];
+            for (int i=0;i<3;i++)
+            {
+                if (parts[i]==0 && (i!=2 || amount!=0)) continue;
+                lengths[i] = (int)Math.Ceiling(g.MeasureString(parts[i].ToString(),font,1000,fmt).Width);
+                width += size + pad + lengths[i] + gap;
+            }
+            float scale = Math.Min(1,limit/(float)width);
+            var saved = g.Save();
+            g.TranslateTransform(center-width*scale/2,y);
+            g.ScaleTransform(scale,scale);
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            int x = 0;
+            for (int i=0;i<3;i++)
+            {
+                if (lengths[i]==0) continue;
+                var area = new Rectangle(x,-size/2,size,size);
+                using (var shade = new SolidBrush(Color.FromArgb(120,0,0,0)))
+                    g.FillEllipse(shade,x+1,-size/2+3,size-1,size-1);
+                g.DrawImage(CoinSprite(i,64),area);
+                x += size+pad;
+                using (var ink = new SolidBrush(tones[i]))
+                    g.DrawString(parts[i].ToString(),font,ink,x,-2,fmt);
+                x += lengths[i]+gap;
+            }
+            g.Restore(saved);
+        }
+    }
+    static void Landscape(Graphics g, bool success)
+    {
+        var rng = new Random(479);
+        Color dark = Color.FromArgb(10,17,20);
+        using (var sky = new System.Drawing.Drawing2D.LinearGradientBrush(new Point(0,0),new Point(0,385),
+                   dark,success ? Color.FromArgb(74,108,103) : Color.FromArgb(123,63,51)))
+            g.FillRectangle(sky,0,0,1200,385);
+        using (var glow = new System.Drawing.Drawing2D.GraphicsPath())
+        {
+            glow.AddEllipse(640,28,750,476);
+            using (var fog = new System.Drawing.Drawing2D.PathGradientBrush(glow))
+            {
+                fog.CenterColor = Color.FromArgb(135,255,194,115);
+                fog.SurroundColors = new[]{Color.FromArgb(0,255,194,115)};
+                g.FillPath(fog,glow);
+            }
+        }
+        using (var sun = new SolidBrush(Color.FromArgb(190,255,221,157)))
+            g.FillEllipse(sun,961,112,112,112);
+        for (int layer=0;layer<4;layer++)
+        {
+            var ridge = new List<Point>();
+            ridge.Add(new Point(0,390));
+            using (var forest = new SolidBrush(Color.FromArgb(100+layer*36,9,21,24)))
+            {
+                for (int x=0;x<=1200;x+=4)
+                {
+                    int y = (int)(263+layer*36-117*Math.Pow(Math.Abs(x-600)/600.0,2)+
+                        15*Math.Sin(x*.014+layer*4)+7*Math.Sin(x*.043+layer)+rng.Next(6));
+                    ridge.Add(new Point(x,y));
+                    if (layer==1 && x==1000)
+                    {
+                        g.FillRectangle(forest,935,220,165,79);
+                        foreach (int tx in new[]{940,973,1011,1043,1077})
+                        {
+                            int top = tx==1011 ? 151 : rng.Next(179,219);
+                            g.FillRectangle(forest,tx,top,19,255-top);
+                            g.FillPolygon(forest,new[]{new Point(tx-4,top),new Point(tx+9,top-39),new Point(tx+23,top)});
+                            g.FillRectangle(Brushes.Wheat,tx+8,top+7,2,6);
+                        }
+                    }
+                    if (layer<1 || rng.Next(3)!=0) continue;
+                    int h = rng.Next(12,30+layer*14);
+                    if (layer==3) h += (int)(140*Math.Pow(Math.Abs(x-600)/600.0,6));
+                    for (int j=0;j<5;j++)
+                    {
+                        int w = h*(6+3*j)/100, by = y-h+(j+3)*h/7;
+                        g.FillPolygon(forest,new[]{new Point(x,by-h*3/7),new Point(x-w,by),new Point(x+w,by)});
+                    }
+                }
+                ridge.Add(new Point(1200,390));
+                g.FillPolygon(forest,ridge.ToArray());
+            }
+        }
+        using (var veil = new System.Drawing.Drawing2D.LinearGradientBrush(new Point(0,74),new Point(0,389),
+                   Color.FromArgb(0,dark),dark))
+            g.FillRectangle(veil,0,75,1200,313);
+        using (var dust = new SolidBrush(Color.FromArgb(155,248,200,119)))
+            for(int i=0;i<155;i++)
+            {
+                int x=rng.Next(40,1160), y=rng.Next(75,370);
+                if (x>307 && x<890) continue;
+                int d=rng.Next(1,4);
+                g.FillEllipse(dust,x,y,d,d);
+            }
     }
     static Bitmap RunCard(Expedition run, List<Expedition> history)
     {
-        var card = new Bitmap(960, 540);
+        var card = new Bitmap(1200,675);
         long best = -1, sum = 0, previous = -1;
         int wins = 0, compared = 0;
         foreach (var old in history)
@@ -921,27 +1024,47 @@ class Loot : Form
         bool success = run.result == "Extracted";
         bool record = success && !run.partial && compared > 0 && run.value > best;
         using (var g = Graphics.FromImage(card))
-        using (var fill = new System.Drawing.Drawing2D.LinearGradientBrush(new Point(0,0), new Point(960,540),
-            Color.FromArgb(30,53,53), Color.FromArgb(10,16,19)))
-        using (var pen = new Pen(Color.FromArgb(137,112,74)))
+        using (var pen = new Pen(Color.FromArgb(122,104,72)))
+        using (var gold = new SolidBrush(Gold))
+        using (var icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath))
         {
-            g.FillRectangle(fill,0,0,960,540);
+            g.Clear(Color.FromArgb(10,17,20));
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-            g.DrawRectangle(pen,18,18,923,503);
-            g.DrawLine(pen,90,280,870,280);
-            CardText(g,"E X P E D I T I O N    /    " + run.id.Substring(4,8).Insert(6,"-").Insert(4,"-"),17,46,Muted);
-            CardText(g,run.result.ToUpperInvariant(),48,80,Paper,true);
-            CardText(g,run.partial ? "LAST OBSERVED LOOT   ·   PARTIAL" : "LAST OBSERVED LOOT",16,156,Muted);
-            CardText(g,FormatMoney(run.value),52,184,Gold,true);
-            CardText(g,"Items   " + FormatMoney(run.value-run.pouch) + "     /     Coins   " + FormatMoney(run.pouch) +
-                "     /     Elapsed   " + run.seconds/60 + "m " + run.seconds%60 + "s",21,302,Paper);
-            string note = record ? "New personal best" : success && wins==0 ? "First recorded extraction" :
-                "Extractions   " + (wins+(success?1:0)) + " / " + (history.Count+1);
-            CardText(g,note,28,352,Gold,true);
-            if (compared > 0)
-                CardText(g,"Previous extraction   " + FormatMoney(previous) + "     ·     Prior average   " +
-                    FormatMoney(sum/compared),18,403,Muted);
-            CardText(g,"H U N G E R     /     L O O T   T R A C K E R",16,466,Gold);
+            var scene = g.Save();
+            g.SetClip(new Rectangle(0,0,1200,388));
+            Landscape(g,success);
+            g.Restore(scene);
+            g.DrawRectangle(pen,18,18,1163,638);
+            g.DrawIcon(icon,new Rectangle(45,34,40,40));
+            CardText(g,"HUNGER   /   LOOT TRACKER",16,199,54,Paper);
+            CardText(g,run.id.Substring(4,8).Insert(6,"-").Insert(4,"-"),17,1097,54,Paper);
+            CardText(g,success ? "E X T R A C T E D" : "F A L L E N",51,600,115,Paper,true);
+            CardText(g,run.partial ? "LAST OBSERVED LOOT   /   PARTIAL" : success ? "EXPEDITION LOOT" : "LAST OBSERVED LOOT",16,600,181,Gold);
+            CardMoney(g,run.value,600,253,75,870);
+            g.DrawLine(pen,70,363,1130,363);
+            string note = record ? "NEW PERSONAL BEST" : success && wins==0 ? "FIRST EXTRACTION" :
+                "EXTRACTIONS     " + (wins+(success?1:0)) + " / " + (history.Count+1);
+            g.FillPolygon(gold,new[]{new Point(420,363),new Point(445,337),new Point(755,337),new Point(780,363),
+                new Point(755,389),new Point(445,389)});
+            CardText(g,note,20,600,362,Color.FromArgb(35,25,15));
+            for(int i=0;i<3;i++)
+            {
+                int x=238+i*362;
+                CardText(g,new[]{"ITEM VALUE","COINS FOUND","ELAPSED TIME"}[i],16,x,439,Muted);
+                if(i<2) CardMoney(g,i==0 ? run.value-run.pouch : run.pouch,x,486,32,325);
+                else CardText(g,String.Format("{0:00}:{1:00}",run.seconds/60,run.seconds%60),36,x,484,Paper);
+                if(i<2) g.DrawLine(pen,x+181,432,x+181,510);
+            }
+            g.DrawLine(pen,70,548,1130,548);
+            if(compared>0)
+            {
+                CardText(g,"Previous extraction",18,199,599,Muted);
+                CardMoney(g,previous,439,599,24,280);
+                CardText(g,"Prior average",18,736,599,Muted);
+                CardMoney(g,sum/compared,970,599,24,280);
+            }
+            else CardText(g,"E X P E D I T I O N     /     "+(history.Count+1).ToString("000"),17,600,599,Muted);
         }
         return card;
     }
@@ -1311,7 +1434,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.4 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.5 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -2829,7 +2952,7 @@ class Loot : Form
     }
     Loot()
     {
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.4";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.5";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -2841,7 +2964,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = new Font("Segoe UI", 10);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia", 19);
-        Heading("L O O T   T R A C K E R    /    1.0 RC4", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC5", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate

@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.17
+# HUNGER Loot Tracker 1.0.0-rc.18
 
-Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.17.exe. No installation required.
+Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.18.exe. No installation required.
 
 ## Changes
+
+- RC18 checks dark single-item icons before marking them as searching. Gain lines now center on the counter near screen edges. Beta 1080p and 4K capture corrects small header shifts. Fixed-size labels use pixel font sizes to avoid clipping at higher DPI.
 
 - RC17 adds beta 1080p and 4K UHD scanning, scaled hover and container positions, a first-run guide, support details, window checks, duplicate launch protection and specific shortcut warnings.
 

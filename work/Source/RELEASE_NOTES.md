@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.12
+# HUNGER Loot Tracker 1.0.0-rc.13
 
-Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.12.exe. No installation required.
+Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.13.exe. No installation required.
 
 ## Changes
+
+- RC13 adds a drag handle to the full inventory, screen snapping, a compact counter with measured spacing, and seven more font choices.
 
 - RC12 rechecks epic key icons and badges during dim phases of the inventory highlight to prevent intermittent price loss.
 

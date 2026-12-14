@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.12")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.13")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -936,7 +936,7 @@ class Loot : Form
         TextRenderer.DrawText(g,label,font,bounds,hot ? Color.White : Paper,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
     }
-    static void PaintEye(Graphics g, Rectangle r, bool active, bool hot)
+    static void PaintHudControl(Graphics g, Rectangle r, bool active, bool hot, bool move=false)
     {
         var state=g.Save();
         g.TranslateTransform(r.X,r.Y);
@@ -948,6 +948,19 @@ class Loot : Form
         }
         else g.FillRectangle(Brushes.Black,0,0,r.Width,r.Height);
         g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        if(move)
+        {
+            g.TranslateTransform(12,11);
+            using(var arrow=new Pen(hot ? Gold : Paper,1.55f))
+            for(int i=0;i<4;i++)
+            {
+                g.DrawLine(arrow,0,0,0,-8);
+                g.DrawLines(arrow,new[]{new Point(-3,-5),new Point(0,-8),new Point(3,-5)});
+                g.RotateTransform(90);
+            }
+            g.Restore(state);
+            return;
+        }
         Color ink=hot ? Color.White : active ? Gold : Paper;
         using(var pen=new Pen(ink,1.5f))
         using(var brush=new SolidBrush(ink))
@@ -966,7 +979,7 @@ class Loot : Form
     sealed class RaidAction : Form
     {
         bool hot;
-        public bool eye, active;
+        public bool eye, move, active;
         public RaidAction()
         {
             FormBorderStyle = FormBorderStyle.None;
@@ -996,7 +1009,7 @@ class Loot : Form
         }
         protected override void OnPaint(PaintEventArgs e)
         {
-            if (eye) PaintEye(e.Graphics,ClientRectangle,active,hot);
+            if (eye || move) PaintHudControl(e.Graphics,ClientRectangle,active,hot,move);
             else PaintAction(e.Graphics,ClientRectangle,Text,Font,hot);
         }
         public void Place(string label, int x, int y)
@@ -1008,12 +1021,42 @@ class Loot : Form
     }
     readonly RaidAction finishAction = new RaidAction(), resetAction = new RaidAction();
     readonly RaidAction eyeAction = new RaidAction { eye=true,Size=new Size(24,22),AccessibleName="Toggle coin frame" };
+    readonly RaidAction moveAction = new RaidAction { move=true,Size=new Size(24,22),AccessibleName="Drag to move HUD",Cursor=Cursors.SizeAll };
+    Point? dragOffset;
+    static int SnapAxis(int value,int min,int max)
+    {
+        int center=min+(max-min)/2;
+        if(value<=min+10) return min;
+        if(value>=max-10) return max;
+        return Math.Abs(value-center)<=10 ? center : value;
+    }
+    static Point HudPosition(Point p,Size size,Rectangle screen)
+    {
+        return new Point(SnapAxis(p.X,screen.Left,screen.Right-size.Width),
+                         SnapAxis(p.Y,screen.Top,screen.Bottom-size.Height));
+    }
+    void MoveCounter(Point cursor)
+    {
+        if(!dragOffset.HasValue) return;
+        hud.Location=HudPosition(cursor-new Size(dragOffset.Value),hud.Size,Screen.PrimaryScreen.Bounds);
+        ShowActions(inventoryOpen);
+        if(gain.Visible) gain.Align(hud);
+    }
+    void EndMove()
+    {
+        if(!dragOffset.HasValue) return;
+        dragOffset=null;
+        moveAction.Capture=false;
+        hud.SavePosition();
+    }
     void ToggleFrame()
     {
         var next=HudStyle.Parse(hud.style.Encode());
         next.frame=!next.frame;
         hud.style=gain.style=next;
         hud.Invalidate();
+        moveAction.active=next.frame;
+        moveAction.Invalidate();
         eyeAction.active=next.frame;
         eyeAction.Invalidate();
         try { SaveStyle(next); }
@@ -1025,12 +1068,16 @@ class Loot : Form
     {
         if (!open || ending || !hud.Visible || !hud.locked || start == null)
         {
+            EndMove();
+            if (moveAction.Visible) moveAction.Hide();
             if (eyeAction.Visible) eyeAction.Hide();
             if (finishAction.Visible) finishAction.Hide();
             if (resetAction.Visible) resetAction.Hide();
             return;
         }
         if (eyeAction.active!=hud.style.frame) { eyeAction.active=hud.style.frame; eyeAction.Invalidate(); }
+        if (moveAction.active!=hud.style.frame) { moveAction.active=hud.style.frame; moveAction.Invalidate(); }
+        moveAction.Place("Drag to move HUD",hud.Left+14,hud.Top+3);
         eyeAction.Place("Toggle coin frame",hud.Right-eyeAction.Width-14,hud.Top+3);
         var pos = hud.style.Buttons(hud.Bounds,Screen.PrimaryScreen.Bounds);
         int left = pos.X, top = pos.Y;
@@ -1839,7 +1886,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.12 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.13 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -2498,7 +2545,7 @@ class Loot : Form
     }
     class HudStyle
     {
-        public static readonly string[] Families = { "Segoe UI", "Tahoma", "Arial", "Georgia", "Verdana" };
+        public static readonly string[] Families = { "Segoe UI", "Tahoma", "Arial", "Georgia", "Verdana", "Cambria", "Constantia", "Palatino Linotype", "Bahnschrift", "Candara", "Trebuchet MS", "Sitka Display" };
         public static readonly string[] Sides = { "Left", "Right", "Above" };
         public string family = Families[0], side = Sides[0];
         public int counter = 19, gains = 17;
@@ -2506,7 +2553,7 @@ class Loot : Form
         public FontStyle Weight { get { return bold ? FontStyle.Bold : FontStyle.Regular; } }
         public int Row { get { return gains+9; } }
         public int PopupWidth { get { return Math.Max(330,352*gains/17); } }
-        public int HudWidth { get { return Math.Max(306, counter*16); } }
+        public int HudWidth { get { return Math.Max(222,116 + 3*counter + 6*(int)Math.Ceiling(counter*.70)); } }
         public string Encode()
         {
             return String.Join("|",family,counter,gains,bold,side,above,frame);
@@ -2613,8 +2660,9 @@ class Loot : Form
             g.TranslateTransform(h.X,h.Y);
             if(draft.frame) SlotFrame(g,new Rectangle(Point.Empty,h.Size));
             DrawMoney(g,34218,false,h.Width,h.Height,draft);
+            PaintHudControl(g,new Rectangle(14,3,24,22),draft.frame,false,true);
             eyePreview=new Rectangle(h.Width-38,3,24,22);
-            PaintEye(g,eyePreview,draft.frame,false);
+            PaintHudControl(g,eyePreview,draft.frame,false);
             eyePreview.Offset(h.Location);
             g.Restore(saved);
             saved=g.Save();
@@ -2638,7 +2686,7 @@ class Loot : Form
         foreach(var field in new[]{family,counter,amount,buttons,placement}) field.SelectedIndexChanged+=update;
         bold.CheckedChanged+=update;
         frame.CheckedChanged+=update;
-        var note=new Label { Text="Open inventory with Tab and click the eye to toggle the coin frame. Try it above.",
+        var note=new Label { Text="In Tab, drag the arrows to move the HUD. Click the eye to toggle the frame.",
             Bounds=new Rectangle(30,394,680,38),ForeColor=Muted };
         form.Controls.Add(note);
         ReportButton(form,"Defaults",30,446,124).Click+=delegate {
@@ -2681,8 +2729,22 @@ class Loot : Form
         {
             int icon = popup ? px-2 : px;
             int digit = (int)Math.Ceiling(px*.72);
-            int goldWidth = digit*Math.Max(2,parts[0].ToString().Length);
-            int x = popup ? (width - GainWidth(value,px)) / 2 : (width - 3*icon - 49 - 4*digit - goldWidth) / 2;
+            int[] widths=new int[3];
+            const int gap=12;
+            int total=3*(icon+3)+2*gap;
+            if(!popup)
+            {
+                var state=g.Save();
+                g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
+                using(var format=StringFormat.GenericTypographic)
+                for(int i=0;i<3;i++)
+                {
+                    widths[i]=(int)Math.Ceiling(g.MeasureString(parts[i].ToString(),font,PointF.Empty,format).Width);
+                    total+=widths[i];
+                }
+                g.Restore(state);
+            }
+            int x = (width - (popup ? GainWidth(value,px) : total)) / 2;
             if (popup)
             {
                 OverlayText(g, "+", font, new Rectangle(x, 0, px, height));
@@ -2692,10 +2754,10 @@ class Loot : Form
             {
                 if (popup && parts[i] == 0) continue;
                 string digits = parts[i].ToString();
-                int number = digit * Math.Max(popup ? 1 : 2,digits.Length);
+                int number = popup ? digit*digits.Length : widths[i];
                 Coin(g, i, x, (height - icon + 1) / 2, icon);
                 OverlayText(g, digits, font, new Rectangle(x + icon + 3, 0, number, height));
-                x += icon + number + (popup ? 9 : 23);
+                x += icon + number + (popup ? 9 : gap+3);
             }
         }
     }
@@ -2761,15 +2823,18 @@ class Loot : Form
             else
                 lines.Add(new KeyValuePair<string, long>(source, delta));
             lastUpdate = age.ElapsedMilliseconds;
-            var screen = Screen.FromControl(h).WorkingArea;
             Size = new Size(style.PopupWidth, RowHeight * Math.Min(5, lines.Count));
+            Align(h);
+            if (!Visible) Show();
+            Invalidate();
+            animation.Start();
+        }
+        public void Align(Hud h)
+        {
+            var screen = Screen.FromControl(h).Bounds;
             Left = Math.Max(screen.Left, Math.Min(screen.Right - Width, h.Left + (h.Width - Width) / 2));
             anchor = style.GainsAbove(h.Bounds,screen) ? h.Top - Height - 12 : h.Bottom + 2;
             Animate();
-            if (!Visible)
-                Show();
-            Invalidate();
-            animation.Start();
         }
         protected override void Dispose(bool disposing)
         {
@@ -3002,18 +3067,9 @@ class Loot : Form
         }
         Point drag;
         public HudStyle style = standard;
-        public Hud()
+        public void RestorePosition()
         {
-            FormBorderStyle = FormBorderStyle.None;
-            ShowInTaskbar = false;
-            TopMost = true;
-            DoubleBuffered = true;
-            BackColor = Color.FromArgb(1, 1, 1);
-            TransparencyKey = BackColor;
-            Opacity = .92;
-            Size = new Size(306, 54);
-            StartPosition = FormStartPosition.Manual;
-            Location = new Point(Screen.PrimaryScreen.Bounds.Right - 350, 85);
+            Location = new Point(Screen.PrimaryScreen.Bounds.Right - Width - 44, 85);
             try
             {
                 var v = File.ReadAllLines(positionFile);
@@ -3024,17 +3080,29 @@ class Loot : Form
             catch
             {
             }
-            MouseUp += delegate
+        }
+        public void SavePosition()
+        {
+            try
             {
-                try
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(positionFile));
-                    File.WriteAllLines(positionFile, new[] { Left.ToString(), Top.ToString() });
-                }
-                catch
-                {
-                }
-            };
+                Directory.CreateDirectory(Path.GetDirectoryName(positionFile));
+                File.WriteAllLines(positionFile, new[] { Left.ToString(), Top.ToString() });
+            }
+            catch(IOException) { }
+            catch(UnauthorizedAccessException) { }
+        }
+        public Hud()
+        {
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            TopMost = true;
+            DoubleBuffered = true;
+            BackColor = Color.FromArgb(1, 1, 1);
+            TransparencyKey = BackColor;
+            Opacity = .92;
+            Size = new Size(style.HudWidth, 54);
+            StartPosition = FormStartPosition.Manual;
+            MouseUp += delegate { if(!locked) SavePosition(); };
             MouseDown += delegate(object s, MouseEventArgs e)
             {
                 drag = e.Location;
@@ -3062,7 +3130,7 @@ class Loot : Form
             DrawMoney(e.Graphics, value + estimate, false, Width, Height,style);
             if (estimate > 0)
                 using (var f = new Font("Georgia", 14))
-                    OverlayText(e.Graphics, "~", f, new Rectangle(0, 0, 23, Height));
+                    OverlayText(e.Graphics, "~", f, new Rectangle(6, Height-28, 23, 22));
         }
     }
     Hud hud = new Hud();
@@ -3562,6 +3630,17 @@ class Loot : Form
         try { if (File.Exists(StylePath)) ApplyStyle(HudStyle.Parse(File.ReadAllText(StylePath))); }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
+        hud.RestorePosition();
+        moveAction.MouseDown += delegate(object sender, MouseEventArgs e) {
+            if(e.Button!=MouseButtons.Left || !inventoryOpen || GetForegroundWindow()!=gameWindow || !Probe(88,168)) return;
+            dragOffset=Cursor.Position-new Size(hud.Location);
+            moveAction.Capture=true;
+        };
+        moveAction.MouseMove += delegate {
+            if(dragOffset.HasValue && Control.MouseButtons==MouseButtons.Left) MoveCounter(Cursor.Position);
+        };
+        moveAction.MouseUp += delegate { EndMove(); };
+        moveAction.MouseCaptureChanged += delegate { if(!moveAction.Capture) EndMove(); };
         eyeAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button==MouseButtons.Left && inventoryOpen && GetForegroundWindow()==gameWindow && Probe(88,168))
                 ToggleFrame();
@@ -3572,7 +3651,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.12";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.13";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -3584,7 +3663,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = new Font("Segoe UI", 10);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia", 19);
-        Heading("L O O T   T R A C K E R    /    1.0 RC12", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC13", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate
@@ -3869,6 +3948,8 @@ class Loot : Form
             clickProbe.Dispose();
             pulse.Dispose();
             hover.Dispose();
+            EndMove();
+            moveAction.Dispose();
             eyeAction.Dispose();
             finishAction.Dispose();
             resetAction.Dispose();

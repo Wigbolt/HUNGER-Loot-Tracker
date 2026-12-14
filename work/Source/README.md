@@ -1,6 +1,6 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.16** · Private Windows test build
+**1.0.0-rc.17** · Private Windows test build
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. It does not read process memory or contact a server.
 
@@ -10,15 +10,21 @@ The home screen shows the current expedition, number of saved runs, extraction r
 
 The optional local font file is %LOCALAPPDATA%/HungerLootTracker/Friz Quadrata Std Medium.otf. It is not bundled. The app uses Palatino Linotype when Friz Quadrata Std is unavailable. Customize HUD changes the counter and gain font independently of the rest of the interface.
 
+## Setup and support
+
+By [Wigbolt](https://github.com/Wigbolt). New users see a three-step guide. Help and support reopens it and shows the primary display and any shortcut conflicts. Copy setup puts a brief technical summary on the clipboard, without account details, paths, screenshots or logs. Nothing is sent automatically.
+
+1440p is the reference resolution. 1080p and 4K UHD are beta. They have been checked with resampled captures and still need native gameplay validation. Use the default interface scale, borderless fullscreen, and the primary monitor. Unsupported displays and mismatched game windows pause automatic scanning. Close older versions before starting the tracker.
+
 ## Start a run
 
-1. Close any previous tracker. Use Windows x64, a 2560 × 1440 primary display and borderless HUNGER with English UI.
+1. Close any previous tracker. Use Windows x64, a 1920 × 1080, 2560 × 1440 or 3840 × 2160 primary display and borderless HUNGER with English UI.
 2. Launch the executable, minimize the tracker while automatic scanning is active. Open your full inventory before looting. Wait for Tracking active.
 3. Loot normally. Open your full inventory to verify any uncertain transfers. Select New run between expeditions. Returning to the hub does not automatically end a run.
 
 | Shortcut | Action |
 | --- | --- |
-| Ctrl + F8 | Scan the primary display manually |
+| Ctrl + F11 | End the raid or view its report |\n| Ctrl + F8 | Scan the primary display manually |
 | Ctrl + F9 | Toggle the transparent HUD |
 | Ctrl + F10 | Mark an issue and save the detected slot under the pointer if diagnostic crops are enabled |
 

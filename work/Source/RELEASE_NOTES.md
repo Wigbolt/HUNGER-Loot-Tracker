@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.6
+# HUNGER Loot Tracker 1.0.0-rc.7
 
-Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.6.exe. No installation required.
+Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.7.exe. No installation required.
 
 ## Changes
+
+- RC7 uses coin icons for hover prices and evaluates hovered slots independently of grid acceptance.
 
 - RC6 adds inventory actions, Ctrl + F11, immediate report preview, clipboard sharing and a highlighted-slot fallback for obstructed grids.
 

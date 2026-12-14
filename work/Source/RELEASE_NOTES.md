@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.4
+# HUNGER Loot Tracker 1.0.0-rc.5
 
-Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.4.exe. No installation required.
+Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.5.exe. No installation required.
 
 ## Changes
+
+- RC5 adds illustrated 1200 x 675 expedition cards, coin icons on every value and distinct extraction and defeat themes.
 
 - RC4 adds optional hover prices, local expedition cards, manual results, personal best comparisons and scan timings.
 

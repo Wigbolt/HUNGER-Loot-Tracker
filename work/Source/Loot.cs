@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.14")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.15")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -1159,6 +1159,7 @@ class Loot : Form
     readonly string reportFolder = Path.Combine(Path.GetDirectoryName(positionFile), "Reports");
     class Expedition
     {
+        public readonly List<FindValue> finds=new List<FindValue>();
         public long value, pouch;
         public int seconds;
         public string result, id;
@@ -1183,7 +1184,7 @@ class Loot : Form
         using (var f = GameFace(size))
         using (var ink = new SolidBrush(color))
         using (var align = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-            g.DrawString(text, f, ink, x, y, align);
+            FaceText(g,text,f,ink,new RectangleF(x,y,0,0),align);
     }
     static void CardMoney(Graphics g, long amount, int center, int y, int size, int limit)
     {
@@ -1216,137 +1217,163 @@ class Loot : Form
                 g.DrawImage(CoinSprite(i,64),area);
                 x += size+pad;
                 using (var ink = new SolidBrush(tones[i]))
-                    g.DrawString(parts[i].ToString(),font,ink,x,-2,fmt);
+                    FaceText(g,parts[i].ToString(),font,ink,new RectangleF(x,-2,0,0),fmt);
                 x += lengths[i]+gap;
             }
             g.Restore(saved);
         }
     }
-    static void Landscape(Graphics g, bool success)
+    sealed class FindValue
     {
-        var rng = new Random(479);
-        Color dark = Color.FromArgb(10,17,20);
-        using (var sky = new System.Drawing.Drawing2D.LinearGradientBrush(new Point(0,0),new Point(0,385),
-                   dark,success ? Color.FromArgb(74,108,103) : Color.FromArgb(123,63,51)))
-            g.FillRectangle(sky,0,0,1200,385);
-        using (var glow = new System.Drawing.Drawing2D.GraphicsPath())
-        {
-            glow.AddEllipse(640,28,750,476);
-            using (var fog = new System.Drawing.Drawing2D.PathGradientBrush(glow))
-            {
-                fog.CenterColor = Color.FromArgb(135,255,194,115);
-                fog.SurroundColors = new[]{Color.FromArgb(0,255,194,115)};
-                g.FillPath(fog,glow);
-            }
-        }
-        using (var sun = new SolidBrush(Color.FromArgb(190,255,221,157)))
-            g.FillEllipse(sun,961,112,112,112);
-        for (int layer=0;layer<4;layer++)
-        {
-            var ridge = new List<Point>();
-            ridge.Add(new Point(0,390));
-            using (var forest = new SolidBrush(Color.FromArgb(100+layer*36,9,21,24)))
-            {
-                for (int x=0;x<=1200;x+=4)
-                {
-                    int y = (int)(263+layer*36-117*Math.Pow(Math.Abs(x-600)/600.0,2)+
-                        15*Math.Sin(x*.014+layer*4)+7*Math.Sin(x*.043+layer)+rng.Next(6));
-                    ridge.Add(new Point(x,y));
-                    if (layer==1 && x==1000)
-                    {
-                        g.FillRectangle(forest,935,220,165,79);
-                        foreach (int tx in new[]{940,973,1011,1043,1077})
-                        {
-                            int top = tx==1011 ? 151 : rng.Next(179,219);
-                            g.FillRectangle(forest,tx,top,19,255-top);
-                            g.FillPolygon(forest,new[]{new Point(tx-4,top),new Point(tx+9,top-39),new Point(tx+23,top)});
-                            g.FillRectangle(Brushes.Wheat,tx+8,top+7,2,6);
-                        }
-                    }
-                    if (layer<1 || rng.Next(3)!=0) continue;
-                    int h = rng.Next(12,30+layer*14);
-                    if (layer==3) h += (int)(140*Math.Pow(Math.Abs(x-600)/600.0,6));
-                    for (int j=0;j<5;j++)
-                    {
-                        int w = h*(6+3*j)/100, by = y-h+(j+3)*h/7;
-                        g.FillPolygon(forest,new[]{new Point(x,by-h*3/7),new Point(x-w,by),new Point(x+w,by)});
-                    }
-                }
-                ridge.Add(new Point(1200,390));
-                g.FillPolygon(forest,ridge.ToArray());
-            }
-        }
-        using (var veil = new System.Drawing.Drawing2D.LinearGradientBrush(new Point(0,74),new Point(0,389),
-                   Color.FromArgb(0,dark),dark))
-            g.FillRectangle(veil,0,75,1200,313);
-        using (var dust = new SolidBrush(Color.FromArgb(155,248,200,119)))
-            for(int i=0;i<155;i++)
-            {
-                int x=rng.Next(40,1160), y=rng.Next(75,370);
-                if (x>307 && x<890) continue;
-                int d=rng.Next(1,4);
-                g.FillEllipse(dust,x,y,d,d);
-            }
+        public string name;
+        public int quantity;
+        public long value;
     }
-    static Bitmap RunCard(Expedition run, List<Expedition> history)
+    readonly Dictionary<string,FindValue> netFinds=new Dictionary<string,FindValue>();
+    void AddFind(string name,int quantity,int price)
     {
-        var card = new Bitmap(1200,675);
-        long best = -1, sum = 0, previous = -1;
-        int wins = 0, compared = 0;
-        foreach (var old in history)
-        {
-            if (old.result != "Extracted") continue;
-            wins++;
-            if (old.partial) continue;
-            previous = old.value;
-            sum += old.value;
-            compared++;
-            best = Math.Max(best, old.value);
+        if(quantity<=0) return;
+        long value=(long)quantity*price;
+        loot+=value;
+        if(value==0) return;
+        FindValue find;
+        if(!netFinds.TryGetValue(name,out find))
+            netFinds[name]=find=new FindValue{name=name};
+        find.quantity+=quantity;
+        find.value+=value;
+    }
+    static void Rule(Graphics g,int x,int y,int width,Color tone)
+    {
+        using(var line=new Pen(Color.FromArgb(150,tone)))
+        using(var brush=new SolidBrush(tone)) {
+            int m=x+width/2;
+            g.DrawLine(line,x,y,m-10,y);
+            g.DrawLine(line,m+10,y,x+width,y);
+            g.FillPolygon(brush,new[]{new Point(m-5,y),new Point(m,y-5),new Point(m+5,y),new Point(m,y+5)});
         }
-        bool success = run.result == "Extracted";
-        bool record = success && !run.partial && compared > 0 && run.value > best;
-        using (var g = Graphics.FromImage(card))
-        using (var pen = new Pen(Color.FromArgb(122,104,72)))
-        using (var gold = new SolidBrush(Gold))
-        using (var icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath))
-        {
-            g.Clear(Color.FromArgb(10,17,20));
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-            var scene = g.Save();
-            g.SetClip(new Rectangle(0,0,1200,388));
-            Landscape(g,success);
-            g.Restore(scene);
-            g.DrawRectangle(pen,18,18,1163,638);
-            g.DrawIcon(icon,new Rectangle(45,34,40,40));
-            CardText(g,"HUNGER   /   LOOT TRACKER",16,199,54,Paper);
-            CardText(g,run.id.Substring(4,8).Insert(6,"-").Insert(4,"-"),17,1097,54,Paper);
-            CardText(g,success ? "E X T R A C T E D" : "F A L L E N",51,600,115,Paper,true);
-            CardText(g,run.partial ? "LAST OBSERVED LOOT   /   PARTIAL" : success ? "EXPEDITION LOOT" : "LAST OBSERVED LOOT",16,600,181,Gold);
-            CardMoney(g,run.value,600,253,75,870);
-            g.DrawLine(pen,70,363,1130,363);
-            string note = record ? "NEW PERSONAL BEST" : success && wins==0 ? "FIRST EXTRACTION" :
-                "EXTRACTIONS     " + (wins+(success?1:0)) + " / " + (history.Count+1);
-            g.FillPolygon(gold,new[]{new Point(420,363),new Point(445,337),new Point(755,337),new Point(780,363),
-                new Point(755,389),new Point(445,389)});
-            CardText(g,note,20,600,362,Color.FromArgb(35,25,15));
-            for(int i=0;i<3;i++)
-            {
-                int x=238+i*362;
-                CardText(g,new[]{"ITEM VALUE","COINS FOUND","ELAPSED TIME"}[i],16,x,439,Muted);
-                if(i<2) CardMoney(g,i==0 ? run.value-run.pouch : run.pouch,x,486,32,325);
-                else CardText(g,String.Format("{0:00}:{1:00}",run.seconds/60,run.seconds%60),36,x,484,Paper);
-                if(i<2) g.DrawLine(pen,x+181,432,x+181,510);
+    }
+    static void ReportScene(Graphics g,bool success)
+    {
+        using(var stream=Resource("chateau"))
+        using(var art=Image.FromStream(stream)) {
+            int h=art.Width*370/1200;
+            g.DrawImage(art,new Rectangle(0,0,1200,370),0,51,art.Width,h,GraphicsUnit.Pixel);
+        }
+        if(!success) using(var red=new SolidBrush(Color.FromArgb(70,115,16,12))) g.FillRectangle(red,0,0,1200,370);
+        using(var shadow=new System.Drawing.Drawing2D.LinearGradientBrush(new Point(0,0),new Point(1200,0),Color.Black,Color.Black)) {
+            shadow.InterpolationColors=new System.Drawing.Drawing2D.ColorBlend {
+                Positions=new[]{0f,.18f,.39f,.61f,.82f,1f},
+                Colors=new[]{Color.FromArgb(90,0,0,0),Color.Transparent,Color.FromArgb(193,8,7,6),
+                    Color.FromArgb(193,8,7,6),Color.Transparent,Color.FromArgb(90,0,0,0)}};
+            g.FillRectangle(shadow,0,0,1200,370);
+        }
+        using(var fade=new System.Drawing.Drawing2D.LinearGradientBrush(new Point(0,204),new Point(0,370),
+            Color.Transparent,Color.FromArgb(21,19,17))) g.FillRectangle(fade,0,205,1200,165);
+    }
+    static Bitmap RunCard(Expedition run,List<Expedition> history)
+    {
+        long best=-1,previous=-1;
+        decimal total=0;
+        int wins=0,compared=0,streak=0;
+        foreach(var old in history) {
+            if(old.result!="Extracted") { streak=0; continue; }
+            wins++;
+            streak++;
+            if(old.partial || old.value<0) continue;
+            compared++;
+            previous=old.value;
+            total+=old.value;
+            best=Math.Max(best,old.value);
+        }
+        bool success=run.result=="Extracted";
+        bool ranking=success && !run.partial;
+        bool record=ranking && compared>0 && run.value>best;
+        Color accent=success?Gold:Color.FromArgb(228,148,121);
+        var finds=new List<FindValue>(run.finds);
+        finds.Sort((a,b)=>a.value==b.value?String.CompareOrdinal(a.name,b.name):b.value.CompareTo(a.value));
+        var card=new Bitmap(1200,675);
+        using(var g=Graphics.FromImage(card))
+        using(var border=new Pen(Color.FromArgb(128,115,92)))
+        using(var divider=new Pen(Color.FromArgb(71,63,53)))
+        using(var icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath)) {
+            g.Clear(Color.FromArgb(21,19,17));
+            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            ReportScene(g,success);
+            g.DrawRectangle(border,13,13,1173,648);
+            g.DrawRectangle(divider,17,17,1165,640);
+            DateTime stamp;
+            if(run.id!=null && run.id.Length>=19 && DateTime.TryParseExact(run.id.Substring(4,15),"yyyyMMdd-HHmmss",
+                System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out stamp))
+                CardText(g,stamp.ToString("dd MMM yyyy",System.Globalization.CultureInfo.InvariantCulture),16,106,47,Paper);
+            CardText(g,"E X P E D I T I O N    /    "+(history.Count+1).ToString("000"),17,600,51,Paper);
+            CardText(g,success?"Extracted":"Fallen",71,600,111,success?Paper:accent);
+            Rule(g,448,163,304,accent);
+            CardText(g,(success?"LOOT VALUE":"LAST OBSERVED VALUE")+(run.partial?"   /   PARTIAL":""),17,600,193,Muted);
+            CardMoney(g,run.value,600,256,66,796);
+            string badge=record?"NEW PERSONAL BEST":!success?"EXPEDITION LOST":wins==0?"FIRST EXTRACTION":
+                streak>0?(streak+1)+" EXTRACTIONS IN A ROW":"SUCCESSFUL EXTRACTION";
+            if(record && best>0) {
+                decimal change=(run.value-(decimal)best)*100/best;
+                if(change>=1 && change<10000) badge+="    +"+Math.Round(change)+"%";
             }
-            g.DrawLine(pen,70,548,1130,548);
-            if(compared>0)
-            {
-                CardText(g,"Previous extraction",18,199,599,Muted);
-                CardMoney(g,previous,439,599,24,280);
-                CardText(g,"Prior average",18,736,599,Muted);
-                CardMoney(g,sum/compared,970,599,24,280);
+            if(!success && finds.Count>0 && run.value>0)
+                badge="TOP FIND    /    "+Math.Round(100m*finds[0].value/run.value)+"% OF LOOT VALUE";
+            string detail;
+            if(record) detail="Previous best";
+            else if(!success) detail="Loot shown before death";
+            else if(run.partial) detail="Excluded from value records";
+            else if(compared==0) detail="Your first complete result";
+            else detail="Previous extraction";
+            g.DrawLine(border,53,335,344,335);
+            g.DrawLine(border,856,335,1147,335);
+            SlotFrame(g,new Rectangle(351,309,498,52));
+            if(record) {
+                using(var crest=new SolidBrush(Gold))
+                foreach(int x in new[]{385,815}) {
+                    g.FillPolygon(crest,new[]{new Point(x-11,329),new Point(x-5,334),new Point(x,325),
+                        new Point(x+5,334),new Point(x+11,329),new Point(x+8,341),new Point(x-8,341)});
+                    g.FillRectangle(crest,x-8,343,16,2);
+                }
             }
-            else CardText(g,"E X P E D I T I O N     /     "+(history.Count+1).ToString("000"),17,600,599,Muted);
+            CardText(g,badge,21,600,335,accent);
+            JournalText(g,success?"Top finds":"Top finds before death",57,390,25,Paper);
+            JournalText(g,"Run breakdown",652,390,25,Paper);
+            g.DrawLine(divider,600,381,600,562);
+            for(int i=0;i<3;i++) {
+                int y=440+i*49;
+                g.DrawLine(divider,650,y-24,1144,y-24);
+                JournalText(g,new[]{"Item value","Loose coins","Time in raid"}[i],650,y,19,Muted);
+                if(i==2) CardText(g,String.Format("{0:00}:{1:00}",run.seconds/60,run.seconds%60),24,1039,y,Paper);
+                else CardMoney(g,i==0?Math.Max(0,run.value-run.pouch):run.pouch,1039,y,22,208);
+                if(i>=finds.Count) continue;
+                var find=finds[i];
+                g.DrawLine(divider,56,y-24,547,y-24);
+                CardText(g,"0"+(i+1),17,74,y,i==0?accent:Muted);
+                using(var f=GameFace(19))
+                using(var ink=new SolidBrush(i==0?accent:Paper))
+                using(var fmt=new StringFormat{LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter})
+                    g.DrawString(find.name,f,ink,new RectangleF(103,y-22,208,44),fmt);
+                CardText(g,"×"+find.quantity,16,337,y,Muted);
+                CardMoney(g,find.value,462,y,20,168);
+            }
+            if(finds.Count==0) {
+                JournalText(g,run.pouch>0 && run.value==run.pouch?"All value came from coins":"No new items confirmed",56,452,21,Paper);
+                JournalText(g,"Only items above your starting count appear here.",56,493,16,Muted);
+            }
+            g.DrawLine(border,54,578,1146,578);
+            g.DrawIcon(icon,new Rectangle(55,598,38,38));
+            JournalText(g,"HUNGER   /   Loot Tracker",105,617,17,Muted);
+            if(ranking && compared>0) {
+                JournalText(g,detail,374,617,17,Muted);
+                CardMoney(g,record?best:previous,649,617,19,164);
+                JournalText(g,compared>1?"Prior average":"Extractions",792,617,17,Muted);
+                if(compared>1) CardMoney(g,(long)(total/compared),1040,617,19,178);
+                else CardText(g,(wins+1)+" / "+(history.Count+1),19,1040,617,Paper);
+            } else {
+                JournalText(g,detail,388,617,18,Muted);
+                CardText(g,(wins+(success?1:0))+" / "+(history.Count+1)+" extracted",19,1012,617,Paper);
+            }
         }
         return card;
     }
@@ -1448,10 +1475,10 @@ class Loot : Form
         var window = ReportWindow("HUNGER  /  Expedition report",w,h+78);
         window.Controls.Add(new PictureBox { Image = card, SizeMode = PictureBoxSizeMode.Zoom,
             Bounds = new Rectangle(0,0,w,h) });
-        var note = new Label { Text = "Saved locally   ·   PNG", ForeColor = Muted,
-            Bounds = new Rectangle(24,h+19,w-490,38), TextAlign = ContentAlignment.MiddleLeft };
+        var note = new Label { Text = "Report saved. Copy the image to share your run.", ForeColor = Muted,
+            UseCompatibleTextRendering=true,Bounds = new Rectangle(24,h+19,Math.Max(0,w-490),38), TextAlign = ContentAlignment.MiddleLeft };
         window.Controls.Add(note);
-        ReportButton(window,"Copy image",w-450,h+19,144,true).Click += delegate {
+        ReportButton(window,"Copy to share",w-450,h+19,144,true).Click += delegate {
             try
             {
                 Clipboard.SetImage(card);
@@ -1541,6 +1568,7 @@ class Loot : Form
             pouch = waitingPouch ? 0 : Math.Max(0, cash-initialCash),
             seconds = (int)Math.Max(0,(ended-runStarted).TotalSeconds),
             partial = uncertain || hud.pending || preview != null };
+        run.finds.AddRange(netFinds.Values);
         string file = Path.Combine(reportFolder,run.id+".png");
         using (var card = RunCard(run,history))
             card.Save(file,System.Drawing.Imaging.ImageFormat.Png);
@@ -1919,7 +1947,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.14 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.15 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -2011,6 +2039,8 @@ class Loot : Form
         previousBag = null;
         sawEmptyBox = false;
         lastQuantity.Clear();
+        netFinds.Clear();
+        loot=0;
         start = null;
         gain.Stop();
         confirmedLoot = 0;
@@ -3371,6 +3401,7 @@ class Loot : Form
             total = 0;
             cash = 0;
             loot = 0;
+            netFinds.Clear();
             foreach (DataGridViewRow row in table.Rows)
             {
                 string name = Convert.ToString(row.Cells[1].Value);
@@ -3389,7 +3420,7 @@ class Loot : Form
                         start.TryGetValue(name, out original);
                         counts[name] = prior;
                         total += (long)prior * price;
-                        loot += (long)Math.Max(0, prior - original) * price;
+                        AddFind(name,prior-original,price);
                         row.Cells[4].Value = "~ " + FormatMoney((long)prior * price);
                         row.DefaultCellStyle.ForeColor = Color.Wheat;
                         held = estimated = true;
@@ -3430,7 +3461,7 @@ class Loot : Form
                 int old = 0;
                 if (start != null)
                     start.TryGetValue(name, out old);
-                loot += (long)Math.Max(0, n - Math.Max(0, old - prev)) * price;
+                AddFind(name,n-Math.Max(0,old-prev),price);
             }
             bool ok = true;
             for (int i = 0; i < 3; i++)
@@ -3831,7 +3862,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.14";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.15";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -3843,7 +3874,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia", 19);
-        Heading("L O O T   T R A C K E R    /    1.0 RC14", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC15", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate

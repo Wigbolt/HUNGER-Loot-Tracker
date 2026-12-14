@@ -1,0 +1,19 @@
+# HUNGER Loot Tracker 1.0.0-rc.1
+
+Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.1.exe. No installation required.
+
+## Changes
+
+- Separate loose coins and named loot in gain notifications and run logs.
+- New inventory dashboard, HUD controls, keyboard reference and application emblem.
+- Original gold, silver and copper designs across HUD, gain notifications and container prices.
+
+## Playtest
+
+1. Start with a full inventory scan. Try Preview gains and verify that the total stays unchanged.
+2. Collect loose coins and an item before the next scan. Look for separate lines and compare the pouch with the game.
+3. Ctrl-click the final stack in a container. Reopen inventory and check for a duplicate gain.
+4. Move loot to the lockbox and reopen full inventory. Confirm that the value returns correctly.
+5. Check single and multi-row prices, bright scenery and tooltips. Mark issues with Ctrl + F10.
+
+Supported test setup: 2560 × 1440 primary screen, English game UI, borderless mode. The executable is unsigned. No automatic extraction or death detection. This build has not been published.

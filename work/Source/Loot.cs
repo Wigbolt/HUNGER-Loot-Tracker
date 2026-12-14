@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.13")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.14")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -884,10 +884,6 @@ class Loot : Form
             }
             Clear();
         }
-        public HoverTag()
-        {
-            Font = new Font("Segoe UI", 14, FontStyle.Bold, GraphicsUnit.Pixel);
-        }
         protected override void OnPaint(PaintEventArgs e)
         {
             SlotFrame(e.Graphics,ClientRectangle);
@@ -899,6 +895,30 @@ class Loot : Form
     }
     readonly List<double> timings = new List<double>();
     int timingMode = -1;
+    const string Friz="Friz Quadrata Std Medium";
+    static readonly System.Drawing.Text.PrivateFontCollection privateFaces=new System.Drawing.Text.PrivateFontCollection();
+    static readonly FontFamily frizFace=LoadFriz();
+    static FontFamily LoadFriz()
+    {
+        try {
+            string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "HungerLootTracker",Friz+".otf");
+            if(File.Exists(path)) {
+                privateFaces.AddFontFile(path);
+                foreach(var family in privateFaces.Families)
+                    if(family.Name.StartsWith("Friz Quadrata",StringComparison.OrdinalIgnoreCase)) return family;
+            }
+            using(var installed=new System.Drawing.Text.InstalledFontCollection())
+                foreach(var family in installed.Families)
+                    if(family.Name==Friz || family.Name=="Friz Quadrata Std") return family;
+        } catch(Exception) { }
+        return null;
+    }
+    static Font GameFace(float px)
+    {
+        return frizFace==null ? new Font("Palatino Linotype",px,FontStyle.Bold,GraphicsUnit.Pixel) :
+            new Font(frizFace,px,FontStyle.Regular,GraphicsUnit.Pixel);
+    }
     static void SlotFrame(Graphics g, Rectangle r, bool hot=false)
     {
         var state=g.Save();
@@ -906,35 +926,44 @@ class Loot : Form
         int w=r.Width-1,h=r.Height-1;
         g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.None;
         using(var fill=new System.Drawing.Drawing2D.LinearGradientBrush(new Point(0,0),new Point(0,h),
-            hot ? Color.FromArgb(86,82,75) : Color.FromArgb(43,42,41),Color.FromArgb(10,9,9)))
-        using(var rim=new Pen(hot ? Paper : Color.FromArgb(133,130,124)))
-        using(var inset=new Pen(Color.FromArgb(76,73,70)))
-        using(var tip=new SolidBrush(hot ? Color.White : Color.FromArgb(183,178,168)))
+            hot ? Color.FromArgb(78,72,61) : Color.FromArgb(41,39,37),Color.FromArgb(16,15,15)))
+        using(var light=new Pen(hot ? Gold : Color.FromArgb(146,143,141)))
+        using(var shadow=new Pen(Color.FromArgb(87,84,82)))
+        using(var inset=new Pen(Color.FromArgb(53,50,48)))
         {
-            g.FillRectangle(Brushes.Black,0,0,w+1,h+1);
-            g.FillRectangle(fill,3,3,w-5,h-5);
-            g.DrawRectangle(rim,0,0,w,h);
+            g.FillRectangle(fill,0,0,w+1,h+1);
+            g.DrawRectangle(Pens.Black,0,0,w,h);
+            g.DrawRectangle(shadow,1,1,w-2,h-2);
+            g.DrawLine(light,1,1,w-2,1);
+            g.DrawLine(light,1,1,1,h-2);
             g.DrawRectangle(inset,2,2,w-4,h-4);
-            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            for(int i=0;i<4;i++)
-            {
-                var corner=g.Save();
-                bool right=i%2==1,bottom=i>=2;
-                g.TranslateTransform(right?w:0,bottom?h:0);
-                g.ScaleTransform(right?-1:1,bottom?-1:1);
-                g.FillPolygon(tip,new[]{new Point(5,5),new Point(13,5),new Point(8,7),
-                    new Point(5,13)});
-                g.DrawLine(rim,6,6,10,10);
-                g.Restore(corner);
+            for(int x=5;x<w-3;x+=7) g.DrawLine(shadow,x,1,x+1,1);
+            foreach(int x in new[]{4,w-6}) foreach(int y in new[]{4,h-6}) {
+                g.FillRectangle(Brushes.Black,x,y,3,3);
+                g.FillRectangle(Brushes.Gray,x,y,2,2);
             }
         }
         g.Restore(state);
     }
-    static void PaintAction(Graphics g,Rectangle bounds,string label,Font font,bool hot)
+    // Draw the small opaque labels as outlines to retain the fine strokes of the OTF.
+    static void FaceText(Graphics g,string text,Font font,Brush ink,RectangleF bounds,StringFormat format)
+    {
+        if(string.IsNullOrEmpty(text)) return;
+        var state=g.Save();
+        using(var path=new System.Drawing.Drawing2D.GraphicsPath()) {
+            path.AddString(text,font.FontFamily,(int)font.Style,font.Size,bounds,format);
+            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.FillPath(ink,path);
+        }
+        g.Restore(state);
+    }
+    static void PaintAction(Graphics g,Rectangle bounds,string label,bool hot)
     {
         SlotFrame(g,bounds,hot);
-        TextRenderer.DrawText(g,label,font,bounds,hot ? Color.White : Paper,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        using(var f=GameFace(14))
+        using(var brush=new SolidBrush(hot ? Color.White : Paper))
+        using(var fmt=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center})
+            FaceText(g,label,f,brush,bounds,fmt);
     }
     static void PaintHudControl(Graphics g, Rectangle r, bool active, bool hot, bool move=false)
     {
@@ -943,7 +972,7 @@ class Loot : Form
         if (active)
         {
             using(var fill=new System.Drawing.Drawing2D.LinearGradientBrush(new Point(0,-3),new Point(0,50),
-                Color.FromArgb(43,42,41),Color.FromArgb(10,9,9)))
+                Color.FromArgb(41,39,37),Color.FromArgb(16,15,15)))
                 g.FillRectangle(fill,0,0,r.Width,r.Height);
         }
         else g.FillRectangle(Brushes.Black,0,0,r.Width,r.Height);
@@ -988,7 +1017,6 @@ class Loot : Form
             ShowInTaskbar = false;
             DoubleBuffered = true;
             Cursor = Cursors.Hand;
-            Font = new Font("Segoe UI", 13, FontStyle.Bold, GraphicsUnit.Pixel);
             Size = new Size(108, 30);
             MouseEnter += delegate { hot = true; Invalidate(); };
             MouseLeave += delegate { hot = false; Invalidate(); };
@@ -1010,7 +1038,7 @@ class Loot : Form
         protected override void OnPaint(PaintEventArgs e)
         {
             if (eye || move) PaintHudControl(e.Graphics,ClientRectangle,active,hot,move);
-            else PaintAction(e.Graphics,ClientRectangle,Text,Font,hot);
+            else PaintAction(e.Graphics,ClientRectangle,Text,hot);
         }
         public void Place(string label, int x, int y)
         {
@@ -1152,7 +1180,7 @@ class Loot : Form
     }
     static void CardText(Graphics g, string text, float size, int x, int y, Color color, bool title = false)
     {
-        using (var f = new Font(title ? "Georgia" : "Segoe UI Semibold", size, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var f = GameFace(size))
         using (var ink = new SolidBrush(color))
         using (var align = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
             g.DrawString(text, f, ink, x, y, align);
@@ -1161,7 +1189,7 @@ class Loot : Form
     {
         long[] parts = { amount/10000, amount/100%100, amount%100 };
         var tones = new[] { Color.FromArgb(255,222,141), Color.FromArgb(233,239,247), Color.FromArgb(255,180,123) };
-        using (var font = new Font("Segoe UI Semibold",size,GraphicsUnit.Pixel))
+        using (var font = GameFace(size))
         using (var fmt = (StringFormat)StringFormat.GenericTypographic.Clone())
         {
             fmt.LineAlignment = StringAlignment.Center;
@@ -1443,7 +1471,11 @@ class Loot : Form
     }
     void ShowReport()
     {
-        using (var original = Image.FromFile(lastReport))
+        OpenReport(lastReport);
+    }
+    void OpenReport(string path)
+    {
+        using (var original = Image.FromFile(path))
         using (var card = new Bitmap(original))
         using (var window = ReportPreview(card))
             window.ShowDialog();
@@ -1514,6 +1546,7 @@ class Loot : Form
             card.Save(file,System.Drawing.Imaging.ImageFormat.Png);
         File.AppendAllText(path,run.Record()+Environment.NewLine);
         FreezeRun(file,run.result);
+        RefreshJournal();
         WriteLog("REPORT " + run.Record());
     }
 
@@ -1773,7 +1806,7 @@ class Loot : Form
             hud.Invalidate();
         }
     }
-    readonly CheckBox captureIssues = new CheckBox { Text = "Save diagnostic crops locally", Checked = true };
+    readonly CheckBox captureIssues = new CheckBox { Text = "Save diagnostic crops locally", Checked = false };
     readonly List<Rectangle> visibleSlots = new List<Rectangle>();
     readonly Dictionary<string, int> lastIssue = new Dictionary<string, int>();
     readonly HashSet<string> savedIssues = new HashSet<string>();
@@ -1886,7 +1919,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.13 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.14 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -2400,12 +2433,10 @@ class Loot : Form
         {
             PaintPrices(e.Graphics);
         }
-        static readonly Color[] metal = { Color.FromArgb(245, 203, 101), Color.FromArgb(232, 232, 235),
-                                          Color.FromArgb(242, 163, 99) };
         public static void Money(Graphics g, Rectangle bounds, long value, bool large, string prefix, string suffix)
         {
             long[] part = { value / 10000, value / 100 % 100, value % 100 };
-            using (var face = new Font("Georgia", large ? 23 : 14, FontStyle.Bold, GraphicsUnit.Pixel)) using (
+            using (var face = GameFace(large ? 23 : 14)) using (
                 var fmt = (StringFormat)StringFormat.GenericTypographic.Clone())
             {
                 fmt.LineAlignment = StringAlignment.Center;
@@ -2433,7 +2464,7 @@ class Loot : Form
                 {
                     if (part[i] == 0 && !(value == 0 && i == 2))
                         continue;
-                    using (var ink = new SolidBrush(metal[i]))
+                    using (var ink = new SolidBrush(Paper))
                     {
                         Coin(g, i, (int)Math.Round(left), -dot / 2, dot);
                         left += dot + 4;
@@ -2463,23 +2494,10 @@ class Loot : Form
                     59))) using (var accent =
                                      new SolidBrush(Color.FromArgb(
                                          187, 157,
-                                         92))) using (var title =
-                                                          new Font(
-                                                              "Georgia", 15,
-                                                              FontStyle.Regular,
-                                                              GraphicsUnit
-                                                                  .Pixel)) using (var small =
-                                                                                      new Font(
-                                                                                          "Georgia", 13,
-                                                                                          FontStyle.Regular,
-                                                                                          GraphicsUnit
-                                                                                              .Pixel)) using (var muted =
-                                                                                                                  new SolidBrush(
-                                                                                                                      Color
-                                                                                                                          .FromArgb(
-                                                                                                                              182,
-                                                                                                                              166,
-                                                                                                                              141))) using (var center = new StringFormat {
+                                         92))) using (var title=GameFace(15))
+            using(var small=GameFace(13))
+            using(var muted=new SolidBrush(Muted))
+            using(var center=new StringFormat {
                 Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center
             })
             {
@@ -2545,11 +2563,16 @@ class Loot : Form
     }
     class HudStyle
     {
-        public static readonly string[] Families = { "Segoe UI", "Tahoma", "Arial", "Georgia", "Verdana", "Cambria", "Constantia", "Palatino Linotype", "Bahnschrift", "Candara", "Trebuchet MS", "Sitka Display" };
+        public static readonly string[] Families = { "Segoe UI", "Tahoma", "Arial", "Georgia", "Verdana", "Cambria", "Constantia", "Palatino Linotype", "Bahnschrift", "Candara", "Trebuchet MS", "Sitka Display", Friz };
         public static readonly string[] Sides = { "Left", "Right", "Above" };
-        public string family = Families[0], side = Sides[0];
+        public string family = Friz, side = Sides[0];
         public int counter = 19, gains = 17;
-        public bool bold = true, above, frame;
+        public bool bold, above, frame;
+        public Font Face(int size)
+        {
+            if(family!=Friz) return new Font(family,size,Weight,GraphicsUnit.Pixel);
+            return GameFace(size);
+        }
         public FontStyle Weight { get { return bold ? FontStyle.Bold : FontStyle.Regular; } }
         public int Row { get { return gains+9; } }
         public int PopupWidth { get { return Math.Max(330,352*gains/17); } }
@@ -2654,7 +2677,7 @@ class Loot : Form
             for(int i=0;i<2;i++)
             {
                 var rect=new Rectangle(pos.X+i*114,pos.Y,108,30);
-                PaintAction(g,rect,i==0?"End raid":"New run",finishAction.Font,false);
+                PaintAction(g,rect,i==0?"End raid":"New run",false);
             }
             var saved=g.Save();
             g.TranslateTransform(h.X,h.Y);
@@ -2684,16 +2707,24 @@ class Loot : Form
             sample.Invalidate();
         };
         foreach(var field in new[]{family,counter,amount,buttons,placement}) field.SelectedIndexChanged+=update;
+        EventHandler weight=delegate {
+            bold.Enabled=family.Text!=Friz;
+            if(!bold.Enabled) bold.Checked=false;
+        };
+        family.SelectedIndexChanged+=weight;
+        weight(null,EventArgs.Empty);
         bold.CheckedChanged+=update;
         frame.CheckedChanged+=update;
         var note=new Label { Text="In Tab, drag the arrows to move the HUD. Click the eye to toggle the frame.",
             Bounds=new Rectangle(30,394,680,38),ForeColor=Muted };
+        if(frizFace==null) note.Text="Friz Quadrata Std Medium is unavailable. Using Palatino Linotype instead.";
         form.Controls.Add(note);
         ReportButton(form,"Defaults",30,446,124).Click+=delegate {
-            family.SelectedIndex=buttons.SelectedIndex=placement.SelectedIndex=0;
+            family.SelectedItem=Friz;
+            buttons.SelectedIndex=placement.SelectedIndex=0;
             counter.SelectedItem="19 px";
             amount.SelectedItem="17 px";
-            bold.Checked=true;
+            bold.Checked=false;
             frame.Checked=false;
         };
         var cancel=ReportButton(form,"Cancel",444,446,120);
@@ -2725,7 +2756,7 @@ class Loot : Form
         style = style ?? standard;
         int px = popup ? style.gains : style.counter;
         long[] parts = { value / 10000, value / 100 % 100, value % 100 };
-        using (var font = new Font(style.family, px, style.Weight, GraphicsUnit.Pixel))
+        using (var font = style.Face(px))
         {
             int icon = popup ? px-2 : px;
             int digit = (int)Math.Ceiling(px*.72);
@@ -2848,7 +2879,7 @@ class Loot : Form
         }
         public void PaintLines(Graphics g)
         {
-            using (var face = new Font(style.family, style.gains-1, style.Weight, GraphicsUnit.Pixel))
+            using (var face = style.Face(style.gains-1))
             using (var format = new StringFormat { LineAlignment = StringAlignment.Center,
                        FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter })
             {
@@ -3122,14 +3153,14 @@ class Loot : Form
         {
             if (!locked || message.Length > 0)
             {
-                using (var f = new Font("Georgia", 11)) OverlayText(
+                using (var f = GameFace(15)) OverlayText(
                     e.Graphics, locked ? message : "Drag to move  •  Lock HUD to finish", f, ClientRectangle);
                 return;
             }
             if (style.frame) SlotFrame(e.Graphics,ClientRectangle);
             DrawMoney(e.Graphics, value + estimate, false, Width, Height,style);
             if (estimate > 0)
-                using (var f = new Font("Georgia", 14))
+                using (var f = GameFace(17))
                     OverlayText(e.Graphics, "~", f, new Rectangle(6, Height-28, 23, 22));
         }
     }
@@ -3149,10 +3180,10 @@ class Loot : Form
         return String.Format("{0}g {1:00}s {2:00}c", amount / 10000, amount / 100 % 100, amount % 100);
     }
     static readonly Color Gold = Color.FromArgb(229, 193, 128);
-    static readonly Color Muted = Color.FromArgb(164, 183, 179);
-    static readonly Color Paper = Color.FromArgb(238, 233, 212);
-    static readonly Color Rail = Color.FromArgb(22, 38, 40);
-    static readonly Color Surface = Color.FromArgb(26, 34, 36);
+    static readonly Color Muted = Color.FromArgb(183,176,160);
+    static readonly Color Paper = Color.FromArgb(244,238,225);
+    static readonly Color Rail = Color.FromArgb(31,29,27);
+    static readonly Color Surface = Color.FromArgb(37,34,32);
     Label runState;
     Label Heading(string text, int x, int y, int width)
     {
@@ -3174,9 +3205,7 @@ class Loot : Form
         {
             if (Enabled)
             {
-                if (Text=="End raid" || Text=="New run" || Text=="View report")
-                    PaintAction(e.Graphics,ClientRectangle,Text,Font,Focused || ClientRectangle.Contains(PointToClient(Cursor.Position)));
-                else base.OnPaint(e);
+                PaintAction(e.Graphics,ClientRectangle,Text,Focused || ClientRectangle.Contains(PointToClient(Cursor.Position)));
                 return;
             }
             e.Graphics.Clear(Surface);
@@ -3188,13 +3217,8 @@ class Loot : Form
     }
     Button ActionButton(string text, int x, int y, int w, EventHandler click)
     {
-        bool primary = text == "New run";
         var b = new PanelButton { Text = text, FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand,
-                             Font = new Font("Segoe UI", 9, primary ? FontStyle.Bold : FontStyle.Regular),
-                             BackColor = primary ? Gold : Color.FromArgb(32, 48, 50),
-                             ForeColor = primary ? BackColor : Paper };
-        b.FlatAppearance.BorderColor = primary ? Gold : Color.FromArgb(64, 83, 82);
-        b.FlatAppearance.MouseOverBackColor = primary ? Paper : Color.FromArgb(50, 72, 72);
+                             BackColor = Rail, ForeColor = Paper };
         b.SetBounds(x, y, w, 36);
         b.Click += click;
         Controls.Add(b);
@@ -3473,7 +3497,7 @@ class Loot : Form
             hud.estimate = 0;
             runState.Text = start == null ? "No baseline" : "Run value";
             hud.value = start == null ? total : loot;
-            Invalidate(new Rectangle(696, 90, 310, 110));
+            Invalidate(developerMode ? new Rectangle(696, 90, 310, 110) : new Rectangle(20,88,780,116));
             hud.caption =
                 (start == null ? "BAG + COIN" : "LOOT") + (estimated ? " ~" : "") + (issues > 0 && !held ? " !" : "");
             hud.Invalidate();
@@ -3621,6 +3645,162 @@ class Loot : Form
         else
             hud.Show();
     }
+    bool developerMode, journalError;
+    readonly Dictionary<Control,Rectangle> advancedLayout=new Dictionary<Control,Rectangle>();
+    readonly Dictionary<Control,Rectangle> homeLayout=new Dictionary<Control,Rectangle>();
+    readonly List<Expedition> journal=new List<Expedition>();
+    readonly Button[] reports=new Button[3];
+    Button modeButton;
+    int extracted;
+    long bestRun;
+    void RefreshJournal()
+    {
+        journal.Clear();
+        extracted=0;
+        bestRun=-1;
+        journalError=false;
+        try {
+            string path=Path.Combine(reportFolder,"history.txt");
+            if(File.Exists(path)) foreach(string line in File.ReadLines(path)) {
+                var run=Expedition.Parse(line);
+                if(run==null || run.value<0 || run.seconds<0 || (run.result!="Extracted" && run.result!="Died") || !System.Text.RegularExpressions.Regex.IsMatch(run.id,@"^Run-[0-9a-fA-F-]+$")) continue;
+                journal.Add(run);
+                if(run.result!="Extracted") continue;
+                extracted++;
+                if(!run.partial) bestRun=Math.Max(bestRun,run.value);
+            }
+        } catch(IOException) { journalError=true; }
+          catch(UnauthorizedAccessException) { journalError=true; }
+        journal.Reverse();
+        for(int i=0;i<reports.Length;i++)
+            reports[i].Visible=!developerMode && i<journal.Count;
+        Invalidate();
+    }
+    void BuildHome()
+    {
+        foreach(Control c in Controls) advancedLayout.Add(c,c.Bounds);
+        foreach(Control c in Controls) {
+            if(!(c is Button || c is CheckBox)) continue;
+            switch(c.Text) {
+                case "Customize HUD": homeLayout[c]=new Rectangle(616,24,176,39); break;
+                case "End raid": homeLayout[c]=new Rectangle(531,120,125,38); break;
+                case "New run": homeLayout[c]=new Rectangle(666,120,106,38); break;
+                case "Reports": homeLayout[c]=new Rectangle(636,323,156,34); break;
+                case "Toggle HUD": homeLayout[c]=new Rectangle(28,548,111,36); break;
+                case "Preview gains": homeLayout[c]=new Rectangle(147,548,128,36); break;
+                case "Container prices": homeLayout[c]=new Rectangle(314,548,171,36); break;
+                case "Loot gains": homeLayout[c]=new Rectangle(493,548,128,36); break;
+                case "Hover prices": homeLayout[c]=new Rectangle(631,548,158,36); break;
+            }
+        }
+        for(int i=0;i<reports.Length;i++) {
+            int row=i;
+            reports[i]=ActionButton("View report",674,367+row*47,118,delegate {
+                if(row>=journal.Count) return;
+                try { OpenReport(Path.Combine(reportFolder,journal[row].id+".png")); }
+                catch(Exception ex) { MessageBox.Show(this,ex.Message,"Could not open report"); }
+            });
+        }
+        modeButton=ActionButton("Developer options",618,603,174,delegate { SetDeveloper(!developerMode); });
+        RefreshJournal();
+        SetDeveloper(false);
+        automatic.CheckedChanged+=delegate { Invalidate(); };
+        hud.VisibleChanged+=delegate { if(!IsDisposed) Invalidate(); };
+        runState.TextChanged+=delegate { Invalidate(); };
+        status.TextChanged+=delegate { if(!developerMode) Invalidate(new Rectangle(20,601,595,45)); };
+    }
+    void SetDeveloper(bool show)
+    {
+        SuspendLayout();
+        developerMode=AllowDrop=show;
+        if(!show) {
+            table.EndEdit();
+            if(!hud.locked) {
+                hud.Lock(true);
+                foreach(Control c in Controls) if(c.Text=="Lock HUD") c.Text="Move HUD";
+            }
+        }
+        ClientSize=show ? new Size(1024,754) : new Size(820,654);
+        foreach(var pair in advancedLayout) {
+            var c=pair.Key;
+            c.Visible=show || homeLayout.ContainsKey(c);
+            if(show) c.Bounds=pair.Value;
+            else if(homeLayout.ContainsKey(c)) c.Bounds=homeLayout[c];
+        }
+        modeButton.Text=show?"Back to overview":"Developer options";
+        modeButton.SetBounds(show?424:618,show?704:603,show?244:174,36);
+        modeButton.BringToFront();
+        foreach(var pair in advancedLayout)
+            if(pair.Key is Label && pair.Value.Y==704) pair.Key.Width=show?390:pair.Value.Width;
+        for(int i=0;i<reports.Length;i++) reports[i].Visible=!show && i<journal.Count;
+        if(Visible) {
+            var area=Screen.FromControl(this).WorkingArea;
+            Location=new Point(Math.Max(area.Left,Math.Min(Left,area.Right-Width)),Math.Max(area.Top,Math.Min(Top,area.Bottom-Height)));
+        }
+        ResumeLayout();
+        Invalidate();
+    }
+    static void JournalText(Graphics g,string value,int x,int y,int px,Color color)
+    {
+        using(var face=GameFace(px))
+        using(var ink=new SolidBrush(color))
+        using(var fmt=new StringFormat{LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap})
+            FaceText(g,value,face,ink,new RectangleF(x,y,0,0),fmt);
+    }
+    void PaintHome(Graphics g)
+    {
+        var state=g.Save();
+        g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        using(var edge=new Pen(Color.FromArgb(70,65,57)))
+        using(var fill=new SolidBrush(Rail)) {
+            g.DrawIcon(Icon,new Rectangle(29,19,49,49));
+            JournalText(g,"H U N G E R",92,34,23,Paper);
+            JournalText(g,"Loot Tracker",93,59,15,Muted);
+            SlotFrame(g,new Rectangle(28,88,764,104));
+            string heading=reported ? runState.Text : start==null ? "Ready for an expedition" : "Current expedition";
+            JournalText(g,heading,49,119,21,Paper);
+            string hint=reported?"Select New run to begin again." : !automatic.Checked?"Auto scan is off in Developer options." :
+                start==null?"Open your inventory in HUNGER to start." :
+                uncertain || hud.estimate>0?"Estimated value. Open inventory to verify.":"Tracking automatically";
+            JournalText(g,hint,49,157,14,Muted);
+            CardMoney(g,hud.value+hud.estimate,412,140,21,194);
+            g.FillRectangle(fill,28,210,764,94);
+            for(int i=0;i<3;i++) {
+                int x=48+250*i;
+                if(i>0) g.DrawLine(edge,x-20,228,x-20,286);
+                JournalText(g,new[]{"Expeditions","Extraction rate","Best extraction"}[i],x,235,15,Muted);
+            }
+            JournalText(g,journal.Count.ToString(),48,272,25,Paper);
+            JournalText(g,journal.Count==0?"—":Math.Round(100.0*extracted/journal.Count)+"%",298,272,25,Paper);
+            if(bestRun<0) JournalText(g,"—",548,272,25,Paper);
+            else CardMoney(g,bestRun,639,272,20,190);
+            JournalText(g,"Recent expeditions",27,341,21,Paper);
+            if(journal.Count==0) {
+                JournalText(g,journalError?"Could not read the local history.":"Your first report will appear here.",29,412,18,Paper);
+                JournalText(g,"Finish a run with End raid and choose Extracted or Died.",29,448,15,Muted);
+            }
+            for(int i=0;i<Math.Min(3,journal.Count);i++) {
+                var run=journal[i];
+                int y=385+i*47;
+                DateTime date;
+                string stamp=run.id.Length>=19 && DateTime.TryParseExact(run.id.Substring(4,15),"yyyyMMdd-HHmmss",
+                    System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out date)
+                    ?date.ToString("dd MMM   HH:mm",System.Globalization.CultureInfo.InvariantCulture):"Expedition";
+                g.DrawLine(edge,28,y-23,792,y-23);
+                JournalText(g,stamp,28,y,15,Muted);
+                JournalText(g,run.result,184,y,16,run.result=="Extracted"?Gold:Color.LightSalmon);
+                JournalText(g,(run.seconds/60)+":"+(run.seconds%60).ToString("00"),318,y,15,Muted);
+                CardMoney(g,run.value,466,y,17,166);
+                if(run.partial) JournalText(g,"Partial",567,y,14,Muted);
+            }
+            g.DrawLine(edge,28,508,792,508);
+            JournalText(g,hud.Visible?"Overlay":"Overlay hidden",28,529,16,Gold);
+            g.DrawLine(edge,28,597,792,597);
+            JournalText(g,status.Text.StartsWith("Shortcut busy")?status.Text:
+                "Tab   ·   Drag the arrows to move the HUD. Click the eye to toggle its frame.",28,620,14,Muted);
+        }
+        g.Restore(state);
+    }
     Loot()
     {
         hover.VisibleChanged += delegate {
@@ -3651,7 +3831,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.13";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.14";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -3659,11 +3839,11 @@ class Loot : Form
         MaximizeBox = false;
         DoubleBuffered = true;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
-        BackColor = Color.FromArgb(15, 23, 26);
+        BackColor = Color.FromArgb(22,21,20);
         ForeColor = Paper;
-        Font = new Font("Segoe UI", 10);
+        Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia", 19);
-        Heading("L O O T   T R A C K E R    /    1.0 RC13", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC14", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate
@@ -3687,6 +3867,7 @@ class Loot : Form
         Paint += delegate(object o, PaintEventArgs e)
         {
             var g = e.Graphics;
+            if(!developerMode) { PaintHome(g); return; }
             using (var side = new SolidBrush(Rail))
             using (var trim = new Pen(Color.FromArgb(66, 78, 72)))
             using (var accent = new Pen(Gold))
@@ -3707,7 +3888,7 @@ class Loot : Form
                 g.Restore(state);
             }
         };
-        Caption("Inventory", 26, 100, 236, 48).Font = new Font("Georgia", 20);
+        Caption("Inventory", 26, 100, 236, 48).Font = GameFace(24);
         summary = Caption("Open your full inventory to begin.", 300, 98, 368, 54);
         summary.TextAlign = ContentAlignment.MiddleRight;
         summary.ForeColor = Muted;
@@ -3737,20 +3918,20 @@ class Loot : Form
         };
         table.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
         table.EnableHeadersVisualStyles = false;
-        table.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(38, 55, 55);
+        table.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(52,48,42);
         table.ColumnHeadersDefaultCellStyle.ForeColor = Color.Wheat;
-        table.ColumnHeadersDefaultCellStyle.Font = new Font("Georgia", 10);
+        table.ColumnHeadersDefaultCellStyle.Font = GameFace(14);
         table.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
         table.ColumnHeadersHeight = 34;
         table.RowTemplate.Height = 28;
         table.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-        table.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(30, 40, 42);
+        table.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(42,39,35);
         table.BorderStyle = BorderStyle.None;
         table.AllowUserToAddRows = table.AllowUserToDeleteRows = table.RowHeadersVisible = false;
-        table.DefaultCellStyle.BackColor = Color.FromArgb(26, 34, 36);
+        table.DefaultCellStyle.BackColor = Color.FromArgb(37,34,32);
         table.DefaultCellStyle.ForeColor = Color.WhiteSmoke;
-        table.DefaultCellStyle.SelectionBackColor = Color.FromArgb(47, 84, 82);
-        table.GridColor = Color.FromArgb(47, 58, 57);
+        table.DefaultCellStyle.SelectionBackColor = Color.FromArgb(85,71,48);
+        table.GridColor = Color.FromArgb(57,53,48);
         string[] headers = { "Slot", "Item", "Qty", "Each (c)", "Value" };
         int[] widths = { 58, 242, 64, 98, 156 };
         for (int i = 0; i < 5; i++)
@@ -3809,7 +3990,8 @@ class Loot : Form
             check.FlatStyle = FlatStyle.Standard;
             check.BackColor = Color.Transparent;
             check.ForeColor = Paper;
-            check.Font = new Font("Segoe UI", 9);
+            check.Font = GameFace(14);
+            check.UseCompatibleTextRendering=true;
         }
         baseline.Enabled = false;
         totals = Caption("Waiting for scan", 26, 610, 642, 38);
@@ -3898,7 +4080,8 @@ class Loot : Form
             gain.Stop();
         };
         hoverEnabled.SetBounds(724, 340, 137, 36);
-        hoverEnabled.Font = new Font("Segoe UI", 9);
+        hoverEnabled.Font = GameFace(14);
+        hoverEnabled.UseCompatibleTextRendering=true;
         hoverEnabled.BackColor = Color.Transparent;
         hoverEnabled.ForeColor = Paper;
         Controls.Add(hoverEnabled);
@@ -3909,7 +4092,7 @@ class Loot : Form
             gain.Pop(hud, 23, "Coins", true);
             gain.Pop(hud, 50, "Shambler Hand", true);
         });
-        AllowDrop = true;
+        BuildHome();
         DragEnter += delegate(object o, DragEventArgs e)
         {
             if (e.Data.GetDataPresent(DataFormats.FileDrop))

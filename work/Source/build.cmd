@@ -1,3 +1,3 @@
 @echo off
 cd /d "%~dp0"
-"%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /win32icon:Tracker.ico /optimize /resource:coins.png,coins /resource:eyes.dat,eyes /resource:catalog.dat,catalog /resource:digits.dat,digits /out:LootTracker-1.0.0-rc.13.exe Loot.cs
+"%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /win32icon:Tracker.ico /optimize /resource:coins.png,coins /resource:eyes.dat,eyes /resource:catalog.dat,catalog /resource:digits.dat,digits /out:LootTracker-1.0.0-rc.14.exe Loot.cs

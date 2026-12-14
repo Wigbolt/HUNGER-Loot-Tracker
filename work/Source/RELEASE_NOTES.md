@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.14
+# HUNGER Loot Tracker 1.0.0-rc.15
 
-Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.14.exe. No installation required.
+Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.15.exe. No installation required.
 
 ## Changes
+
+- RC15 redesigns the expedition report with a chateau engraving, ranked finds, extraction streaks and personal best comparisons. The report opens immediately and Copy to share copies the PNG to the clipboard.
 
 - RC14 opens on the expedition overview with recent reports, statistics and HUD controls. Developer options reveals the full scanner. Diagnostic image capture is opt-in. The stone frames use a local Friz Quadrata Std Medium font when available.
 

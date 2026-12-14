@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.15")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.16")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -1358,8 +1358,9 @@ class Loot : Form
                 CardMoney(g,find.value,462,y,20,168);
             }
             if(finds.Count==0) {
-                JournalText(g,run.pouch>0 && run.value==run.pouch?"All value came from coins":"No new items confirmed",56,452,21,Paper);
-                JournalText(g,"Only items above your starting count appear here.",56,493,16,Muted);
+                bool unavailable=run.value>run.pouch;
+                JournalText(g,unavailable?"Item details unavailable":run.pouch>0?"All value came from coins":"No new items confirmed",56,452,21,Paper);
+                JournalText(g,unavailable?"The saved totals are shown on the right.":"Only items above your starting count appear here.",56,493,16,Muted);
             }
             g.DrawLine(border,54,578,1146,578);
             g.DrawIcon(icon,new Rectangle(55,598,38,38));
@@ -1467,7 +1468,7 @@ class Loot : Form
         dialog.ActiveControl = cancel;
         return dialog;
     }
-    Form ReportPreview(Bitmap card)
+    Form ReportPreview(Bitmap card,bool rebuilt=false)
     {
         var area = Screen.PrimaryScreen.WorkingArea;
         int w = Math.Min(1200, Math.Min(area.Width-64,(area.Height-170)*16/9));
@@ -1475,7 +1476,7 @@ class Loot : Form
         var window = ReportWindow("HUNGER  /  Expedition report",w,h+78);
         window.Controls.Add(new PictureBox { Image = card, SizeMode = PictureBoxSizeMode.Zoom,
             Bounds = new Rectangle(0,0,w,h) });
-        var note = new Label { Text = "Report saved. Copy the image to share your run.", ForeColor = Muted,
+        var note = new Label { Text = rebuilt ? "Updated preview. The original file is unchanged." : "Report saved. Copy the image to share your run.", ForeColor = Muted,
             UseCompatibleTextRendering=true,Bounds = new Rectangle(24,h+19,Math.Max(0,w-490),38), TextAlign = ContentAlignment.MiddleLeft };
         window.Controls.Add(note);
         ReportButton(window,"Copy to share",w-450,h+19,144,true).Click += delegate {
@@ -1500,11 +1501,78 @@ class Loot : Form
     {
         OpenReport(lastReport);
     }
+    static bool OldReport(Bitmap image)
+    {
+        // Pre-RC15 exports have a fixed teal backdrop and bronze lower rule.
+        return image.Width==1200 && image.Height==675 &&
+            image.GetPixel(0,674).ToArgb()==Color.FromArgb(10,17,20).ToArgb() &&
+            image.GetPixel(600,548).ToArgb()==Color.FromArgb(122,104,72).ToArgb();
+    }
+    static void RecoverFinds(Expedition run,string log)
+    {
+        if(run.value<=run.pouch || !File.Exists(log)) return;
+        var baseline=new Dictionary<string,int>();
+        var final=new Dictionary<string,FindValue>();
+        var slot=new System.Text.RegularExpressions.Regex(@"^  SLOT [^|]+ \| (.+) x (\d+) @ (\d+)c \|");
+        bool initial=false,started=false,complete=false,invalid=false;
+        try {
+            foreach(string line in File.ReadLines(log)) {
+                if(line.EndsWith("  REPORT "+run.Record(),StringComparison.Ordinal)) { complete=true; break; }
+                if(line.Contains("  inventory=") && line.Contains("  loot=")) {
+                    initial=line.Contains("  BASELINE  ");
+                    if(initial) { baseline.Clear(); started=true; }
+                    invalid=false;
+                    final.Clear();
+                }
+                if(!started || !line.StartsWith("  SLOT ")) continue;
+                var m=slot.Match(line);
+                int n,price;
+                if(!m.Success || !int.TryParse(m.Groups[2].Value,out n) || n>9999 ||
+                    !int.TryParse(m.Groups[3].Value,out price) || price>10000000) {
+                    if(initial) return;
+                    invalid=true;
+                    continue;
+                }
+                string name=m.Groups[1].Value;
+                int prior;
+                baseline.TryGetValue(name,out prior);
+                if(initial) { baseline[name]=prior+n; continue; }
+                FindValue item;
+                if(!final.TryGetValue(name,out item)) final[name]=item=new FindValue{name=name,quantity=-prior};
+                int added=Math.Max(0,n+Math.Min(0,item.quantity));
+                item.quantity+=n;
+                item.value+=(long)added*price;
+            }
+        } catch(IOException) { return; }
+          catch(UnauthorizedAccessException) { return; }
+        long sum=0;
+        foreach(var item in final.Values) sum+=item.value;
+        if(invalid || !complete || sum!=run.value-run.pouch) return;
+        foreach(var item in final.Values) if(item.value>0) run.finds.Add(item);
+    }
+    Bitmap ReportImage(string path,out bool rebuilt)
+    {
+        rebuilt=false;
+        string id=Path.GetFileNameWithoutExtension(path);
+        int index=journal.FindIndex(r=>r.id==id);
+        if(File.Exists(path)) {
+            using(var saved=new Bitmap(path))
+                if(index<0 || !OldReport(saved)) return new Bitmap(saved);
+        }
+        if(index<0) throw new FileNotFoundException("No report or history entry found.",path);
+        // Journal is newest first. Only earlier expeditions count for records and streaks.
+        var prior=journal.GetRange(index+1,journal.Count-index-1);
+        prior.Reverse();
+        var run=Expedition.Parse(journal[index].Record());
+        RecoverFinds(run,Path.Combine(Path.GetDirectoryName(reportFolder),"Logs",id+".txt"));
+        rebuilt=true;
+        return RunCard(run,prior);
+    }
     void OpenReport(string path)
     {
-        using (var original = Image.FromFile(path))
-        using (var card = new Bitmap(original))
-        using (var window = ReportPreview(card))
+        bool rebuilt;
+        using (var card=ReportImage(path,out rebuilt))
+        using (var window=ReportPreview(card,rebuilt))
             window.ShowDialog();
     }
     void FreezeRun(string file, string result)
@@ -1947,7 +2015,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.15 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.16 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -3862,7 +3930,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.15";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.16";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -3874,7 +3942,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia", 19);
-        Heading("L O O T   T R A C K E R    /    1.0 RC15", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC16", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate

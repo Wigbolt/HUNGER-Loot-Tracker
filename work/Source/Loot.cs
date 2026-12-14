@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.5")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.6")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -275,7 +275,7 @@ class Loot : Form
         }
         return Features(pix);
     }
-    static Product Identify(Bitmap b, int x, int y, float[] a, Action<string> report = null)
+    static Product Identify(Bitmap b, int x, int y, float[] a, Action<string> report = null, bool highlighted = false)
     {
         float best = 0, next = 0;
         Color rim = b.GetPixel(x + 32, y + 1);
@@ -316,6 +316,7 @@ class Loot : Form
             if (border.R > border.G + 15 && border.B > border.G + 15)
                 return AverageKey();
         }
+        if (highlighted && best > .63 && best - next > .12) return found;
         return best > .67 && best - next > .035 ? found : null;
     }
     static bool Ink(Bitmap b, int x, int y)
@@ -844,8 +845,83 @@ class Loot : Form
     }
     readonly List<double> timings = new List<double>();
     int timingMode = -1;
+    // Keep the HUD click-through. Only these two small windows accept clicks.
+    sealed class RaidAction : Form
+    {
+        bool hot;
+        public RaidAction()
+        {
+            FormBorderStyle = FormBorderStyle.None;
+            StartPosition = FormStartPosition.Manual;
+            TopMost = true;
+            ShowInTaskbar = false;
+            DoubleBuffered = true;
+            Cursor = Cursors.Hand;
+            Font = new Font("Segoe UI", 13, FontStyle.Bold, GraphicsUnit.Pixel);
+            Size = new Size(108, 30);
+            MouseEnter += delegate { hot = true; Invalidate(); };
+            MouseLeave += delegate { hot = false; Invalidate(); };
+        }
+        protected override bool ShowWithoutActivation { get { return true; } }
+        protected override CreateParams CreateParams
+        {
+            get {
+                var cp = base.CreateParams;
+                cp.ExStyle |= 0x08000080;
+                return cp;
+            }
+        }
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == 0x21) { m.Result = (IntPtr)3; return; }
+            base.WndProc(ref m);
+        }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            e.Graphics.Clear(hot ? Gold : Rail);
+            using (var edge = new Pen(Gold))
+                e.Graphics.DrawRectangle(edge,0,0,Width-1,Height-1);
+            TextRenderer.DrawText(e.Graphics,Text,Font,ClientRectangle,hot ? Surface : Paper,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+        public void Place(string label, int x, int y)
+        {
+            if (Text != label) { Text = label; Invalidate(); }
+            if (Left != x || Top != y) Location = new Point(x,y);
+            if (!Visible) Show();
+        }
+    }
+    readonly RaidAction finishAction = new RaidAction(), resetAction = new RaidAction();
+    bool inventoryOpen;
+    IntPtr gameWindow;
+    void ShowActions(bool open)
+    {
+        if (!open || ending || !hud.Visible || !hud.locked || start == null)
+        {
+            if (finishAction.Visible) finishAction.Hide();
+            if (resetAction.Visible) resetAction.Hide();
+            return;
+        }
+        var screen = Screen.PrimaryScreen.Bounds;
+        int left = Math.Max(0, Math.Min(screen.Right-222,hud.Left+(hud.Width-222)/2));
+        int top = hud.Bottom+35 <= screen.Bottom ? hud.Bottom+3 : hud.Top-33;
+        if (gain.Visible && gain.Bounds.IntersectsWith(new Rectangle(left,top,222,30)))
+            top = hud.Top >= 33 ? hud.Top-33 : gain.Bottom+4;
+        finishAction.Place(reported ? "View report" : "End raid",left,top);
+        resetAction.Place("New run",left+114,top);
+    }
+    void RaidClick(bool finish)
+    {
+        if (ending || !inventoryOpen || !hud.Visible || !hud.locked ||
+            GetForegroundWindow()!=gameWindow || !Probe(88,168)) return;
+        ShowActions(false);
+        if (finish) SaveReport();
+        else ResetRun();
+    }
+
     void ScanTick()
     {
+        inventoryOpen = false;
         hoverSample = false;
         int previousMode = timingMode;
         timingMode = 0;
@@ -853,6 +929,7 @@ class Loot : Form
         try { TickLive(); }
         finally
         {
+            ShowActions(inventoryOpen);
             if (!hoverSample) hover.Clear();
             double elapsed = clock.Elapsed.TotalMilliseconds;
             if (previousMode != timingMode) FlushTimings(previousMode);
@@ -1068,48 +1145,174 @@ class Loot : Form
         }
         return card;
     }
+    static Entry HighlightedSlot(Bitmap frame, bool full, Point cursor)
+    {
+        int dx = cursor.X - (full ? 107 : 1116), dy = cursor.Y - (full ? 224 : 731);
+        int columns = full ? 12 : 10;
+        if (dx < 0 || dy < 0 || dx / 112 >= columns || dy / 112 >= 7 ||
+            dx % 112 >= 106 || dy % 112 >= 106) return null;
+        int x = cursor.X - dx % 112, y = cursor.Y - dy % 112;
+        if (x + 106 > frame.Width || y + 106 > frame.Height) return null;
+        int edges = 0;
+        for (int j = 14; j <= 92; j += 13)
+        {
+            Color rim = frame.GetPixel(x + 104, y + j);
+            if (G(frame,x,y+j) > 180 && G(frame,x+105,y+j) > 175 &&
+                rim.R > 160 && rim.G > 145 && rim.R - rim.B > 35) edges++;
+        }
+        if (edges < 5) return null;
+        // The highlight changes the icon contrast. Only accept a clear lead for the tooltip.
+        Product item = Identify(frame,x,y,IconFeatures(frame,x,y,false),null,true);
+        if (item == null) return null;
+        int n = item.max == 1 && !item.name.EndsWith("Armour Plate") && !item.name.EndsWith("Ampoule")
+            ? 1 : Amount(frame,x+74,y+77,false);
+        if (item.max > 1 && n > item.max) n = -1;
+        return new Entry { slot = dy/112*columns + dx/112 + 1, item = item, count = n,
+            bounds = new Rectangle(x,y,106,106) };
+    }
+    Button endRaid;
+    string lastReport;
+    bool ending;
+    Form ReportWindow(string title, int w, int h)
+    {
+        return new Form { Text = title, ClientSize = new Size(w,h), BackColor = BackColor,
+            ForeColor = Paper, Icon = Icon, Font = Font, FormBorderStyle = FormBorderStyle.FixedDialog,
+            StartPosition = FormStartPosition.CenterScreen, MaximizeBox = false, MinimizeBox = false,
+            TopMost = true, AutoScaleMode = AutoScaleMode.None };
+    }
+    static Button ReportButton(Form window, string name, int left, int top, int width, bool primary = false)
+    {
+        var b = new PanelButton { Text = name, FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand,
+            BackColor = primary ? Gold : Rail, ForeColor = primary ? Surface : Paper };
+        b.FlatAppearance.BorderColor = primary ? Gold : Muted;
+        b.SetBounds(left,top,width,38);
+        window.Controls.Add(b);
+        return b;
+    }
+    Form OutcomeWindow()
+    {
+        var dialog = ReportWindow("HUNGER  /  End raid",470,204);
+        dialog.Controls.Add(new Label { Text = "How did your raid end?", Bounds = new Rectangle(0,20,470,40),
+            TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Georgia",17), ForeColor = Gold });
+        dialog.Controls.Add(new Label { Text = "Save your last scan and pause tracking.", Bounds = new Rectangle(0,67,470,28),
+            TextAlign = ContentAlignment.MiddleCenter });
+        ReportButton(dialog,"Extracted",23,126,140,true).DialogResult = DialogResult.Yes;
+        ReportButton(dialog,"Died",175,126,120).DialogResult = DialogResult.No;
+        var cancel = ReportButton(dialog,"Cancel",307,126,140);
+        cancel.DialogResult = DialogResult.Cancel;
+        dialog.CancelButton = cancel;
+        dialog.ActiveControl = cancel;
+        return dialog;
+    }
+    Form ReportPreview(Bitmap card)
+    {
+        var area = Screen.PrimaryScreen.WorkingArea;
+        int w = Math.Min(1200, Math.Min(area.Width-64,(area.Height-170)*16/9));
+        int h = w*9/16;
+        var window = ReportWindow("HUNGER  /  Expedition report",w,h+78);
+        window.Controls.Add(new PictureBox { Image = card, SizeMode = PictureBoxSizeMode.Zoom,
+            Bounds = new Rectangle(0,0,w,h) });
+        var note = new Label { Text = "Saved locally   ·   PNG", ForeColor = Muted,
+            Bounds = new Rectangle(24,h+19,w-490,38), TextAlign = ContentAlignment.MiddleLeft };
+        window.Controls.Add(note);
+        ReportButton(window,"Copy image",w-450,h+19,144,true).Click += delegate {
+            try
+            {
+                Clipboard.SetImage(card);
+                note.Text = "Copied! Paste with Ctrl + V.";
+            }
+            catch { note.Text = "Clipboard busy. Try again."; }
+        };
+        ReportButton(window,"Open folder",w-294,h+19,140).Click += delegate {
+            try { System.Diagnostics.Process.Start("explorer.exe", "\"" + reportFolder + "\""); }
+            catch { note.Text = "Could not open folder."; }
+        };
+        var close = ReportButton(window,"Close",w-142,h+19,118);
+        close.DialogResult = DialogResult.Cancel;
+        window.CancelButton = close;
+        window.AcceptButton = close;
+        return window;
+    }
+    void ShowReport()
+    {
+        using (var original = Image.FromFile(lastReport))
+        using (var card = new Bitmap(original))
+        using (var window = ReportPreview(card))
+            window.ShowDialog();
+    }
+    void FreezeRun(string file, string result)
+    {
+        reported = true;
+        lastReport = file;
+        DismissPrices();
+        ClearPreview();
+        hover.Clear();
+        gain.Stop();
+        hud.message = "Raid ended   ·   " + result;
+        hud.Invalidate();
+        runState.Text = "Final value   /   " + result;
+        endRaid.Text = "View report";
+        baseline.Enabled = table.Enabled = false;
+        foreach (var field in money) field.ReadOnly = true;
+        status.Text = "Report saved. Select New run when you are ready.";
+    }
     void SaveReport()
     {
-        if (start == null || reported)
-        {
-            status.Text = reported ? "Report already saved. Select New run for another expedition." : "Set a baseline first.";
-            return;
-        }
-        var ended = DateTime.UtcNow;
-        var choice = MessageBox.Show(this, "Save the last tracked value of " + FormatMoney(loot) +
-            "?\n\nYes — Extracted\nNo — Died\nCancel — Keep playing\n\nElapsed time starts at the baseline. No files are uploaded.",
-            "Expedition result", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button3);
-        if (choice == DialogResult.Cancel) return;
+        if (ending) return;
+        ending = true;
+        ShowActions(false);
         try
         {
-            Directory.CreateDirectory(reportFolder);
-            string path = Path.Combine(reportFolder, "history.txt");
-            var history = new List<Expedition>();
-            if (File.Exists(path))
-                foreach (var line in File.ReadAllLines(path))
+            if (reported) ShowReport();
+            else if (start == null)
+                MessageBox.Show(this,"Open your full inventory to set a baseline first.","End raid");
+            else
+            {
+                using (var dialog = OutcomeWindow())
                 {
-                    var r = Expedition.Parse(line);
-                    if (r != null) history.Add(r);
+                    var ended = DateTime.UtcNow;
+                    var choice = dialog.ShowDialog();
+                    if (choice != DialogResult.Yes && choice != DialogResult.No) return;
+                    FinishRun(choice,ended);
                 }
-            var run = new Expedition { id = Path.GetFileNameWithoutExtension(logFile),
-                result = choice == DialogResult.Yes ? "Extracted" : "Died", value = loot,
-                pouch = waitingPouch ? 0 : Math.Max(0, cash-initialCash),
-                seconds = (int)Math.Max(0,(ended-runStarted).TotalSeconds),
-                partial = uncertain || hud.pending || preview != null };
-            string file = Path.Combine(reportFolder,run.id+".png");
-            using (var card = RunCard(run,history))
-                card.Save(file,System.Drawing.Imaging.ImageFormat.Png);
-            File.AppendAllText(path,run.Record()+Environment.NewLine);
-            reported = true;
-            WriteLog("REPORT " + run.Record());
-            status.Text = "Report saved. Open Reports to share the PNG. Select New run before playing again.";
+                ShowReport();
+            }
         }
-        catch (Exception ex) { status.Text = "Report failed: " + ex.Message; }
+        catch (Exception ex)
+        {
+            status.Text = (reported ? "Report saved, preview failed: " : "Report not saved: ") + ex.Message;
+            MessageBox.Show(this,status.Text,"Expedition report");
+        }
+        finally { ending = false; }
+    }
+    void FinishRun(DialogResult choice, DateTime ended)
+    {
+        Directory.CreateDirectory(reportFolder);
+        string path = Path.Combine(reportFolder, "history.txt");
+        var history = new List<Expedition>();
+        if (File.Exists(path))
+            foreach (var line in File.ReadAllLines(path))
+            {
+                var r = Expedition.Parse(line);
+                if (r != null) history.Add(r);
+            }
+        var run = new Expedition { id = Path.GetFileNameWithoutExtension(logFile),
+            result = choice == DialogResult.Yes ? "Extracted" : "Died", value = loot,
+            pouch = waitingPouch ? 0 : Math.Max(0, cash-initialCash),
+            seconds = (int)Math.Max(0,(ended-runStarted).TotalSeconds),
+            partial = uncertain || hud.pending || preview != null };
+        string file = Path.Combine(reportFolder,run.id+".png");
+        using (var card = RunCard(run,history))
+            card.Save(file,System.Drawing.Imaging.ImageFormat.Png);
+        File.AppendAllText(path,run.Record()+Environment.NewLine);
+        FreezeRun(file,run.result);
+        WriteLog("REPORT " + run.Record());
     }
 
     void TickLive()
     {
         visibleSlots.Clear();
+        if (ending) return;
         diagnosticFrame++;
         if (hud.message == "Tracking active" && DateTime.UtcNow > confirmed)
         {
@@ -1124,7 +1327,8 @@ class Loot : Form
         try
         {
             uint pid;
-            GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+            gameWindow = GetForegroundWindow();
+            GetWindowThreadProcessId(gameWindow, out pid);
             using (var process = System.Diagnostics.Process.GetProcessById((int)pid))
             {
                 if (!process.ProcessName.StartsWith("Hunger", StringComparison.OrdinalIgnoreCase))
@@ -1146,6 +1350,8 @@ class Loot : Form
             bool pouch = !grid && (!full || inContainer) && ProbePouch();
             if (pouch)
                 full = false;
+            inventoryOpen = full;
+            if (reported) { pulse.Interval = 145; return; }
             if (!full && !PanelOpen(grid, pouch))
             {
                 pulse.Interval = 145;
@@ -1232,6 +1438,19 @@ class Loot : Form
                    " | coins=" + String.Join(",", data.coins));
         if (rejected)
         {
+            // A native tooltip can obscure the grid. Read only the highlighted slot for display.
+            if (ReferenceEquals(frame,liveFrame) && hoverEnabled.Checked && hud.Visible &&
+                Control.MouseButtons == MouseButtons.None)
+            {
+                var point = Cursor.Position;
+                var entry = HighlightedSlot(frame,full,point);
+                if (entry != null)
+                {
+                    visibleSlots.Add(entry.bounds);
+                    hover.Follow(new List<Entry>{entry},full,point);
+                    hoverSample = true;
+                }
+            }
             data = old;
             candidate = "";
             return;
@@ -1271,7 +1490,10 @@ class Loot : Form
         if (ReferenceEquals(frame, liveFrame) && hoverEnabled.Checked && hud.Visible &&
             Control.MouseButtons == MouseButtons.None)
         {
-            hover.Follow(data.slots, full, Cursor.Position);
+            var point = Cursor.Position;
+            var entry = data.slots.Exists(e => e.bounds.Contains(point) && e.item != null)
+                ? null : HighlightedSlot(frame,full,point);
+            hover.Follow(entry == null ? data.slots : new List<Entry>{entry},full,point);
             hoverSample = true;
         }
         suspect = "";
@@ -1426,7 +1648,7 @@ class Loot : Form
         observed = null;
         lastNotice = "";
         logLabel.ForeColor = Muted;
-        logLabel.Text = "Ctrl + F10   Mark an issue";
+        logLabel.Text = "Ctrl + F10   Mark     ·     Ctrl + F11   End raid";
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(logFile));
@@ -1434,7 +1656,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.5 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.6 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -1496,11 +1718,32 @@ class Loot : Form
     }
     void ResetRun()
     {
-        if (start != null && MessageBox.Show(this, "Finish this run and wait for a new full inventory?", "New run",
-                                             MessageBoxButtons.YesNo) != DialogResult.Yes)
-            return;
+        if (ending) return;
+        if (!reported && start != null)
+        {
+            ending = true;
+            try
+            {
+                using (var confirm = ReportWindow("New run", 430, 150))
+                {
+                    confirm.Controls.Add(new Label { Text = "Discard this raid without saving a report?",
+                        Bounds = new Rectangle(12,18,406,46), TextAlign = ContentAlignment.MiddleCenter });
+                    ReportButton(confirm,"Discard raid",64,86,145).DialogResult = DialogResult.Yes;
+                    var cancel = ReportButton(confirm,"Cancel",220,86,145,true);
+                    cancel.DialogResult = DialogResult.Cancel;
+                    confirm.CancelButton = cancel;
+                    confirm.ActiveControl = cancel;
+                    if (confirm.ShowDialog() != DialogResult.Yes) return;
+                }
+            }
+            finally { ending = false; }
+        }
         ClearPreview();
         BeginLog();
+        endRaid.Text = "End raid";
+        lastReport = null;
+        table.Enabled = true;
+        foreach (var field in money) field.ReadOnly = false;
         possibleBox = null;
         previousBag = null;
         sawEmptyBox = false;
@@ -2665,7 +2908,7 @@ class Loot : Form
     }
     void Calculate()
     {
-        if (busy || data == null || !data.valid)
+        if (reported || ending || busy || data == null || !data.valid)
             return;
         busy = true;
         try
@@ -2844,6 +3087,7 @@ class Loot : Form
     }
     void Record(Bitmap shot, string source = "MANUAL")
     {
+        if (reported || ending) return;
         candidate = previous = "";
         string text = Scan(shot);
         if (data.valid && data.capacity >= 2)
@@ -2945,6 +3189,7 @@ class Loot : Form
         {
             gain.Stop();
             hover.Clear();
+            ShowActions(false);
             hud.Hide();
         }
         else
@@ -2952,7 +3197,13 @@ class Loot : Form
     }
     Loot()
     {
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.5";
+        finishAction.MouseClick += delegate(object sender, MouseEventArgs e) {
+            if (e.Button == MouseButtons.Left) RaidClick(true);
+        };
+        resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
+            if (e.Button == MouseButtons.Left) RaidClick(false);
+        };
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.6";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -2964,7 +3215,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = new Font("Segoe UI", 10);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia", 19);
-        Heading("L O O T   T R A C K E R    /    1.0 RC5", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC6", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate
@@ -2975,7 +3226,7 @@ class Loot : Form
             WriteLog("AUTO enabled=" + automatic.Checked);
             status.Text = automatic.Checked ? "Auto scan on. Focus HUNGER to resume." : "Auto scan off. Use Ctrl + F8.";
         };
-        ActionButton("Save report", 424, 24, 132, delegate { SaveReport(); });
+        endRaid = ActionButton("End raid", 424, 24, 132, delegate { SaveReport(); });
         ActionButton("Reports", 566, 24, 127, delegate {
             try
             {
@@ -3231,19 +3482,23 @@ class Loot : Form
             };
             pulse.Start();
             bool a = RegisterHotKey(Handle, 1, 0x4002, 119), b = RegisterHotKey(Handle, 2, 0x4002, 120);
-            if (!RegisterHotKey(Handle, 3, 0x4002, 121) || !a || !b)
+            bool endKey = RegisterHotKey(Handle, 4, 0x4002, 122);
+            if (!RegisterHotKey(Handle, 3, 0x4002, 121) || !endKey || !a || !b)
                 status.Text = "Shortcut busy. Close older tracker versions and restart.";
         };
         FormClosed += delegate
         {
             FlushTimings(timingMode);
             WriteLog("END  Tracker closed");
+            UnregisterHotKey(Handle, 4);
             UnregisterHotKey(Handle, 3);
             UnregisterHotKey(Handle, 1);
             UnregisterHotKey(Handle, 2);
             clickProbe.Dispose();
             pulse.Dispose();
             hover.Dispose();
+            finishAction.Dispose();
+            resetAction.Dispose();
             if (labeled != null)
                 labeled.Dispose();
             prices.Dispose();
@@ -3259,7 +3514,8 @@ class Loot : Form
     {
         if (m.Msg == 0x312 && Enabled)
         {
-            if (m.WParam.ToInt32() == 3)
+            if (m.WParam.ToInt32() == 4) SaveReport();
+            else if (m.WParam.ToInt32() == 3)
             {
                 Point cursor = Cursor.Position;
                 foreach (var rect in visibleSlots)
@@ -3271,7 +3527,9 @@ class Loot : Form
                 WriteLog("MARK  Player flagged a possible issue | HUD=" + hud.value + "c");
             }
             else if (m.WParam.ToInt32() == 1)
-                ScanScreen();
+            {
+                if (!reported && !ending) ScanScreen();
+            }
             else
                 Toggle();
         }

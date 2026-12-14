@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.1")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.2")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -1101,7 +1101,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.1 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.2 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -1214,37 +1214,26 @@ class Loot : Form
         Bitmap result;
         if (mint.TryGetValue(key, out result))
             return result;
-        Color[] low = { Color.FromArgb(86,40,5), Color.FromArgb(41,54,76), Color.FromArgb(87,31,16) };
-        Color[] mid = { Color.FromArgb(236,161,29), Color.FromArgb(169,191,209), Color.FromArgb(212,103,47) };
-        Color[] high = { Color.FromArgb(255,251,181), Color.FromArgb(255,255,255), Color.FromArgb(255,213,147) };
+        Color[] low = { Color.FromArgb(106,54,4), Color.FromArgb(47,54,68), Color.FromArgb(90,35,13) };
+        Color[] mid = { Color.FromArgb(248,180,25), Color.FromArgb(166,176,194), Color.FromArgb(207,106,52) };
+        Color[] high = { Color.FromArgb(255,251,197), Color.White, Color.FromArgb(255,225,171) };
         result = new Bitmap(size, size);
-        var random = new Random(332 + index);
         for (int y = 0; y < size; y++)
         for (int x = 0; x < size; x++)
         {
             double u = (2*x+1-size)/(double)size, v = (2*y+1-size)/(double)size;
             double r = Math.Sqrt(u*u+v*v);
-            if (r > .995) continue;
-            double a = Math.Atan2(v,u), light = -.57*Math.Cos(a) - .81*Math.Sin(a);
-            double shine = Math.Cos(2*a-1.6);
-            double tone = .45 - .21*v - .11*u + .13*shine;
-            if (r > .95) tone = .15 + .33*light;
-            else if (r > .85) tone = .63 + .38*light + .21*shine;
-            else if (r > .78) tone = .24 - .26*light;
-            else if (r > .65)
-                tone = .45 + .22*light + .34*Math.Cos(a*(size < 28 ? 16 : 32));
-            else if (r > .59) tone = .24 + .19*light;
-            else
-            {
-                double d = Math.Abs(u) + Math.Abs(v);
-                if (index == 0) d = r - .095*Math.Cos(8*a);
-                if (index == 1) d = Math.Max(Math.Abs(u),Math.Abs(v))*1.18 + .16*r;
-                if (index == 2) d = Math.Abs(u)*1.38 + Math.Abs(v);
-                if (d < .57) tone = .12;
-                if (d < .47) tone = .69 + .29*light + .12*shine;
-                if (r < .14) tone = .25 - .2*light;
-            }
-            tone = Math.Max(0, Math.Min(1, tone + (random.NextDouble()-.5)*.11));
+            if (r > 1) continue;
+            // A bevel and broad diagonal reflections stay legible at 12 pixels.
+            double light = (-.56*u - .83*v) / Math.Max(.01, r);
+            double band = v + .48*u;
+            double tone = .45 - .12*band + .31*Math.Exp(-14*Math.Pow(band+.31,2))
+                          + .21*Math.Exp(-30*Math.Pow(band-.58,2));
+            if (r > .91) tone = .12 + .25*light;
+            else if (r > .73) tone = .56 + .48*light;
+            else if (r > .61) tone = .40 - .36*light;
+            tone += .27*Math.Exp(-24*((u+.29)*(u+.29)+(v+.44)*(v+.44)));
+            tone = Math.Max(0, Math.Min(1, tone));
             Color l = tone < .5 ? low[index] : mid[index], h = tone < .5 ? mid[index] : high[index];
             double t = tone < .5 ? tone*2 : tone*2-1;
             result.SetPixel(x,y,Color.FromArgb((int)(l.R+(h.R-l.R)*t),(int)(l.G+(h.G-l.G)*t),(int)(l.B+(h.B-l.B)*t)));
@@ -1573,7 +1562,7 @@ class Loot : Form
             {
                 fmt.LineAlignment = StringAlignment.Center;
                 fmt.FormatFlags |= StringFormatFlags.NoWrap;
-                int dot = large ? 28 : 18, gap = large ? 12 : 4;
+                int dot = large ? 19 : 12, gap = large ? 12 : 4;
                 float width = 0;
                 foreach (string s in new[] { prefix, suffix })
                     if (s.Length > 0)
@@ -1697,65 +1686,80 @@ class Loot : Form
         using (var format =
                    new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center,
                                       FormatFlags = StringFormatFlags.NoWrap })
+        {
+            // Reserve GDI+ overhang outside the measured column, including on two-digit values.
+            rect.Inflate(6, 0);
             g.DrawString(text, font, Brushes.WhiteSmoke, rect, format);
+        }
         g.Restore(state);
+    }
+    static int GainWidth(long value)
+    {
+        int width = 17;
+        foreach (long part in new[] { value / 10000, value / 100 % 100, value % 100 })
+            if (part > 0)
+                width += 24 + 11 * part.ToString().Length;
+        return width - 6;
     }
     static void DrawMoney(Graphics g, long value, bool popup, int width, int height)
     {
         long[] parts = { value / 10000, value / 100 % 100, value % 100 };
-        using (var font = new Font("Bahnschrift Condensed", popup ? 23 : 17))
+        using (var font = new Font("Segoe UI", popup ? 17 : 19, FontStyle.Bold, GraphicsUnit.Pixel))
         {
-            int icon = popup ? 46 : 40;
-            int gap = popup ? 14 : 8;
-            int plus = popup ? 31 : 0;
-            int[] widths = new int[3];
-            int content = plus;
+            int icon = popup ? 15 : 19;
+            int goldWidth = Math.Max(28, 12 * parts[0].ToString().Length);
+            int x = popup ? (width - GainWidth(value)) / 2 : (width - 162 - goldWidth) / 2;
+            if (popup)
+            {
+                OverlayText(g, "+", font, new Rectangle(x, 0, 17, height));
+                x += 17;
+            }
             for (int i = 0; i < 3; i++)
             {
                 if (popup && parts[i] == 0) continue;
-                widths[i] = popup ? 10 + parts[i].ToString().Length * 18 : 4 + Math.Max(2, parts[i].ToString().Length) * 13;
-                content += icon + widths[i] + gap;
-            }
-            int x = (width - content + gap) / 2;
-            if (popup)
-            {
-                OverlayText(g, "+", font, new Rectangle(x, 0, plus, height));
-                x += plus;
-            }
-            for (int i = 0; i < 3; i++)
-            {
-                if (widths[i] == 0) continue;
-                Coin(g, i, x, (height - icon) / 2, icon);
-                OverlayText(g, parts[i].ToString(), font, new Rectangle(x + icon, 0, widths[i], height));
-                x += icon + widths[i] + gap;
+                string digits = parts[i].ToString();
+                int number = popup ? 11 * digits.Length : Math.Max(28, 12 * digits.Length);
+                Coin(g, i, x, (height - icon + 1) / 2, icon);
+                OverlayText(g, digits, font, new Rectangle(x + icon + 3, 0, number, height));
+                x += popup ? 24 + number : 42 + number;
             }
         }
     }
     class Gain : Glass
     {
-        Timer animation = new Timer { Interval = 25 };
-        DateTime began;
+        const int RowHeight = 26;
+        readonly Timer animation = new Timer { Interval = 15 };
+        readonly System.Diagnostics.Stopwatch age = new System.Diagnostics.Stopwatch();
+        long lastUpdate;
         long amount;
         public readonly List<KeyValuePair<string, long>> lines = new List<KeyValuePair<string, long>>();
         int anchor;
         public Gain()
         {
-            Size = new Size(360, 54);
-            animation.Tick += delegate
+            Size = new Size(352, RowHeight);
+            animation.Tick += delegate { Animate(); };
+        }
+        static double Ease(double t)
+        {
+            t = Math.Min(1, Math.Max(0, t));
+            return t * t * (3 - 2 * t);
+        }
+        void Animate()
+        {
+            long now = age.ElapsedMilliseconds;
+            long idle = now - lastUpdate;
+            if (idle >= 2100)
             {
-                double t = (DateTime.UtcNow - began).TotalMilliseconds / 1850;
-                if (t >= 1)
-                {
-                    Stop();
-                    return;
-                }
-                Top = anchor - (int)(24 * (1 - (1 - t) * (1 - t)));
-                Opacity = Math.Min(.96, (1 - t) * 3);
-            };
+                Stop();
+                return;
+            }
+            Top = anchor + (int)Math.Round(9 * (1 - Ease(now / 310.0)));
+            Opacity = .98 * Math.Min(Ease((now + 15) / 145.0), Ease((2100 - idle) / 430.0));
         }
         public void Stop()
         {
             animation.Stop();
+            age.Reset();
             Hide();
             amount = 0;
             lines.Clear();
@@ -1764,8 +1768,9 @@ class Loot : Form
         {
             if (!h.Visible || delta <= 0)
                 return;
-            if ((DateTime.UtcNow - began).TotalMilliseconds >= 1800 || lines.Count >= 30)
+            if (!age.IsRunning || age.ElapsedMilliseconds - lastUpdate >= 1670 || lines.Count >= 30)
             {
+                age.Restart();
                 lines.Clear();
                 amount = 0;
             }
@@ -1775,13 +1780,12 @@ class Loot : Form
                 lines[index] = new KeyValuePair<string, long>(source, lines[index].Value + delta);
             else
                 lines.Add(new KeyValuePair<string, long>(source, delta));
-            began = DateTime.UtcNow;
+            lastUpdate = age.ElapsedMilliseconds;
             var screen = Screen.FromControl(h).WorkingArea;
-            Size = new Size(504, 54 * Math.Min(5, lines.Count));
+            Size = new Size(352, RowHeight * Math.Min(5, lines.Count));
             Left = Math.Max(screen.Left, Math.Min(screen.Right - Width, h.Left + (h.Width - Width) / 2));
-            anchor = h.Bottom + 29 + Height <= screen.Bottom ? h.Bottom + 29 : h.Top - Height - 2;
-            Top = anchor;
-            Opacity = .96;
+            anchor = h.Bottom + 145 <= screen.Bottom ? h.Bottom + 2 : h.Top - Height - 12;
+            Animate();
             if (!Visible)
                 Show();
             Invalidate();
@@ -1799,30 +1803,40 @@ class Loot : Form
         }
         public void PaintLines(Graphics g)
         {
-            using (var face = new Font("Segoe UI", 13, FontStyle.Bold))
-            for (int i = 0; i < Math.Min(lines.Count, 5); i++)
+            using (var face = new Font("Segoe UI", 16, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var format = new StringFormat { LineAlignment = StringAlignment.Center,
+                       FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter })
             {
-                long value = lines[i].Value;
-                string name = lines[i].Key;
-                if (i == 4 && lines.Count > 5)
-                {
-                    name = (lines.Count - 4) + " more gains";
-                    for (int j = 5; j < lines.Count; j++)
-                        value += lines[j].Value;
-                }
-                int w = 31;
-                foreach (long part in new[] { value / 10000, value / 100 % 100, value % 100 })
-                    if (part > 0)
-                        w += 70 + 18 * part.ToString().Length;
-                while (name.Length > 3 && g.MeasureString(name, face).Width > Width - w - 18)
-                    name = name.Substring(0, name.Length - 2) + "…";
-                int label = (int)g.MeasureString(name, face).Width + 8;
                 var state = g.Save();
-                g.TranslateTransform((Width - w - label) / 2, i * 54);
-                DrawMoney(g, value, true, w, 54);
                 g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
-                g.DrawString(name, face, Brushes.Black, w + 1, 15);
-                g.DrawString(name, face, Brushes.Ivory, w, 14);
+                int count = Math.Min(lines.Count, 5);
+                int money = 0, label = 0;
+                long tail = 0;
+                for (int i = 4; i < lines.Count; i++)
+                    tail += lines[i].Value;
+                for (int i = 0; i < count; i++)
+                {
+                    bool more = i == 4 && lines.Count > 5;
+                    money = Math.Max(money, GainWidth(more ? tail : lines[i].Value));
+                    string name = more ? (lines.Count - 4) + " more gains" : lines[i].Key;
+                    label = Math.Max(label, (int)Math.Ceiling(g.MeasureString(name, face).Width) + 3);
+                }
+                // Center the block as a unit so all labels share the same left edge.
+                label = Math.Min(label, Width - money - 16);
+                int split = (Width - money - 10 - label) / 2 + money;
+                for (int i = 0; i < count; i++)
+                {
+                    bool more = i == 4 && lines.Count > 5;
+                    long value = more ? tail : lines[i].Value;
+                    string name = more ? (lines.Count - 4) + " more gains" : lines[i].Key;
+                    int w = GainWidth(value);
+                    var row = g.Save();
+                    g.TranslateTransform(split - w, i * RowHeight);
+                    DrawMoney(g, value, true, w, RowHeight);
+                    g.DrawString(name, face, Brushes.Black, new RectangleF(w+11, 1, label, RowHeight), format);
+                    g.DrawString(name, face, Brushes.Ivory, new RectangleF(w+10, 0, label, RowHeight), format);
+                    g.Restore(row);
+                }
                 g.Restore(state);
             }
         }
@@ -2548,7 +2562,7 @@ class Loot : Form
     }
     Loot()
     {
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.1";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.2";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -2560,7 +2574,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = new Font("Segoe UI", 10);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia", 19);
-        Heading("L O O T   T R A C K E R    /    1.0 RC1", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC2", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate
@@ -2588,7 +2602,7 @@ class Loot : Form
                     g.DrawLine(trim, 724, y, 996, y);
                 g.DrawLine(trim, 28, 598, 668, 598);
                 for (int i = 0; i < 3; i++)
-                    Coin(g, i, 28 + 122 * i, 542, 36);
+                    Coin(g, i, 35 + 122 * i, 549, 22);
                 var state = g.Save();
                 g.TranslateTransform(708, 137);
                 DrawMoney(g, hud.value, false, 304, 54);

@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.1
+# HUNGER Loot Tracker 1.0.0-rc.2
 
-Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.1.exe. No installation required.
+Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.2.exe. No installation required.
 
 ## Changes
+
+- RC2 uses compact metallic coins, a centered two-column gain stack and eased motion with a short fade.
 
 - Separate loose coins and named loot in gain notifications and run logs.
 - New inventory dashboard, HUD controls, keyboard reference and application emblem.

@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.11
+# HUNGER Loot Tracker 1.0.0-rc.12
 
-Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.11.exe. No installation required.
+Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.12.exe. No installation required.
 
 ## Changes
+
+- RC12 rechecks epic key icons and badges during dim phases of the inventory highlight to prevent intermittent price loss.
 
 - RC11 adds silver corner frames to hover prices and raid actions. Toggle the optional coin frame with the eye in the full inventory or in Customize HUD.
 

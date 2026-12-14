@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.11")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.12")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -1298,7 +1298,10 @@ class Loot : Form
                 rim.R > 160 && rim.G > 145 && rim.R - rim.B > 35) edges++;
         }
         if (probe != null) { probe.edges = edges; probe.reason = "weak-rim"; }
-        if (edges < 5 && prior == null) return null;
+        // The animated gold rim fades below five samples. The averaged key has
+        // no variants of its own, so verify its badges and rematch the catalog.
+        bool dimKey = edges >= 2 && edges < 5 && EpicKeyMarks(frame,x,y);
+        if (edges < 5 && prior == null && !dimKey) return null;
         if (probe != null) probe.reason = "empty";
         if (!Filled(frame,x,y,106)) return null;
         if (probe != null) probe.reason = "unmatched";
@@ -1315,9 +1318,12 @@ class Loot : Form
                 if (score > .60f) { item = prior.item; break; }
             }
         }
-        if (item == null && edges >= 5)
-            item = Identify(frame,x,y,features,probe == null ? null : new Action<string>(v => probe.detail = v),true);
-        if (item != null && probe != null) probe.reason = probe.detail.Length == 0 ? "prior" : "highlight";
+        if (item == null && (edges >= 5 || dimKey))
+        {
+            var match = Identify(frame,x,y,features,probe == null ? null : new Action<string>(v => probe.detail = v),true);
+            if (!dimKey || (match != null && match.name == KeyLabel)) item = match;
+        }
+        if (item != null && probe != null) probe.reason = probe.detail.Length == 0 ? "prior" : dimKey ? "key-badges" : "highlight";
         if (item == null) return null;
         int n = item.max == 1 && !item.name.EndsWith("Armour Plate") && !item.name.EndsWith("Ampoule")
             ? 1 : Amount(frame,x+74,y+77,false);
@@ -1833,7 +1839,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.11 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.12 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -3566,7 +3572,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.11";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.12";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -3578,7 +3584,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = new Font("Segoe UI", 10);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia", 19);
-        Heading("L O O T   T R A C K E R    /    1.0 RC11", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC12", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate

@@ -1,0 +1,2575 @@
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+using System.Runtime.InteropServices;
+using System.IO;
+using System.Collections.Generic;
+class Loot : Form
+{
+    static int G(Bitmap b, int x, int y)
+    {
+        Color p = b.GetPixel(x, y);
+        return (p.R + p.G + p.B) / 3;
+    }
+    static bool Filled(Bitmap b, int x, int y, int w)
+    {
+        // Count local contours across multiple scanlines, ignoring the frame and badges.
+        int rows = 0;
+        for (int dy = 24; dy <= 80; dy += 4)
+        {
+            int edges = 0;
+            int last = G(b, x + 21, y + dy);
+            for (int dx = 24; dx < w - 20; dx += 3)
+            {
+                int current = G(b, x + dx, y + dy);
+                if (Math.Abs(current - last) >= 13 && ++edges == 2)
+                {
+                    if (++rows == 3)
+                        return true;
+                    break;
+                }
+                last = current;
+            }
+        }
+        return false;
+    }
+    static int Edge(Bitmap b, int x, int y, int w)
+    {
+        if (x < 0 || y < 0 || x + w >= b.Width || y + 105 >= b.Height)
+            return -999;
+        int s = 0;
+        for (int i = 14; i < 94; i += 8)
+        {
+            s += G(b, x + i, y) - G(b, x + i, y + 5) + G(b, x, y + i) - G(b, x + 5, y + i);
+            s += G(b, x + i, y + 105) - G(b, x + i, y + 100) + G(b, x + w - 1, y + i) - G(b, x + w - 6, y + i);
+        }
+        return s / 40;
+    }
+    static string Row(Bitmap b, int x, int y, int cols, int width, out int count, out int total)
+    {
+        count = total = 0;
+        string row = "";
+        for (int i = 0; i < cols; i++, x += width + 6)
+        {
+            int e = 0;
+            for (int k = -1; k <= 1; k++)
+                for (int l = -1; l <= 1; l++)
+                    e = Math.Max(e, Edge(b, x + k, y + l, width));
+            if (e < 18)
+                break;
+            bool f = Filled(b, x, y, width);
+            if (f)
+                count++;
+            total++;
+            row += f ? "● " : "· ";
+        }
+        return row;
+    }
+    static string Scan(Bitmap b, int preset = 0)
+    {
+        data = new Reading();
+        int best = 0, x = 0, y = 0, c = 0;
+        if (preset != 0)
+        {
+            c = preset;
+            x = c == 12 ? 107 : 1116;
+            y = c == 12 ? 224 : 731;
+        }
+        else
+            foreach (int cols in new int[] { 12, 10 })
+            {
+                int start = cols == 12 ? 0 : 900;
+                for (int j = cols == 12 ? 55 : 400; j < Math.Min(b.Height - 165, cols == 12 ? 330 : 900); j++)
+                    for (int i = start; i < Math.Min(start + 440, b.Width - cols * 112 - 4); i++)
+                    {
+                        if (G(b, i, j) < 165 || G(b, i + 12, j) < 165 || G(b, i + 24, j) < 165 || G(b, i, j + 24) < 150)
+                            continue;
+                        int a = i + 14, d = j + 52;
+                        if (Edge(b, a, d, 106) < 15)
+                            continue;
+                        int score = 0;
+                        for (int k = 0; k < cols; k++)
+                            score += Math.Min(80, Edge(b, a + 112 * k, d, 106));
+                        if (score / cols > best)
+                        {
+                            best = score / cols;
+                            x = a;
+                            y = d;
+                            c = cols;
+                        }
+                    }
+            }
+        if (preset == 0 && best < 22)
+            return "Inventory not detected";
+        int used = 0, cap = 0, r = 0;
+        string rows = "";
+        for (; r < 7; r++)
+        {
+            int n, t;
+            string line = Row(b, x, y + r * 112, c, 106, out n, out t);
+            if (t == 0)
+                break;
+            rows += line + "\n";
+            used += n;
+            cap += t;
+            if (t < c)
+            {
+                r++;
+                break;
+            }
+        }
+        if (cap == 0)
+            return "Incomplete grid";
+        int sy = y + (r - 1) * 112 + 224;
+        int sn, st;
+        Row(b, x, sy, 5, 218, out sn, out st);
+        string sling = st > 0 ? sn + " / " + st + (c == 10 ? "?" : "") : "?";
+        string box = "unknown";
+        if (c == 12)
+        {
+            int bn, bt;
+            Row(b, x, sy + 224, 1, 106, out bn, out bt);
+            if (bt == 1)
+                box = bn + " / 1";
+        }
+        data.lockboxVisible = box != "unknown";
+        ReadItems(b, x, y, c, cap);
+        data.capacity = cap;
+        // A tooltip can obscure part of a row while later slots remain visible.
+        if (c == 12 && cap % 12 != 0)
+        {
+            int rowY = y + 112 * (cap / 12);
+            for (int col = cap % 12 + 1; col < 12; col++)
+            {
+                if (Edge(b, x + col * 112, rowY, 106) >= 24)
+                {
+                    data.valid = false;
+                    return "Obscured grid";
+                }
+            }
+        }
+        data.slingVisible = st > 0 && c == 12;
+        if (!data.slingVisible)
+            st = 0;
+        if (box == "1 / 1")
+        {
+            int by = sy + 224;
+            Product item = CachedMatch(b, x, by, 3000);
+            int n = item != null && item.max == 1 && !item.name.EndsWith("Armour Plate")
+                        ? 1
+                        : Amount(b, x + 74, by + 77, false);
+            data.slots.Add(new Entry { slot = 100, item = item, count = n });
+        }
+        for (int i = 0; i < st; i++)
+        {
+            int u = x + i * 224;
+            if (Filled(b, u, sy, 218))
+                data.slots.Add(new Entry { slot = 101 + i, item = CachedMatch(b, u, sy, 3100 + i), count = 1 });
+        }
+        return (c == 12 ? "Full" : "Container") + "   •   " + used + " / " + cap + " slots\n" + "Sling " + sling +
+               "    Lockbox " + box;
+    }
+
+    static Stream Resource(string name)
+    {
+        return typeof(Loot).Assembly.GetManifestResourceStream(name);
+    }
+    class Product
+    {
+        public string name;
+        public int price, max;
+        public List<float[]> variants = new List<float[]>();
+        public override string ToString()
+        {
+            return name;
+        }
+    }
+    static List<Product> products = new List<Product>();
+    static Dictionary<int, List<Point>> glyphs = new Dictionary<int, List<Point>>();
+    static float[] Features(byte[] v)
+    {
+        float[] a = new float[400];
+        float sum = 0;
+        int n = 0;
+        for (int i = 0; i < 400; i++)
+        {
+            int x = i % 20, y = i / 20;
+            if (x < 1 || x > 18 || y < 1 || y > 18 || ((x < 6 || x > 13) && (y < 6 || y > 13)))
+                continue;
+            sum += v[i];
+            n++;
+        }
+        float norm = 0;
+        for (int i = 0; i < 400; i++)
+        {
+            int x = i % 20, y = i / 20;
+            if (x < 1 || x > 18 || y < 1 || y > 18 || ((x < 6 || x > 13) && (y < 6 || y > 13)))
+                continue;
+            a[i] = v[i] - sum / n;
+            norm += a[i] * a[i];
+        }
+        norm = (float)Math.Sqrt(norm + 1);
+        for (int i = 0; i < 400; i++)
+            a[i] /= norm;
+        return a;
+    }
+    static void Init()
+    {
+        LoadEyes();
+        using (var r = new BinaryReader(Resource("catalog")))
+        {
+            while (r.BaseStream.Position < r.BaseStream.Length)
+            {
+                int len = r.ReadInt32();
+                var p = new Product { price = r.ReadInt32(), max = r.ReadInt32(),
+                                      name = System.Text.Encoding.UTF8.GetString(r.ReadBytes(len)) };
+                for (int s = 0; s < 3; s++)
+                    p.variants.Add(Features(r.ReadBytes(400)));
+                products.Add(p);
+            }
+        }
+        using (var r = new BinaryReader(Resource("digits")))
+        {
+            while (r.BaseStream.Position < r.BaseStream.Length)
+            {
+                int id = r.ReadByte(), n = r.ReadByte();
+                var pts = new List<Point>();
+                glyphs[id] = pts;
+                for (int i = 0; i < n; i++)
+                    pts.Add(new Point(r.ReadByte(), r.ReadByte()));
+            }
+        }
+        glyphs[0] = glyphs[30].FindAll(p => p.X >= 12).ConvertAll(p => new Point(p.X - 12, p.Y));
+    }
+    const string KeyLabel = "Epic Key (average)";
+    static readonly HashSet<string> EpicKeys =
+        new HashSet<string> { "The Pit Key", "Jacques Folly Key", "Undercroft Key" };
+    static Product AverageKey()
+    {
+        int sum = 0, count = 0;
+        foreach (var p in products)
+            if (EpicKeys.Contains(p.name))
+            {
+                sum += p.price;
+                count++;
+            }
+        return count == EpicKeys.Count
+                   ? new Product { name = KeyLabel, price = (int)Math.Round((double)sum / count), max = 1 }
+                   : null;
+    }
+    static Product Match(Bitmap b, int x, int y, bool wide = false)
+    {
+        var a = IconFeatures(b, x, y, wide);
+        return Identify(b, x, y, a);
+    }
+    static float[] IconFeatures(Bitmap b, int x, int y, bool wide)
+    {
+        byte[] pix = new byte[400];
+        for (int i = 0; i < 400; i++)
+        {
+            int u = x + (i % 20) * (wide ? 218 : 106) / 20 + (wide ? 4 : 2), v = y + (i / 20) * 106 / 20 + 2;
+            pix[i] = (byte)((G(b, u, v) + G(b, u + 2, v) + G(b, u, v + 2) + G(b, u + 2, v + 2)) / 4);
+        }
+        return Features(pix);
+    }
+    static Product Identify(Bitmap b, int x, int y, float[] a)
+    {
+        float best = 0, next = 0;
+        Color rim = b.GetPixel(x + 32, y + 1);
+        Product found = null;
+        foreach (var p in products)
+        {
+            if (p.name == "Bottle of Laudanum" && rim.R - rim.B < 30)
+                continue;
+            float score = 0;
+            foreach (var f in p.variants)
+            {
+                float s = 0;
+                for (int i = 0; i < 400; i++)
+                    s += a[i] * f[i];
+                score = Math.Max(score, s);
+            }
+            if (score > best)
+            {
+                next = best;
+                best = score;
+                found = p;
+            }
+            else
+                next = Math.Max(next, score);
+        }
+
+        if (found != null && best > .91 && found.name == "Ceramic Armour Plate")
+        {
+            Color border = b.GetPixel(x + 32, y + 1);
+            if (border.B > border.R + 30 && border.G > border.R + 20)
+                return found;
+        }
+        if (found != null && best > .62 && best == next && EpicKeys.Contains(found.name))
+        {
+            Color border = b.GetPixel(x + 32, y + 1);
+            if (border.R > border.G + 15 && border.B > border.G + 15)
+                return AverageKey();
+        }
+        return best > .67 && best - next > .035 ? found : null;
+    }
+    static bool Ink(Bitmap b, int x, int y)
+    {
+        Color p = b.GetPixel(x, y);
+        return p.R > 158 && p.G > 158 && p.B > 158;
+    }
+    static int Recognize(List<Point> pts, bool money, bool single = false)
+    {
+        if (pts.Count == 0)
+            return -1;
+        int x = 9999, y = 9999;
+        foreach (var p in pts)
+        {
+            x = Math.Min(x, p.X);
+            y = Math.Min(y, p.Y);
+        }
+        var seen = new HashSet<Point>();
+        foreach (var p in pts)
+            seen.Add(new Point(p.X - x, p.Y - y));
+        double best = .74;
+        int answer = -1;
+        foreach (var entry in glyphs)
+        {
+            if ((entry.Key >= 100) != money || (!money && (single ? entry.Key >= 10 : entry.Key == 0)))
+                continue;
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    int hits = 0;
+                    foreach (var p in entry.Value)
+                        if (seen.Contains(new Point(p.X + dx, p.Y + dy)))
+                            hits++;
+                    double score = 2.0 * hits / (pts.Count + entry.Value.Count);
+                    if (score > best)
+                    {
+                        best = score;
+                        answer = entry.Key % 100;
+                    }
+                }
+        }
+        return answer;
+    }
+    static int Amount(Bitmap b, int x, int y, bool coin)
+    {
+        int total = -1;
+        var pts = new List<Point>();
+        for (int i = x; i < x + (coin ? 47 : 26); i++)
+        {
+            bool lit = false;
+            for (int j = y; j < y + (coin ? 29 : 23); j++)
+                if (Ink(b, i, j))
+                {
+                    pts.Add(new Point(i, j));
+                    lit = true;
+                }
+            if (coin && !lit && pts.Count > 0)
+            {
+                int d = Recognize(pts, true);
+                if (d < 0)
+                    return -1;
+                total = Math.Max(0, total) * 10 + d;
+                pts.Clear();
+            }
+        }
+        if (coin)
+            return pts.Count == 0 ? total : -1;
+        if (pts.Count < 4)
+            return 1;
+        int first = pts.FindIndex(p => p.X >= x + 11);
+        if (first < 0)
+            return -1;
+        for (int i = first; i > 0; i--)
+            if (pts[i].X - pts[i - 1].X > 3)
+            {
+                pts.RemoveRange(0, i);
+                break;
+            }
+        // Read individual glyphs before attempting the older whole-stack templates.
+        int width = pts[pts.Count - 1].X - pts[0].X + 1;
+        if (width >= 14)
+        {
+            int result = -1;
+            for (int i = 1; i < pts.Count; i++)
+            {
+                if (pts[i].X - pts[i - 1].X < 2)
+                    continue;
+                int value = ReadPair(pts, i);
+                if (value > 0)
+                    return value;
+            }
+            int known = Recognize(pts, false);
+            if (known >= 10)
+                return known;
+            // Italic digits sometimes touch. Accept only an unambiguous vertical split.
+            for (int i = 1; i < pts.Count; i++)
+            {
+                if (pts[i].X == pts[i - 1].X || pts[i].X - pts[0].X < 5 || pts[pts.Count - 1].X - pts[i].X < 4)
+                    continue;
+                int value = ReadPair(pts, i);
+                if (value < 0)
+                    continue;
+                if (result > 0 && result != value)
+                    return -1;
+                result = value;
+            }
+            return result;
+        }
+        int digit = Recognize(pts, false, true);
+        return digit > 0 ? digit : -1;
+    }
+    static int ReadPair(List<Point> pts, int split)
+    {
+        if (split < 20 || pts.Count - split < 20)
+            return -1;
+        int tens = Recognize(pts.GetRange(0, split), false, true);
+        if (tens <= 0)
+            return -1;
+        int units = Recognize(pts.GetRange(split, pts.Count - split), false, true);
+        return units < 0 ? -1 : tens * 10 + units;
+    }
+    class Entry
+    {
+        public Product item;
+        public int count, slot;
+    }
+    class Reading
+    {
+        public bool full, valid, lockboxVisible;
+        public int cx, cy;
+        public int capacity;
+        public bool provisional, cachedBox, ambiguous, slingVisible, cachedSling;
+        public int[] coins = { -1, -1, -1 };
+        public List<Entry> slots = new List<Entry>();
+    }
+    static Reading data;
+    static void ReadItems(Bitmap b, int x, int y, int c, int cap)
+    {
+        data.full = c == 12;
+        data.valid = true;
+
+        for (int i = 0; i < cap; i++)
+        {
+            int u = x + i % c * 112, v = y + i / c * 112;
+            if (!Filled(b, u, v, 106))
+                continue;
+            Product p = CachedMatch(b, u, v, c * 100 + i);
+            int n = Amount(b, u + 74, v + 77, false);
+            if (p != null && p.max == 1 && !p.name.EndsWith("Armour Plate") && !p.name.EndsWith("Ampoule"))
+                n = 1;
+            data.slots.Add(new Entry { item = p, count = n, slot = i + 1 });
+        }
+        int cx = x + (c == 12 ? 1863 : 229), cy = y + (c == 12 ? 1015 : -607);
+        data.cx = cx;
+        data.cy = cy;
+        if (cx > 0 && cy > 0 && cx + 261 < b.Width && cy + 29 < b.Height)
+            for (int i = 0; i < 3; i++)
+                data.coins[i] = Amount(b, cx + 107 * i, cy, true);
+    }
+
+    [DllImport("user32.dll")]
+    static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")]
+    static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint key);
+    [DllImport("user32.dll")]
+    static extern bool UnregisterHotKey(IntPtr h, int id);
+    [DllImport("user32.dll")]
+    static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")]
+    static extern uint GetWindowThreadProcessId(IntPtr handle, out uint pid);
+    static int matchCalls;
+    static Dictionary<int, Tuple<ulong, Product>> matches = new Dictionary<int, Tuple<ulong, Product>>();
+    static Product CachedMatch(Bitmap b, int x, int y, int key)
+    {
+        ulong hash = 1469598103934665603UL;
+        for (int j = 1; j < 106; j += 4)
+            for (int i = 1; i < (key >= 3100 ? 218 : 106); i += 4)
+                hash = unchecked((hash ^ (uint)b.GetPixel(x + i, y + j).ToArgb()) * 1099511628211UL);
+        Tuple<ulong, Product> pair;
+        if (matches.TryGetValue(key, out pair) && hash == pair.Item1)
+            return pair.Item2;
+        matchCalls++;
+        var result = Match(b, x, y, key >= 3100);
+        matches[key] = Tuple.Create(hash, result);
+        return result;
+    }
+    Timer pulse = new Timer { Interval = 145 };
+    CheckBox automatic = new CheckBox { Checked = true, Text = "Auto scan", FlatStyle = FlatStyle.Flat };
+    string candidate = "", previous = "";
+    DateTime confirmed;
+    static bool Header(Bitmap b, int x, int y)
+    {
+        if (x < 0 || y < 0 || x + 35 >= b.Width || y + 35 >= b.Height)
+            return false;
+        // Bright scenery can match the lit tiles. Require the dark tiles in the same icon.
+        int center = G(b, x + 17, y + 17);
+        if (center - G(b, x + 29, y + 17) < 50 || center - G(b, x + 17, y + 29) < 50 ||
+            center - G(b, x + 29, y + 29) < 50)
+            return false;
+        return G(b, x + 5, y + 5) > 165 && G(b, x + 17, y + 5) > 165 && G(b, x + 29, y + 5) > 165 &&
+               G(b, x + 5, y + 29) > 150 && center > 150;
+    }
+    static bool Probe(int x, int y)
+    {
+        using (var tile = new Bitmap(36, 36))
+        {
+            using (var g = Graphics.FromImage(tile)) g.CopyFromScreen(x, y, 0, 0, tile.Size);
+            return Header(tile, 0, 0);
+        }
+    }
+    Entry savedBox;
+    List<Entry> savedSling = new List<Entry>();
+    int boxBagCount;
+    string pendingCapacity = "", suspect = "";
+    int acceptedCapacity;
+    bool inContainer, changedInContainer, containerRead, possibleFinal;
+    Bitmap liveFrame;
+    int lastLayout;
+    static int CountBag(Reading r, Product item)
+    {
+        int n = 0;
+        foreach (var e in r.slots)
+            if (e.slot < 100 && e.item != null && item != null && e.item.name == item.name)
+                n += e.count;
+        return n;
+    }
+    // The pouch stays fixed when the container panel scrolls.
+    static bool PouchAnchor(Bitmap b, int x, int y)
+    {
+        int[,] reference = { { 188, 163, 108 }, { 182, 175, 167 }, { 147, 119, 100 } };
+        for (int i = 0; i < 3; i++)
+        {
+            int r = 0, g = 0, blue = 0;
+            for (int j = -12; j <= 12; j += 6)
+                for (int k = -12; k <= 12; k += 6)
+                {
+                    Color pixel = b.GetPixel(x + 107 * i + k, y + j);
+                    r += pixel.R;
+                    g += pixel.G;
+                    blue += pixel.B;
+                }
+            if (Math.Abs(r / 25 - reference[i, 0]) > 24 || Math.Abs(g / 25 - reference[i, 1]) > 24 ||
+                Math.Abs(blue / 25 - reference[i, 2]) > 24)
+                return false;
+        }
+        return true;
+    }
+    static bool ProbePouch()
+    {
+        using (var tile = new Bitmap(239, 25))
+        {
+            using (var g = Graphics.FromImage(tile)) g.CopyFromScreen(1302, 127, 0, 0, tile.Size);
+            return PouchAnchor(tile, 12, 12);
+        }
+    }
+    int lostFrames;
+    string panelMode = "";
+    bool PanelOpen(bool header, bool pouch)
+    {
+        if (!header && !pouch)
+        {
+            // Keep the click receipt during close confirmation, never scan gameplay for prices.
+            WatchLast(null);
+            prices.ClearAll();
+            if (inContainer && ++lostFrames <= 2)
+                return true;
+            if (inContainer)
+                WriteLog("PANEL closed: both anchors lost");
+            panelMode = "";
+            return false;
+        }
+        lostFrames = 0;
+        string mode = header ? "grid" : "pouch";
+        if (mode != panelMode)
+            WriteLog("PANEL detected by " + mode);
+        panelMode = mode;
+        return true;
+    }
+    Entry possibleBox;
+    List<Entry> previousBag;
+    bool sawEmptyBox;
+    void ReconcileBox(Reading r)
+    {
+        var bag = r.slots.FindAll(e => e.slot < 100);
+        bool reliable = !bag.Exists(e => e.item == null || e.count <= 0);
+        if (r.lockboxVisible)
+        {
+            var box = r.slots.Find(e => e.slot == 100);
+            if (possibleBox != null)
+                WriteLog("LOCKBOX resolved: " +
+                         (box != null && box.item != null ? box.item.name : "empty or unreadable"));
+            possibleBox = null;
+            sawEmptyBox = box == null;
+        }
+        else if (!r.full && reliable && sawEmptyBox && savedBox == null && start != null)
+        {
+            if (possibleBox != null && CountBag(r, possibleBox.item) > 0)
+                possibleBox = null;
+            if (possibleBox == null && previousBag != null)
+            {
+                // Only retain a single whole, distinct stack. A real drop can look identical.
+                var missing = previousBag.FindAll(e => CountBag(r, e.item) == 0);
+                if (missing.Count == 1 && missing[0].count == 1)
+                {
+                    var e = missing[0];
+                    possibleBox = new Entry { slot = 100, item = e.item, count = 1 };
+                    WriteLog("LOCKBOX unconfirmed transfer or drop: " + e.item.name);
+                }
+            }
+        }
+        if (!r.lockboxVisible && possibleBox != null && CountBag(r, possibleBox.item) == 0)
+        {
+            r.slots.Add(possibleBox);
+            r.cachedBox = true;
+            r.provisional = true;
+        }
+        if (reliable)
+            previousBag = bag;
+    }
+    void Sections(Reading r)
+    {
+        if (!r.valid)
+            return;
+        ReconcileBox(r);
+        if (r.lockboxVisible)
+        {
+            savedBox = r.slots.Find(e => e.slot == 100);
+            boxBagCount = savedBox == null ? 0 : CountBag(r, savedBox.item);
+        }
+        else if (savedBox != null)
+        {
+            r.cachedBox = true;
+            int moved = Math.Max(0, CountBag(r, savedBox.item) - boxBagCount);
+            if (moved > 0)
+                r.ambiguous = true;
+            if (savedBox.count > moved || savedBox.count < 0)
+                r.slots.Add(new Entry { slot = 100, item = savedBox.item,
+                                        count = savedBox.count < 0 ? -1 : savedBox.count - moved });
+        }
+        if (r.full && r.slingVisible)
+            savedSling = r.slots.FindAll(e => e.slot > 100);
+        else if (savedSling.Count > 0)
+        {
+            r.slots.AddRange(savedSling);
+            r.cachedSling = true;
+        }
+    }
+    bool Accept(Reading r)
+    {
+        if (!r.valid || r.capacity < 2 ||
+            r.full && !r.lockboxVisible && !r.slingVisible && r.capacity != acceptedCapacity &&
+                Array.TrueForAll(r.coins, v => v < 0))
+            return false;
+        if (acceptedCapacity != 0 && r.capacity != acceptedCapacity)
+        {
+            string next = r.capacity.ToString();
+            if (!r.full)
+                return false;
+            if (pendingCapacity != next)
+            {
+                pendingCapacity = next;
+                return false;
+            }
+        }
+        pendingCapacity = "";
+        acceptedCapacity = r.capacity;
+        return true;
+    }
+    // Watch only a stable, fully priced last slot. No extra screen captures.
+    readonly Timer clickProbe = new Timer { Interval = 15 };
+    IntPtr panelWindow;
+    TagPrice watched, clicked, preview;
+    DateTime clickTime;
+    int beforeClick;
+    bool wasDown;
+    long animatedEstimate;
+
+    int CountOf(string name)
+    {
+        int n;
+        counts.TryGetValue(name, out n);
+        return n;
+    }
+    void WatchLast(TagPrice tag)
+    {
+        if (tag == null || start == null || preview != null || tag.qty <= 0 || tag.price <= 0)
+        {
+            watched = null;
+            clickProbe.Stop();
+            return;
+        }
+        if (watched != null && watched.id == tag.id)
+            return;
+        watched = tag;
+        panelWindow = GetForegroundWindow();
+        wasDown = Control.MouseButtons == MouseButtons.Left;
+        clickProbe.Start();
+    }
+    void CheckClick()
+    {
+        bool down = Control.MouseButtons == MouseButtons.Left;
+        if (down && !wasDown && watched != null && inContainer && prices.Visible &&
+            panelWindow == GetForegroundWindow() && (Control.ModifierKeys & Keys.Control) != 0 &&
+            new Rectangle(watched.x, watched.y, watched.width, 106).Contains(Cursor.Position))
+        {
+            clicked = watched;
+            beforeClick = CountOf(clicked.product.name);
+            clickTime = DateTime.UtcNow;
+        }
+        wasDown = down;
+    }
+    void DismissPrices()
+    {
+        WatchLast(null);
+        clicked = null;
+        prices.ClearAll();
+    }
+    void ClearPreview()
+    {
+        WatchLast(null);
+        clicked = preview = null;
+        animatedEstimate = hud.estimate = 0;
+        hud.Invalidate();
+    }
+    void PreviewClose()
+    {
+        WatchLast(null);
+        var tag = clicked;
+        clicked = null;
+        if (!inContainer || tag == null || start == null || preview != null ||
+            (DateTime.UtcNow - clickTime).TotalMilliseconds > 550 || CountOf(tag.product.name) != beforeClick)
+            return;
+        int original;
+        start.TryGetValue(tag.product.name, out original);
+        int units = beforeClick + tag.qty - Math.Max(original, beforeClick);
+        if (units <= 0 || deferred.Contains(tag.product.name))
+            return;
+        preview = tag;
+        hud.estimate = (long)units * tag.product.price;
+        hud.Invalidate();
+        WriteLog("PREVIEW  " + tag.product.name + " x" + tag.qty + " +" + hud.estimate + "c");
+        if (showGain.Checked && hud.Visible)
+        {
+            animatedEstimate = hud.estimate;
+            gain.Pop(hud, animatedEstimate);
+        }
+    }
+    void EndContainer()
+    {
+        PreviewClose();
+        prices.ClearAll();
+        lostFrames = 0;
+        panelMode = "";
+        lastContainer = "";
+        if (inContainer && (!changedInContainer || awaitingGain || possibleFinal) && start != null)
+        {
+            Notice("PENDING  Container closed without a confirmed update. Check inventory.");
+            hud.pending = true;
+            hud.Invalidate();
+        }
+        inContainer = false;
+        possibleFinal = false;
+        changedInContainer = false;
+        containerRead = false;
+    }
+    void TickLive()
+    {
+        if (hud.message == "Tracking active" && DateTime.UtcNow > confirmed)
+        {
+            hud.message = "";
+            hud.Invalidate();
+        }
+        if (!automatic.Checked || !Enabled || busy || !hud.locked || table.IsCurrentCellInEditMode && ContainsFocus)
+        {
+            DismissPrices();
+            return;
+        }
+        try
+        {
+            uint pid;
+            GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+            using (var process = System.Diagnostics.Process.GetProcessById((int)pid))
+            {
+                if (!process.ProcessName.StartsWith("Hunger", StringComparison.OrdinalIgnoreCase))
+                {
+                    DismissPrices();
+                    gain.Stop();
+                    candidate = "";
+                    return;
+                }
+            }
+            if (Screen.PrimaryScreen.Bounds.Size != new Size(2560, 1440))
+            {
+                status.Text = "Auto scan requires a 2560 x 1440 primary screen.";
+                return;
+            }
+            bool grid = Probe(1098, 674);
+            bool full = !grid && Probe(88, 168);
+            bool pouch = !grid && (!full || inContainer) && ProbePouch();
+            if (pouch)
+                full = false;
+            if (!full && !PanelOpen(grid, pouch))
+            {
+                pulse.Interval = 145;
+                EndContainer();
+                candidate = "";
+                return;
+            }
+            if (!full && !grid && !pouch)
+                return;
+            pulse.Interval = full ? 118 : 65;
+            if (full)
+                EndContainer();
+            else
+                inContainer = true;
+            if (liveFrame == null)
+                liveFrame = new Bitmap(2560, 1440);
+            var frame = liveFrame;
+            {
+                using (var g = Graphics.FromImage(frame))
+                {
+                    if (full)
+                    {
+                        if (lastLayout != 12)
+                        {
+                            g.Clear(Color.Black);
+                            lastLayout = 12;
+                        }
+                        g.CopyFromScreen(78, 155, 78, 155, new Size(1380, 1040));
+                        g.CopyFromScreen(1970, 1230, 1970, 1230, new Size(285, 55));
+                    }
+                    else
+                    {
+                        if (lastLayout != 10)
+                        {
+                            g.Clear(Color.Black);
+                            lastLayout = 10;
+                        }
+                        if (showPrices.Checked)
+                            g.CopyFromScreen(100, 75, 100, 75, new Size(906, 1030));
+                        g.CopyFromScreen(1080, 655, 1080, 655, new Size(1160, 785));
+                        g.CopyFromScreen(1330, 108, 1330, 108, new Size(300, 62));
+                    }
+                }
+                // The panel may have closed between the small probe and the capture.
+                if (grid && !Header(frame, 1098, 674))
+                {
+                    WatchLast(null);
+                    prices.ClearAll();
+                    return;
+                }
+                if (!full && showPrices.Checked)
+                    UpdatePrices(frame);
+                if (full || grid)
+                    Live(frame);
+            }
+        }
+        catch (Exception ex)
+        {
+            candidate = "";
+            DismissPrices();
+            Notice("AUTO ERROR " + ex.GetType().Name);
+            status.Text = "Auto scan paused: " + ex.Message;
+        }
+    }
+    void Live(Bitmap frame)
+    {
+        bool full = Header(frame, 88, 168);
+        if (!full && !Header(frame, 1098, 674))
+        {
+            candidate = "";
+            return;
+        }
+        if (!full && start == null)
+        {
+            candidate = "";
+            return;
+        }
+        Reading old = data;
+        string label = Scan(frame, full ? 12 : 10);
+        bool rejected = (data.valid && data.capacity < acceptedCapacity && data.capacity < 5) || !Accept(data);
+        if (rejected)
+            Notice("REJECTED  " + label + " | previous capacity=" + acceptedCapacity +
+                   " | coins=" + String.Join(",", data.coins));
+        if (rejected)
+        {
+            data = old;
+            candidate = "";
+            return;
+        }
+        string beforeSections = label;
+        foreach (var slot in data.slots)
+            beforeSections += "|" + slot.slot + ":" + (slot.item == null ? "?" : slot.item.name) + ":" + slot.count;
+        if (start != null && old != null &&
+            (data.slots.Exists(q => q.item == null || q.count < 1) ||
+             data.slots.Count < old.slots.FindAll(q => q.slot < 100).Count) &&
+            suspect != beforeSections && lastAcceptedRaw != beforeSections)
+        {
+            suspect = beforeSections;
+            data = old;
+            Notice("HOLD  Waiting for repeat scan: " + label);
+            return;
+        }
+        suspect = "";
+        lastAcceptedRaw = beforeSections;
+        Sections(data);
+        string signature = label + ":" + String.Join(",", data.coins);
+        foreach (var e in data.slots)
+            signature += "|" + e.slot + ":" + (e.item == null ? "?" : e.item.name) + ":" + e.count;
+        string baseSignature = label;
+        foreach (var e in data.slots)
+            baseSignature += "|" + e.slot + ":" + (e.item == null ? "?" : e.item.name) + ":" + e.count;
+        if (start == null && candidate != baseSignature)
+        {
+            WriteLog("CANDIDATE  " + signature);
+            candidate = baseSignature;
+            data = old;
+            return;
+        }
+        if (hud.pending)
+        {
+            hud.pending = false;
+            hud.Invalidate();
+        }
+        if (signature == previous)
+        {
+            if (awaitingGain || preview != null)
+                ConfirmGain();
+            containerRead = !full;
+            data = old;
+            return;
+        }
+        if (!full && containerRead)
+            changedInContainer = true;
+        containerRead = !full;
+        previous = signature;
+        if (last != null)
+            last.Dispose();
+        last = new Bitmap(frame);
+        save.Enabled = true;
+        origin = "AUTO";
+        Display(label);
+        awaitingGain = start != null;
+        if (start == null && valid)
+            SetBase();
+        else if (start == null)
+        {
+            hud.message = "Review scan in tracker";
+            hud.Invalidate();
+        }
+    }
+    string logFile;
+    Label logLabel;
+    Dictionary<string, int> observed;
+    long priorCash, priorLoot;
+    string origin = "EDIT";
+    string lastNotice = "";
+    void WriteLog(string line)
+    {
+        try
+        {
+            if (logFile == null)
+                return;
+            File.AppendAllText(logFile, DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss.fff zzz") + "  " + line +
+                                            Environment.NewLine);
+        }
+        catch (Exception)
+        {
+            logLabel.Text = "Log write failed. Check folder permissions.";
+            logLabel.ForeColor = Color.Salmon;
+        }
+    }
+    void BeginLog()
+    {
+        if (logFile != null)
+            WriteLog("END  New run requested");
+        logFile = Path.Combine(Path.GetDirectoryName(positionFile), "Logs",
+                               "Run-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" +
+                                   Guid.NewGuid().ToString("N").Substring(0, 4) + ".txt");
+        observed = null;
+        lastNotice = "";
+        logLabel.Text = "Logging locally   |   Ctrl + F10   Mark an issue";
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(logFile));
+        }
+        catch
+        {
+        }
+        WriteLog("START  HUNGER 0.8.8 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
+                 "observations, not " + "confirmed actions.");
+    }
+    void Notice(string reason)
+    {
+        if (reason != lastNotice)
+            WriteLog(reason);
+        lastNotice = reason;
+    }
+    void LogReading(int issues, bool estimated)
+    {
+        var s = new System.Text.StringBuilder();
+        s.Append(origin + "  " + summary.Text.Replace("\n", "  ").Replace("\r", "") + "  inventory=" + total +
+                 "  loot=" + (start == null ? "pending" : loot.ToString()) + "  unresolved=" + issues +
+                 (estimated ? "  estimated" : ""));
+        s.AppendLine().Append("  POUCH  " + money[0].Text + "g " + money[1].Text + "s " + money[2].Text + "c");
+        long pouchGain = waitingPouch ? 0 : Math.Max(0, cash - initialCash);
+        s.AppendLine().Append("  BREAKDOWN  items=" + (loot - pouchGain) + "c pouch=" + pouchGain + "c balance=" +
+                              cash + "c baseline=" + (waitingPouch ? "pending" : initialCash + "c") + " sling=" +
+                              (data.cachedSling    ? "cached"
+                               : data.slingVisible ? "full"
+                                                   : "unavailable"));
+        if (!pouchKnown)
+            s.AppendLine().Append("  POUCH HELD  " + cash + "c | items still active");
+        bool edit = origin == "EDIT" || origin == "FILE" || origin == "BASELINE";
+        if (issues == 0 && observed != null && !edit)
+        {
+            var names = new SortedSet<string>(observed.Keys);
+            names.UnionWith(counts.Keys);
+            foreach (string name in names)
+            {
+                int a, b;
+                observed.TryGetValue(name, out a);
+                counts.TryGetValue(name, out b);
+                if (a != b)
+                    s.AppendLine().Append("  " + (a < b ? "ADDED +" : "REMOVED -") + Math.Abs(b - a) + " " + name +
+                                          " (" + a + " -> " + b + ")");
+            }
+            s.AppendLine().Append("  CHANGE  pouch=" + (cash - priorCash) + "c  loot=" + (loot - priorLoot) + "c");
+        }
+        else if (issues > 0)
+            s.AppendLine().Append(
+                "  PARTIAL  No deltas inferred. Next complete scan compares against last complete reading.");
+        foreach (DataGridViewRow row in table.Rows)
+        {
+            s.AppendLine().Append("  SLOT " + row.Cells[0].Value + " | " + row.Cells[1].Value + " x " +
+                                  row.Cells[2].Value + " @ " + row.Cells[3].Value + "c | " + row.Cells[4].Value);
+        }
+        if (origin == "FILE")
+            observed = null;
+        else if (issues == 0 && start != null)
+        {
+            observed = new Dictionary<string, int>(counts);
+            priorCash = cash;
+            priorLoot = loot;
+        }
+        WriteLog(s.ToString());
+        lastNotice = "";
+        origin = "EDIT";
+    }
+    void ResetRun()
+    {
+        if (start != null && MessageBox.Show(this, "Finish this run and wait for a new full inventory?", "New run",
+                                             MessageBoxButtons.YesNo) != DialogResult.Yes)
+            return;
+        ClearPreview();
+        BeginLog();
+        possibleBox = null;
+        previousBag = null;
+        sawEmptyBox = false;
+        lastQuantity.Clear();
+        start = null;
+        gain.Stop();
+        confirmedLoot = 0;
+        awaitingGain = false;
+        savedBox = null;
+        savedSling.Clear();
+        acceptedCapacity = 0;
+        pendingCapacity = "";
+        hud.pending = false;
+        inContainer = false;
+        possibleFinal = false;
+        changedInContainer = false;
+        containerRead = false;
+        initialCash = savedCash = 0;
+        waitingPouch = partialStart = false;
+        deferred.Clear();
+        previous = candidate = "";
+        matches.Clear();
+        data = null;
+        baseline.Enabled = valid = false;
+        table.Rows.Clear();
+        foreach (var field in money)
+            field.Clear();
+        summary.Text = "Open your full inventory to begin.";
+        totals.Text = "Awaiting baseline";
+        status.Text = "New run ready. Keep your inventory open for two scans.";
+        hud.message = "Open inventory to start tracking";
+        hud.value = 0;
+        hud.Invalidate();
+    }
+    static readonly string positionFile = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HungerLootTracker", "position.txt");
+    static Image coins = Image.FromStream(Resource("coins"));
+    static void Coin(Graphics g, int index, int x, int y, int size)
+    {
+        int[] left = { 25, 135, 241 };
+        var state = g.Save();
+        using (var path = new System.Drawing.Drawing2D.GraphicsPath())
+        {
+            if (index < 2)
+                path.AddEllipse(x + 1, y + (index == 0 ? 1 : 3), size - 3, size - (index == 0 ? 4 : 8));
+            else
+            {
+                path.AddEllipse(x + size * 4 / 46, y + size * 9 / 46, size * 42 / 100, size * 43 / 100);
+                path.AddEllipse(x + size * 21 / 46, y + size * 2 / 46, size * 38 / 100, size * 38 / 100);
+                path.AddEllipse(x + size * 19 / 46, y + size * 15 / 46, size * 45 / 100, size * 48 / 100);
+                path.AddEllipse(x + size * 14 / 46, y + size * 20 / 46, size * 42 / 100, size * 43 / 100);
+                path.FillMode = System.Drawing.Drawing2D.FillMode.Winding;
+            }
+            g.SetClip(path);
+        }
+        g.DrawImage(coins, new Rectangle(x, y, size, size), new Rectangle(left[index], 22, 51, 51), GraphicsUnit.Pixel);
+        g.Restore(state);
+    }
+    static List<byte[]> eyes = new List<byte[]>();
+    static void LoadEyes()
+    {
+        using (var r = new BinaryReader(Resource("eyes")))
+        {
+            for (int i = 0; i < 5; i++)
+                eyes.Add(r.ReadBytes(256));
+            var pts = new List<Point>();
+            int n = r.ReadByte();
+            for (int i = 0; i < n; i++)
+                pts.Add(new Point(r.ReadByte(), r.ReadByte()));
+            glyphs[4] = pts;
+        }
+    }
+    static bool Searching(Bitmap b, int x, int y)
+    {
+        int[] samples = new int[256];
+        int color = 0;
+        for (int k = 0; k < 256; k++)
+        {
+            Color p = b.GetPixel(x - 32 + k % 16 * 4, y - 32 + k / 16 * 4);
+            samples[k] = (p.R + p.G + p.B) / 3;
+            if (Math.Abs(p.R - p.B) > 19)
+                color++;
+        }
+        if (color > 30)
+            return false;
+        foreach (byte[] eye in eyes)
+        {
+            int error = 0;
+            for (int k = 0; k < 256; k++)
+                error += Math.Abs(eye[k] - samples[k]);
+            if (error < 256 * 17)
+                return true;
+        }
+        return false;
+    }
+    static bool Side(Bitmap b, int x, int y, int sign)
+    {
+        int hits = 0;
+        for (int j = 9; j < 100; j += 7)
+            if (G(b, x, y + j) - G(b, x + 5 * sign, y + j) > 16)
+                hits++;
+        if (hits >= 8)
+            return true;
+        // A bright slot background can wash out the outer rim. Check its dark inner seam.
+        int seams = 0;
+        for (int j = 9; j < 100; j += 7)
+        {
+            int seam = G(b, x + sign, y + j);
+            if (G(b, x, y + j) - seam > 24 && G(b, x + 2 * sign, y + j) - seam > 24)
+                seams++;
+        }
+        return seams >= 10;
+    }
+    class TagPrice
+    {
+        public int x, y, width, qty;
+        public bool hasCounter;
+        public Product product;
+        public long price
+        {
+            get {
+                return (long)Math.Max(1, qty) * product.price;
+            }
+        }
+        public string id
+        {
+            get {
+                return x + ":" + y + ":" + width + ":" + product.name + ":" + qty;
+            }
+        }
+    }
+    static bool EmptyCorners(Bitmap b, int x, int y, int w)
+    {
+        // Empty slots have mirrored corner marks. Item art can match their brightness alone.
+        int corners = 0;
+        foreach (int u in new[] { 8, w - 20 })
+            foreach (int v in new[] { 8, 86 })
+            {
+                int lit = 0, elbow = 0;
+                for (int i = 0; i < 12; i++)
+                    for (int j = 0; j < 12; j++)
+                        if (G(b, x + u + i, y + v + j) > 75)
+                        {
+                            lit++;
+                            int dx = u == 8 ? i - 4 : 8 - i;
+                            int dy = v == 8 ? j - 4 : 7 - j;
+                            if (dx >= 0 && dx < 3 && dy >= 0 && dy < 3)
+                                elbow++;
+                        }
+                if (lit < 14 || lit > 60)
+                    return false;
+                if (elbow >= 5)
+                    corners++;
+            }
+        return corners >= 3;
+    }
+    static int hiddenCount, unknownCount, gridDepth;
+    // A hover highlight can obscure a border or lower the catalog score.
+    // Require fresh evidence from both the icon and the stack counter.
+    static bool SameStack(Bitmap b, TagPrice old)
+    {
+        if (!old.hasCounter || old.width != 106 || old.qty < 1 || EmptyCorners(b, old.x, old.y, 106) ||
+            Amount(b, old.x + 74, old.y + 77, false) != old.qty)
+            return false;
+        var features = IconFeatures(b, old.x, old.y, false);
+        foreach (var variant in old.product.variants)
+        {
+            float score = 0;
+            for (int i = 0; i < features.Length; i++)
+                score += features[i] * variant[i];
+            if (score > .62f)
+                return true;
+        }
+        return false;
+    }
+    static List<TagPrice> Inspect(Bitmap b, List<TagPrice> prior = null)
+    {
+        trace = "";
+        gridDepth = 0;
+        hiddenCount = unknownCount = 0;
+        var occupied = new List<Rectangle>();
+        var tags = new List<TagPrice>();
+        for (int y = 85; y <= 981; y += 56)
+        {
+            for (int x = 115; x <= 899; x += 56)
+            {
+                if (!Side(b, x, y, 1))
+                    continue;
+                int w = Side(b, x + 105, y, -1) ? 106 : x + 217 < 1005 && Side(b, x + 217, y, -1) ? 218 : 0;
+                if (w == 0 || Edge(b, x, y, w) < 21)
+                    continue;
+                var region = new Rectangle(x, y, w, 106);
+                if (occupied.Exists(t => t.IntersectsWith(region)))
+                    continue;
+                occupied.Add(region);
+                gridDepth = Math.Max(gridDepth, Math.Abs(y - 533));
+                trace += " " + x + "," + y + ":";
+                if (EmptyCorners(b, x, y, w))
+                {
+                    trace += "empty";
+                    continue;
+                }
+                int ink = 0;
+                for (int u = w - 32; u < w - 6; u++)
+                    for (int v = 77; v < 100; v++)
+                        if (Ink(b, x + u, y + v))
+                            ink++;
+                // A readable count rules out the search animation, even on dark icons.
+                if (Searching(b, x + w / 2, y + 53) && (w != 106 || ink < 8 || Amount(b, x + 74, y + 77, false) < 1))
+                {
+                    hiddenCount++;
+                    trace += "hidden";
+                    continue;
+                }
+                if (!Filled(b, x, y, w))
+                {
+                    trace += "empty";
+                    continue;
+                }
+                int index = (y - 85) / 56 * 16 + (x - 115) / 56;
+                Product item = CachedMatch(b, x, y, (w == 218 ? 4000 : 2000) + index);
+                if (item == null)
+                {
+                    var old = prior == null ? null : prior.Find(t => t.x == x && t.y == y && t.width == w);
+                    if (old != null && SameStack(b, old))
+                    {
+                        tags.Add(old);
+                        trace += "verified " + old.product.name;
+                        continue;
+                    }
+                    unknownCount++;
+                    trace += "unknown";
+                    continue;
+                }
+                trace += item.name;
+                int n =
+                    w == 218 || item.max == 1 && !item.name.EndsWith("Armour Plate") && !item.name.EndsWith("Ampoule")
+                        ? 1
+                        : Amount(b, x + 74, y + 77, false);
+                trace += " x" + n;
+                if (n < 1 || item.max > 1 && n > item.max)
+                    n = -1;
+                tags.Add(new TagPrice { x = x, y = y, width = w, product = item, qty = n, hasCounter = ink >= 8 });
+                x += w == 218 ? 168 : 56;
+            }
+        }
+        if (prior != null && tags.Count > 0)
+            foreach (var old in prior)
+            {
+                var rect = new Rectangle(old.x, old.y, old.width, 106);
+                if (occupied.Exists(r => r.IntersectsWith(rect)) || !SameStack(b, old))
+                    continue;
+                tags.Add(old);
+                gridDepth = Math.Max(gridDepth, Math.Abs(old.y - 533));
+                trace += " border verified " + old.x + "," + old.y + ":" + old.product.name;
+            }
+        return tags;
+    }
+    [DllImport("user32.dll")]
+    static extern bool SetWindowDisplayAffinity(IntPtr h, uint mode);
+    class Glass : Form
+    {
+        public Glass()
+        {
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            TopMost = true;
+            StartPosition = FormStartPosition.Manual;
+            DoubleBuffered = true;
+            BackColor = Color.FromArgb(1, 1, 1);
+            TransparencyKey = BackColor;
+        }
+        protected override CreateParams CreateParams
+        {
+            get {
+                var cp = base.CreateParams;
+                cp.ExStyle |= 0x080800A0;
+                return cp;
+            }
+        }
+        protected override bool ShowWithoutActivation
+        {
+            get {
+                return true;
+            }
+        }
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            SetWindowDisplayAffinity(Handle, 17);
+        }
+    }
+    static string Compact(long v)
+    {
+        return (v >= 10000 ? v / 10000 + "g " : "") + (v / 100 % 100 > 0 ? v / 100 % 100 + "s " : "") +
+               (v % 100 > 0 ? v % 100 + "c" : "");
+    }
+    class PriceLayer : Glass
+    {
+        public List<TagPrice> shown = new List<TagPrice>();
+        HashSet<string> lastTags = new HashSet<string>();
+        public int revealed, allItems, depth;
+        public bool unpriced;
+        string lastView = "";
+        public PriceLayer()
+        {
+            Bounds = new Rectangle(0, 0, 1006, 1440);
+        }
+        public void ClearAll()
+        {
+            depth = 0;
+            lastTags.Clear();
+            shown.Clear();
+            lastView = "";
+            if (Visible)
+                Hide();
+        }
+        public void RefreshTags(List<TagPrice> tags)
+        {
+            var next = new HashSet<string>();
+            var stable = new List<TagPrice>();
+            string view = "";
+            foreach (var t in tags)
+            {
+                next.Add(t.id);
+                if (lastTags.Contains(t.id))
+                {
+                    stable.Add(t);
+                    view += t.id + ";";
+                }
+            }
+            lastTags = next;
+            revealed = tags.Count + unknownCount;
+            allItems = tags.Count + hiddenCount + unknownCount;
+            unpriced = unknownCount > 0 || stable.Count != tags.Count || stable.Exists(t => t.qty < 0);
+            depth = gridDepth;
+            view += "|" + revealed + "/" + allItems + ":" + depth + ":" + unpriced;
+            if (view == lastView && stable.Count > 0 && !Visible)
+            {
+                Show();
+                Refresh();
+            }
+            if (view == lastView)
+                return;
+            lastView = view;
+            shown = stable;
+            if (stable.Count == 0)
+            {
+                Hide();
+                return;
+            }
+            if (!Visible)
+                Show();
+            Refresh();
+        }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            PaintPrices(e.Graphics);
+        }
+        static readonly Color[] metal = { Color.FromArgb(245, 203, 101), Color.FromArgb(232, 232, 235),
+                                          Color.FromArgb(242, 163, 99) };
+        static void Money(Graphics g, Rectangle bounds, long value, bool large, string prefix, string suffix)
+        {
+            long[] part = { value / 10000, value / 100 % 100, value % 100 };
+            using (var face = new Font("Georgia", large ? 23 : 14, FontStyle.Bold, GraphicsUnit.Pixel)) using (
+                var fmt = (StringFormat)StringFormat.GenericTypographic.Clone())
+            {
+                fmt.LineAlignment = StringAlignment.Center;
+                fmt.FormatFlags |= StringFormatFlags.NoWrap;
+                int dot = large ? 15 : 10, gap = large ? 16 : 6;
+                float width = 0;
+                foreach (string s in new[] { prefix, suffix })
+                    if (s.Length > 0)
+                        width += g.MeasureString(s, face, 1000, fmt).Width + 3;
+                for (int i = 0; i < 3; i++)
+                    if (part[i] != 0 || value == 0 && i == 2)
+                        width += dot + 4 + g.MeasureString(part[i].ToString(), face, 1000, fmt).Width + gap;
+                width -= gap;
+                var state = g.Save();
+                float scale = Math.Min(1, (bounds.Width - 4) / width);
+                g.TranslateTransform(bounds.Left + (bounds.Width - width * scale) / 2, bounds.Top + bounds.Height / 2f);
+                g.ScaleTransform(scale, scale);
+                float left = 0;
+                if (prefix.Length > 0)
+                {
+                    g.DrawString(prefix, face, Brushes.Wheat, left, 0, fmt);
+                    left += g.MeasureString(prefix, face, 1000, fmt).Width + 3;
+                }
+                for (int i = 0; i < 3; i++)
+                {
+                    if (part[i] == 0 && !(value == 0 && i == 2))
+                        continue;
+                    using (var ink = new SolidBrush(metal[i]))
+                    {
+                        g.FillEllipse(ink, left, -dot / 2f, dot, dot);
+                        left += dot + 4;
+                        string s = part[i].ToString();
+                        g.DrawString(s, face, ink, left, 0, fmt);
+                        left += g.MeasureString(s, face, 1000, fmt).Width + gap;
+                    }
+                }
+                if (suffix.Length > 0)
+                    g.DrawString(suffix, face, Brushes.Wheat, left - gap + 3, 0, fmt);
+                g.Restore(state);
+            }
+        }
+        public void PaintPrices(Graphics g)
+        {
+            if (shown.Count == 0)
+                return;
+            var state = g.Save();
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            int left = 1006, right = 0;
+            long sum = 0;
+            bool estimate = false;
+            using (var shade = new SolidBrush(Color.FromArgb(15, 12, 10))) using (var panel = new SolidBrush(Color.FromArgb(24, 19, 15))) using (
+                var trim = new Pen(Color.FromArgb(
+                    91, 77,
+                    59))) using (var accent =
+                                     new SolidBrush(Color.FromArgb(
+                                         187, 157,
+                                         92))) using (var title =
+                                                          new Font(
+                                                              "Georgia", 15,
+                                                              FontStyle.Regular,
+                                                              GraphicsUnit
+                                                                  .Pixel)) using (var small =
+                                                                                      new Font(
+                                                                                          "Georgia", 13,
+                                                                                          FontStyle.Regular,
+                                                                                          GraphicsUnit
+                                                                                              .Pixel)) using (var muted =
+                                                                                                                  new SolidBrush(
+                                                                                                                      Color
+                                                                                                                          .FromArgb(
+                                                                                                                              182,
+                                                                                                                              166,
+                                                                                                                              141))) using (var center = new StringFormat {
+                Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center
+            })
+            {
+                int extent = depth;
+                foreach (var tag in shown)
+                    extent = Math.Max(extent, Math.Abs(tag.y - 533));
+                int firstRow = 533 - extent, gridBottom = 639 + extent;
+                foreach (var t in shown)
+                {
+                    // Mirror the grid below its last row, including undiscovered positions.
+                    int row = (t.y - firstRow) / 112;
+                    var bar = new Rectangle(t.x, gridBottom + row * 24, t.width, 22);
+                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
+                    g.FillRectangle(shade, bar);
+                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    Money(g, bar, t.price, false, t.product.name == KeyLabel ? "~" : "", t.qty < 0 ? "/ea" : "");
+
+                    left = Math.Min(left, t.x);
+                    right = Math.Max(right, t.x + t.width);
+                    if (t.qty > 0)
+                        sum += t.price;
+                    if (t.qty < 0 || t.product.name == KeyLabel)
+                        estimate = true;
+                }
+                int y = gridBottom + 30 + (extent / 56) * 24,
+                    w = Math.Max(230, Math.Min(420, 2 * Math.Max(560 - left, right - 560) + 38)), x = 560 - w / 2;
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
+                g.FillRectangle(panel, x, y, w, 97);
+                g.DrawRectangle(trim, x + 1, y + 1, w - 2, 94);
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.DrawLine(trim, x + 15, y + 14, 546, y + 14);
+                g.DrawLine(trim, 574, y + 14, x + w - 15, y + 14);
+                g.FillPolygon(accent, new Point[] { new Point(560, y + 9), new Point(565, y + 14),
+                                                    new Point(560, y + 19), new Point(555, y + 14) });
+                g.DrawString("Total value", title, Brushes.AntiqueWhite, 560, y + 31, center);
+                if (shown.Exists(t => t.qty > 0))
+                    Money(g, new Rectangle(x + 8, y + 42, w - 16, 30), sum, true, estimate ? "~" : "", "");
+                else
+                    g.DrawString("—", title, muted, 560, y + 56, center);
+                g.DrawString(revealed + " of " + Math.Max(revealed, allItems) + " revealed" +
+                                 (unpriced ? "   ·   partial" : ""),
+                             small, muted, 560, y + 82, center);
+            }
+            g.Restore(state);
+        }
+    }
+    static void OverlayText(Graphics g, string text, Font font, Rectangle rect)
+    {
+        var state = g.Save();
+        // Binary edges prevent antialiasing against the transparency key.
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
+        using (var format =
+                   new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center,
+                                      FormatFlags = StringFormatFlags.NoWrap })
+            g.DrawString(text, font, Brushes.WhiteSmoke, rect, format);
+        g.Restore(state);
+    }
+    static void DrawMoney(Graphics g, long value, bool popup, int width, int height)
+    {
+        long[] parts = { value / 10000, value / 100 % 100, value % 100 };
+        using (var font = new Font("Bahnschrift Condensed", popup ? 23 : 17))
+        {
+            const int icon = 42;
+            int gap = popup ? 14 : 8;
+            int plus = popup ? 31 : 0;
+            int[] widths = new int[3];
+            int content = plus;
+            for (int i = 0; i < 3; i++)
+            {
+                if (popup && parts[i] == 0) continue;
+                widths[i] = popup ? 10 + parts[i].ToString().Length * 18 : 4 + Math.Max(2, parts[i].ToString().Length) * 13;
+                content += icon + widths[i] + gap;
+            }
+            int x = (width - content + gap) / 2;
+            if (popup)
+            {
+                OverlayText(g, "+", font, new Rectangle(x, 0, plus, height));
+                x += plus;
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                if (widths[i] == 0) continue;
+                Coin(g, i, x, (height - icon) / 2, icon);
+                OverlayText(g, parts[i].ToString(), font, new Rectangle(x + icon, 0, widths[i], height));
+                x += icon + widths[i] + gap;
+            }
+        }
+    }
+    class Gain : Glass
+    {
+        Timer animation = new Timer { Interval = 25 };
+        DateTime began;
+        long amount;
+        int anchor;
+        public Gain()
+        {
+            Size = new Size(360, 54);
+            animation.Tick += delegate
+            {
+                double t = (DateTime.UtcNow - began).TotalMilliseconds / 1850;
+                if (t >= 1)
+                {
+                    Stop();
+                    return;
+                }
+                Top = anchor - (int)(24 * (1 - (1 - t) * (1 - t)));
+                Opacity = Math.Min(.96, (1 - t) * 3);
+            };
+        }
+        public void Stop()
+        {
+            animation.Stop();
+            Hide();
+            amount = 0;
+        }
+        public void Pop(Hud h, long delta)
+        {
+            if (!h.Visible || delta <= 0)
+                return;
+            amount = (DateTime.UtcNow - began).TotalMilliseconds < 460 ? amount + delta : delta;
+            began = DateTime.UtcNow;
+            Width = amount < 1000000 ? 320 : 380;
+            Left = Math.Max(0, Math.Min(Screen.PrimaryScreen.Bounds.Right - Width, h.Left + (h.Width - Width) / 2));
+            anchor = h.Bottom + 29 < Screen.PrimaryScreen.Bounds.Bottom - Height ? h.Bottom + 29 : h.Top - Height - 2;
+            Top = anchor;
+            Opacity = .96;
+            if (!Visible)
+                Show();
+            Invalidate();
+            animation.Start();
+        }
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                animation.Dispose();
+            base.Dispose(disposing);
+        }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            DrawMoney(e.Graphics, amount, true, Width, Height);
+        }
+    }
+    PriceLayer prices = new PriceLayer();
+    Gain gain = new Gain();
+    CheckBox showPrices = new CheckBox { Checked = true, Text = "Container prices", FlatStyle = FlatStyle.Flat };
+    CheckBox showGain = new CheckBox { Checked = true, Text = "Loot gains", FlatStyle = FlatStyle.Flat };
+    long confirmedLoot;
+    bool awaitingGain;
+    Bitmap labeled;
+    Button exportLabels;
+    string lastContainer = "", lastAcceptedRaw = "";
+    static string trace = "";
+    void UpdatePrices(Bitmap b)
+    {
+        CheckClick();
+        var tags = Inspect(b, prices.shown);
+        if (clicked != null && tags.Exists(t => t.id != clicked.id))
+            clicked = null;
+        if (Control.MouseButtons == MouseButtons.Left)
+        {
+            Point cursor = Cursor.Position;
+            if (tags.RemoveAll(t => new Rectangle(t.x, t.y, t.width, 106).Contains(cursor)) > 0)
+                possibleFinal = true;
+        }
+        bool hiddenBefore = !prices.Visible && prices.shown.Count > 0;
+        prices.RefreshTags(tags);
+        WatchLast(prices.allItems == 1 && prices.shown.Count == 1 ? prices.shown[0] : null);
+        if (hiddenBefore && prices.Visible)
+            WriteLog("PANEL restored hidden labels");
+        if (tags.Count == 1)
+            possibleFinal = true;
+        string view = trace + " | labels:";
+        foreach (var t in prices.shown)
+            view += " " + t.x + "," + t.y + " " + t.product.name + " x" + t.qty + " @" + t.product.price + "c;";
+        if (view == lastContainer)
+            return;
+        lastContainer = view;
+        WriteLog("CONTAINER " + view);
+        if (prices.shown.Count == 0 && tags.Count > 0)
+            return;
+        if (labeled != null)
+            labeled.Dispose();
+        labeled = new Bitmap(b);
+        using (var g = Graphics.FromImage(labeled)) prices.PaintPrices(g);
+        exportLabels.Enabled = true;
+    }
+    void ExportLabels()
+    {
+        if (labeled == null)
+            return;
+        try
+        {
+            Directory.CreateDirectory(folder);
+            using (var d = new SaveFileDialog { InitialDirectory = folder, Title = "Last container with price labels",
+                                                Filter = "PNG|*.png",
+                                                FileName = "Container-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") +
+                                                           ".png" }) if (d.ShowDialog(this) == DialogResult.OK)
+            {
+                labeled.Save(d.FileName, System.Drawing.Imaging.ImageFormat.Png);
+                status.Text = "Saved last container view with labels.";
+            }
+        }
+        catch (Exception e)
+        {
+            status.Text = e.Message;
+        }
+    }
+    Dictionary<string, int> gainCounts = new Dictionary<string, int>();
+    long gainCash;
+    void RememberGain()
+    {
+        gainCounts = new Dictionary<string, int>(counts);
+        gainCash = Math.Max(0, cash - initialCash);
+    }
+    void ConfirmGain()
+    {
+        awaitingGain = false;
+        if (start == null || data.ambiguous)
+            return;
+        bool partial = !pouchKnown || hud.caption.Contains("!") || data.slots.Exists(e => e.count < 1);
+        long coinsNow = Math.Max(0, cash - initialCash);
+        long amount = Math.Max(0, coinsNow - gainCash);
+        long alreadyShown = 0;
+        foreach (var kv in counts)
+        {
+            int baselineCount, previousCount;
+            start.TryGetValue(kv.Key, out baselineCount);
+            gainCounts.TryGetValue(kv.Key, out previousCount);
+            int added = kv.Value - Math.Max(baselineCount, previousCount);
+            if (added <= 0)
+                continue;
+            var product = kv.Key == KeyLabel ? AverageKey() : products.Find(p => p.name == kv.Key);
+            if (product != null)
+            {
+                amount += (long)added * product.price;
+                if (preview != null && kv.Key == preview.product.name)
+                    alreadyShown = Math.Min(animatedEstimate, (long)Math.Min(added, Math.Max(0, kv.Value - beforeClick)) * product.price);
+            }
+        }
+        if (!partial)
+        {
+            amount = Math.Min(amount, Math.Max(0, loot - confirmedLoot));
+            RememberGain();
+            confirmedLoot = loot;
+        }
+        else
+        {
+            foreach (var kv in counts)
+            {
+                int n;
+                gainCounts.TryGetValue(kv.Key, out n);
+                gainCounts[kv.Key] = Math.Max(n, kv.Value);
+            }
+            gainCash = coinsNow;
+            confirmedLoot = Math.Max(confirmedLoot, loot);
+        }
+        if (preview != null)
+        {
+            amount = Math.Max(0, amount - alreadyShown);
+            int delta = CountOf(preview.product.name) - beforeClick;
+            WriteLog("RECONCILE  " + preview.product.name + " observed delta=" + delta + " skipped popup=" + alreadyShown + "c");
+            if (delta <= 0 && animatedEstimate > 0)
+                gain.Stop();
+            ClearPreview();
+        }
+        if (amount > 0 && showGain.Checked)
+        {
+            WriteLog("GAIN  +" + amount + "c partial=" + partial);
+            gain.Pop(hud, amount);
+        }
+    }
+    class Hud : Form
+    {
+        public string caption = "Ctrl + F8";
+        public long value;
+        public bool locked = true;
+        public bool pending;
+        public long estimate;
+        protected override bool ShowWithoutActivation
+        {
+            get {
+                return true;
+            }
+        }
+        protected override CreateParams CreateParams
+        {
+            get {
+                var cp = base.CreateParams;
+                cp.ExStyle |= 0x08080080 | (locked ? 32 : 0);
+                return cp;
+            }
+        }
+        public void Lock(bool enable)
+        {
+            locked = enable;
+            RecreateHandle();
+            Invalidate();
+        }
+        Point drag;
+        public Hud()
+        {
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            TopMost = true;
+            DoubleBuffered = true;
+            BackColor = Color.FromArgb(1, 1, 1);
+            TransparencyKey = BackColor;
+            Opacity = .92;
+            Size = new Size(306, 54);
+            StartPosition = FormStartPosition.Manual;
+            Location = new Point(Screen.PrimaryScreen.Bounds.Right - 350, 85);
+            try
+            {
+                var v = File.ReadAllLines(positionFile);
+                var point = new Point(int.Parse(v[0]), int.Parse(v[1]));
+                if (Screen.PrimaryScreen.Bounds.Contains(new Rectangle(point, Size)))
+                    Location = point;
+            }
+            catch
+            {
+            }
+            MouseUp += delegate
+            {
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(positionFile));
+                    File.WriteAllLines(positionFile, new[] { Left.ToString(), Top.ToString() });
+                }
+                catch
+                {
+                }
+            };
+            MouseDown += delegate(object s, MouseEventArgs e)
+            {
+                drag = e.Location;
+            };
+            MouseMove += delegate(object s, MouseEventArgs e)
+            {
+                if (!locked && e.Button == MouseButtons.Left)
+                    Location = new Point(Left + e.X - drag.X, Top + e.Y - drag.Y);
+            };
+        }
+        public string message = "Open inventory to start tracking";
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (!locked || message.Length > 0)
+            {
+                using (var f = new Font("Georgia", 11)) OverlayText(
+                    e.Graphics, locked ? message : "Drag to move  •  Lock HUD to finish", f, ClientRectangle);
+                return;
+            }
+            DrawMoney(e.Graphics, value + estimate, false, Width, Height);
+            if (estimate > 0)
+                using (var f = new Font("Georgia", 14))
+                    OverlayText(e.Graphics, "~", f, new Rectangle(0, 0, 23, Height));
+        }
+    }
+    Hud hud = new Hud();
+    Label status, summary, totals;
+    Button baseline, save;
+    DataGridView table = new DataGridView();
+    TextBox[] money = new TextBox[3];
+    Bitmap last;
+    bool busy, valid;
+    Dictionary<string, int> start, counts;
+    long initialCash, cash, total, loot;
+    string folder =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "HUNGER Loot Tracker");
+    static string FormatMoney(long amount)
+    {
+        return String.Format("{0}g {1:00}s {2:00}c", amount / 10000, amount / 100 % 100, amount % 100);
+    }
+    Label Caption(string text, int x, int y, int width, int h)
+    {
+        var l = new Label { Text = text, ForeColor = Color.Gainsboro };
+        l.SetBounds(x, y, width, h);
+        Controls.Add(l);
+        return l;
+    }
+    Button ActionButton(string text, int x, int y, int w, EventHandler click)
+    {
+        var b = new Button { Text = text, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(46, 40, 34),
+                             ForeColor = Color.Wheat };
+        b.FlatAppearance.BorderColor = Color.FromArgb(126, 104, 72);
+        b.SetBounds(x, y, w, 35);
+        b.Click += click;
+        Controls.Add(b);
+        return b;
+    }
+    // Snapshot only complete item groups. Never carry a vanished item forward.
+    Dictionary<string, int> lastQuantity = new Dictionary<string, int>();
+    void RememberQuantities()
+    {
+        if (start == null || origin == "FILE")
+            return;
+        var seen = new HashSet<string>();
+        var missing = new HashSet<string>();
+        foreach (DataGridViewRow row in table.Rows)
+        {
+            string name = Convert.ToString(row.Cells[1].Value);
+            if (row.Cells[1] is DataGridViewComboBoxCell)
+                name = KeyLabel;
+            seen.Add(name);
+            int n;
+            if (!int.TryParse(Convert.ToString(row.Cells[2].Value), out n) || n < 1)
+                missing.Add(name);
+        }
+        foreach (string name in new List<string>(lastQuantity.Keys))
+            if (!seen.Contains(name))
+                lastQuantity.Remove(name);
+        foreach (var kv in counts)
+            if (!missing.Contains(kv.Key))
+                lastQuantity[kv.Key] = kv.Value;
+    }
+    bool pouchKnown, waitingPouch, partialStart;
+    long savedCash;
+    int missing;
+    HashSet<string> deferred = new HashSet<string>();
+    static string CoinFolder
+    {
+        get {
+            return Path.Combine(Path.GetDirectoryName(positionFile), "Digits");
+        }
+    }
+    static void LoadDigits()
+    {
+        for (int i = 0; i < 10; i++)
+            try
+            {
+                string path = Path.Combine(CoinFolder, i + ".bin");
+                if (!File.Exists(path))
+                    continue;
+                byte[] raw = File.ReadAllBytes(path);
+                if (raw.Length < 40 || raw.Length > 700 || raw.Length % 2 != 0)
+                    continue;
+                var pts = new List<Point>();
+                for (int j = 0; j < raw.Length; j += 2)
+                    pts.Add(new Point(raw[j], raw[j + 1]));
+                glyphs[100 + i] = pts;
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+    }
+    void LearnCoins()
+    {
+        if (last == null || data == null || !data.valid || !pouchKnown)
+        {
+            status.Text = "Enter the exact gold, silver and copper from the scan first.";
+            return;
+        }
+        try
+        {
+            var pending = new Dictionary<int, byte[]>();
+            for (int i = 0; i < 3; i++)
+            {
+                if (data.coins[i] >= 0)
+                    continue;
+                int x = data.cx + i * 107, y = data.cy;
+                if (x < 0 || y < 0 || x + 47 > last.Width || y + 29 > last.Height)
+                    continue;
+                var groups = new List<List<Point>>();
+                var points = new List<Point>();
+                for (int u = x; u < x + 47; u++)
+                {
+                    int before = points.Count;
+                    for (int v = y; v < y + 29; v++)
+                        if (Ink(last, u, v))
+                            points.Add(new Point(u, v));
+                    if (points.Count == before && before > 0)
+                    {
+                        groups.Add(points);
+                        points = new List<Point>();
+                    }
+                }
+                if (groups.Count != money[i].Text.Length || points.Count != 0)
+                    continue;
+                for (int k = 0; k < groups.Count; k++)
+                {
+                    var group = groups[k];
+                    int digit = money[i].Text[k] - '0';
+                    if (digit < 0 || digit > 9 || Recognize(group, true) >= 0 || group.Count < 20 || group.Count > 350)
+                        continue;
+                    int top = y + 29, bottom = y;
+                    foreach (var p in group)
+                    {
+                        top = Math.Min(top, p.Y);
+                        bottom = Math.Max(bottom, p.Y);
+                    }
+                    if (bottom - top < 15 || group[group.Count - 1].X - group[0].X > 15)
+                        continue;
+                    var bytes = new List<byte>();
+                    foreach (var p in group)
+                    {
+                        bytes.Add((byte)(p.X - group[0].X));
+                        bytes.Add((byte)(p.Y - top));
+                    }
+                    pending[digit] = bytes.ToArray();
+                }
+            }
+            if (pending.Count == 0)
+            {
+                status.Text = "No new isolated coin digits found. Tracking continues.";
+                return;
+            }
+            Directory.CreateDirectory(CoinFolder);
+            foreach (var pair in pending)
+                File.WriteAllBytes(Path.Combine(CoinFolder, pair.Key + ".bin"), pair.Value);
+            LoadDigits();
+            previous = "";
+            WriteLog("LEARN  Coin digits: " + String.Join(",", pending.Keys));
+            status.Text = "Saved " + pending.Count + " coin digit(s) locally. Reopen inventory to verify.";
+        }
+        catch (Exception e)
+        {
+            status.Text = "Digit training failed: " + e.Message;
+        }
+    }
+    void Calculate()
+    {
+        if (busy || data == null || !data.valid)
+            return;
+        busy = true;
+        try
+        {
+            bool estimated = data.cachedBox || data.cachedSling || data.ambiguous ||
+                             (data.full && (!data.lockboxVisible || !data.slingVisible));
+            bool held = false;
+            int issues = 0;
+            counts = new Dictionary<string, int>();
+            total = 0;
+            cash = 0;
+            loot = 0;
+            foreach (DataGridViewRow row in table.Rows)
+            {
+                string name = Convert.ToString(row.Cells[1].Value);
+                int n, price, prior;
+                if (start != null && origin != "FILE" && Convert.ToString(row.Cells[2].Value) == "?" &&
+                    lastQuantity.TryGetValue(name, out prior) && prior > 0 &&
+                    int.TryParse(Convert.ToString(row.Cells[3].Value), out price) && price >= 0 && price <= 10000000)
+                {
+                    int same = 0;
+                    foreach (DataGridViewRow other in table.Rows)
+                        if (Convert.ToString(other.Cells[1].Value) == name)
+                            same++;
+                    if (same == 1)
+                    {
+                        int original;
+                        start.TryGetValue(name, out original);
+                        counts[name] = prior;
+                        total += (long)prior * price;
+                        loot += (long)Math.Max(0, prior - original) * price;
+                        row.Cells[4].Value = "~ " + FormatMoney((long)prior * price);
+                        row.DefaultCellStyle.ForeColor = Color.Wheat;
+                        held = estimated = true;
+                        issues++;
+                        continue;
+                    }
+                }
+                if (String.IsNullOrWhiteSpace(name) || name == "Unknown" || name == "Select key..." ||
+                    !Int32.TryParse(Convert.ToString(row.Cells[2].Value), out n) || n < 1 || n > 9999 ||
+                    !Int32.TryParse(Convert.ToString(row.Cells[3].Value), out price) || price < 0 || price > 10000000)
+                {
+                    row.DefaultCellStyle.ForeColor = Color.Gold;
+                    row.Cells[4].Value = "Check";
+                    issues++;
+                    continue;
+                }
+                row.DefaultCellStyle.ForeColor = Color.WhiteSmoke;
+                if (name == KeyLabel)
+                {
+                    estimated = true;
+                    row.Cells[4].Style.ForeColor = Color.Wheat;
+                }
+                else
+                    row.Cells[4].Style.ForeColor = Color.WhiteSmoke;
+                if (row.Cells[1] is DataGridViewComboBoxCell)
+                    name = KeyLabel;
+                if (start != null && origin != "FILE" && deferred.Remove(name))
+                {
+                    start[name] = n;
+                    WriteLog("DEFERRED BASELINE " + name + " x" + n);
+                }
+                int prev;
+                counts.TryGetValue(name, out prev);
+                counts[name] = prev + n;
+                total += (long)n * price;
+                row.Cells[4].Value =
+                    (Convert.ToString(row.Cells[1].Value) == KeyLabel ? "~ " : "") + FormatMoney((long)n * price);
+                int old = 0;
+                if (start != null)
+                    start.TryGetValue(name, out old);
+                loot += (long)Math.Max(0, n - Math.Max(0, old - prev)) * price;
+            }
+            bool ok = true;
+            for (int i = 0; i < 3; i++)
+            {
+                int n;
+                if (!Int32.TryParse(money[i].Text, out n) || n < 0 || n > (i == 0 ? 9999 : 99))
+                {
+                    ok = false;
+                    break;
+                }
+                cash = cash * 100 + n;
+            }
+            pouchKnown = ok;
+            if (ok)
+            {
+                if (origin != "FILE")
+                    savedCash = cash;
+                if (start != null && waitingPouch && origin != "FILE")
+                {
+                    initialCash = cash;
+                    waitingPouch = false;
+                    gainCash = 0;
+                    WriteLog("POUCH BASELINE  First readable balance " + cash + "c. Earlier change unknown.");
+                }
+            }
+            else
+            {
+                issues++;
+                estimated = true;
+                cash = savedCash;
+            }
+            total += cash;
+            if (!waitingPouch)
+                loot += Math.Max(0, cash - initialCash);
+            missing = issues;
+            valid = data.full;
+            baseline.Enabled = valid;
+            totals.Text = "Inventory   " + FormatMoney(total) + "       " +
+                          (start == null ? "No baseline" : "Loot   " + FormatMoney(loot));
+            status.Text = issues > 0 ? issues + " unresolved. Edit the missing values or scan again."
+                                     : "L = Lockbox    S = Sling    * = Last full scan    ~ = Estimate";
+            if (origin != "AUTO")
+            {
+                ClearPreview();
+                RememberGain();
+                confirmedLoot = loot;
+                awaitingGain = false;
+            }
+            if (held && origin == "AUTO")
+                WriteLog("HELD  Keeping last valid count for missing quantity");
+            if (held)
+                status.Text = "~ Last known quantity retained. Scan again or edit Qty.";
+            if (!ok)
+                status.Text = "Pouch unreadable. Item tracking active. Correct ? and click Learn coins.";
+            if (partialStart && issues == 0)
+                status.Text = "Partial starting inventory. Check the log for missing baseline values.";
+            estimated |= partialStart;
+            if (data.provisional)
+                status.Text = "L?   Possible transfer or drop. Open full inventory to verify.";
+            RememberQuantities();
+            LogReading(issues, estimated);
+            // A new reading replaces the estimate immediately. Keep its popup receipt until stable.
+            hud.estimate = 0;
+            hud.value = start == null ? total : loot;
+            hud.caption =
+                (start == null ? "BAG + COIN" : "LOOT") + (estimated ? " ~" : "") + (issues > 0 && !held ? " !" : "");
+            hud.Invalidate();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+    void SetBase()
+    {
+        if (!valid)
+            return;
+        lastQuantity.Clear();
+        start = new Dictionary<string, int>(counts);
+        initialCash = cash;
+        waitingPouch = !pouchKnown;
+        partialStart = missing > 0;
+        deferred.Clear();
+        foreach (DataGridViewRow row in table.Rows)
+        {
+            string key = Convert.ToString(row.Cells[1].Value);
+            if (key != "Unknown" && Convert.ToString(row.Cells[2].Value) == "?")
+                deferred.Add(key);
+        }
+        confirmedLoot = 0;
+        awaitingGain = false;
+        gain.Stop();
+        origin = "BASELINE";
+        Calculate();
+        if (!partialStart)
+            status.Text = "Tracking active. Open inventory to update.";
+        hud.message = "Tracking active";
+        confirmed = DateTime.UtcNow.AddSeconds(1.6);
+        hud.Invalidate();
+    }
+    void Record(Bitmap shot, string source = "MANUAL")
+    {
+        candidate = previous = "";
+        string text = Scan(shot);
+        if (data.valid && data.capacity >= 2)
+        {
+            Sections(data);
+            hud.pending = false;
+        }
+        else
+            data.valid = false;
+        if (last != null)
+            last.Dispose();
+        last = new Bitmap(shot);
+        save.Enabled = true;
+        origin = source;
+        Display(text);
+    }
+    void Display(string text)
+    {
+        hud.message = "";
+        valid = false;
+        baseline.Enabled = false;
+        if (!data.valid)
+        {
+            WriteLog(origin + " FAILED  " + text);
+            origin = "EDIT";
+            status.Text = text + ". Showing last successful scan.";
+            hud.caption = "LAST SCAN !";
+            hud.Invalidate();
+            return;
+        }
+        busy = true;
+        summary.Text = text;
+        table.Rows.Clear();
+        foreach (var e in data.slots)
+        {
+            int index = table.Rows.Add(e.slot == 100  ? (data.provisional ? "L?"
+                                                         : data.cachedBox ? "L*"
+                                                                          : "L")
+                                       : e.slot > 100 ? (data.cachedSling ? "S*" : "S") + (e.slot - 100)
+                                                      : e.slot.ToString(),
+                                       e.item == null ? "Unknown" : e.item.name, e.count < 0 ? "?" : e.count.ToString(),
+                                       e.item == null || e.item.price < 0 ? "?" : e.item.price.ToString(), "");
+            if (e.item != null && e.item.name == KeyLabel)
+            {
+                var cell = new DataGridViewComboBoxCell { FlatStyle = FlatStyle.Flat };
+                cell.Items.Add(KeyLabel);
+                foreach (var p in products)
+                    if (EpicKeys.Contains(p.name))
+                        cell.Items.Add(p.name);
+                table.Rows[index].Cells[1] = cell;
+                cell.Value = KeyLabel;
+                cell.ToolTipText = "Average of three epic keys. Choose the exact key to override this scan.";
+            }
+        }
+        for (int i = 0; i < 3; i++)
+            money[i].Text = data.coins[i] < 0 ? "?" : data.coins[i].ToString();
+        busy = false;
+        Calculate();
+    }
+    void Open(string file)
+    {
+        try
+        {
+            using (var b = new Bitmap(file)) Record(b, "FILE");
+        }
+        catch (Exception ex)
+        {
+            status.Text = ex.Message;
+        }
+    }
+    void ScanScreen()
+    {
+        double alpha = Opacity;
+        try
+        {
+            Opacity = 0;
+            hud.Opacity = 0;
+            System.Threading.Thread.Sleep(60);
+            var rect = Screen.PrimaryScreen.Bounds;
+            using (Bitmap b = new Bitmap(rect.Width, rect.Height))
+            {
+                using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(rect.Location, Point.Empty, rect.Size);
+                Record(b);
+            }
+        }
+        catch (Exception ex)
+        {
+            status.Text = ex.Message;
+        }
+        finally
+        {
+            Opacity = alpha;
+            hud.Opacity = .92;
+        }
+    }
+    void Toggle()
+    {
+        if (hud.Visible)
+        {
+            gain.Stop();
+            hud.Hide();
+        }
+        else
+            hud.Show();
+    }
+    Loot()
+    {
+        Text = "HUNGER   /   Loot Tracker   0.8.8";
+        ClientSize = new Size(660, 795);
+        FormBorderStyle = FormBorderStyle.FixedSingle;
+        MaximizeBox = false;
+        BackColor = Color.FromArgb(24, 22, 22);
+        ForeColor = Color.Wheat;
+        Font = new Font("Segoe UI", 10);
+        var brand = Caption("H U N G E R", 24, 16, 230, 34);
+        brand.Font = new Font("Georgia", 19);
+        brand.ForeColor = Color.Wheat;
+        var sub = Caption("E X P E D I T I O N    /    L O O T    T R A C K E R", 27, 53, 370, 19);
+        sub.Font = new Font("Segoe UI", 8);
+        automatic.SetBounds(413, 21, 106, 32);
+        Controls.Add(automatic);
+        automatic.CheckedChanged += delegate
+        {
+            candidate = previous = "";
+            DismissPrices();
+            gain.Stop();
+            WriteLog("AUTO enabled=" + automatic.Checked);
+            status.Text = automatic.Checked ? "Auto scan on. Focus HUNGER to resume." : "Auto scan off. Use Ctrl + F8.";
+        };
+        ActionButton("New run", 529, 19, 105, delegate { ResetRun(); });
+        Paint += delegate(object o, PaintEventArgs e)
+        {
+            using (var pen = new Pen(Color.FromArgb(130, 105, 68)))
+            {
+                e.Graphics.DrawLine(pen, 26, 84, 634, 84);
+                e.Graphics.DrawLine(pen, 26, 511, 634, 511);
+            }
+            for (int i = 0; i < 3; i++)
+                Coin(e.Graphics, i, 27 + 137 * i, 455, 39);
+        };
+        Caption("Ctrl + F8   Scan       Ctrl + F9   Overlay", 355, 100, 295, 25);
+        summary = Caption("Open your full inventory to begin.", 26, 100, 325, 46);
+        table.SetBounds(26, 151, 608, 287);
+        table.BackgroundColor = Color.FromArgb(30, 27, 26);
+        table.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+        table.EnableHeadersVisualStyles = false;
+        table.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(56, 47, 37);
+        table.ColumnHeadersDefaultCellStyle.ForeColor = Color.Wheat;
+        table.ColumnHeadersDefaultCellStyle.Font = new Font("Georgia", 10);
+        table.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+        table.ColumnHeadersHeight = 34;
+        table.RowTemplate.Height = 28;
+        table.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+        table.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(40, 36, 33);
+        table.BorderStyle = BorderStyle.None;
+        table.AllowUserToAddRows = table.AllowUserToDeleteRows = table.RowHeadersVisible = false;
+        table.DefaultCellStyle.BackColor = Color.FromArgb(35, 32, 31);
+        table.DefaultCellStyle.ForeColor = Color.WhiteSmoke;
+        table.DefaultCellStyle.SelectionBackColor = Color.FromArgb(85, 67, 43);
+        table.GridColor = Color.FromArgb(64, 56, 48);
+        string[] headers = { "Slot", "Item", "Qty", "Each (c)", "Value" };
+        int[] widths = { 49, 229, 56, 85, 157 };
+        for (int i = 0; i < 5; i++)
+        {
+            table.Columns.Add("C" + i, headers[i]);
+            table.Columns[i].Width = widths[i];
+            table.Columns[i].ReadOnly = i == 0 || i == 4;
+            table.Columns[i].SortMode = DataGridViewColumnSortMode.NotSortable;
+        }
+        table.CurrentCellDirtyStateChanged += delegate
+        {
+            if (!busy && table.CurrentCell is DataGridViewComboBoxCell && table.IsCurrentCellDirty)
+                table.CommitEdit(DataGridViewDataErrorContexts.Commit);
+        };
+        table.CellValueChanged += delegate(object sender, DataGridViewCellEventArgs ev)
+        {
+            if (!busy && ev.ColumnIndex == 1 && ev.RowIndex >= 0)
+            {
+                var row = table.Rows[ev.RowIndex];
+                var item = Convert.ToString(row.Cells[1].Value) == KeyLabel
+                               ? AverageKey()
+                               : products.Find(p => p.name == Convert.ToString(row.Cells[1].Value));
+                row.Cells[3].Value = item == null ? "?" : item.price.ToString();
+            }
+            Calculate();
+        };
+        Controls.Add(table);
+        for (int i = 0; i < 3; i++)
+        {
+            int x = 18 + 137 * i;
+
+            money[i] = new TextBox { MaxLength = 4,
+                                     BackColor = BackColor,
+                                     ForeColor = Color.Ivory,
+                                     BorderStyle = BorderStyle.FixedSingle,
+                                     Font = new Font("Georgia", 13),
+                                     TextAlign = HorizontalAlignment.Center };
+            money[i].SetBounds(x + 57, 461, 60, 28);
+            Controls.Add(money[i]);
+            money[i].TextChanged += delegate
+            {
+                Calculate();
+            };
+        }
+        baseline = ActionButton("Set baseline", 477, 457, 157, delegate {
+            if (start == null || MessageBox.Show(this, "Replace the current baseline?", "New run",
+                                                 MessageBoxButtons.YesNo) == DialogResult.Yes)
+                SetBase();
+        });
+        baseline.Enabled = false;
+        totals = Caption("Waiting for scan", 26, 527, 608, 30);
+        totals.ForeColor = Color.Wheat;
+        totals.Font = new Font("Georgia", 13);
+        status = Caption("Minimize this window to keep only the overlay visible.", 26, 562, 608, 42);
+        ActionButton("Open image", 26, 613, 141, delegate {
+            using (var d = new OpenFileDialog {
+                InitialDirectory = folder, Title = "Open inventory screenshot",
+                Filter = "Screenshots|*.png;*.jpg;*.jpeg;*.bmp"
+            }) if (d.ShowDialog(this) == DialogResult.OK) Open(d.FileName);
+        });
+        save = ActionButton("Save scan", 177, 613, 141, delegate {
+            try
+            {
+                Directory.CreateDirectory(folder);
+                using (var d = new SaveFileDialog { InitialDirectory = folder, Title = "Save full screen capture",
+                                                    Filter = "PNG|*.png",
+                                                    FileName = "Hunger-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") +
+                                                               ".png" }) if (d.ShowDialog(this) == DialogResult.OK)
+                {
+                    last.Save(d.FileName, System.Drawing.Imaging.ImageFormat.Png);
+                    folder = Path.GetDirectoryName(d.FileName);
+                    status.Text = "Saved " + Path.GetFileName(d.FileName);
+                }
+            }
+            catch (Exception ex)
+            {
+                status.Text = ex.Message;
+            }
+        });
+        save.Enabled = false;
+        ActionButton("Toggle HUD", 328, 613, 141, delegate { Toggle(); });
+        ActionButton("Move HUD", 479, 613, 155, delegate(object s, EventArgs e) {
+            if (!hud.Visible)
+                hud.Show();
+            DismissPrices();
+            hud.Lock(!hud.locked);
+            ((Button)s).Text = hud.locked ? "Move HUD" : "Lock HUD";
+        });
+        Caption("Base prices via MetaForge   •   Edit item, quantity or unit price to correct a scan.", 26, 663, 608,
+                30)
+            .Font = new Font("Segoe UI", 9);
+        logLabel = Caption("", 26, 710, 440, 28);
+        BeginLog();
+        ActionButton("Open log", 479, 699, 155, delegate {
+            try
+            {
+                System.Diagnostics.Process.Start("notepad.exe", Convert.ToChar(34) + logFile + Convert.ToChar(34));
+            }
+            catch
+            {
+                status.Text = "Could not open log.";
+            }
+        });
+        exportLabels = ActionButton("Save labels", 334, 699, 132, delegate { ExportLabels(); });
+        exportLabels.Enabled = false;
+        logLabel.Width = 302;
+        showPrices.SetBounds(26, 747, 170, 32);
+        showGain.SetBounds(201, 747, 124, 32);
+        ActionButton("Learn coins", 334, 745, 132, delegate { LearnCoins(); });
+        Controls.Add(showPrices);
+        Controls.Add(showGain);
+        showPrices.CheckedChanged += delegate
+        {
+            DismissPrices();
+        };
+        showGain.CheckedChanged += delegate
+        {
+            gain.Stop();
+        };
+        ActionButton("Preview gain", 479, 745, 155, delegate {
+            if (!hud.Visible)
+                hud.Show();
+            gain.Pop(hud, 1730);
+        });
+        AllowDrop = true;
+        DragEnter += delegate(object o, DragEventArgs e)
+        {
+            if (e.Data.GetDataPresent(DataFormats.FileDrop))
+                e.Effect = DragDropEffects.Copy;
+        };
+        DragDrop += delegate(object o, DragEventArgs e)
+        {
+            Open(((string[])e.Data.GetData(DataFormats.FileDrop))[0]);
+        };
+        Shown += delegate
+        {
+            hud.Show();
+            prices.VisibleChanged += delegate
+            {
+                WriteLog("PRICE OVERLAY " + (prices.Visible ? "shown via " + panelMode : "hidden"));
+            };
+            clickProbe.Tick += delegate { CheckClick(); };
+            pulse.Tick += delegate
+            {
+                TickLive();
+            };
+            pulse.Start();
+            bool a = RegisterHotKey(Handle, 1, 0x4002, 119), b = RegisterHotKey(Handle, 2, 0x4002, 120);
+            if (!RegisterHotKey(Handle, 3, 0x4002, 121) || !a || !b)
+                status.Text = "Shortcut busy. Close older tracker versions and restart.";
+        };
+        FormClosed += delegate
+        {
+            WriteLog("END  Tracker closed");
+            UnregisterHotKey(Handle, 3);
+            UnregisterHotKey(Handle, 1);
+            UnregisterHotKey(Handle, 2);
+            clickProbe.Dispose();
+            pulse.Dispose();
+            if (labeled != null)
+                labeled.Dispose();
+            prices.Dispose();
+            gain.Dispose();
+            if (liveFrame != null)
+                liveFrame.Dispose();
+            hud.Close();
+            if (last != null)
+                last.Dispose();
+        };
+    }
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == 0x312 && Enabled)
+        {
+            if (m.WParam.ToInt32() == 3)
+            {
+                WriteLog("MARK  Player flagged a possible issue | HUD=" + hud.value + "c");
+            }
+            else if (m.WParam.ToInt32() == 1)
+                ScanScreen();
+            else
+                Toggle();
+        }
+        base.WndProc(ref m);
+    }
+    [STAThread]
+    static void Main(string[] args)
+    {
+        SetProcessDPIAware();
+        Init();
+        LoadDigits();
+        Application.EnableVisualStyles();
+        if (args.Length > 0)
+        {
+            using (var t = new Loot())
+            {
+                foreach (string f in args)
+                {
+                    t.Open(f);
+                    Console.WriteLine(t.summary.Text + " " + t.totals.Text + " " + t.status.Text);
+                    if (t.start == null)
+                        t.SetBase();
+                }
+            }
+            return;
+        }
+        Application.Run(new Loot());
+    }
+}

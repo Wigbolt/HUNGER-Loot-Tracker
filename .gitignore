@@ -1,0 +1,11 @@
+/*
+!/.gitignore
+!/work/
+/work/*
+!/work/Source/
+/work/Source/*
+!/work/Source/*.cs
+!/work/Source/*.cmd
+!/work/Source/*.dat
+!/work/Source/*.md
+!/work/Source/coins.png

@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.2")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.3")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -807,7 +807,8 @@ class Loot : Form
                 if (!process.ProcessName.StartsWith("Hunger", StringComparison.OrdinalIgnoreCase))
                 {
                     DismissPrices();
-                    gain.Stop();
+                    if (!gain.IsDemo)
+                        gain.Stop();
                     candidate = "";
                     return;
                 }
@@ -1101,7 +1102,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.2 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.3 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -1343,7 +1344,28 @@ class Loot : Form
             }
         return corners >= 3;
     }
-    static int hiddenCount, unknownCount, gridDepth;
+    static int hiddenCount, unknownCount, gridDepth, gridHalfWidth;
+    static int FrameHalfWidth(Bitmap b)
+    {
+        // Use the outer frame even when its outer slots are empty or obscured.
+        int top = 506 - gridDepth;
+        for (int cols = 8; cols >= 1; cols--)
+        {
+            int half = cols == 1 ? 80 : cols * 56 + 19;
+            if (half < gridHalfWidth)
+                continue;
+            int x = 560 - half;
+            for (int y = top; y <= top + 5; y += 5)
+            {
+                int contrast = 0;
+                for (int j = 1; j <= 14; j++)
+                    contrast += G(b,x,y+j) - G(b,x-2,y+j) + G(b,x+j,y) - G(b,x+j,y-2);
+                if (contrast > 28 * 65)
+                    return half;
+            }
+        }
+        return gridHalfWidth;
+    }
     // A hover highlight can obscure a border or lower the catalog score.
     // Require fresh evidence from both the icon and the stack counter.
     static bool SameStack(Bitmap b, TagPrice old)
@@ -1365,7 +1387,7 @@ class Loot : Form
     static List<TagPrice> Inspect(Bitmap b, List<TagPrice> prior = null, Action<Rectangle, string> observe = null)
     {
         trace = "";
-        gridDepth = 0;
+        gridDepth = gridHalfWidth = 0;
         hiddenCount = unknownCount = 0;
         var occupied = new List<Rectangle>();
         var tags = new List<TagPrice>();
@@ -1382,6 +1404,7 @@ class Loot : Form
                 if (occupied.Exists(t => t.IntersectsWith(region)))
                     continue;
                 occupied.Add(region);
+                gridHalfWidth = Math.Max(gridHalfWidth, Math.Max(560 - x, x + w - 560) + 22);
                 if (observe != null)
                     observe(region, null);
                 gridDepth = Math.Max(gridDepth, Math.Abs(y - 533));
@@ -1449,6 +1472,8 @@ class Loot : Form
                 gridDepth = Math.Max(gridDepth, Math.Abs(old.y - 533));
                 trace += " border verified " + old.x + "," + old.y + ":" + old.product.name;
             }
+        if (tags.Count > 0)
+            gridHalfWidth = FrameHalfWidth(b);
         return tags;
     }
     [DllImport("user32.dll")]
@@ -1495,6 +1520,7 @@ class Loot : Form
         public List<TagPrice> shown = new List<TagPrice>();
         HashSet<string> lastTags = new HashSet<string>();
         public int revealed, allItems, depth;
+        int halfWidth;
         public bool unpriced;
         string lastView = "";
         public PriceLayer()
@@ -1503,7 +1529,7 @@ class Loot : Form
         }
         public void ClearAll()
         {
-            depth = 0;
+            depth = halfWidth = 0;
             lastTags.Clear();
             shown.Clear();
             lastView = "";
@@ -1529,6 +1555,8 @@ class Loot : Form
             allItems = tags.Count + hiddenCount + unknownCount;
             unpriced = unknownCount > 0 || stable.Count != tags.Count || stable.Exists(t => t.qty < 0);
             depth = gridDepth;
+            halfWidth = gridHalfWidth;
+            view += "|" + halfWidth;
             view += "|" + revealed + "/" + allItems + ":" + depth + ":" + unpriced;
             if (view == lastView && stable.Count > 0 && !Visible)
             {
@@ -1656,11 +1684,13 @@ class Loot : Form
                     if (t.qty < 0 || t.product.name == KeyLabel)
                         estimate = true;
                 }
-                int y = gridBottom + 30 + (extent / 56) * 24,
-                    w = Math.Max(230, Math.Min(420, 2 * Math.Max(560 - left, right - 560) + 38)), x = 560 - w / 2;
+                int half = Math.Max(halfWidth, Math.Max(560 - left, right - 560) + 22);
+                int x = 560 - Math.Max(80, half), w = 2 * (560 - x);
+                int labelsBottom = gridBottom + (extent / 56) * 24 + 22;
+                int y = Math.Max(gridBottom + 27, labelsBottom) + 12;
                 g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
                 g.FillRectangle(panel, x, y, w, 97);
-                g.DrawRectangle(trim, x + 1, y + 1, w - 2, 94);
+                g.DrawRectangle(trim, x, y, w - 1, 96);
                 g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
                 g.DrawLine(trim, x + 15, y + 14, 546, y + 14);
                 g.DrawLine(trim, 574, y + 14, x + w - 15, y + 14);
@@ -1731,6 +1761,7 @@ class Loot : Form
         readonly Timer animation = new Timer { Interval = 15 };
         readonly System.Diagnostics.Stopwatch age = new System.Diagnostics.Stopwatch();
         long lastUpdate;
+        public bool IsDemo { get; private set; }
         long amount;
         public readonly List<KeyValuePair<string, long>> lines = new List<KeyValuePair<string, long>>();
         int anchor;
@@ -1760,14 +1791,18 @@ class Loot : Form
         {
             animation.Stop();
             age.Reset();
+            IsDemo = false;
             Hide();
             amount = 0;
             lines.Clear();
         }
-        public void Pop(Hud h, long delta, string source)
+        public void Pop(Hud h, long delta, string source, bool demo = false)
         {
             if (!h.Visible || delta <= 0)
                 return;
+            if (IsDemo != demo)
+                Stop();
+            IsDemo = demo;
             if (!age.IsRunning || age.ElapsedMilliseconds - lastUpdate >= 1670 || lines.Count >= 30)
             {
                 age.Restart();
@@ -2562,7 +2597,7 @@ class Loot : Form
     }
     Loot()
     {
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.2";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.3";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -2574,7 +2609,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = new Font("Segoe UI", 10);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia", 19);
-        Heading("L O O T   T R A C K E R    /    1.0 RC2", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC3", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate
@@ -2800,8 +2835,8 @@ class Loot : Form
             if (!hud.Visible)
                 hud.Show();
             gain.Stop();
-            gain.Pop(hud, 23, "Coins");
-            gain.Pop(hud, 50, "Shambler Hand");
+            gain.Pop(hud, 23, "Coins", true);
+            gain.Pop(hud, 50, "Shambler Hand", true);
         });
         AllowDrop = true;
         DragEnter += delegate(object o, DragEventArgs e)

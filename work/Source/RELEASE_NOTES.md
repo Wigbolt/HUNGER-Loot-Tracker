@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.19
+# HUNGER Loot Tracker 1.0.0-rc.20
 
-Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.19.exe. No installation required.
+Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.20.exe. No installation required.
 
 ## Changes
+
+- RC20 separates numbered price rows from multi-row container frames, verifies search icons and uses rarity borders to resolve similar item icons.
 
 - RC19 aligns gain notifications with the left edge of the HUD, including in the preview. Long labels truncate at the edge.
 

@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.19")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.20")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -263,7 +263,7 @@ class Loot : Form
     static Product Match(Bitmap b, int x, int y, bool wide = false)
     {
         var a = IconFeatures(b, x, y, wide);
-        return Identify(b, x, y, a);
+        return Identify(b, x, y, a,wide:wide);
     }
     static float[] IconFeatures(Bitmap b, int x, int y, bool wide)
     {
@@ -295,7 +295,16 @@ class Loot : Form
             if (Ink(b,x+i,y+j)) white++;
         return white>=85 && G(b,x+72,y+87)<145;
     }
-    static Product Identify(Bitmap b, int x, int y, float[] a, Action<string> report = null, bool highlighted = false)
+    static bool GreenRim(Bitmap b,int x,int y)
+    {
+        int hits=0;
+        for(int i=14;i<94;i+=10) {
+            var c=b.GetPixel(x+i,y);
+            if(c.G>c.R+22 && c.G>c.B+18) hits++;
+        }
+        return hits>=5;
+    }
+    static Product Identify(Bitmap b, int x, int y, float[] a, Action<string> report = null, bool highlighted = false, bool wide = false)
     {
         float best = 0, next = 0;
         Color rim = b.GetPixel(x + 32, y + 1);
@@ -324,6 +333,11 @@ class Loot : Form
 
         if (report != null && found != null)
             report(String.Format("candidate={0} similarity={1:F3} margin={2:F3}", found.name, best, best - next));
+        // Nearly identical silhouettes can be separated by the in-game rarity rim.
+        if(found!=null && best>.91f && (found.name=="Leather Armour Plate" || (wide && found.name=="Longsword")) &&
+            GreenRim(b,x,y)) return found;
+        if(found!=null && found.name=="Cloth Armour Plate" && best>.95f && best-next>.028f &&
+            Math.Abs(rim.R-rim.G)<12 && Math.Abs(rim.G-rim.B)<12) return found;
         if (found != null && best > .91 && found.name == "Ceramic Armour Plate")
         {
             Color border = b.GetPixel(x + 32, y + 1);
@@ -2179,7 +2193,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.19 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.20 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -2380,8 +2394,15 @@ class Loot : Form
             glyphs[4] = pts;
         }
     }
-    static bool Searching(Bitmap b, int x, int y)
+    static bool ConfirmedEye(Bitmap b,int x,int y)
     {
+        bool confirmed;
+        Searching(b,x,y,out confirmed);
+        return confirmed;
+    }
+    static bool Searching(Bitmap b, int x, int y,out bool confirmed)
+    {
+        confirmed=false;
         int[] samples = new int[256];
         int color = 0;
         for (int k = 0; k < 256; k++)
@@ -2391,16 +2412,35 @@ class Loot : Form
             if (Math.Abs(p.R - p.B) > 19)
                 color++;
         }
-        if (color > 30)
-            return false;
-        foreach (byte[] eye in eyes)
-        {
-            int error = 0;
-            for (int k = 0; k < 256; k++)
-                error += Math.Abs(eye[k] - samples[k]);
-            if (error < 256 * 17)
+        // A shape match survives brightness changes and tint during the reveal.
+        // Low mean error alone also matches dark items, so keep that case separate.
+        int sum=0,squares=0;
+        foreach(int sample in samples) { sum+=sample; squares+=sample*sample; }
+        double variance=squares-sum*(double)sum/256;
+        bool dim=false;
+        foreach(byte[] eye in eyes) {
+            int error=0,refSum=0,refSquares=0,dot=0;
+            for(int k=0;k<256;k++) {
+                int v=eye[k];
+                error+=Math.Abs(v-samples[k]);
+                refSum+=v; refSquares+=v*v; dot+=v*samples[k];
+            }
+            double cov=dot-sum*(double)refSum/256;
+            double norm=variance*(refSquares-refSum*(double)refSum/256);
+            if(norm>0 && cov>0 && cov*cov>.58*norm) {
+                confirmed=true;
                 return true;
+            }
+            if(error<256*17 && color<=30) dim=true;
         }
+        return dim;
+    }
+    static bool HasCategoryBadge(Bitmap b,int x,int y,int width)
+    {
+        int ink=0;
+        for(int u=width-32;u<width-6;u+=2)
+            for(int v=7;v<32;v+=2)
+                if(Ink(b,x+u,y+v) && ++ink>=8) return true;
         return false;
     }
     static bool OuterRim(Bitmap b,int x,int y,int sign)
@@ -2507,8 +2547,14 @@ class Loot : Form
     static bool SameStack(Bitmap b, TagPrice old)
     {
         if (!old.hasCounter || old.width != 106 || old.qty < 1 || EmptyCorners(b, old.x, old.y, 106) ||
+            ConfirmedEye(b,old.x+53,old.y+53) ||
             Amount(b, old.x + 74, old.y + 77, false) != old.qty)
             return false;
+        int ink=0;
+        for(int i=74;i<100;i++)
+            for(int j=77;j<100;j++)
+                if(Ink(b,old.x+i,old.y+j)) ink++;
+        if(ink<8) return false;
         var features = IconFeatures(b, old.x, old.y, false);
         foreach (var variant in old.product.variants)
         {
@@ -2557,21 +2603,17 @@ class Loot : Form
                     for (int v = 77; v < 100; v++)
                         if (Ink(b, x + u, y + v))
                             ink++;
-                // A dark single item can resemble the eye until hover adds colour.
-                // Verify the live icon before excluding a counterless slot.
-                bool possibleEye=Searching(b,x+w/2,y+53) &&
-                    (w!=106 || ink<8 || Amount(b,x+74,y+77,false)<1);
+                bool eye;
+                bool dim=Searching(b,x+w/2,y+53,out eye);
+                if(eye || (dim && !(w==106 && ink>=8 && Amount(b,x+74,y+77,false)>0) &&
+                    !HasCategoryBadge(b,x,y,w))) {
+                    hiddenCount++;
+                    trace+="hidden";
+                    continue;
+                }
                 int index=(y-85)/56*16+(x-115)/56;
                 bool filled=Filled(b,x,y,w);
                 Product item=filled ? CachedMatch(b,x,y,(w==218?4000:2000)+index) : null;
-                if(possibleEye) {
-                    if(item==null || item.max!=1 || item.name.EndsWith("Armour Plate") || item.name.EndsWith("Ampoule")) {
-                        hiddenCount++;
-                        trace+="hidden";
-                        continue;
-                    }
-                    trace+="icon-confirmed ";
-                }
                 if(!filled) {
                     trace+="empty";
                     continue;
@@ -2774,7 +2816,7 @@ class Loot : Form
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             int left = 1006, right = 0;
             long sum = 0;
-            bool estimate = false;
+            bool estimate = unpriced;
             using (var shade = new SolidBrush(Color.FromArgb(15, 12, 10))) using (var panel = new SolidBrush(Color.FromArgb(24, 19, 15))) using (
                 var trim = new Pen(Color.FromArgb(
                     91, 77,
@@ -2792,11 +2834,12 @@ class Loot : Form
                 foreach (var tag in shown)
                     extent = Math.Max(extent, Math.Abs(tag.y - 533));
                 int firstRow = 533 - extent, gridBottom = 639 + extent;
+                int pricesTop = gridBottom + (extent>0 ? 34 : 0);
                 foreach (var t in shown)
                 {
                     // Mirror the grid below its last row, including undiscovered positions.
                     int row = (t.y - firstRow) / 112;
-                    var bar = new Rectangle(t.x, gridBottom + row * 24, t.width, 22);
+                    var bar = new Rectangle(t.x, pricesTop + row * 24, t.width, 22);
                     g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
                     g.FillRectangle(shade, bar);
                     g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
@@ -2811,7 +2854,20 @@ class Loot : Form
                 }
                 int half = Math.Max(halfWidth, Math.Max(560 - left, right - 560) + 22);
                 int x = 560 - Math.Max(80, half), w = 2 * (560 - x);
-                int labelsBottom = gridBottom + (extent / 56) * 24 + 22;
+                if(extent>0) {
+                    // Label the two grids outside the scan area of the slot icons.
+                    int markerX=Math.Max(0,x-27);
+                    for(int i=0;i<=extent/56;i++) {
+                        int rowY=firstRow+i*112;
+                        if(!shown.Exists(t=>t.y==rowY)) continue;
+                        foreach(int top in new[]{rowY+42,pricesTop+24*i}) {
+                            var badge=new Rectangle(markerX,top,22,22);
+                            g.FillRectangle(shade,badge);
+                            g.DrawString((i+1).ToString(),small,accent,badge,center);
+                        }
+                    }
+                }
+                int labelsBottom = pricesTop + (extent / 56) * 24 + 22;
                 int y = Math.Max(gridBottom + 27, labelsBottom) + 12;
                 g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
                 g.FillRectangle(panel, x, y, w, 97);
@@ -4203,7 +4259,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.19";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.20";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -4215,7 +4271,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia",25,GraphicsUnit.Pixel);
-        Heading("L O O T   T R A C K E R    /    1.0 RC19", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC20", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate

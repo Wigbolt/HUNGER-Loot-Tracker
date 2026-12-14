@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.16")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.17")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -385,13 +385,32 @@ class Loot : Form
     }
     static int Amount(Bitmap b, int x, int y, bool coin)
     {
+        if(coin || !ScaledInput(b)) return ReadAmount(b,x,y,coin,158,null);
+        var pixels=new byte[26*23];
+        for(int u=0;u<26;u++)
+            for(int v=0;v<23;v++) {
+                Color p=b.GetPixel(x+u,y+v);
+                pixels[u*23+v]=Math.Min(p.R,Math.Min(p.G,p.B));
+            }
+        int a=ReadAmount(b,x,y,false,136,pixels);
+        int c=ReadAmount(b,x,y,false,151,pixels);
+        if(a==c && a>0) return a;
+        int d=ReadAmount(b,x,y,false,121,pixels);
+        if((a>0 && a==d) || (c>0 && c==d)) return d;
+        int original=ReadAmount(b,x,y,false,158,pixels);
+        if(original>0 && (original==a || original==c || original==d)) return original;
+        return -1;
+    }
+    static bool ScaledInput(Bitmap b) { return b.Tag is float; }
+    static int ReadAmount(Bitmap b,int x,int y,bool coin,int threshold,byte[] pixels)
+    {
         int total = -1;
         var pts = new List<Point>();
         for (int i = x; i < x + (coin ? 47 : 26); i++)
         {
             bool lit = false;
             for (int j = y; j < y + (coin ? 29 : 23); j++)
-                if (Ink(b, i, j))
+                if (pixels==null ? Ink(b,i,j) : pixels[(i-x)*23+j-y]>threshold)
                 {
                     pts.Add(new Point(i, j));
                     lit = true;
@@ -413,7 +432,7 @@ class Loot : Form
         if (first < 0)
             return -1;
         for (int i = first; i > 0; i--)
-            if (pts[i].X - pts[i - 1].X > 3)
+            if (pts[i].X - pts[i - 1].X > 3 && (!ScaledInput(b) || pts[i-1].X < x+5))
             {
                 pts.RemoveRange(0, i);
                 break;
@@ -545,11 +564,112 @@ class Loot : Form
         return G(b, x + 5, y + 5) > 165 && G(b, x + 17, y + 5) > 165 && G(b, x + 29, y + 5) > 165 &&
                G(b, x + 5, y + 29) > 150 && center > 150;
     }
-    static bool Probe(int x, int y)
+    // All recognition and slot coordinates use the original 1440p grid.
+    static float DisplayScale(Size size)
+    {
+        if(size==new Size(1920,1080)) return .75f;
+        if(size==new Size(2560,1440)) return 1f;
+        if(size==new Size(3840,2160)) return 1.5f;
+        return 0;
+    }
+    static float scale=1;
+    static Point GridPoint(Point p,float ratio)
+    {
+        return new Point((int)Math.Floor(p.X/ratio),(int)Math.Floor(p.Y/ratio));
+    }
+    static Point GridCursor { get { return GridPoint(Cursor.Position,scale); } }
+    static void Resample(Graphics g,Bitmap source,Rectangle dest)
+    {
+        var state=g.Save();
+        g.CompositingMode=System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+        g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.Bilinear;
+        g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
+        g.DrawImage(source,dest,0,0,source.Width,source.Height,GraphicsUnit.Pixel);
+        g.Restore(state);
+    }
+    static Bitmap NormalizeShot(Bitmap shot)
+    {
+        var result=new Bitmap(2560,1440);
+        result.Tag=DisplayScale(shot.Size);
+        using(var g=Graphics.FromImage(result)) Resample(g,shot,new Rectangle(0,0,2560,1440));
+        return result;
+    }
+    readonly Dictionary<Size,Bitmap> captureTiles=new Dictionary<Size,Bitmap>();
+    void FreeTiles()
+    {
+        foreach(var tile in captureTiles.Values) tile.Dispose();
+        captureTiles.Clear();
+    }
+    void CaptureRegion(Graphics target,int x,int y,int width,int height,bool local=false)
+    {
+        if(scale==1) {
+            target.CopyFromScreen(x,y,local?0:x,local?0:y,new Size(width,height));
+            return;
+        }
+        // Align to whole physical pixels for both 3/4 and 3/2, including small probes.
+        int left=x&~3,top=y&~3;
+        int w=((x+width+3)&~3)-left,h=((y+height+3)&~3)-top;
+        var size=new Size((int)(w*scale),(int)(h*scale));
+        Bitmap tile;
+        if(!captureTiles.TryGetValue(size,out tile))
+            captureTiles[size]=tile=new Bitmap(size.Width,size.Height,System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+        using(var g=Graphics.FromImage(tile))
+            g.CopyFromScreen((int)(left*scale),(int)(top*scale),0,0,size);
+        Resample(target,tile,new Rectangle(local?left-x:left,local?top-y:top,w,h));
+    }
+    [DllImport("user32.dll")]
+    static extern bool GetClientRect(IntPtr window,out NativeRect bounds);
+    [DllImport("user32.dll")]
+    static extern bool ClientToScreen(IntPtr window,ref Point point);
+    [StructLayout(LayoutKind.Sequential)]
+    struct NativeRect { public int left,top,right,bottom; }
+    static bool GameFits(IntPtr window,Size size)
+    {
+        NativeRect rect;
+        var origin=Point.Empty;
+        return GetClientRect(window,out rect) && ClientToScreen(window,ref origin) &&
+            origin==Point.Empty && rect.right==size.Width && rect.bottom==size.Height;
+    }
+    string displayWarning="", shortcutWarning="";
+    void DisplayWarning(string warning)
+    {
+        if(warning==displayWarning) return;
+        displayWarning=warning;
+        WriteLog("DISPLAY "+(warning==""?"ready":warning));
+        Invalidate();
+    }
+    bool PrepareDisplay()
+    {
+        var area=Screen.PrimaryScreen.Bounds;
+        float next=DisplayScale(area.Size);
+        if(next==0 || !GameFits(gameWindow,area.Size)) {
+            DismissPrices();
+            candidate="";
+            pulse.Interval=400;
+            DisplayWarning(next==0?"Use 1080p, 1440p or 4K UHD on your primary screen.":
+                "Use borderless fullscreen on the primary screen.");
+            return false;
+        }
+        DisplayWarning("");
+        if(next!=scale) {
+            DismissPrices();
+            hover.Clear();
+            FreeTiles();
+            lastLayout=0;
+            candidate="";
+            scale=next;
+            prices.Size=new Size((int)Math.Ceiling(1006*scale),area.Height);
+            hud.Location=new Point(Math.Max(0,Math.Min(area.Width-hud.Width,hud.Left)),
+                Math.Max(0,Math.Min(area.Height-hud.Height,hud.Top)));
+            WriteLog("DISPLAY "+area.Size+" scale="+scale);
+        }
+        return true;
+    }
+    bool Probe(int x, int y)
     {
         using (var tile = new Bitmap(36, 36))
         {
-            using (var g = Graphics.FromImage(tile)) g.CopyFromScreen(x, y, 0, 0, tile.Size);
+            using (var g = Graphics.FromImage(tile)) CaptureRegion(g,x,y,36,36,true);
             return Header(tile, 0, 0);
         }
     }
@@ -590,11 +710,11 @@ class Loot : Form
         }
         return true;
     }
-    static bool ProbePouch()
+    bool ProbePouch()
     {
         using (var tile = new Bitmap(239, 25))
         {
-            using (var g = Graphics.FromImage(tile)) g.CopyFromScreen(1302, 127, 0, 0, tile.Size);
+            using (var g = Graphics.FromImage(tile)) CaptureRegion(g,1302,127,239,25,true);
             return PouchAnchor(tile, 12, 12);
         }
     }
@@ -746,7 +866,7 @@ class Loot : Form
         bool down = Control.MouseButtons == MouseButtons.Left;
         if (down && !wasDown && watched != null && inContainer && prices.Visible &&
             panelWindow == GetForegroundWindow() && (Control.ModifierKeys & Keys.Control) != 0 &&
-            new Rectangle(watched.x, watched.y, watched.width, 106).Contains(Cursor.Position))
+            new Rectangle(watched.x, watched.y, watched.width, 106).Contains(GridCursor))
         {
             clicked = watched;
             beforeClick = CountOf(clicked.product.name);
@@ -875,8 +995,8 @@ class Loot : Form
                     stackWidth = MoneyWidth((long)item.price * quantity);
                     Size = new Size(stackWidth + 26, 34);
                     Left = Math.Max(0, Math.Min(Screen.PrimaryScreen.Bounds.Right - Width,
-                        target.Left + (target.Width - Width) / 2));
-                    Top = target.Top - Height - 3;
+                        (int)Math.Round((target.Left+target.Width/2)*scale)-Width/2));
+                    Top = Math.Max(0,(int)Math.Round(target.Top*scale) - Height - 3);
                     Show();
                     Refresh();
                 }
@@ -1678,11 +1798,7 @@ class Loot : Form
                     return;
                 }
             }
-            if (Screen.PrimaryScreen.Bounds.Size != new Size(2560, 1440))
-            {
-                status.Text = "Auto scan requires a 2560 x 1440 primary screen.";
-                return;
-            }
+            if(!PrepareDisplay()) return;
             bool grid = Probe(1098, 674);
             bool full = !grid && Probe(88, 168);
             bool pouch = !grid && (!full || inContainer) && ProbePouch();
@@ -1709,6 +1825,7 @@ class Loot : Form
             if (liveFrame == null)
                 liveFrame = new Bitmap(2560, 1440);
             var frame = liveFrame;
+            frame.Tag=scale==1?null:(object)scale;
             {
                 using (var g = Graphics.FromImage(frame))
                 {
@@ -1719,8 +1836,8 @@ class Loot : Form
                             g.Clear(Color.Black);
                             lastLayout = 12;
                         }
-                        g.CopyFromScreen(78, 155, 78, 155, new Size(1380, 1040));
-                        g.CopyFromScreen(1970, 1230, 1970, 1230, new Size(285, 55));
+                        CaptureRegion(g,78,155,1380,1040);
+                        CaptureRegion(g,1970,1230,285,55);
                     }
                     else
                     {
@@ -1730,9 +1847,9 @@ class Loot : Form
                             lastLayout = 10;
                         }
                         if (showPrices.Checked)
-                            g.CopyFromScreen(100, 75, 100, 75, new Size(906, 1030));
-                        g.CopyFromScreen(1080, 655, 1080, 655, new Size(1160, 785));
-                        g.CopyFromScreen(1330, 108, 1330, 108, new Size(300, 62));
+                            CaptureRegion(g,100,75,906,1030);
+                        CaptureRegion(g,1080,655,1160,785);
+                        CaptureRegion(g,1330,108,300,62);
                     }
                 }
                 // The panel may have closed between the small probe and the capture.
@@ -1812,7 +1929,7 @@ class Loot : Form
         // Hover is visual only, including scans held for a repeat or rejected due to a tooltip.
         if (ReferenceEquals(frame,liveFrame) && hoverEnabled.Checked && hud.Visible &&
             Control.MouseButtons == MouseButtons.None)
-            UpdateHover(frame,full,Cursor.Position,old);
+            UpdateHover(frame,full,GridCursor,old);
         if (rejected)
             Notice("REJECTED  " + label + " | previous capacity=" + acceptedCapacity +
                    " | coins=" + String.Join(",", data.coins));
@@ -2015,7 +2132,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.16 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.17 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -2239,6 +2356,13 @@ class Loot : Form
         }
         return false;
     }
+    static bool OuterRim(Bitmap b,int x,int y,int sign)
+    {
+        int hits=0;
+        for(int j=9;j<100;j+=7)
+            if(G(b,x,y+j)-G(b,x-2*sign,y+j)>22) hits++;
+        return hits>=10;
+    }
     static bool Side(Bitmap b, int x, int y, int sign)
     {
         int hits = 0;
@@ -2247,6 +2371,15 @@ class Loot : Form
                 hits++;
         if (hits >= 8)
             return true;
+        if(ScaledInput(b)) {
+            int aligned=0;
+            for(int j=9;j<100;j+=7) {
+                int rim=G(b,x,y+j),inside=G(b,x+sign*4,y+j);
+                int seam=G(b,x+sign,y+j);
+                if(rim-inside>8 || (rim-seam>4 && G(b,x+sign*3,y+j)-seam>4)) aligned++;
+            }
+            if(aligned>=9 || OuterRim(b,x,y,sign)) return true;
+        }
         // A bright slot background can wash out the outer rim. Check its dark inner seam.
         int seams = 0;
         for (int j = 9; j < 100; j += 7)
@@ -2354,7 +2487,9 @@ class Loot : Form
                 if (!Side(b, x, y, 1))
                     continue;
                 int w = Side(b, x + 105, y, -1) ? 106 : x + 217 < 1005 && Side(b, x + 217, y, -1) ? 218 : 0;
-                if (w == 0 || Edge(b, x, y, w) < 21)
+                if (w==0) continue;
+                if (Edge(b,x,y,w)<(ScaledInput(b)?11:21) &&
+                    !(ScaledInput(b) && OuterRim(b,x,y,1) && OuterRim(b,x+w-1,y,-1)))
                     continue;
                 var region = new Rectangle(x, y, w, 106);
                 if (occupied.Exists(t => t.IntersectsWith(region)))
@@ -2529,6 +2664,7 @@ class Loot : Form
         }
         protected override void OnPaint(PaintEventArgs e)
         {
+            e.Graphics.ScaleTransform(scale,scale);
             PaintPrices(e.Graphics);
         }
         public static void Money(Graphics g, Rectangle bounds, long value, bool large, string prefix, string suffix)
@@ -3033,7 +3169,7 @@ class Loot : Form
             clicked = null;
         if (Control.MouseButtons == MouseButtons.Left)
         {
-            Point cursor = Cursor.Position;
+            Point cursor = GridCursor;
             if (tags.RemoveAll(t => new Rectangle(t.x, t.y, t.width, 106).Contains(cursor)) > 0)
                 possibleFinal = true;
         }
@@ -3638,7 +3774,16 @@ class Loot : Form
     {
         if (reported || ending) return;
         candidate = previous = "";
-        string text = Scan(shot);
+        float ratio=DisplayScale(shot.Size);
+        // Preserve the original manual grid search for cropped screenshots.
+        using(var normalized=ratio==0 || ratio==1 ? null : NormalizeShot(shot)) {
+            var input=normalized ?? shot;
+            int preset=normalized==null ? 0 : Header(input,88,168) ? 12 : Header(input,1098,674) ? 10 : 0;
+            ApplyShot(shot,source,Scan(input,preset));
+        }
+    }
+    void ApplyShot(Bitmap shot,string source,string text)
+    {
         if (data.valid && data.capacity >= 2)
         {
             Sections(data);
@@ -3775,6 +3920,82 @@ class Loot : Form
             reports[i].Visible=!developerMode && i<journal.Count;
         Invalidate();
     }
+    Button helpButton;
+    static string GuideFile { get { return Path.Combine(Path.GetDirectoryName(positionFile),"guide-seen.txt"); } }
+    static string DisplayLabel(Size size)
+    {
+        float s=DisplayScale(size);
+        return size.Width+" × "+size.Height+"   /   "+(s==0?"Unsupported":s==1?"Native":"Beta");
+    }
+    void BuildHelp()
+    {
+        helpButton=ActionButton("Help and support",459,24,145,delegate { Guide(false); });
+        WriteLog("DISPLAY "+DisplayLabel(Screen.PrimaryScreen.Bounds.Size));
+        if(DisplayScale(Screen.PrimaryScreen.Bounds.Size)==0)
+            DisplayWarning("Use 1080p, 1440p or 4K UHD on your primary screen.");
+        Shown+=delegate {
+            if(!File.Exists(GuideFile) && journal.Count==0)
+                BeginInvoke(new Action(delegate { if(!IsDisposed) Guide(true); }));
+        };
+    }
+    void Guide(bool first)
+    {
+        using(var guide=GuideWindow(first)) {
+            if(guide.ShowDialog(this)!=DialogResult.OK || !first) return;
+            try {
+                Directory.CreateDirectory(Path.GetDirectoryName(GuideFile));
+                File.WriteAllText(GuideFile,"1");
+            } catch(IOException) { WriteLog("GUIDE could not save preference"); }
+              catch(UnauthorizedAccessException) { WriteLog("GUIDE could not save preference"); }
+        }
+    }
+    Form GuideWindow(bool first)
+    {
+        var dialog=ReportWindow("HUNGER   /   "+(first?"First expedition":"Help and support"),690,474);
+        var display=DisplayLabel(Screen.PrimaryScreen.Bounds.Size);
+        string info="HUNGER Loot Tracker "+Application.ProductVersion+Environment.NewLine+
+            "Primary display: "+display+Environment.NewLine+"Auto scan: "+automatic.Checked+
+            "   HUD: "+hud.Visible+Environment.NewLine+"Status: "+(displayWarning.Length>0?displayWarning:
+            shortcutWarning.Length>0?shortcutWarning:hoverReason=="scan-error"?"Scan error":"No display warning")+
+            Environment.NewLine+"What happened: ";
+        string feedback="Copy setup includes only the version, display and tracker status.";
+        dialog.Paint+=delegate(object sender,PaintEventArgs e) {
+            var g=e.Graphics;
+            g.DrawIcon(Icon,new Rectangle(26,21,48,48));
+            JournalText(g,first?"Your first expedition":"Help and support",90,34,25,Paper);
+            JournalText(g,"HUNGER Loot Tracker   /   By Wigbolt   /   github.com/Wigbolt",91,62,15,Muted);
+            SlotFrame(g,new Rectangle(26,87,638,67));
+            JournalText(g,display,42,108,18,Gold);
+            JournalText(g,"Use borderless fullscreen on the primary display with the English UI.",42,135,15,Paper);
+            string[] headings={"Start before looting","Check your loot","Finish the run"};
+            string[] notes={"Open Tab and wait for Tracking active. Your starting items are excluded.",
+                "Hover for prices. Drag the arrows to move the HUD. Ctrl + F9 toggles it.",
+                "Choose End raid in Tab or press Ctrl + F11. Pick the outcome, then New run."};
+            for(int i=0;i<3;i++) {
+                int y=182+i*60;
+                JournalText(g,"0"+(i+1),32,y,19,Gold);
+                JournalText(g,headings[i],76,y,18,Paper);
+                JournalText(g,notes[i],76,y+23,15,Muted);
+            }
+            JournalText(g,displayWarning.Length>0?displayWarning:shortcutWarning.Length>0?shortcutWarning:"If a value looks wrong, reopen Tab and wait for a fresh scan.",28,361,16,Gold);
+            JournalText(g,feedback,28,389,14,Muted);
+        };
+        ReportButton(dialog,"Copy setup",26,417,143).Click+=delegate {
+            try { Clipboard.SetText(info); feedback="Copied. Add what happened before sharing. No files are attached."; }
+            catch { feedback="Clipboard busy. Try again."; }
+            dialog.Invalidate();
+        };
+        ReportButton(dialog,"Copy GitHub link",180,417,190).Click+=delegate {
+            try { Clipboard.SetText("https://github.com/Wigbolt"); feedback="Copied github.com/Wigbolt. Paste the link into your browser."; }
+            catch { feedback="Open github.com/Wigbolt in your browser."; }
+            dialog.Invalidate();
+        };
+        var done=ReportButton(dialog,first?"Get started":"Close",504,417,160,true);
+        done.DialogResult=DialogResult.OK;
+        dialog.AcceptButton=done;
+        dialog.CancelButton=done;
+        return dialog;
+    }
     void BuildHome()
     {
         foreach(Control c in Controls) advancedLayout.Add(c,c.Bounds);
@@ -3812,6 +4033,7 @@ class Loot : Form
     {
         SuspendLayout();
         developerMode=AllowDrop=show;
+        if(helpButton!=null) helpButton.Visible=!show;
         if(!show) {
             table.EndEdit();
             if(!hud.locked) {
@@ -3858,7 +4080,7 @@ class Loot : Form
             SlotFrame(g,new Rectangle(28,88,764,104));
             string heading=reported ? runState.Text : start==null ? "Ready for an expedition" : "Current expedition";
             JournalText(g,heading,49,119,21,Paper);
-            string hint=reported?"Select New run to begin again." : !automatic.Checked?"Auto scan is off in Developer options." :
+            string hint=displayWarning.Length>0?"Check display settings below.":reported?"Select New run to begin again." : !automatic.Checked?"Auto scan is off in Developer options." :
                 start==null?"Open your inventory in HUNGER to start." :
                 uncertain || hud.estimate>0?"Estimated value. Open inventory to verify.":"Tracking automatically";
             JournalText(g,hint,49,157,14,Muted);
@@ -3895,7 +4117,7 @@ class Loot : Form
             g.DrawLine(edge,28,508,792,508);
             JournalText(g,hud.Visible?"Overlay":"Overlay hidden",28,529,16,Gold);
             g.DrawLine(edge,28,597,792,597);
-            JournalText(g,status.Text.StartsWith("Shortcut busy")?status.Text:
+            JournalText(g,displayWarning.Length>0?displayWarning:shortcutWarning.Length>0?shortcutWarning:
                 "Tab   ·   Drag the arrows to move the HUD. Click the eye to toggle its frame.",28,620,14,Muted);
         }
         g.Restore(state);
@@ -3930,7 +4152,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.16";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.17";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -3942,7 +4164,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia", 19);
-        Heading("L O O T   T R A C K E R    /    1.0 RC16", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC17", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate
@@ -4192,6 +4414,7 @@ class Loot : Form
             gain.Pop(hud, 50, "Shambler Hand", true);
         });
         BuildHome();
+        BuildHelp();
         DragEnter += delegate(object o, DragEventArgs e)
         {
             if (e.Data.GetDataPresent(DataFormats.FileDrop))
@@ -4214,10 +4437,14 @@ class Loot : Form
                 ScanTick();
             };
             pulse.Start();
-            bool a = RegisterHotKey(Handle, 1, 0x4002, 119), b = RegisterHotKey(Handle, 2, 0x4002, 120);
-            bool endKey = RegisterHotKey(Handle, 4, 0x4002, 122);
-            if (!RegisterHotKey(Handle, 3, 0x4002, 121) || !endKey || !a || !b)
-                status.Text = "Shortcut busy. Close older tracker versions and restart.";
+            var unavailable=new List<string>();
+            for(int i=1;i<=4;i++)
+                if(!RegisterHotKey(Handle,i,0x4002,(uint)(118+i))) unavailable.Add("F"+(7+i));
+            if(unavailable.Count>0) {
+                shortcutWarning="Shortcut busy. Ctrl + "+String.Join(", ",unavailable)+". Close conflicting apps and restart.";
+                status.Text=shortcutWarning;
+                WriteLog(shortcutWarning);
+            }
         };
         FormClosed += delegate
         {
@@ -4229,6 +4456,7 @@ class Loot : Form
             UnregisterHotKey(Handle, 2);
             clickProbe.Dispose();
             pulse.Dispose();
+            FreeTiles();
             hover.Dispose();
             EndMove();
             moveAction.Dispose();
@@ -4253,7 +4481,7 @@ class Loot : Form
             if (m.WParam.ToInt32() == 4) SaveReport();
             else if (m.WParam.ToInt32() == 3)
             {
-                Point cursor = Cursor.Position;
+                Point cursor = GridCursor;
                 foreach (var rect in visibleSlots)
                     if (rect.Contains(cursor))
                     {
@@ -4292,6 +4520,13 @@ class Loot : Form
             }
             return;
         }
-        Application.Run(new Loot());
+        bool firstInstance;
+        using(var guard=new System.Threading.Mutex(false,"Local\\HungerLootTracker.UI",out firstInstance)) {
+            if(!firstInstance) {
+                MessageBox.Show("The tracker is already running. Check the taskbar.","HUNGER Loot Tracker");
+                return;
+            }
+            Application.Run(new Loot());
+        }
     }
 }

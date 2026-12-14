@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.17")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.18")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -577,7 +577,47 @@ class Loot : Form
     {
         return new Point((int)Math.Floor(p.X/ratio),(int)Math.Floor(p.Y/ratio));
     }
-    static Point GridCursor { get { return GridPoint(Cursor.Position,scale); } }
+    static Point gridOffset;
+    static Point GridCursor { get { return GridPoint(Cursor.Position-new Size(gridOffset),scale); } }
+
+    // The small inventory header contains two dark seams on each axis.
+    // Only compensate when both valleys beat the unshifted sample together.
+    static int SeamOffset(Bitmap tile,int x,int y,bool horizontal,bool full,float ratio)
+    {
+        bool uhd=ratio>1;
+        int first=uhd ? (horizontal==full?18:17) : (horizontal || !full?9:8);
+        int second=uhd ? (horizontal?36:35) : (horizontal || !full?18:17);
+        int best=int.MaxValue,runner=int.MaxValue,worst=0,shift=0;
+        int start=uhd?5:3,end=uhd?12:6;
+        for(int d=-2;d<=2;d++) {
+            int score=0;
+            for(int k=start;k<=end;k++)
+                score+=horizontal ? G(tile,x+first+d,y+k)+G(tile,x+second+d,y+k)
+                    : G(tile,x+k,y+first+d)+G(tile,x+k,y+second+d);
+            worst=Math.Max(worst,score);
+            if(score<best) { runner=best; best=score; shift=d; }
+            else runner=Math.Min(runner,score);
+        }
+        return worst-best>=40*(end-start+1) && runner>best ? shift : 0;
+    }
+    static Point Alignment(Bitmap tile,int x,int y,bool full,float ratio)
+    {
+        return new Point(SeamOffset(tile,x,y,true,full,ratio),SeamOffset(tile,x,y,false,full,ratio));
+    }
+    void Calibrate(bool full)
+    {
+        if(scale==1) return;
+        int x=full?88:1098, y=full?168:674;
+        int left=x&~3,top=y&~3;
+        var size=new Size((int)(((x-left+39)&~3)*scale),(int)(((y-top+39)&~3)*scale));
+        Bitmap tile;
+        if(!captureTiles.TryGetValue(size,out tile)) return;
+        Point next=Alignment(tile,(int)((x-left)*scale),(int)((y-top)*scale),full,scale);
+        if(next==gridOffset) return;
+        gridOffset=next;
+        prices.Invalidate();
+        WriteLog("GRID offset="+next+" scale="+scale);
+    }
     static void Resample(Graphics g,Bitmap source,Rectangle dest)
     {
         var state=g.Save();
@@ -613,8 +653,13 @@ class Loot : Form
         Bitmap tile;
         if(!captureTiles.TryGetValue(size,out tile))
             captureTiles[size]=tile=new Bitmap(size.Width,size.Height,System.Drawing.Imaging.PixelFormat.Format32bppRgb);
-        using(var g=Graphics.FromImage(tile))
-            g.CopyFromScreen((int)(left*scale),(int)(top*scale),0,0,size);
+        Point delta=local ? Point.Empty : gridOffset;
+        Size visible=new Size(Math.Min(size.Width,(int)((2560-left)*scale)-delta.X),
+                              Math.Min(size.Height,(int)((1440-top)*scale)-delta.Y));
+        using(var g=Graphics.FromImage(tile)) {
+            if(visible!=size) g.Clear(Color.Black);
+            g.CopyFromScreen((int)(left*scale)+delta.X,(int)(top*scale)+delta.Y,0,0,visible);
+        }
         Resample(target,tile,new Rectangle(local?left-x:left,local?top-y:top,w,h));
     }
     [DllImport("user32.dll")]
@@ -657,6 +702,7 @@ class Loot : Form
             FreeTiles();
             lastLayout=0;
             candidate="";
+            gridOffset=Point.Empty;
             scale=next;
             prices.Size=new Size((int)Math.Ceiling(1006*scale),area.Height);
             hud.Location=new Point(Math.Max(0,Math.Min(area.Width-hud.Width,hud.Left)),
@@ -995,8 +1041,8 @@ class Loot : Form
                     stackWidth = MoneyWidth((long)item.price * quantity);
                     Size = new Size(stackWidth + 26, 34);
                     Left = Math.Max(0, Math.Min(Screen.PrimaryScreen.Bounds.Right - Width,
-                        (int)Math.Round((target.Left+target.Width/2)*scale)-Width/2));
-                    Top = Math.Max(0,(int)Math.Round(target.Top*scale) - Height - 3);
+                        gridOffset.X+(int)Math.Round((target.Left+target.Width/2)*scale)-Width/2));
+                    Top = Math.Max(0,gridOffset.Y+(int)Math.Round(target.Top*scale) - Height - 3);
                     Show();
                     Refresh();
                 }
@@ -1577,7 +1623,7 @@ class Loot : Form
     {
         var dialog = ReportWindow("HUNGER  /  End raid",470,204);
         dialog.Controls.Add(new Label { Text = "How did your raid end?", Bounds = new Rectangle(0,20,470,40),
-            TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Georgia",17), ForeColor = Gold });
+            TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Georgia",23,GraphicsUnit.Pixel), ForeColor = Gold });
         dialog.Controls.Add(new Label { Text = "Save your last scan and pause tracking.", Bounds = new Rectangle(0,67,470,28),
             TextAlign = ContentAlignment.MiddleCenter });
         ReportButton(dialog,"Extracted",23,126,140,true).DialogResult = DialogResult.Yes;
@@ -1804,6 +1850,7 @@ class Loot : Form
             bool pouch = !grid && (!full || inContainer) && ProbePouch();
             if (pouch)
                 full = false;
+            if(grid || full) Calibrate(full);
             hoverReason = full || grid ? "header-lost" : pouch ? "pouch-only" : "no-panel";
             inventoryOpen = full;
             if (reported) { pulse.Interval = 145; return; }
@@ -2132,7 +2179,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.17 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.18 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -2510,20 +2557,25 @@ class Loot : Form
                     for (int v = 77; v < 100; v++)
                         if (Ink(b, x + u, y + v))
                             ink++;
-                // A readable count rules out the search animation, even on dark icons.
-                if (Searching(b, x + w / 2, y + 53) && (w != 106 || ink < 8 || Amount(b, x + 74, y + 77, false) < 1))
-                {
-                    hiddenCount++;
-                    trace += "hidden";
+                // A dark single item can resemble the eye until hover adds colour.
+                // Verify the live icon before excluding a counterless slot.
+                bool possibleEye=Searching(b,x+w/2,y+53) &&
+                    (w!=106 || ink<8 || Amount(b,x+74,y+77,false)<1);
+                int index=(y-85)/56*16+(x-115)/56;
+                bool filled=Filled(b,x,y,w);
+                Product item=filled ? CachedMatch(b,x,y,(w==218?4000:2000)+index) : null;
+                if(possibleEye) {
+                    if(item==null || item.max!=1 || item.name.EndsWith("Armour Plate") || item.name.EndsWith("Ampoule")) {
+                        hiddenCount++;
+                        trace+="hidden";
+                        continue;
+                    }
+                    trace+="icon-confirmed ";
+                }
+                if(!filled) {
+                    trace+="empty";
                     continue;
                 }
-                if (!Filled(b, x, y, w))
-                {
-                    trace += "empty";
-                    continue;
-                }
-                int index = (y - 85) / 56 * 16 + (x - 115) / 56;
-                Product item = CachedMatch(b, x, y, (w == 218 ? 4000 : 2000) + index);
                 if (item == null)
                 {
                     var old = prior == null ? null : prior.Find(t => t.x == x && t.y == y && t.width == w);
@@ -2664,6 +2716,7 @@ class Loot : Form
         }
         protected override void OnPaint(PaintEventArgs e)
         {
+            e.Graphics.TranslateTransform(gridOffset.X,gridOffset.Y);
             e.Graphics.ScaleTransform(scale,scale);
             PaintPrices(e.Graphics);
         }
@@ -2925,9 +2978,10 @@ class Loot : Form
             saved=g.Save();
             preview.style=draft;
             preview.Width=draft.PopupWidth;
-            g.TranslateTransform(Math.Max(0,Math.Min(surface.Width-preview.Width,h.X+(h.Width-preview.Width)/2)),
+            int popupLeft=Math.Max(0,Math.Min(surface.Width-preview.Width,h.X+(h.Width-preview.Width)/2));
+            g.TranslateTransform(popupLeft,
                 draft.above?h.Top-2*draft.Row-12:h.Bottom+2);
-            preview.PaintLines(g);
+            preview.PaintLines(g,h.X+h.Width/2-popupLeft);
             g.Restore(saved);
         };
         EventHandler update=delegate {
@@ -3037,6 +3091,7 @@ class Loot : Form
         long amount;
         public readonly List<KeyValuePair<string, long>> lines = new List<KeyValuePair<string, long>>();
         int anchor;
+        int? counterCenter;
         public Gain()
         {
             Size = new Size(352, RowHeight);
@@ -3098,6 +3153,8 @@ class Loot : Form
         {
             var screen = Screen.FromControl(h).Bounds;
             Left = Math.Max(screen.Left, Math.Min(screen.Right - Width, h.Left + (h.Width - Width) / 2));
+            counterCenter=h.Left+h.Width/2-Left;
+            Invalidate();
             anchor = style.GainsAbove(h.Bounds,screen) ? h.Top - Height - 12 : h.Bottom + 2;
             Animate();
         }
@@ -3109,9 +3166,9 @@ class Loot : Form
         }
         protected override void OnPaint(PaintEventArgs e)
         {
-            PaintLines(e.Graphics);
+            PaintLines(e.Graphics,counterCenter);
         }
-        public void PaintLines(Graphics g)
+        public void PaintLines(Graphics g,int? center=null)
         {
             using (var face = style.Face(style.gains-1))
             using (var format = new StringFormat { LineAlignment = StringAlignment.Center,
@@ -3120,28 +3177,22 @@ class Loot : Form
                 var state = g.Save();
                 g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
                 int count = Math.Min(lines.Count, 5);
-                int money = 0, label = 0;
                 long tail = 0;
                 for (int i = 4; i < lines.Count; i++)
                     tail += lines[i].Value;
                 for (int i = 0; i < count; i++)
                 {
                     bool more = i == 4 && lines.Count > 5;
-                    money = Math.Max(money, GainWidth(more ? tail : lines[i].Value,style.gains));
-                    string name = more ? (lines.Count - 4) + " more gains" : lines[i].Key;
-                    label = Math.Max(label, (int)Math.Ceiling(g.MeasureString(name, face).Width) + 3);
-                }
-                // Center the block as a unit so all labels share the same left edge.
-                label = Math.Min(label, Width - money - 16);
-                int split = (Width - money - 10 - label) / 2 + money;
-                for (int i = 0; i < count; i++)
-                {
-                    bool more = i == 4 && lines.Count > 5;
                     long value = more ? tail : lines[i].Value;
                     string name = more ? (lines.Count - 4) + " more gains" : lines[i].Key;
                     int w = GainWidth(value,style.gains);
+                    // The popup is clipped to the monitor. Anchor to the actual HUD
+                    // center inside that window and constrain only the visible row.
+                    int label=Math.Min(Width-w-16,(int)Math.Ceiling(g.MeasureString(name,face).Width)+3);
+                    int rowWidth=w+10+label;
+                    int x=Math.Max(3,Math.Min(Width-rowWidth-3,(center ?? Width/2)-rowWidth/2));
                     var row = g.Save();
-                    g.TranslateTransform(split - w, i * RowHeight);
+                    g.TranslateTransform(x, i * RowHeight);
                     DrawMoney(g, value, true, w, RowHeight,style);
                     g.DrawString(name, face, Brushes.Black, new RectangleF(w+11, 1, label, RowHeight), format);
                     g.DrawString(name, face, Brushes.Ivory, new RectangleF(w+10, 0, label, RowHeight), format);
@@ -3422,7 +3473,7 @@ class Loot : Form
     Label Heading(string text, int x, int y, int width)
     {
         var label = Caption(text, x, y, width, 22);
-        label.Font = new Font("Segoe UI", 9, FontStyle.Bold);
+        label.Font = new Font("Segoe UI",12,FontStyle.Bold,GraphicsUnit.Pixel);
         label.ForeColor = Gold;
         return label;
     }
@@ -4152,7 +4203,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.17";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.18";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -4163,8 +4214,8 @@ class Loot : Form
         BackColor = Color.FromArgb(22,21,20);
         ForeColor = Paper;
         Font = GameFace(15);
-        Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia", 19);
-        Heading("L O O T   T R A C K E R    /    1.0 RC17", 96, 47, 300);
+        Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia",25,GraphicsUnit.Pixel);
+        Heading("L O O T   T R A C K E R    /    1.0 RC18", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate
@@ -4221,14 +4272,14 @@ class Loot : Form
         Heading("S C A N S", 724, 404, 260);
         Heading("D I A G N O S T I C S", 724, 534, 268);
         Heading("S H O R T C U T S", 724, 654, 260);
-        Caption("Ctrl + F8     Scan      ·      Ctrl + F9     HUD", 724, 676, 278, 26).Font = new Font("Segoe UI",9);
+        Caption("Ctrl + F8     Scan      ·      Ctrl + F9     HUD", 724, 676, 278, 26).Font = new Font("Segoe UI",12,GraphicsUnit.Pixel);
         table.SetBounds(28, 162, 640, 342);
         table.BackgroundColor = Surface;
         table.DefaultCellStyle.SelectionForeColor = Color.White;
         table.Paint += delegate(object sender, PaintEventArgs args) {
             if (table.Rows.Count != 0) return;
             var g = args.Graphics;
-            using (var title = new Font("Georgia", 16))
+            using (var title = new Font("Georgia",21,GraphicsUnit.Pixel))
             using (var brush = new SolidBrush(Gold))
             using (var format = new StringFormat { Alignment = StringAlignment.Center })
             {
@@ -4291,7 +4342,7 @@ class Loot : Form
                                      BackColor = BackColor,
                                      ForeColor = Color.Ivory,
                                      BorderStyle = BorderStyle.FixedSingle,
-                                     Font = new Font("Georgia", 13),
+                                     Font = new Font("Georgia",17,GraphicsUnit.Pixel),
                                      TextAlign = HorizontalAlignment.Center };
             money[i].SetBounds(x + 57, 546, 60, 28);
             Controls.Add(money[i]);
@@ -4317,7 +4368,7 @@ class Loot : Form
         baseline.Enabled = false;
         totals = Caption("Waiting for scan", 26, 610, 642, 38);
         totals.ForeColor = Color.Wheat;
-        totals.Font = new Font("Georgia", 13);
+        totals.Font = new Font("Georgia",17,GraphicsUnit.Pixel);
         status = Caption("Minimize this window to keep only the overlay visible.", 26, 651, 640, 46);
         ActionButton("Open image", 724, 432, 132, delegate {
             using (var d = new OpenFileDialog {
@@ -4355,7 +4406,7 @@ class Loot : Form
         });
         Caption("Base prices via MetaForge   •   Edit item, quantity or unit price to correct a scan.", 26, 704, 640,
                 30)
-            .Font = new Font("Segoe UI", 9);
+            .Font = new Font("Segoe UI",12,GraphicsUnit.Pixel);
         logLabel = Caption("", 724, 702, 270, 28);
         BeginLog();
         ActionButton("Open log", 724, 597, 112, delegate {
@@ -4370,7 +4421,7 @@ class Loot : Form
         });
         exportLabels = ActionButton("Save labels", 724, 475, 272, delegate { ExportLabels(); });
         exportLabels.Enabled = false;
-        logLabel.Font = new Font("Segoe UI",9);
+        logLabel.Font = new Font("Segoe UI",12,GraphicsUnit.Pixel);
         showPrices.SetBounds(724, 249, 156, 32);
         showGain.SetBounds(880, 250, 116, 32);
         ActionButton("Learn coins", 394, 542, 115, delegate { LearnCoins(); });

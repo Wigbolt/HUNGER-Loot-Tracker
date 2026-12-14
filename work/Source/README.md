@@ -1,6 +1,6 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.17** · Private Windows test build
+**1.0.0-rc.18** · Private Windows test build
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. It does not read process memory or contact a server.
 
@@ -72,3 +72,5 @@ With the full inventory open during tracking, hold the four arrows at the top le
 New PNG reports rank the three most valuable item groups above your starting quantities in the final reading. The report shows observed value before death, not retained loot. Incomplete readings are marked partial and excluded from value records. A streak counts consecutive extractions. Record percentages compare against the previous complete personal best. Earlier PNG reports remain unchanged. The build includes chateau.png, a generated background illustration.
 
 View report refreshes older report previews from local history. Copy to share uses this refreshed image. The original PNG stays unchanged. Item details from old logs are included only when their net value matches the saved amount.
+
+RC18 uses the inventory header to correct offsets of up to two physical pixels on supported beta displays. Gain lines center on the counter and shift only to stay on screen.

@@ -1,6 +1,6 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.10** · Private Windows test build
+**1.0.0-rc.11** · Private Windows test build
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. It does not read process memory or contact a server.
 
@@ -50,3 +50,5 @@ HOVER entries in the local run log record visibility transitions, cursor coordin
 ## Customize HUD
 
 Choose Customize HUD for a live preview. Adjust font, bold weight, counter size, notification size and the positions of raid actions and gain notifications. Press Save to persist preferences locally in hud-style.txt next to position.txt. Defaults resets the preview. Use Move HUD to drag the counter. Actions switch sides when needed to avoid the screen edge and the notification area.
+
+The coin frame is off by default. During a tracked run, open the full inventory with Tab and click the eye at the upper right of the locked counter to toggle the frame immediately. The eye hides when you leave inventory. In Customize HUD, click the preview eye or select Coin frame, then Save.

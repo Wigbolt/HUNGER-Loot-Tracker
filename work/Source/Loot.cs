@@ -158,13 +158,13 @@ class Loot : Form
             int n = item != null && item.max == 1 && !item.name.EndsWith("Armour Plate")
                         ? 1
                         : Amount(b, x + 74, by + 77, false);
-            data.slots.Add(new Entry { slot = 100, item = item, count = n });
+            data.slots.Add(new Entry { slot = 100, bounds = new Rectangle(x, by, 106, 106), item = item, count = n });
         }
         for (int i = 0; i < st; i++)
         {
             int u = x + i * 224;
             if (Filled(b, u, sy, 218))
-                data.slots.Add(new Entry { slot = 101 + i, item = CachedMatch(b, u, sy, 3100 + i), count = 1 });
+                data.slots.Add(new Entry { slot = 101 + i, bounds = new Rectangle(u, sy, 218, 106), item = CachedMatch(b, u, sy, 3100 + i), count = 1 });
         }
         return (c == 12 ? "Full" : "Container") + "   •   " + used + " / " + cap + " slots\n" + "Sling " + sling +
                "    Lockbox " + box;
@@ -272,7 +272,7 @@ class Loot : Form
         }
         return Features(pix);
     }
-    static Product Identify(Bitmap b, int x, int y, float[] a)
+    static Product Identify(Bitmap b, int x, int y, float[] a, Action<string> report = null)
     {
         float best = 0, next = 0;
         Color rim = b.GetPixel(x + 32, y + 1);
@@ -299,6 +299,8 @@ class Loot : Form
                 next = Math.Max(next, score);
         }
 
+        if (report != null && found != null)
+            report(String.Format("candidate={0} similarity={1:F3} margin={2:F3}", found.name, best, best - next));
         if (found != null && best > .91 && found.name == "Ceramic Armour Plate")
         {
             Color border = b.GetPixel(x + 32, y + 1);
@@ -436,6 +438,7 @@ class Loot : Form
     {
         public Product item;
         public int count, slot;
+        public Rectangle bounds;
     }
     class Reading
     {
@@ -461,7 +464,9 @@ class Loot : Form
             int n = Amount(b, u + 74, v + 77, false);
             if (p != null && p.max == 1 && !p.name.EndsWith("Armour Plate") && !p.name.EndsWith("Ampoule"))
                 n = 1;
-            data.slots.Add(new Entry { item = p, count = n, slot = i + 1 });
+            if (p != null && p.max > 1 && n > p.max)
+                n = -1;
+            data.slots.Add(new Entry { item = p, count = n, slot = i + 1, bounds = new Rectangle(u, v, 106, 106) });
         }
         int cx = x + (c == 12 ? 1863 : 229), cy = y + (c == 12 ? 1015 : -607);
         data.cx = cx;
@@ -778,6 +783,8 @@ class Loot : Form
     }
     void TickLive()
     {
+        visibleSlots.Clear();
+        diagnosticFrame++;
         if (hud.message == "Tracking active" && DateTime.UtcNow > confirmed)
         {
             hud.message = "";
@@ -901,6 +908,25 @@ class Loot : Form
             candidate = "";
             return;
         }
+        if (ReferenceEquals(frame, liveFrame) && captureIssues.Checked)
+        {
+            int columns = full ? 12 : 10;
+            for (int i = 0; i < data.capacity; i++)
+                visibleSlots.Add(new Rectangle((full ? 107 : 1116) + i % columns * 112,
+                                               (full ? 224 : 731) + i / columns * 112, 106, 106));
+            foreach (var e in data.slots)
+            {
+                if (e.bounds.IsEmpty)
+                    continue;
+                if (e.slot >= 100)
+                    visibleSlots.Add(e.bounds);
+                if (e.item == null || e.count < 1)
+                    Diagnose(e.bounds, "slot-" + e.slot, e.item == null ? "unknown" : "quantity " + e.item.name);
+            }
+            for (int i = 0; i < 3; i++)
+                if (data.coins[i] < 0)
+                    Diagnose(new Rectangle(data.cx + 107 * i, data.cy, 47, 29), "coin-" + i, "unreadable");
+        }
         string beforeSections = label;
         foreach (var slot in data.slots)
             beforeSections += "|" + slot.slot + ":" + (slot.item == null ? "?" : slot.item.name) + ":" + slot.count;
@@ -962,6 +988,72 @@ class Loot : Form
             hud.Invalidate();
         }
     }
+    readonly CheckBox captureIssues = new CheckBox { Text = "Save diagnostic crops locally", Checked = true };
+    readonly List<Rectangle> visibleSlots = new List<Rectangle>();
+    readonly Dictionary<string, int> lastIssue = new Dictionary<string, int>();
+    readonly HashSet<string> savedIssues = new HashSet<string>();
+    int diagnosticFrame, autoCrops;
+    bool captureFailed;
+    string IssueFolder
+    {
+        get { return Path.Combine(Path.GetDirectoryName(logFile), Path.GetFileNameWithoutExtension(logFile)); }
+    }
+    void ObserveContainer(Rectangle region, string reason)
+    {
+        if (!captureIssues.Checked)
+            return;
+        if (reason == null)
+            visibleSlots.Add(region);
+        else
+            Diagnose(region, "container", reason);
+    }
+    void Diagnose(Rectangle region, string area, string reason, bool manual = false)
+    {
+        if (!captureIssues.Checked || liveFrame == null || captureFailed || savedIssues.Count >= 100 ||
+            !new Rectangle(Point.Empty, liveFrame.Size).Contains(region))
+            return;
+        try
+        {
+            string key = area + "-" + region.X + "-" + region.Y + "-" + region.Width + "-" + reason;
+            if (!manual)
+            {
+                int previousFrame;
+                lastIssue.TryGetValue(key, out previousFrame);
+                lastIssue[key] = diagnosticFrame;
+                if (previousFrame == 0 || previousFrame != diagnosticFrame - 1)
+                    return;
+                // Repeated failures with the same coarse brightness pattern need only one sample.
+                ulong pattern = 0;
+                for (int j = 1; j <= 8; j++)
+                    for (int i = 1; i <= 8; i++)
+                        pattern = (pattern << 1) | (G(liveFrame, region.X + i * region.Width / 9,
+                            region.Y + j * region.Height / 9) > 85 ? 1UL : 0UL);
+                key += "-" + pattern;
+                if (savedIssues.Contains(key) || autoCrops >= 90)
+                    return;
+            }
+            else
+                key += "-" + savedIssues.Count;
+            string detail = "";
+            if (reason == "unknown")
+                Identify(liveFrame, region.X, region.Y, IconFeatures(liveFrame, region.X, region.Y,
+                    region.Width == 218), value => detail = " " + value);
+            Directory.CreateDirectory(IssueFolder);
+            string file = String.Format("{0:D3}-{1}-{2}-{3}.png", savedIssues.Count + 1, area, region.X, region.Y);
+            using (var crop = liveFrame.Clone(region, liveFrame.PixelFormat))
+                crop.Save(Path.Combine(IssueFolder, file), System.Drawing.Imaging.ImageFormat.Png);
+            savedIssues.Add(key);
+            if (!manual)
+                autoCrops++;
+            WriteLog("DIAGNOSTIC " + file + " " + reason + detail);
+        }
+        catch (Exception ex)
+        {
+            captureFailed = true;
+            WriteLog("DIAGNOSTIC paused " + ex.GetType().Name);
+            status.Text = "Could not save diagnostics. Tracking continues.";
+        }
+    }
     string logFile;
     Label logLabel;
     Dictionary<string, int> observed;
@@ -990,6 +1082,11 @@ class Loot : Form
         logFile = Path.Combine(Path.GetDirectoryName(positionFile), "Logs",
                                "Run-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" +
                                    Guid.NewGuid().ToString("N").Substring(0, 4) + ".txt");
+        savedIssues.Clear();
+        autoCrops = 0;
+        lastIssue.Clear();
+        visibleSlots.Clear();
+        captureFailed = false;
         observed = null;
         lastNotice = "";
         logLabel.Text = "Logging locally   |   Ctrl + F10   Mark an issue";
@@ -1000,7 +1097,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 0.8.8 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 0.9.0 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -1242,7 +1339,7 @@ class Loot : Form
         }
         return false;
     }
-    static List<TagPrice> Inspect(Bitmap b, List<TagPrice> prior = null)
+    static List<TagPrice> Inspect(Bitmap b, List<TagPrice> prior = null, Action<Rectangle, string> observe = null)
     {
         trace = "";
         gridDepth = 0;
@@ -1262,6 +1359,8 @@ class Loot : Form
                 if (occupied.Exists(t => t.IntersectsWith(region)))
                     continue;
                 occupied.Add(region);
+                if (observe != null)
+                    observe(region, null);
                 gridDepth = Math.Max(gridDepth, Math.Abs(y - 533));
                 trace += " " + x + "," + y + ":";
                 if (EmptyCorners(b, x, y, w))
@@ -1297,6 +1396,8 @@ class Loot : Form
                         trace += "verified " + old.product.name;
                         continue;
                     }
+                    if (observe != null)
+                        observe(region, "unknown");
                     unknownCount++;
                     trace += "unknown";
                     continue;
@@ -1309,6 +1410,8 @@ class Loot : Form
                 trace += " x" + n;
                 if (n < 1 || item.max > 1 && n > item.max)
                     n = -1;
+                if (observe != null && n < 1)
+                    observe(region, "quantity " + item.name);
                 tags.Add(new TagPrice { x = x, y = y, width = w, product = item, qty = n, hasCounter = ink >= 8 });
                 x += w == 218 ? 168 : 56;
             }
@@ -1661,7 +1764,7 @@ class Loot : Form
     void UpdatePrices(Bitmap b)
     {
         CheckClick();
-        var tags = Inspect(b, prices.shown);
+        var tags = Inspect(b, prices.shown, ObserveContainer);
         if (clicked != null && tags.Exists(t => t.id != clicked.id))
             clicked = null;
         if (Control.MouseButtons == MouseButtons.Left)
@@ -2311,8 +2414,8 @@ class Loot : Form
     }
     Loot()
     {
-        Text = "HUNGER   /   Loot Tracker   0.8.8";
-        ClientSize = new Size(660, 795);
+        Text = "HUNGER   /   Loot Tracker   0.9.0";
+        ClientSize = new Size(660, 841);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         BackColor = Color.FromArgb(24, 22, 22);
@@ -2475,6 +2578,22 @@ class Loot : Form
         ActionButton("Learn coins", 334, 745, 132, delegate { LearnCoins(); });
         Controls.Add(showPrices);
         Controls.Add(showGain);
+        captureIssues.SetBounds(26, 792, 300, 32);
+        Controls.Add(captureIssues);
+        captureIssues.CheckedChanged += delegate {
+            lastIssue.Clear();
+            visibleSlots.Clear();
+            captureFailed = false;
+            WriteLog("DIAGNOSTICS enabled=" + captureIssues.Checked);
+        };
+        ActionButton("Open diagnostics", 457, 790, 177, delegate {
+            try
+            {
+                Directory.CreateDirectory(IssueFolder);
+                System.Diagnostics.Process.Start("explorer.exe", "\"" + IssueFolder + "\"");
+            }
+            catch { status.Text = "Could not open diagnostics."; }
+        });
         showPrices.CheckedChanged += delegate
         {
             DismissPrices();
@@ -2540,6 +2659,13 @@ class Loot : Form
         {
             if (m.WParam.ToInt32() == 3)
             {
+                Point cursor = Cursor.Position;
+                foreach (var rect in visibleSlots)
+                    if (rect.Contains(cursor))
+                    {
+                        Diagnose(rect, "marked", "manual", true);
+                        break;
+                    }
                 WriteLog("MARK  Player flagged a possible issue | HUD=" + hud.value + "c");
             }
             else if (m.WParam.ToInt32() == 1)

@@ -1,4 +1,4 @@
-# HUNGER Loot Tracker 0.7
+# HUNGER Loot Tracker 0.9.0
 Windows x64, 2560 x 1440, English UI, primary display, borderless. Close older versions. Build locally with build.cmd using the Windows .NET Framework compiler. No online requests or game memory access.
 
 ## First run
@@ -8,13 +8,17 @@ Windows x64, 2560 x 1440, English UI, primary display, borderless. Close older v
 - Ctrl + F8 manually scans the primary display. Ctrl + F9 toggles the HUD. Open image is for manual testing. Click Set baseline to accept a corrected full reading. Manual scans and image imports can change the displayed value.
 - Save scan saves the last captured image on request. Automatic scans capture selected screen regions only. Manual scans can include private desktop content.
 
+## Local diagnostics (0.9.0)
+Save diagnostic crops locally is enabled by default for automatic scanning. Two consecutive failures at the same position can save an unknown item, unreadable stack or coin field. The run log includes the filename and, when available, the nearest catalog candidate and similarity. Candidates are diagnostic hints only.
+Hover a detected slot and press Ctrl + F10 to mark a mistake. The marker is logged even if no slot is available. Open diagnostics opens the current run folder next to its log under %LOCALAPPDATA%/HungerLootTracker/Logs. Similar crops are filtered. A run saves at most 90 automatic crops and 100 total. Files remain local until you delete them. Disabling capture does not delete earlier files. Overlapping windows may appear in crops.
+
 ## Limitations
 Automatic polling checks for a foreground process beginning with Hunger and the two sampled grid header positions every 145 ms when idle, targeting 118 ms for full inventory and 65 ms for containers. Scrolled layouts, other scales and obscured inventories can fail. The counter keeps the last reading between scans. Verify the baseline in the panel. The scan does not independently verify every slot against the text header. Matching reads can share errors. No automatic extraction or death detection yet.
 Equipped gear and toolbelt are excluded. L denotes the single lockbox slot, L* a cached reading, S a sling slot. Hidden contents may become stale. Reopen full inventory to confirm. A question mark on the HUD flags a container that closed with no confirmed change. Instant transfers without an observable frame require another scan. Automatic scans reject missing currency, invalid grids and abrupt container capacity changes. A full inventory scan is needed after changing bags. Some numbers and shared icons are ambiguous. Check and edit the table as needed. Corrections last for the current reading. Epic keys default to the mean of The Pit, Jacques Folly and Undercroft prices. Use the dropdown to override one scan. All three share one baseline count.
 
 ## Release checks
 catalog.dat contains local matching descriptors and base prices derived from https://metaforge.app/hunger/database/all on 2026-12-14. digits.dat contains glyph samples. coins.png is the supplied game HUD reference. Private test resources. Verify game rules and redistribution rights before publication. No anti-cheat compatibility or endorsement is implied.
-English text logs in %LOCALAPPDATA%\HungerLootTracker\Logs. New run starts a new file. Ctrl + F10 marks the current time. Open log opens a snapshot in Notepad. Changed readings only. ADDED and REMOVED describe observed net differences between complete readings. No automatic screenshots. Logs persist until deleted.
+English text logs in %LOCALAPPDATA%\HungerLootTracker\Logs. New run starts a new file. Ctrl + F10 marks the current time. Open log opens a snapshot in Notepad. Changed readings only. ADDED and REMOVED describe observed net differences between complete readings. Automatic diagnostic crops are optional. Logs persist until deleted.
 
 
 ## 0.6 test features

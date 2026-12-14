@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.3
+# HUNGER Loot Tracker 1.0.0-rc.4
 
-Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.3.exe. No installation required.
+Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.4.exe. No installation required.
 
 ## Changes
+
+- RC4 adds optional hover prices, local expedition cards, manual results, personal best comparisons and scan timings.
 
 - RC3 keeps Preview gains visible during automatic scans and aligns the total panel with the container frame.
 
@@ -10,7 +12,7 @@ Private release candidate for Windows x64. Close previous versions and run LootT
 
 - Separate loose coins and named loot in gain notifications and run logs.
 - New inventory dashboard, HUD controls, keyboard reference and application emblem.
-- Original gold, silver and copper designs across HUD, gain notifications and container prices.
+- Small HUNGER gold, silver and copper sprites across HUD, gain notifications and container prices.
 
 ## Playtest
 

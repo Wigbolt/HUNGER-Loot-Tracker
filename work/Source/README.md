@@ -1,6 +1,6 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.3** · Private Windows test build
+**1.0.0-rc.4** · Private Windows test build
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. It does not read process memory or contact a server.
 
@@ -28,12 +28,20 @@ Coins and named items get separate gain lines. Repeated gains from the same sour
 - Move HUD pauses automatic scanning. Lock HUD restores click-through. Edit an item, quantity or unit price to correct a scan. Learn coins saves corrected coin digit examples locally.
 - Opening images and manual scans can change the displayed inventory. Keep other windows clear of tracked areas.
 
+## Hover prices and reports
+
+With Auto scan, HUD and Hover prices enabled, pause over a recognized player slot for about a quarter second. The tag shows stack value and unit price for stacks. It uses existing scans. Hidden or unrecognized items do not show prices.
+
+Before returning to the hub, open full inventory for a final check when possible. Choose Save report before the next baseline. Confirm the outcome manually (Yes for Extracted, No for Died). The PNG shows the most recently tracked loot, not guaranteed proceeds, and elapsed time since the baseline. Reports opens the folder containing PNGs and history.txt. Each run can be recorded once. Select New run for the next expedition. Personal best and average comparisons use prior complete extractions only. No automatic uploads.
+
+SCAN TIME log entries show median and 95th percentile processing time by scanner mode, not game FPS.
+
 ## Local data
 
 Run logs and optional diagnostic crops are stored under %LOCALAPPDATA%/HungerLootTracker/Logs. Open diagnostics opens the current run folder. Repeated recognition failures can save up to 90 automatic crops per run, 100 including manual markers. Similar samples are filtered. A candidate in the log is a hint, not a confirmed match. Files remain on disk until deleted. Disable Save diagnostic crops locally to stop new captures. Saved images can include overlapping windows or desktop content.
 
 ## Build and release status
 
-Run build.cmd in this folder on Windows with the .NET Framework 4.x compiler installed. No package restore is needed. Tracker.ico and the three data files are build inputs. The executable runs without them alongside it.
+Run build.cmd in this folder on Windows with the .NET Framework 4.x compiler installed. No package restore is needed. Tracker.ico, coins.png and the three data files are build inputs. The executable runs without them alongside it.
 
-This candidate still needs live testing. OCR, fast transfers, tooltips, scroll position and hidden slots can cause incomplete or delayed readings. No compatibility or endorsement by the game developer is implied. Before public distribution, review game rules and redistribution rights for the catalog and recognition data. Base prices and low-resolution matching descriptors derive from [MetaForge](https://metaforge.app/hunger/database/all), dated 2026-12-14. Digit and search-state templates are derived from supplied screenshots.
+This candidate still needs live testing. OCR, fast transfers, tooltips, scroll position and hidden slots can cause incomplete or delayed readings. No compatibility or endorsement by the game developer is implied. Before public distribution, review game rules and redistribution rights for HUNGER coin artwork, catalog and recognition data. Base prices and low-resolution matching descriptors derive from [MetaForge](https://metaforge.app/hunger/database/all), dated 2026-12-14. Digit and search-state templates are derived from supplied screenshots.

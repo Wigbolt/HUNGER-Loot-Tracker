@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.8")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.9")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -788,10 +788,32 @@ class Loot : Form
     readonly CheckBox hoverEnabled = new CheckBox { Text = "Hover prices", Checked = true };
     readonly HoverTag hover = new HoverTag();
     bool hoverSample;
+    string hoverReason = "idle", hoverInfo = "", hoverGrid = "", lastHover = "";
+    readonly System.Diagnostics.Stopwatch hoverHeartbeat = new System.Diagnostics.Stopwatch();
+    void LogHover()
+    {
+        if (hoverInfo.Length == 0 && lastHover.Length == 0) return;
+        string state = hoverInfo.Length == 0 ? "EXIT" : hover.Visible ? "VISIBLE" : "WAIT";
+        string key = state+" "+hoverReason+" "+hoverGrid;
+        if (key == lastHover && hoverHeartbeat.ElapsedMilliseconds < 2000) return;
+        WriteLog("HOVER "+key+" "+hoverInfo);
+        lastHover = state == "EXIT" ? "" : key;
+        hoverHeartbeat.Restart();
+    }
     class HoverTag : Glass
     {
         Rectangle target;
         Product item;
+        readonly System.Diagnostics.Stopwatch seen = new System.Diagnostics.Stopwatch();
+        public bool CanHold(Entry prior, Point cursor, float score)
+        {
+            return Visible && prior != null && target == prior.bounds && target.Contains(cursor) &&
+                item == prior.item && quantity == prior.count && score >= .50f && seen.ElapsedMilliseconds < 360;
+        }
+        public string Description
+        {
+            get { return item == null ? "" : item.name+" x"+quantity+" "+target+" dwell="+dwell.ElapsedMilliseconds+"ms"; }
+        }
         int quantity, stackWidth;
         static int MoneyWidth(long value)
         {
@@ -803,9 +825,10 @@ class Loot : Form
         readonly System.Diagnostics.Stopwatch dwell = new System.Diagnostics.Stopwatch();
         public void Clear()
         {
+            seen.Reset();
+            if (Visible) Hide();
             target = Rectangle.Empty;
             dwell.Reset();
-            if (Visible) Hide();
         }
         public void Follow(List<Entry> entries, bool full, Point cursor)
         {
@@ -820,6 +843,7 @@ class Loot : Form
                     target = e.bounds;
                     dwell.Restart();
                 }
+                seen.Restart();
                 bool changed = item != e.item || quantity != e.count;
                 item = e.item;
                 quantity = e.count;
@@ -932,6 +956,8 @@ class Loot : Form
     {
         inventoryOpen = false;
         hoverSample = false;
+        hoverReason = "inactive";
+        hoverGrid = hoverInfo = "";
         int previousMode = timingMode;
         timingMode = 0;
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -940,6 +966,7 @@ class Loot : Form
         {
             ShowActions(inventoryOpen);
             if (!hoverSample) hover.Clear();
+            LogHover();
             double elapsed = clock.Elapsed.TotalMilliseconds;
             if (previousMode != timingMode) FlushTimings(previousMode);
             timings.Add(elapsed);
@@ -1154,7 +1181,14 @@ class Loot : Form
         }
         return card;
     }
-    static Entry HighlightedSlot(Bitmap frame, bool full, Point cursor, Entry prior = null)
+    class HoverProbe
+    {
+        public int edges;
+        public float score;
+        public string detail = "";
+        public string reason = "outside";
+    }
+    static Entry HighlightedSlot(Bitmap frame, bool full, Point cursor, Entry prior = null, HoverProbe probe = null)
     {
         int dx = cursor.X - (full ? 107 : 1116), dy = cursor.Y - (full ? 224 : 731);
         int columns = full ? 12 : 10;
@@ -1169,8 +1203,11 @@ class Loot : Form
             if (G(frame,x,y+j) > 180 && G(frame,x+105,y+j) > 175 &&
                 rim.R > 160 && rim.G > 145 && rim.R - rim.B > 35) edges++;
         }
+        if (probe != null) { probe.edges = edges; probe.reason = "weak-rim"; }
         if (edges < 5 && prior == null) return null;
+        if (probe != null) probe.reason = "empty";
         if (!Filled(frame,x,y,106)) return null;
+        if (probe != null) probe.reason = "unmatched";
         var features = IconFeatures(frame,x,y,false);
         Product item = null;
         // Recheck the last accepted icon even when the animated rim dims.
@@ -1180,11 +1217,13 @@ class Loot : Form
             {
                 float score = 0;
                 for (int i=0;i<features.Length;i++) score += features[i]*variant[i];
+                if (probe != null) probe.score = Math.Max(probe.score,score);
                 if (score > .60f) { item = prior.item; break; }
             }
         }
         if (item == null && edges >= 5)
-            item = Identify(frame,x,y,features,null,true);
+            item = Identify(frame,x,y,features,probe == null ? null : new Action<string>(v => probe.detail = v),true);
+        if (item != null && probe != null) probe.reason = probe.detail.Length == 0 ? "prior" : "highlight";
         if (item == null) return null;
         int n = item.max == 1 && !item.name.EndsWith("Armour Plate") && !item.name.EndsWith("Ampoule")
             ? 1 : Amount(frame,x+74,y+77,false);
@@ -1355,6 +1394,7 @@ class Loot : Form
             {
                 if (!process.ProcessName.StartsWith("Hunger", StringComparison.OrdinalIgnoreCase))
                 {
+                    hoverReason = "focus-lost";
                     DismissPrices();
                     if (!gain.IsDemo)
                         gain.Stop();
@@ -1372,6 +1412,7 @@ class Loot : Form
             bool pouch = !grid && (!full || inContainer) && ProbePouch();
             if (pouch)
                 full = false;
+            hoverReason = full || grid ? "header-lost" : pouch ? "pouch-only" : "no-panel";
             inventoryOpen = full;
             if (reported) { pulse.Interval = 145; return; }
             if (!full && !PanelOpen(grid, pouch))
@@ -1435,6 +1476,7 @@ class Loot : Form
         {
             candidate = "";
             DismissPrices();
+            hoverReason = "scan-error";
             Notice("AUTO ERROR " + ex.GetType().Name);
             status.Text = "Auto scan paused: " + ex.Message;
         }
@@ -1442,13 +1484,33 @@ class Loot : Form
     void UpdateHover(Bitmap frame, bool full, Point point, Reading old)
     {
         Entry entry = data.slots.Find(e => e.bounds.Contains(point) && e.item != null);
+        Entry prior = old == null || old.full != full ? null :
+            old.slots.Find(e => e.slot < 100 && e.bounds.Contains(point) && e.item != null);
+        var probe = new HoverProbe();
+        if (entry == null)
+            entry = HighlightedSlot(frame,full,point,prior,probe);
+        else
+            probe.reason = "grid";
+        Rectangle bounds = entry != null ? entry.bounds : prior != null ? prior.bounds : Rectangle.Empty;
+        if (bounds.IsEmpty && (probe.reason == "outside" || probe.edges < 5))
+        {
+            hoverReason = "cursor-left";
+            return;
+        }
+        hoverInfo = "cursor="+point.X+","+point.Y+(probe.reason == "grid" ? "" : " rim="+probe.edges+"/7 priorScore="+probe.score.ToString("F3"))+
+            " "+probe.detail;
+        hoverReason = probe.reason;
         if (entry == null)
         {
-            Entry prior = old == null || old.full != full ? null :
-                old.slots.Find(e => e.slot < 100 && e.bounds.Contains(point) && e.item != null);
-            entry = HighlightedSlot(frame,full,point,prior);
+            if (probe.reason == "unmatched" && hover.CanHold(prior,point,probe.score))
+            {
+                hoverReason = "HOLD weak-match";
+                hoverSample = true;
+            }
+            return;
         }
-        if (entry == null) return;
+        hoverReason = (entry.count < 1 ? "unreadable-qty" : entry.item.price <= 0 ? "no-price" : probe.reason)
+            +" slot="+entry.slot+" "+entry.item.name+" x"+entry.count;
         visibleSlots.Add(entry.bounds);
         hover.Follow(new List<Entry>{entry},full,point);
         hoverSample = true;
@@ -1469,6 +1531,8 @@ class Loot : Form
         Reading old = data;
         string label = Scan(frame, full ? 12 : 10);
         bool rejected = (data.valid && data.capacity < acceptedCapacity && data.capacity < 5) || !Accept(data);
+        hoverGrid = (full ? "full" : "container") + (rejected ? " rejected="+label.Split('\n')[0] : " accepted");
+        hoverReason = !hoverEnabled.Checked ? "disabled" : !hud.Visible ? "hud-hidden" : "mouse-button";
         // Hover is visual only, including scans held for a repeat or rejected due to a tooltip.
         if (ReferenceEquals(frame,liveFrame) && hoverEnabled.Checked && hud.Visible &&
             Control.MouseButtons == MouseButtons.None)
@@ -1656,6 +1720,7 @@ class Loot : Form
         logFile = Path.Combine(Path.GetDirectoryName(positionFile), "Logs",
                                "Run-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" +
                                    Guid.NewGuid().ToString("N").Substring(0, 4) + ".txt");
+        lastHover = "";
         savedIssues.Clear();
         autoCrops = 0;
         reported = false;
@@ -1674,7 +1739,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.8 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.9 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -3210,13 +3275,17 @@ class Loot : Form
     }
     Loot()
     {
+        hover.VisibleChanged += delegate {
+            WriteLog("HOVER " + (hover.Visible ? "SHOW " : "HIDE ") + hover.Description +
+                " reason=" + hoverReason + " " + hoverGrid + " " + hoverInfo);
+        };
         finishAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(true);
         };
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.8";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.9";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -3228,7 +3297,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = new Font("Segoe UI", 10);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia", 19);
-        Heading("L O O T   T R A C K E R    /    1.0 RC8", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC9", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate

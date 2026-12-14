@@ -1,6 +1,6 @@
-# HUNGER Loot Tracker 1.0.0-rc.8
+# HUNGER Loot Tracker 1.0.0-rc.9
 
-Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.8.exe. No installation required.
+Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.9.exe. No installation required.
 
 ## Changes
 
@@ -31,3 +31,4 @@ Private release candidate for Windows x64. Close previous versions and run LootT
 5. Check single and multi-row prices, bright scenery and tooltips. Mark issues with Ctrl + F10.
 
 Supported test setup: 2560 × 1440 primary screen, English game UI, borderless mode. The executable is unsigned. No automatic extraction or death detection. This build has not been published.
+RC9 adds hover diagnostics and a short grace period for weak matches on the same slot.

@@ -49,7 +49,13 @@ partial class Loot
             visible=new List<TagPrice>{a};
             RestoreTooltipSlots(frame,prior,visible,occupied);
             if(visible.Count!=1) throw new Exception("Tooltip survived fade");
-            return 6;
+            using(var g=Graphics.FromImage(frame)) {
+                g.DrawLine(Pens.White,540,560,680,560);
+                g.DrawLine(Pens.White,540,596,680,596);
+            }
+            if(ItemTooltip(frame,a,null) || !ItemTooltip(frame,a,new Point(445,590)))
+                throw new Exception("Faded tooltip must require a pointed source");
+            return 7;
         }
     }
 

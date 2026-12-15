@@ -49,6 +49,7 @@ partial class Loot
             using(var outcomes=cursorFile=="--death"?new StreamWriter(Path.Combine(Path.GetDirectoryName(output),"results.tsv")):null) {
                 if(outcomes!=null) outcomes.WriteLine("ms\tdeath\tfailed\textracted\tminutes");
                 else if(cursorFile=="--bag") app.SeedBagRecording();
+                else if(cursorFile=="--duo") app.replayDuo=app.replayTooltip=true;
                 else if(cursorFile=="--tooltip") app.replayTooltip=true;
                 else if(cursorFile.Length>0) app.replayCursor=File.ReadAllLines(cursorFile);
                 app.showGain.Checked=false;
@@ -68,6 +69,11 @@ partial class Loot
                         while(ReadFrame(pipe,pixels)) {
                             int ms=(int)((index++ +.5)*1000/fps);
                             if(outcomes!=null) ReplayResult(frame,ms,outcomes);
+                            if(app.replayDuo && ms>=696000 && ms<699000) {
+                                using(var tile=frame.Clone(new Rectangle(2058,220,318,24),frame.PixelFormat))
+                                    File.AppendAllText(Path.Combine(Path.GetDirectoryName(output),"party.tsv"),
+                                        ms+"\t"+ReadParty(tile)+Environment.NewLine);
+                            }
                             if(app.ReplayPanel(frame,ms,rows)) panels++;
                             counters.Sample(index,panels);
                             if(index%(60*fps)==0) Console.WriteLine("{0}s / {1} panel frames / {2}c",index/fps,panels,app.loot);
@@ -113,7 +119,7 @@ partial class Loot
     HashSet<string> replayIds=new HashSet<string>();
     List<TagPrice> replayTags=new List<TagPrice>();
     Entry lastHighlighted;
-    bool replayTooltip;
+    bool replayTooltip,replayDuo;
     int previousPanelMs=-1000;
     // Older builds don't have the counter-occlusion fallback. Keep one
     // replay implementation for comparing those builds to current source.
@@ -169,7 +175,8 @@ partial class Loot
             if(full) {
                 replayIds.Clear(); replayTags.Clear(); containerRead=false;
             } else {
-                var raw=Inspect(frame,replayTags);
+                Point? tip=replayDuo && ms>=424000 && ms<432000 ? new Point(446,589) : (Point?)null;
+                var raw=Inspect(frame,replayTags,null,tip);
                 replayTags=raw.FindAll(t=>replayIds.Contains(t.id));
                 replayIds.Clear();
                 foreach(var t in raw) {
@@ -180,6 +187,10 @@ partial class Loot
                     tags+=t.product.name+"*"+t.qty+"="+(t.qty>0?t.price.ToString():"?")+";";
             }
             string hoverValue=ReplayHover(frame,full,ms);
+            if(replayDuo && !full && !grid && ms>=542000 && ms<545500) {
+                var stowed=ScrolledSlingHover(frame,new Point(1250,990));
+                if(stowed!=null) hoverValue=stowed.item.name;
+            }
             if(full || grid) Live(frame);
             timer.Stop();
             string items="";

@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.60
+# HUNGER Loot Tracker 1.0.0-rc.61
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.60.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.61.exe. No installation required.
 
 ## Changes
+
+- RC61 rejects truncated inventory scans, recognizes the Duo result glyph, treats epic key charges as one item, and adds a price hover for visible stowed slots in scrolled loot panels. Two matching views of the sling can now update its value before opening Tab. Confirmed container values can survive a faint tooltip border.
 
 - RC60 remembers confirmed prices behind a game tooltip on the same row. The price strip moves above the container when space allows and stays there until the panel closes.
 

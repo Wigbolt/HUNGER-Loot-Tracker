@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.60")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.61")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.60")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.61")]
 partial class Loot : Form
 {
     // Reuse a single pixel buffer on the scan thread. Never keep a GDI lock
@@ -438,7 +438,7 @@ partial class Loot : Form
             if (border.B > border.R + 30 && border.G > border.R + 20)
                 return found;
         }
-        if (highlighted && found != null && EpicKeys.Contains(found.name) && best > .47f &&
+        if (!wide && found != null && EpicKeys.Contains(found.name) && best > (highlighted ? .47f : .54f) &&
             best == next && EpicKeyMarks(b,x,y))
             return AverageKey();
         if (found != null && best > .62 && best == next && EpicKeys.Contains(found.name))
@@ -1134,6 +1134,38 @@ partial class Loot : Form
             if(remaining>0) r.equipped.Add(new Entry{slot=old.slot,item=old.item,count=Math.Min(old.count,remaining)});
         }
     }
+    string pendingSling="";
+    void ObserveContainerSling(Bitmap frame,Reading r)
+    {
+        string previousSling=pendingSling;
+        pendingSling="";
+        if(start==null || r.full || !r.valid || r.gearPartial || r.capacity<5) return;
+        // The container layout starts ten pixels below the approximate row used
+        // by Scan. Check the section header before reading the two wide slots.
+        int top=853+112*((r.capacity+9)/10);
+        if(top+106>frame.Height || !MatchesEndText(frame,slingHeader,1098,top-58,20,20,2,false)) return;
+        var observed=new List<Entry>();
+        string signature=top.ToString();
+        for(int i=0;i<2;i++) {
+            int x=1116+i*224;
+            if(Edge(frame,x,top,218)<24) return;
+            if(!Filled(frame,x,top,218)) {
+                // The lower corners can be clipped by the panel viewport.
+                if(!Side(frame,x,top,1) || !Side(frame,x+217,top,-1) ||
+                   G(frame,x+12,top+12)<65 || G(frame,x+205,top+12)<65) return;
+                continue;
+            }
+            var item=CachedMatch(frame,x,top,3300+i);
+            if(item==null || CachedMatch(frame,x,top-1,3302+i)!=item) return;
+            signature+="|"+i+"="+item.name;
+            observed.Add(new Entry {item=item,slot=101+i,count=1,bounds=new Rectangle(x,top,218,106)});
+        }
+        pendingSling=signature;
+        if(previousSling!=signature) return;
+        r.slingVisible=true;
+        r.slots.AddRange(observed);
+    }
+
     void Sections(Reading r,Bitmap opening=null)
     {
         if (!r.valid)
@@ -1155,7 +1187,7 @@ partial class Loot : Form
                 r.slots.Add(new Entry { slot = 100, item = savedBox.item,
                                         count = savedBox.count < 0 ? -1 : savedBox.count - moved });
         }
-        if (r.full && r.slingVisible) {
+        if (r.slingVisible) {
             savedSling = r.slots.FindAll(e => e.slot > 100);
             outsideSling.Clear();
             foreach(var e in savedSling)
@@ -1209,8 +1241,12 @@ partial class Loot : Form
     {
         if (!r.valid || r.capacity < 2 ||
             r.full && !r.lockboxVisible && !r.slingVisible && r.capacity != acceptedCapacity &&
-                Array.TrueForAll(r.coins, v => v < 0))
+                (r.capacity < acceptedCapacity || Array.TrueForAll(r.coins, v => v < 0)))
+        {
+            // A tooltip can hide every slot after the hovered item while coins stay readable.
+            pendingCapacity = "";
             return false;
+        }
         if (acceptedCapacity != 0 && r.capacity != acceptedCapacity)
         {
             string next = r.full ? r.capacity.ToString() : expansion;
@@ -1308,6 +1344,7 @@ partial class Loot : Form
     }
     void EndContainer()
     {
+        pendingSling="";
         if(pendingCapacity.StartsWith("container:")) pendingCapacity="";
         PreviewClose();
         prices.ClearAll();
@@ -1386,7 +1423,7 @@ partial class Loot : Form
         }
         public void Follow(Entry e, Entry prior, bool full, Point cursor)
         {
-            if (e.bounds.IsEmpty || !e.bounds.Contains(cursor) || (!full && e.slot >= 100) ||
+            if (e.bounds.IsEmpty || !e.bounds.Contains(cursor) || (!full && e.slot >= 100 && e.bounds.Width!=218) ||
                 e.item == null || e.item.price <= 0 || e.count < 1)
             {
                 Clear();
@@ -2699,6 +2736,16 @@ partial class Loot : Form
                     UpdatePrices(frame);
                 if (full || grid)
                     Live(frame);
+                else if(hoverEnabled.Checked && hud.Visible && Control.MouseButtons==MouseButtons.None) {
+                    var point=GridCursor;
+                    var sling=ScrolledSlingHover(frame,point);
+                    if(sling!=null) {
+                        hoverReason="scrolled sling "+sling.item.name;
+                        visibleSlots.Add(sling.bounds);
+                        hover.Follow(sling,null,false,point);
+                        hoverSample=true;
+                    }
+                }
                 if(currentPanel) RememberPanel(full,DateTime.UtcNow);
             }
         }
@@ -2717,6 +2764,28 @@ partial class Loot : Form
         finally { cachedFrame=null; }
     }
     // The pointer can cover the count even with an independently recognized icon.
+    // Crossed blades in the stowed section. A scrolled panel is safe for a local
+    // price only, never for changing inventory counts or the raid baseline.
+    static readonly byte[] slingHeader=Convert.FromBase64String("AcAhAB4G8MGBDzh8AOcDYB8A+ADAB8A+APgNgM8FeDzAgwYc+MDBHhzAwwF4HACHAyA=");
+    static Entry ScrolledSlingHover(Bitmap frame,Point cursor)
+    {
+        if(cursor.X<1116 || cursor.X>=1558 || cursor.Y<740 || cursor.Y>1290) return null;
+        int column=(cursor.X-1116)/224,x=1116+224*column;
+        if(cursor.X>=x+218) return null;
+        int top=0,best=30;
+        for(int y=Math.Max(740,cursor.Y-105);y<=Math.Min(cursor.Y,1185);y++) {
+            int edge=Edge(frame,x,y,218);
+            if(edge>best && HighlightRim(frame,x,y)) { best=edge; top=y; }
+        }
+        if(top==0 || !MatchesEndText(frame,slingHeader,1098,top-58,20,20,2,false) ||
+           !Filled(frame,x,top,218)) return null;
+        var item=Match(frame,x,top,true);
+        var check=Match(frame,x,top-1,true);
+        if(item==null) item=check;
+        else if(check!=null && check!=item) return null;
+        if(item==null || item.price<=0) return null;
+        return new Entry {slot=101+column,item=item,count=1,bounds=new Rectangle(x,top,218,106)};
+    }
     // Only the hover display may reuse this quantity. Never modify the scan entry.
     static Entry HoverQuantity(Entry current, Entry prior, Point cursor)
     {
@@ -2944,6 +3013,7 @@ partial class Loot : Form
             Notice("HOLD  Checking equipment or lockbox transfer");
             return;
         }
+        ObserveContainerSling(frame,data);
         Sections(data,!full && !containerRead && ReferenceEquals(frame,liveFrame)?frame:null);
         string signature = label + ":" + String.Join(",", data.coins);
         foreach (var e in data.slots)
@@ -3136,7 +3206,7 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.60 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.61 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -3251,6 +3321,7 @@ partial class Loot : Form
         awaitingGain = false;
         savedBox = null;
         savedSling.Clear();
+        pendingSling="";
         outsideSling.Clear();
         acceptedCapacity = 0;
         pendingCapacity = "";
@@ -3656,12 +3727,13 @@ partial class Loot : Form
             if(Math.Max(G(b,x+1,y+v),G(b,x+2,y+v))>105) rim++;
         return rim>=5;
     }
-    static bool ItemTooltip(Bitmap b,TagPrice source)
+    static bool ItemTooltip(Bitmap b,TagPrice source,Point? cursor)
     {
         int right=source.x+source.width,y=source.y;
         int end=Math.Min(1000,right+260);
         if(end-right<100 || y<16) return false;
-        if(!HighlightRim(b,source.x,y)) return false;
+        bool pointed=cursor.HasValue && new Rectangle(source.x,y,source.width,106).Contains(cursor.Value);
+        if(!pointed && !HighlightRim(b,source.x,y)) return false;
         int samples=0,dark=0,rule=0;
         for(int u=right+18;u<end;u+=6) {
             samples++;
@@ -3671,10 +3743,22 @@ partial class Loot : Form
             for(int j=-15;j<=-9;j++) peak=Math.Max(peak,G(b,u,y+j));
             if(peak>background+18) rule++;
         }
-        return dark*5>=samples*4 && rule*3>=samples*2;
+        if(dark*5<samples*4) return false;
+        if(rule*3>=samples*2) return true;
+        // The fine rule can disappear during the transition. Require the cursor
+        // on this slot and two text bands on the dark card before reusing prices.
+        if(!pointed) return false;
+        for(int band=0;band<2;band++) {
+            int hits=0;
+            for(int u=right+30;u<end;u+=3)
+                for(int v=y+24+band*36;v<y+43+band*36;v+=3)
+                    if(G(b,u,v)>100+band*40) { hits++; break; }
+            if(hits<6) return false;
+        }
+        return true;
     }
 
-    static void RestoreTooltipSlots(Bitmap b,List<TagPrice> prior,List<TagPrice> tags,List<Rectangle> occupied)
+    static void RestoreTooltipSlots(Bitmap b,List<TagPrice> prior,List<TagPrice> tags,List<Rectangle> occupied,Point? cursor=null)
     {
         if(prior==null || prior.Count<2 || tags.Count==0) return;
         int visible=tags.Count;
@@ -3684,7 +3768,7 @@ partial class Loot : Form
             if(!prior.Exists(t=>t.x==source.x && t.y==source.y && t.width==source.width &&
                 t.product==source.product && t.qty==source.qty && t.panelOffset==source.panelOffset) ||
                !prior.Exists(t=>t.y==source.y && t.x>right)) continue;
-            bool tooltip=ItemTooltip(b,source);
+            bool tooltip=ItemTooltip(b,source,cursor);
             foreach(var old in prior) {
                 if(old.panelOffset!=source.panelOffset || old.y!=source.y || old.x<=right ||
                    old.x+old.width>right+500 || old.qty<1) continue;
@@ -3700,7 +3784,7 @@ partial class Loot : Form
                 gridHalfWidth=Math.Max(gridHalfWidth,old.x+old.width-560+22);
                 trace+=" tooltip "+old.product.name;
             }
-            if(tooltip) break;
+            if(tooltip && tags.Count>visible) break;
         }
     }
 
@@ -3872,7 +3956,7 @@ partial class Loot : Form
                 trace += " border verified " + old.x + "," + old.y + ":" + old.product.name;
             }
         foreach(var seen in tags) seen.behindTooltip=false;
-        if(!scrolling) RestoreTooltipSlots(b,prior,tags,occupied);
+        if(!scrolling) RestoreTooltipSlots(b,prior,tags,occupied,cursor);
         if (tags.Count > 0)
             gridHalfWidth = scrolling?365:FrameHalfWidth(b,offset);
         return tags;
@@ -5948,7 +6032,7 @@ partial class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.60   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.61   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;

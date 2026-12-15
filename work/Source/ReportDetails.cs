@@ -27,6 +27,8 @@ partial class Loot
         lastFarm=lastBrute=brute=lastWaif=waif=false;
     }
 
+    // Result-screen 2 from the verified Duo run. The stack font has a different shape.
+    static readonly byte[] duoMask=Convert.FromBase64String("AAAAAAAAAAAAAAAAAAAeAAD8AACQAwAADgAAOAAAcAAA4AAAwAAAgDkAAH8AAPwBAAAAAAAAAAAAAAA=");
     static int ReadParty(Bitmap b)
     {
         if(!MatchesEndText(b,partyIcon,260,0,15,12,2,false) ||
@@ -35,6 +37,7 @@ partial class Loot
         for(int y=0;y<18;y++) for(int x=292;x<318;x++)
             if(Ink(b,x,y)) points.Add(new Point(x,y));
         int size=Recognize(points,false,true);
+        if(size<0 && MatchesEndText(b,duoMask,292,0,26,18,1,false)) return 2;
         return size>=1 && size<=3 ? size : 0;
     }
 

@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.50
+# HUNGER Loot Tracker 1.0.0-rc.51
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.50.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.51.exe. No installation required.
 
 ## Changes
+
+- RC51 previews English coin pickups at 2560×1440. Only confirmed pouch changes count in reports. Longboy gets a second visual check for close container matches.
 
 - RC50 shows loose gold, silver and copper at face value in containers. Duplicate gold coin templates no longer compete with each other. Pickups use the pouch balance to avoid duplicate gains.
 

@@ -136,11 +136,51 @@ partial class Loot
         Console.WriteLine("PASS container coin values, template matching and pouch-only pickup");
     }
 
+    static void CheckPickups()
+    {
+        var preview=new PickupPreview();
+        var now=DateTime.UtcNow;
+        preview.Observe(29,now);
+        if(preview.Pending!=0) throw new Exception("Single observation credited");
+        preview.Observe(29,now.AddMilliseconds(145));
+        preview.Observe(29,now.AddMilliseconds(650));
+        preview.Observe(200,now.AddSeconds(1));
+        preview.Observe(200,now.AddSeconds(1.2));
+        if(preview.Pending!=229) throw new Exception("Mixed or repeated notification");
+        preview.Pouch(229,now.AddSeconds(2));
+        preview.Observe(29,now.AddSeconds(3));
+        preview.Observe(29,now.AddSeconds(3.2));
+        if(preview.Pending!=0) throw new Exception("Duplicate credit after pouch update");
+        preview.Observe(10000,now.AddSeconds(10));
+        preview.Observe(10000,now.AddSeconds(10.2));
+        if(preview.Pending!=10000) throw new Exception("Missing gold pickup");
+        preview.Pouch(0,now.AddSeconds(11));
+        if(preview.Pending!=0) throw new Exception("Unchanged pouch did not clear estimate");
+
+        var item=TestItem("Longboy",1,1).item;
+        var other=TestItem("Volcan",1,1).item;
+        using(var tile=new Bitmap(218,106)) {
+            var sample=new float[400];
+            double norm=0;
+            for(int i=0;i<400;i++) {
+                sample[i]=.7f*item.variants[0][i]+.3f*other.variants[0][i];
+                norm+=sample[i]*sample[i];
+            }
+            for(int i=0;i<400;i++) sample[i]/=(float)Math.Sqrt(norm);
+            if(Identify(tile,0,0,sample,wide:true)!=null ||
+               Identify(tile,0,0,sample,wide:true,container:true)!=item ||
+               Identify(tile,0,0,other.variants[0],wide:true,container:true)==item)
+                throw new Exception("Wide container confirmation failed");
+        }
+        Console.WriteLine("PASS provisional pickups, pouch reconciliation and wide container confirmation");
+    }
+
     public static void CheckRaid()
     {
         Init();
         CheckInstaller();
         CheckCoinStacks();
+        CheckPickups();
         CheckSettingsPaint();
         CheckDiagnostics();
         CheckHoverQuantity();

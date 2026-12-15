@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.30")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.31")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.30")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.31")]
 class Loot : Form
 {
     static int G(Bitmap b, int x, int y)
@@ -310,7 +310,7 @@ class Loot : Form
         }
         return hits>=5;
     }
-    static Product Identify(Bitmap b, int x, int y, float[] a, Action<string> report = null, bool highlighted = false, bool wide = false)
+    static Product Identify(Bitmap b, int x, int y, float[] a, Action<string> report = null, bool highlighted = false, bool wide = false, Product priorIcon = null)
     {
         float best = 0, next = 0;
         Color rim = b.GetPixel(x + 32, y + 1);
@@ -359,6 +359,10 @@ class Loot : Form
             if (border.R > border.G + 15 && border.B > border.G + 15)
                 return AverageKey();
         }
+        // The highlight pulse washes out thin icons. Only reconfirm a clear winner
+        // already seen at this position, never a new item or an inventory reading.
+        if (highlighted && priorIcon != null && found == priorIcon && best >= .53f && best - next >= .15f)
+            return found;
         if (highlighted && best > .63 && best - next > .12) return found;
         return best > .67 && best - next > .035 ? found : null;
     }
@@ -1074,6 +1078,12 @@ class Loot : Form
     {
         Rectangle target;
         Product item;
+        Entry tracked;
+        bool fullPanel;
+        public Entry Previous(bool full, Point cursor)
+        {
+            return full == fullPanel && target.Contains(cursor) ? tracked : null;
+        }
         readonly System.Diagnostics.Stopwatch seen = new System.Diagnostics.Stopwatch();
         public bool CanHold(Entry prior, Point cursor, float score)
         {
@@ -1098,6 +1108,7 @@ class Loot : Form
             seen.Reset();
             if (Visible) Hide();
             target = Rectangle.Empty;
+            tracked = null;
             dwell.Reset();
         }
         public void Follow(List<Entry> entries, bool full, Point cursor)
@@ -1107,12 +1118,14 @@ class Loot : Form
                 if (e.bounds.IsEmpty || !e.bounds.Contains(cursor) || (!full && e.slot >= 100) ||
                     e.item == null || e.item.price <= 0 || e.count < 1)
                     continue;
-                if (target != e.bounds || item == null || item.name != e.item.name)
+                if (fullPanel != full || target != e.bounds || item == null || item.name != e.item.name)
                 {
                     Clear();
                     target = e.bounds;
                     dwell.Restart();
                 }
+                fullPanel = full;
+                tracked = e.slot < 100 ? e : null;
                 seen.Restart();
                 bool changed = item == null || item.price != e.item.price || quantity != e.count;
                 item = e.item;
@@ -1788,7 +1801,8 @@ class Loot : Form
         var features = IconFeatures(frame,x,y,false);
         Product item = null;
         // Recheck the last accepted icon even when the animated rim dims.
-        if (prior != null && prior.bounds == new Rectangle(x,y,106,106))
+        bool sameSlot = prior != null && prior.bounds == new Rectangle(x,y,106,106);
+        if (sameSlot)
         {
             foreach (var variant in prior.item.variants)
             {
@@ -1800,7 +1814,8 @@ class Loot : Form
         }
         if (item == null && (edges >= 5 || dimKey))
         {
-            var match = Identify(frame,x,y,features,probe == null ? null : new Action<string>(v => probe.detail = v),true);
+            var match = Identify(frame,x,y,features,probe == null ? null : new Action<string>(v => probe.detail = v),
+                true, priorIcon: sameSlot && edges >= 5 ? prior.item : null);
             if (!dimKey || (match != null && match.name == KeyLabel)) item = match;
         }
         if (item != null && probe != null) probe.reason = probe.detail.Length == 0 ? "prior" : dimKey ? "key-badges" : "highlight";
@@ -2314,6 +2329,8 @@ class Loot : Form
         Entry entry = data.slots.Find(e => e.bounds.Contains(point) && e.item != null);
         Entry prior = old == null || old.full != full ? null :
             old.slots.Find(e => e.slot < 100 && e.bounds.Contains(point) && e.item != null);
+        // A tooltip can invalidate the grid even after the hovered slot was read.
+        prior = hover.Previous(full,point) ?? prior;
         var probe = new HoverProbe();
         if (entry == null)
             entry = HighlightedSlot(frame,full,point,prior,probe);
@@ -2594,7 +2611,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.30 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.31 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -4909,7 +4926,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.30   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.31   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;

@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.35")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.36")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.35")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.36")]
 class Loot : Form
 {
     static int G(Bitmap b, int x, int y)
@@ -2638,7 +2638,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.35 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.36 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -2933,6 +2933,8 @@ class Loot : Form
         public int x, y, width, qty, panelOffset;
         public bool hasCounter;
         public short[] detail;
+        public int confirmedAt=Environment.TickCount;
+        public bool held;
         public Product product;
         public long price
         {
@@ -3037,7 +3039,7 @@ class Loot : Form
                 detail[i++]=(short)(2*G(b,u,v)-G(b,u,v-3)-G(b,u,v+3));
         return detail;
     }
-    static bool SameStack(Bitmap b, TagPrice old, Point? cursor)
+    static bool SameCounter(Bitmap b, TagPrice old)
     {
         if (!old.hasCounter || old.width != 106 || old.qty < 1 || EmptyCorners(b, old.x, old.y, 106) ||
             ConfirmedEye(b,old.x+53,old.y+53) ||
@@ -3047,7 +3049,10 @@ class Loot : Form
         for(int i=74;i<100;i++)
             for(int j=77;j<100;j++)
                 if(Ink(b,old.x+i,old.y+j)) ink++;
-        if(ink<8) return false;
+        return ink>=8;
+    }
+    static bool SameIcon(Bitmap b, TagPrice old, Point? cursor)
+    {
         var features = IconFeatures(b, old.x, old.y, false);
         foreach (var variant in old.product.variants)
         {
@@ -3136,11 +3141,20 @@ class Loot : Form
                 if (item == null)
                 {
                     var old = prior == null ? null : prior.Find(t => t.x == x && t.y == y && t.width == w);
-                    if (old != null && SameStack(b, old, cursor))
+                    if (old != null && SameCounter(b,old))
                     {
-                        tags.Add(old);
-                        trace += "verified " + old.product.name;
-                        continue;
+                        bool verified=SameIcon(b,old,cursor);
+                        // Only bridge brief recognition gaps in a filled, hovered stack.
+                        // A held frame must never renew its own deadline.
+                        if(verified || (cursor.HasValue && region.Contains(cursor.Value) &&
+                            unchecked((uint)(Environment.TickCount-old.confirmedAt))<=650u))
+                        {
+                            old.held=!verified;
+                            if(verified) old.confirmedAt=Environment.TickCount;
+                            tags.Add(old);
+                            trace += (verified?"verified ":"hover hold ") + old.product.name;
+                            continue;
+                        }
                     }
                     if (observe != null)
                         observe(region, "unknown");
@@ -3174,8 +3188,10 @@ class Loot : Form
                 if(scrolling && (old.y<scrollRow || old.y>747+offset || (old.y-scrollRow)%112!=0 || (old.x-216)%112!=0)) continue;
                 if(!scrolling && (old.x-115)%56!=0) continue;
                 var rect = new Rectangle(old.x, old.y, old.width, 106);
-                if (occupied.Exists(r => r.IntersectsWith(rect)) || !SameStack(b, old, cursor))
+                if (occupied.Exists(r => r.IntersectsWith(rect)) || !SameCounter(b,old) || !SameIcon(b,old,cursor))
                     continue;
+                old.held=false;
+                old.confirmedAt=Environment.TickCount;
                 tags.Add(old);
                 gridDepth = Math.Max(gridDepth, Math.Abs(old.y - centerRow));
                 trace += " border verified " + old.x + "," + old.y + ":" + old.product.name;
@@ -3260,10 +3276,11 @@ class Loot : Form
                 Show();
                 Refresh();
             }
+            // Refresh recognition timestamps even when the displayed text is identical.
+            shown = stable;
             if (view == lastView)
                 return;
             lastView = view;
-            shown = stable;
             if (stable.Count == 0)
             {
                 Hide();
@@ -3279,22 +3296,24 @@ class Loot : Form
             e.Graphics.ScaleTransform(scale,scale);
             PaintPrices(e.Graphics);
         }
-        public static void Money(Graphics g, Rectangle bounds, long value, bool large, string prefix, string suffix, bool onItem=false)
+        public static void Money(Graphics g, Rectangle bounds, long value, bool large, string prefix, string suffix, bool onItem=false, int itemSize=14)
         {
             long[] part = { value / 10000, value / 100 % 100, value % 100 };
-            using (var face = GameFace(large ? 23 : 14)) using (
+            bool compact=!large && itemSize>14;
+            using (var face = GameFace(large ? 26 : itemSize)) using (
                 var fmt = (StringFormat)StringFormat.GenericTypographic.Clone())
             {
                 fmt.LineAlignment = StringAlignment.Center;
                 fmt.FormatFlags |= StringFormatFlags.NoWrap;
-                int dot = large ? 19 : 12, gap = large ? 12 : 4;
+                int dot = large ? 22 : itemSize-2, gap = large ? 12 : 4;
+                int space=compact?2:4;
                 float width = 0;
                 foreach (string s in new[] { prefix, suffix })
                     if (s.Length > 0)
                         width += g.MeasureString(s, face, 1000, fmt).Width + 3;
                 for (int i = 0; i < 3; i++)
                     if (part[i] != 0 || value == 0 && i == 2)
-                        width += dot + 4 + g.MeasureString(part[i].ToString(), face, 1000, fmt).Width + gap;
+                        width += dot + space + g.MeasureString(part[i].ToString(), face, 1000, fmt).Width + gap;
                 width -= gap;
                 var state = g.Save();
                 if(onItem) {
@@ -3319,9 +3338,10 @@ class Loot : Form
                     using (var ink = new SolidBrush(Paper))
                     {
                         Coin(g, i, (int)Math.Round(left), -dot / 2, dot);
-                        left += dot + 4;
+                        left += dot + space;
                         string s = part[i].ToString();
                         g.DrawString(s, face, ink, left, 0, fmt);
+                        if(compact) g.DrawString(s,face,ink,left+.55f,0,fmt);
                         left += g.MeasureString(s, face, 1000, fmt).Width + gap;
                     }
                 }
@@ -3346,8 +3366,8 @@ class Loot : Form
                     59))) using (var accent =
                                      new SolidBrush(Color.FromArgb(
                                          187, 157,
-                                         92))) using (var title=GameFace(15))
-            using(var small=GameFace(13))
+                                         92))) using (var title=GameFace(17))
+            using(var small=GameFace(14))
             using(var muted=new SolidBrush(Muted))
             using(var center=new StringFormat {
                 Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center
@@ -3360,21 +3380,26 @@ class Loot : Form
                 int firstRow = 533 + offset - extent, gridBottom = 639 + offset + extent;
                 int lastRow=extent/56;
                 bool scrolling=viewportRow>0;
+                // Aim for 15 screen pixels while keeping the amount within its own column.
+                int itemSize;
+                using(var transform=g.Transform)
+                    itemSize=Math.Min(26,Math.Max(18,(int)Math.Ceiling(15f/transform.Elements[0])));
+                int barHeight=Math.Min(25,itemSize+5), pitch=barHeight+2;
                 int pricesTop = gridBottom + (extent>0 ? 34 : 0);
                 foreach (var t in shown)
                 {
                     Rectangle bar;
                     if(scrolling) {
                         // Keep the frame and the lower-right stack counter clear.
-                        bar=new Rectangle(t.x+4,t.y+84,t.width==106?66:116,17);
+                        bar=new Rectangle(t.x+4,t.y+101-barHeight,t.width==106?66:116,barHeight);
                     } else {
                         int row=(t.y-firstRow)/112;
-                        bar=new Rectangle(t.x,pricesTop+row*24,t.width,22);
+                        bar=new Rectangle(t.x,pricesTop+row*pitch,t.width,barHeight);
                         g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.None;
                         g.FillRectangle(shade,bar);
                         g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
                     }
-                    Money(g,bar,t.price,false,t.product.name==KeyLabel?"~":"",t.qty<0?"/ea":"",scrolling);
+                    Money(g,bar,t.price,false,t.product.name==KeyLabel?"~":"",t.qty<0?"/ea":"",scrolling,itemSize);
                     left = Math.Min(left, t.x);
                     right = Math.Max(right, t.x + t.width);
                     if (t.qty > 0)
@@ -3390,14 +3415,14 @@ class Loot : Form
                     for(int i=0;i<=lastRow;i++) {
                         int rowY=firstRow+i*112;
                         if(!shown.Exists(t=>t.y==rowY)) continue;
-                        foreach(int top in new[]{rowY+42,pricesTop+24*i}) {
+                        foreach(int top in new[]{rowY+42,pricesTop+pitch*i+(barHeight-22)/2}) {
                             var badge=new Rectangle(markerX,top,22,22);
                             g.FillRectangle(shade,badge);
                             g.DrawString((i+1).ToString(),small,accent,badge,center);
                         }
                     }
                 }
-                int labelsBottom = pricesTop + lastRow * 24 + 22;
+                int labelsBottom = pricesTop + lastRow * pitch + barHeight;
                 int y = scrolling ? 886 + offset : Math.Max(gridBottom + 27, labelsBottom) + 12;
                 g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
                 g.FillRectangle(panel, x, y, w, 97);
@@ -3815,7 +3840,7 @@ class Loot : Form
         }
         bool hiddenBefore = !prices.Visible && prices.shown.Count > 0;
         prices.RefreshTags(tags);
-        WatchLast(scrollRow==0 && prices.allItems == 1 && prices.shown.Count == 1 ? prices.shown[0] : null);
+        WatchLast(scrollRow==0 && prices.allItems == 1 && prices.shown.Count == 1 && !prices.shown[0].held ? prices.shown[0] : null);
         if (hiddenBefore && prices.Visible)
             WriteLog("PANEL restored hidden labels");
         if (tags.Count == 1)
@@ -4986,7 +5011,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.35   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.36   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;

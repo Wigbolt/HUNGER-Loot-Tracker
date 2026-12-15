@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.26
+# HUNGER Loot Tracker 1.0.0-rc.27
 
-Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.26.exe. No installation required.
+Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.27.exe. No installation required.
 
 ## Changes
+
+- RC27 centers github.com/Wigbolt in the in-game report toolbar.
 
 - RC26 shows the in-game raid outcome and report without taking focus. Use Escape, the top-right X or Ctrl + F11 to dismiss. The desktop report viewer retains Open folder.
 

@@ -19,10 +19,10 @@ partial class Loot
     static readonly byte[] partyIcon=Convert.FromBase64String("AADmBn8HPOD9ceD57/x3/hv4AfgAPAA=");
     static readonly byte[] farmMask=Convert.FromBase64String("GgACACIAIAEgACAAAAJxIgYSccooJSUgKbUYE2ICEhMKKSElICihghNyDoITCwAAAAAAAAAAAAAAAAAAAAAAAAA=");
 
-    void ResetDetails()
+    void ResetDetails(bool keepMap=false)
     {
         detailRun=null;
-        raidLocation=null;
+        if(!keepMap) raidLocation=null;
         lastParty=party=0;
         lastFarm=lastBrute=brute=lastWaif=waif=false;
     }
@@ -142,6 +142,11 @@ partial class Loot
         try {
             File.WriteAllText(Path.Combine(reportFolder,run.id+".details"),
                 String.Join("|",run.map??"",run.party,run.result!="Died"?"False":run.waif?"Waif":run.brute.ToString(),run.protectedLoot,run.cachedSplit));
+            var row=journal.Find(r=>r.id==run.id);
+            if(row!=null && row.party!=run.party) {
+                row.party=run.party;
+                Invalidate();
+            }
         } catch(IOException) { WriteLog("Could not save report details"); }
           catch(UnauthorizedAccessException) { WriteLog("Could not save report details"); }
     }

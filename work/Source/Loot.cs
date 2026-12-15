@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.57")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.58")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.57")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.58")]
 partial class Loot : Form
 {
     // Reuse a single pixel buffer on the scan thread. Never keep a GDI lock
@@ -1996,7 +1996,8 @@ partial class Loot : Form
                 CardText(g,stamp.ToString("dd MMM yyyy",System.Globalization.CultureInfo.InvariantCulture),16,106,47,Paper);
             string title="E X P E D I T I O N    /    "+(history.Count+1).ToString("000");
             if(run.map!=null) title+="    ·    "+run.map;
-            if(run.party>0) title+="    ·    "+new[]{"","Solo","Duo","Trio"}[run.party];
+            string group=PartyLabel(run.party);
+            if(group.Length>0) title+="    ·    "+group;
             CardText(g,title,17,600,51,Paper);
             CardText(g,success?"Extracted":"Fallen",71,600,111,success?Paper:accent);
             Rule(g,448,163,304,accent);
@@ -2437,7 +2438,10 @@ partial class Loot : Form
         gain.Stop();
         panel.Disposed+=delegate {
             if(raidReport==panel) {
-                if(!reported) pendingMinutes=confirmedMinutes=-1;
+                if(!reported) {
+                    pendingMinutes=confirmedMinutes=-1;
+                    ResetDetails(true);
+                }
                 raidReport=null; ending=false;
             }
         };
@@ -3094,7 +3098,7 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.57 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.58 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -5304,6 +5308,7 @@ partial class Loot : Form
         catch(UnauthorizedAccessException) { journalError=true; }
         lifetime=new ExtractionStats(journal);
         journal.Reverse();
+        foreach(var run in journal) ReadDetails(run);
         homeMarks.Clear();
         homeTip=null;
         ReadNote(lifetime.best);
@@ -5401,6 +5406,11 @@ partial class Loot : Form
         dialog.CancelButton=done;
         return dialog;
     }
+    static string PartyLabel(int size)
+    {
+        return size==1?"Solo":size==2?"Duo":size==3?"Trio":"";
+    }
+
     static string RunStamp(Expedition run,bool detailed=false)
     {
         DateTime date;
@@ -5480,8 +5490,9 @@ partial class Loot : Form
                 var g=e.Graphics;
                 g.FillRectangle((e.State & DrawItemState.Selected)!=0?Brushes.DimGray:Brushes.Black,e.Bounds);
                 JournalText(g,RunStamp(r,true),12,y,15,Paper);
-                JournalText(g,r.result,236,y,16,r.result=="Extracted"?Gold:Color.LightSalmon);
-                JournalText(g,r.Duration,357,y,15,Paper);
+                JournalText(g,r.result,200,y,16,r.result=="Extracted"?Gold:Color.LightSalmon);
+                JournalText(g,PartyLabel(r.party),294,y,15,Paper);
+                JournalText(g,r.Duration,359,y,15,Paper);
                 CardMoney(g,r.value,518,y,17,180);
                 if(r.partial) new ValueMark(633,y,"").Draw(g);
             };
@@ -5716,8 +5727,9 @@ partial class Loot : Form
                 string stamp=RunStamp(run);
                 g.DrawLine(edge,28,y-23,792,y-23);
                 JournalText(g,stamp,28,y,15,Muted);
-                JournalText(g,run.result,184,y,16,run.result=="Extracted"?Gold:Color.LightSalmon);
-                JournalText(g,run.Duration,318,y,15,Muted);
+                JournalText(g,run.result,158,y,16,run.result=="Extracted"?Gold:Color.LightSalmon);
+                JournalText(g,PartyLabel(run.party),256,y,15,Paper);
+                JournalText(g,run.Duration,323,y,15,Muted);
                 CardMoney(g,run.value,466,y,17,154);
 
             }
@@ -5773,7 +5785,7 @@ partial class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.57   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.58   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;

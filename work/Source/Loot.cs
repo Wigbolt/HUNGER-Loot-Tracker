@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.45")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.46")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.45")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.46")]
 partial class Loot : Form
 {
     // Reuse a single pixel buffer on the scan thread. Never keep a GDI lock
@@ -2762,7 +2762,7 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.45 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.46 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -4318,6 +4318,8 @@ partial class Loot : Form
         protected override void OnPaint(PaintEventArgs e)
         {
             var g=e.Graphics;
+            // Owner-drawn checkboxes may receive a buffer last painted by another control.
+            g.Clear(Parent==null ? Surface : Parent.BackColor);
             var box=new Rectangle(2,(Height-15)/2,15,15);
             bool hot=Focused || ClientRectangle.Contains(PointToClient(Cursor.Position));
             using(var border=new Pen(hot?Paper:Checked?Gold:Muted))
@@ -5368,7 +5370,7 @@ partial class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.45   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.46   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;

@@ -11,5 +11,5 @@ if not exist "%CSC%" (
  /reference:System.Runtime.Serialization.dll /reference:System.Xml.dll ^
  /win32icon:Tracker.ico /resource:finds.dat,finds /resource:coins.png,coins /resource:chateau.png,chateau ^
  /resource:eyes.dat,eyes /resource:catalog.dat,catalog /resource:digits.dat,digits ^
- /out:LootTracker-1.0.0-rc.45.exe Loot.cs Updates.cs Diagnostics.cs
+ /out:LootTracker-1.0.0-rc.46.exe Loot.cs Updates.cs Diagnostics.cs
 exit /b %errorlevel%

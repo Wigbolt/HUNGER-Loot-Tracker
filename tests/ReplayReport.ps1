@@ -51,12 +51,43 @@ function Test-Recording($rows) {
     $checks['13:29   End of recording reached']=[int]$rows[-1].ms -ge 809000
     $checks
 }
+function Test-GoldCoin($rows) {
+    $checks=[ordered]@{}
+    function Window([int]$from,[int]$until) {
+        $rows|Where-Object {[int]$_.ms -ge $from -and [int]$_.ms -lt $until}
+    }
+    $checks['00:02   Starting bag and belt']=@((Window 1800 3500)|Where-Object {$_.loot -eq 0 -and $_.items.Contains('3=Journeyman Tongs*1;') -and $_.items.Contains('T4=Cloth Armour Plate*5;')}).Count -ge 3
+    $checks['00:39   Tooling Bin (815c)']=@((Window 37800 40000)|Where-Object {$_.tags -eq 'Chipped Flint*1=20;Leather Armour Plate*2=544;Rusty Tongs*1=75;Sinew String*1=176;'}).Count -ge 3
+    $checks['00:42   Plates and string (720c)']=@((Window 41000 49000)|Where-Object {$_.loot -eq 720 -and $_.items.Contains('T4=Journeyman Tongs*1;')}).Count -ge 3
+    $checks['01:04   Four food container prices']=@((Window 63400 65500)|Where-Object {$_.tags -eq 'Foraging Basket*1=90;Indigo Flakes*3=177;Flour*8=24;Rye*16=48;'}).Count -ge 2
+    $swap=@(Window 68900 71800)
+    $checks['01:09   Keep 720c throughout the swap']=$swap.Count -ge 12 -and @($swap|Where-Object {$_.loot -ne 720}).Count -eq 0
+    $checks['01:11   Plates on belt, tongs in bag']=@($swap|Where-Object {$_.items.Contains('T4=Leather Armour Plate*2;') -and $_.items.Contains('5=Journeyman Tongs*1;')}).Count -ge 3
+    # Only one sample remains before the player closes the panel. Require
+    # confirmation on reopening, before the next plate is consumed.
+    $food=@(Window 73600 74000)
+    $next=@(Window 106000 107000)
+    $checks['01:13   Thin Gruel (+33c), retained at 01:46']=$food.Count -ge 1 -and $next.Count -ge 3 -and @(
+        ($food+$next)|Where-Object {$_.loot -ne 753 -or !$_.items.Contains('T5=Thin Gruel*1;')}
+    ).Count -eq 0
+    $checks['01:50   One plate consumed (-272c)']=@((Window 109900 111500)|Where-Object {$_.loot -eq 481 -and $_.items.Contains('T4=Leather Armour Plate*1;')}).Count -ge 3
+    $checks['01:51   Drooler contents (396c)']=@((Window 110500 111600)|Where-Object {$_.tags -eq 'Drooler Jaw*1=100;Cinnamon Bark*5=90;Sealed Bronze Reliquary*1=206;'}).Count -ge 2
+    $checks['02:24   Tongs restored, one plate in bag']=@((Window 143900 147000)|Where-Object {$_.loot -eq 877 -and $_.items.Contains('T4=Journeyman Tongs*1;') -and $_.items.Contains('7=Leather Armour Plate*1;')}).Count -ge 3
+    $end=@(Window 161700 165000)
+    $checks['02:42   Gold and two forks (10022c)']=@($end|Where-Object {$_.tags -eq 'Gold Coin*1=10000;Wooden Fork*2=22;'}).Count -ge 8
+    $checks['02:44   Gold still in container, no payout']=$end.Count -ge 8 -and [int]$rows[-1].ms -ge 164000 -and @($end|Where-Object {$_.loot -ne 877 -or $_.coins -ne 0}).Count -eq 0
+    $checks
+}
 function Read-Replay([string]$path) {
     $meta=Get-Content -LiteralPath "$path/run.json" -Raw|ConvertFrom-Json
     $rows=@(Import-Csv -LiteralPath "$path/frames.tsv" -Delimiter ([char]9))
     if(!$rows.Count){throw 'Empty replay'}
     $checks=[ordered]@{}
     $metrics=Get-ReplayMetrics $rows
+    if($meta.VideoHash -eq 'E1F747E0C43934ED469EB916E04A727B61B20498F904D84EC91D857FF003F9A3' -and $meta.Fps -eq 8) {
+        $meta.Profile='Gold Coin'
+        $checks=Test-GoldCoin $rows
+    }
     if($meta.Profile -eq 'Raid 009') {
         $checks=Test-Recording $rows
         $expected=@('1=Drooler Jaw*1','2=Tail Hair*1','3=Lime Slag*2','4=Madder Root*2','5=Cloth Armour Plate*5','6=Crude Ammunition*17')

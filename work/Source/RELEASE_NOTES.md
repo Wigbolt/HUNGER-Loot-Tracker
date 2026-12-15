@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.52
+# HUNGER Loot Tracker 1.0.0-rc.53
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.52.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.53.exe. No installation required.
 
 ## Changes
+
+- RC53 retries transient equipment losses during swaps and marks a single inferred backpack-to-lockbox transfer as provisional until confirmed.
 
 - RC52 briefly retries an isolated unreadable backpack icon. Visible replacements, removed slots and changed balances bypass this extra delay.
 

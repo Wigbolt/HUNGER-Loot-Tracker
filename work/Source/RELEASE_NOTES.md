@@ -97,4 +97,4 @@ Unsigned release candidate for Windows x64. Close previous versions and run Loot
 Supported test setup: 2560 × 1440 primary screen, English game UI, borderless mode. The executable is unsigned. No automatic extraction or death detection.
 RC9 adds hover diagnostics and a short grace period for weak matches on the same slot.
 RC10 adds HUD customization, bold gain labels and fixed side buttons. Hovering a shared epic key icon uses the group average when the highlighted key markings match.
-Known limitation: a slightly cropped 1440p sample upscaled to 4K missed one item. Native 1080p and 4K gameplay and frame rates still need testing.
+In-game checks now include 1080p and several experimental 16:10 and 4:3 layouts. A slightly cropped 1440p sample upscaled to 4K missed one item. Native 4K, ultrawide and frame rates still need testing.

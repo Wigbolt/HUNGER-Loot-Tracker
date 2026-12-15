@@ -20,6 +20,7 @@ if (!$BuildOnly) {
     if ($Reference) { $Reference=(Resolve-Path -LiteralPath $Reference).Path }
     $hash=(Get-FileHash -LiteralPath $inputFile -Algorithm SHA256).Hash
     $recording=$hash -eq '1FEE2E115D7A0CC4CC336D0101FE864E69663E8B71E98AA91BB7531709822968'
+    $tooltip=$hash -eq "EF56E4B2663EB555667092FBF61F61F7845D31F3B79A9C3D7B6D77C7B430C10F" -and $Fps -eq 8
     $death=$hash -eq 'FBCEAE695A9E3B4B53FE6146FEE3979A1F04D34027E374977C6762AF91D365A5' -and $Fps -eq 8
     $bag=$hash -eq 'D7DC9FAD64BEE57681B8CFB662E00AC23EF073F68B823AF0D8ABF6B68A86F299' -and $Fps -eq 8
     if ($recording -and $Fps -ne 8) { throw 'Raid 009 checkpoints require 8 fps.' }
@@ -33,7 +34,7 @@ try {
     if ($BuildOnly) { Write-Output "PASS replay harness build"; return }
     $version=(Get-Item $exe).VersionInfo.ProductVersion
     $folder=(New-Item -ItemType Directory -Path (Join-Path $OutputRoot ("$version-"+(Get-Date -Format yyyyMMdd-HHmmssfff)))).FullName
-    $profile=if ($recording) {'Raid 009'} elseif ($death) {'Death'} elseif ($bag) {'Bag transfer'} else {'Exploratory'}
+    $profile=if ($recording) {'Raid 009'} elseif ($death) {'Death'} elseif ($bag) {'Bag transfer'} elseif ($tooltip) {'Tooltip'} else {'Exploratory'}
     # Git may normalize line endings when the harness is checked out on Windows.
     $sources=Get-Content "$PSScriptRoot/Replay.cs" -Raw
     $sources+=Get-Content "$PSScriptRoot/ReplayPerformance.cs" -Raw
@@ -45,6 +46,7 @@ try {
     $meta|ConvertTo-Json|Set-Content "$folder/run.json" -Encoding UTF8
     $options=@($ff,$inputFile,$Fps,"$folder/frames.tsv")
     if ($recording) { $options+="$PSScriptRoot/raid009-cursor.csv" }
+    if ($tooltip) { $options+='--tooltip' }
     if ($death) { $options+='--death' }
     if ($bag) { $options+='--bag' }
     Write-Host "Replaying $profile at $Fps fps into $folder"

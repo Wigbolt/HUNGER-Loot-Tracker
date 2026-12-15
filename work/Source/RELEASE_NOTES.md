@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.30
+# HUNGER Loot Tracker 1.0.0-rc.31
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.30.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.31.exe. No installation required.
 
 ## Changes
+
+- RC31 keeps the hover price visible when the highlight pulses over a recognized item. This also applies while a tooltip covers nearby slots.
 
 - RC30 credits Wigbolt in the launcher and EXE metadata. Windows helper programs use explicit system paths. The distribution includes source, documentation and verification instructions.
 

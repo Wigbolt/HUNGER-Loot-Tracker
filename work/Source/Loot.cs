@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.34")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.35")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.34")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.35")]
 class Loot : Form
 {
     static int G(Bitmap b, int x, int y)
@@ -2638,7 +2638,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.34 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.35 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -2932,6 +2932,7 @@ class Loot : Form
     {
         public int x, y, width, qty, panelOffset;
         public bool hasCounter;
+        public short[] detail;
         public Product product;
         public long price
         {
@@ -3026,7 +3027,17 @@ class Loot : Form
     }
     // A hover highlight can obscure a border or lower the catalog score.
     // Require fresh evidence from both the icon and the stack counter.
-    static bool SameStack(Bitmap b, TagPrice old)
+    static short[] IconDetail(Bitmap b,int x,int y)
+    {
+        // Local contrast preserves thin lines through the moving glow. Skip badges and digits.
+        var detail=new short[20*16];
+        int i=0;
+        for(int v=y+30;v<y+78;v+=3)
+            for(int u=x+24;u<x+84;u+=3)
+                detail[i++]=(short)(2*G(b,u,v)-G(b,u,v-3)-G(b,u,v+3));
+        return detail;
+    }
+    static bool SameStack(Bitmap b, TagPrice old, Point? cursor)
     {
         if (!old.hasCounter || old.width != 106 || old.qty < 1 || EmptyCorners(b, old.x, old.y, 106) ||
             ConfirmedEye(b,old.x+53,old.y+53) ||
@@ -3046,9 +3057,18 @@ class Loot : Form
             if (score > .62f)
                 return true;
         }
-        return false;
+        if(old.detail==null || !cursor.HasValue || !new Rectangle(old.x,old.y,106,106).Contains(cursor.Value))
+            return false;
+        var current=IconDetail(b,old.x,old.y);
+        double dot=0,a=0,c=0;
+        for(int i=0;i<current.Length;i++) {
+            dot+=old.detail[i]*current[i];
+            a+=old.detail[i]*old.detail[i];
+            c+=current[i]*current[i];
+        }
+        return a>current.Length*64 && c>a*.25 && dot>.85*Math.Sqrt(a*c);
     }
-    static List<TagPrice> Inspect(Bitmap b, List<TagPrice> prior = null, Action<Rectangle, string> observe = null)
+    static List<TagPrice> Inspect(Bitmap b, List<TagPrice> prior = null, Action<Rectangle, string> observe = null, Point? cursor = null)
     {
         trace = "";
         gridDepth = gridHalfWidth = 0;
@@ -3060,6 +3080,7 @@ class Loot : Form
         scrollRow=ScrollOrigin(b,offset);
         if(scrollRow<0) { trace=" scroll moving"; return tags; }
         bool scrolling=scrollRow>0;
+        if(scrolling) cursor=null;
         if(scrolling) trace=" scroll top="+scrollRow;
         for (int y=scrolling?scrollRow:85+offset; y<=(scrolling?747:981)+offset; y+=scrolling?112:56)
         {
@@ -3115,7 +3136,7 @@ class Loot : Form
                 if (item == null)
                 {
                     var old = prior == null ? null : prior.Find(t => t.x == x && t.y == y && t.width == w);
-                    if (old != null && SameStack(b, old))
+                    if (old != null && SameStack(b, old, cursor))
                     {
                         tags.Add(old);
                         trace += "verified " + old.product.name;
@@ -3137,7 +3158,12 @@ class Loot : Form
                     n = -1;
                 if (observe != null && n < 1)
                     observe(region, "quantity " + item.name);
-                tags.Add(new TagPrice { x = x, y = y, panelOffset = offset, width = w, product = item, qty = n, hasCounter = ink >= 8 });
+                var tag=new TagPrice { x = x, y = y, panelOffset = offset, width = w, product = item, qty = n, hasCounter = ink >= 8 };
+                if(!scrolling && w==106 && tag.hasCounter && n>0 && prior!=null) {
+                    var previous=prior.Find(t=>t.x==x && t.y==y && t.product==item && t.qty==n && t.width==w);
+                    tag.detail=previous!=null && previous.detail!=null ? previous.detail : IconDetail(b,x,y);
+                }
+                tags.Add(tag);
                 x += scrolling ? (w==218?112:0) : (w==218?168:56);
             }
         }
@@ -3148,7 +3174,7 @@ class Loot : Form
                 if(scrolling && (old.y<scrollRow || old.y>747+offset || (old.y-scrollRow)%112!=0 || (old.x-216)%112!=0)) continue;
                 if(!scrolling && (old.x-115)%56!=0) continue;
                 var rect = new Rectangle(old.x, old.y, old.width, 106);
-                if (occupied.Exists(r => r.IntersectsWith(rect)) || !SameStack(b, old))
+                if (occupied.Exists(r => r.IntersectsWith(rect)) || !SameStack(b, old, cursor))
                     continue;
                 tags.Add(old);
                 gridDepth = Math.Max(gridDepth, Math.Abs(old.y - centerRow));
@@ -3777,7 +3803,7 @@ class Loot : Form
     void UpdatePrices(Bitmap b)
     {
         CheckClick();
-        var tags = Inspect(b, prices.shown, ObserveContainer);
+        var tags = Inspect(b, prices.shown, ObserveContainer, GridCursor);
         if(scrollRow!=0) clicked=null;
         if (clicked != null && tags.Exists(t => t.id != clicked.id))
             clicked = null;
@@ -4960,7 +4986,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.34   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.35   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;

@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.34
+# HUNGER Loot Tracker 1.0.0-rc.35
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.34.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.35.exe. No installation required.
 
 ## Changes
+
+- RC35 rechecks fine icon details and stack counts to keep container prices stable during hover highlights on stationary grids.
 
 - RC34 calculates display scaling automatically for landscape screens from 640 × 480, 5:4 or wider. Stretched and ultrawide layouts are experimental. Low resolutions may miss item prices. Check the first inventory and container before relying on totals.
 

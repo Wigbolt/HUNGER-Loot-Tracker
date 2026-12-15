@@ -136,6 +136,43 @@ partial class Loot
         Console.WriteLine("PASS container coin values, template matching and pouch-only pickup");
     }
 
+    static void CheckBagSwap()
+    {
+        using(var app=new Loot()) {
+            var handle=TestItem("Polished Handle",12,1);
+            var prior=new Reading { slots={handle} };
+            var unreadable=new Reading { slots={new Entry { slot=12, count=1 }} };
+            for(int i=0;i<6;i++) {
+                unreadable.slots[0].count=i%2==0?1:-1;
+                if(!app.RetryBagIcon(prior,unreadable)) throw new Exception("Short icon loss accepted");
+            }
+            if(app.RetryBagIcon(prior,unreadable) || app.RetryBagIcon(prior,new Reading()) ||
+               app.RetryBagIcon(prior,new Reading { slots={TestItem("Bronze Key",12,1)} }))
+                throw new Exception("Persistent loss or real swap held");
+            unreadable.coins[2]=10;
+            if(app.RetryBagIcon(prior,unreadable)) throw new Exception("Pouch update delayed");
+
+            var chain=TestItem("Delicate Chain",11,1);
+            var box=TestItem("Ebony",100,1);
+            app.CheckReading("occupied lockbox",true,0,0,new[]{box});
+            app.CheckReading("before drop",true,0,287,new[]{chain,handle,box});
+            var moved=TestItem("Polished Handle",11,1);
+            app.CheckReading("compacted",false,0,167,new[]{moved});
+            app.CheckReading("replacement",false,0,627,new[]{moved,TestItem("Bronze Key",12,1)});
+            app.CheckReading("stack",true,0,1087,new[]{moved,TestItem("Bronze Key",12,2),box});
+            app.CheckReading("direct swap",true,0,1040,new[]{chain,TestItem("Bronze Key",12,2),box});
+        }
+        using(var app=new Loot()) {
+            app.CheckReading("empty lockbox",true,0,0,new Entry[0]);
+            app.CheckReading("chain",true,0,120,new[]{TestItem("Delicate Chain",1,1)});
+            var replacement=new[]{TestItem("Bronze Key",1,1)};
+            app.CheckReading("hidden lockbox",false,0,580,replacement);
+            if(!data.provisional || !app.uncertain) throw new Exception("Unconfirmed transfer treated as certain");
+            app.CheckReading("drop confirmed",true,0,460,replacement);
+        }
+        Console.WriteLine("PASS temporary icon loss, drop, compaction, replacement and stack");
+    }
+
     static void CheckPickups()
     {
         var preview=new PickupPreview();
@@ -181,6 +218,7 @@ partial class Loot
         CheckInstaller();
         CheckCoinStacks();
         CheckPickups();
+        CheckBagSwap();
         CheckSettingsPaint();
         CheckDiagnostics();
         CheckHoverQuantity();

@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.51
+# HUNGER Loot Tracker 1.0.0-rc.52
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.51.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.52.exe. No installation required.
 
 ## Changes
+
+- RC52 briefly retries an isolated unreadable backpack icon. Visible replacements, removed slots and changed balances bypass this extra delay.
 
 - RC51 previews English coin pickups at 2560×1440. Only confirmed pouch changes count in reports. Longboy gets a second visual check for close container matches.
 

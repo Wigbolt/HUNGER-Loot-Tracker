@@ -1,6 +1,6 @@
 # Maintainer release checklist
 
-The candidate tag is `v1.0.0-rc.30`. Packaging is local. The workflow does not create tags, publish releases or change visibility.
+The candidate tag is `v1.0.0-rc.31`. Packaging is local. The workflow does not create tags, publish releases or change visibility.
 
 ## Before making anything public
 

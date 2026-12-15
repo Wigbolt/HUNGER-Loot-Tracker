@@ -4,21 +4,21 @@
 
 See estimated prices while looting, follow the value of your inventory in gold, silver and copper, and save a shareable expedition report. Loot tracking runs locally and works offline.
 
-**Source preview (RC47).** The launcher checks GitHub for newer Windows releases on startup. Turn this off in **Settings → Updates** or [disable it before first launch](SECURITY.md#local-files-and-removal). Starting with RC47, **Update & Restart** downloads and verifies a newer release on request, then replaces the EXE and restarts. Earlier versions need a manual upgrade.
+**Upgrading from RC43?** Install RC61 manually once. The launcher checks GitHub at startup by default. Choose **Update & Restart** to install a newer version when available. Manage checks in **Settings → Updates** or [disable them before first launch](SECURITY.md#local-files-and-removal).
 
 **[Download for Windows x64](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases)** · [Quick start](#your-first-raid) · [Verify the download](#check-your-download) · [Build from source](#build-from-source) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
-> **Release candidate · 1.0.0-rc.43**
-> [Download the RC43 Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.43/LootTracker-1.0.0-rc.43-win-x64.zip) · [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.43/SHA256SUMS.txt) · [Release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.43)
+> **Release candidate · 1.0.0-rc.61**
+> [Download the RC61 Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.61/LootTracker-1.0.0-rc.61-win-x64.zip) · [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.61/SHA256SUMS.txt) · [Release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.61)
 >
 > Close the old tracker first. Extract the Windows ZIP into a fresh folder. Your settings and history stay in your Windows profile.
 
-## What's new since RC31
+## What's new since RC43
 
-- **Automatic scaling** for more screen shapes, including 16:10 and 4:3 stretched. See [display testing](#display-testing) for the limits.
-- **Less clutter.** Show the counter only while you check your inventory or loot. The overlay hides when you switch away from HUNGER.
-- **Easier price checks.** Each stack has a full-width price frame. Reveal progress clears when all slots are visible. Hover and two-digit quantity checks have been improved.
-- **More HUD controls.** Adjust coin size, spacing, opacity, text, gain duration and item names in a live preview.
+- **In-app updates.** Check for updates and install a verified download with your approval.
+- **Loot tracking.** More stable prices when game tooltips cover adjacent slots, earlier credit for stowed loot, and improved bag and lockbox handling.
+- **Raid reports.** Review your loot timeline, game-reported duration and group size when available. Trio detection is experimental.
+- **Optional diagnostics.** Enable local screenshots in Settings and press Ctrl + F10 to mark a problem.
 
 ## In the game
 
@@ -55,19 +55,19 @@ These are checks across development builds. A tested resolution can still miss a
 ## Your first raid
 
 1. **Check your display.** Use Windows x64, HUNGER in English, borderless fullscreen, default game UI scale and your primary monitor.
-2. **Verify and extract the ZIP.** Run `LootTracker-1.0.0-rc.43.exe` as a standard user. No installer is needed. Leave automatic scanning enabled and minimize the launcher.
-3. **Open Tab before picking anything up.** Move the cursor off your items and wait for **Tracking active**. The first inventory becomes your starting point.
+2. **Verify and extract the ZIP.** Run `LootTracker-1.0.0-rc.61.exe` as a standard user. No installer is needed. Leave automatic scanning enabled and minimize the launcher.
+3. **Open Tab after spawning, before picking anything up.** Move the cursor off your items and wait for **Tracking active**. The first inventory becomes your starting point.
 4. **Loot normally.** Hover over a recognized inventory item to see its stack value. The counter combines net item gains and loose coins. Open Tab again after a bag swap or a fast pickup to reconcile the total.
-5. **Save your run.** Before returning to the hub, check Tab once more. Choose **End raid → Extracted** or **Died**. Use **Copy to share** to copy the report, then **New run** before the next expedition.
+5. **Save your run.** Before returning to the hub, check Tab once more. Confirm the detected outcome or choose **End raid → Extracted** or **Died**. Use **Copy to share** to copy the report, then **New run** before the next expedition.
 
 | While playing | What to use |
 | --- | --- |
 | Move the counter or toggle its frame | Open Tab, then drag the arrows or click the eye |
-| Change fonts, size and placement | Customize HUD in the launcher |
+| Change fonts, size and placement | Settings → Customize HUD |
 | Hide or restore the overlay | In Tab click **Hide** or **Show overlay**, or press Ctrl + F9 |
 | End a raid or reopen the report | Ctrl + F11 |
 | Close the report | X or Escape. Escape may also reach the game |
-| Review or delete saved runs | History in the launcher |
+| Review or delete saved runs | All expeditions in the launcher |
 
 ### Choose when the HUD appears
 
@@ -90,9 +90,9 @@ In **Customize HUD**, choose **Always** for the in-game counter, **Inventory + l
 
 Prices come from a bundled snapshot and can become outdated. A container shows potential loot. A scrollable body shows a subtotal for fully visible rows. Your personal counter includes matching items across bags, the lockbox, sling, equipment and toolbelt. Moving an item between recognized slots should leave the total unchanged.
 
-A gold warning icon marks uncertainty. Hover for details. Shared icons, unreadable quantities, covered slots and rapidly closing containers can affect the result. Unrecognized items can be missing from the total. The tracker records the outcome you choose manually.
+A gold warning icon marks uncertainty. Hover for details. Shared icons, unreadable quantities, covered slots and rapidly closing containers can affect the result. Unrecognized items can be missing from the total. Confirm the outcome before saving.
 
-**RC43 recognition fix.** A second icon check restores the missing Club price in a 2304 × 1440 chest capture. If the checks disagree, the tracker can still leave the price blank.
+**Automatic raid start** currently targets Sarlat Farm on 16:9 displays. Use **New run** if you miss the spawn screen or play another map.
 
 [Full guide and troubleshooting](work/Source/README.md) · [Release notes](work/Source/RELEASE_NOTES.md)
 
@@ -101,7 +101,7 @@ A gold warning icon marks uncertainty. Hover for details. Shared icons, unreadab
 This candidate is **unsigned**. Download only from the [Wigbolt release page](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). From the folder containing the download, run this in PowerShell.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.43-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.61-win-x64.zip
 ```
 
 Compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** on the same release. Stop if they differ. You can also verify the extracted EXE against its own entry. A matching hash checks file integrity. It cannot prove the identity of the publisher or that an app is safe. Keep Windows security protections enabled.

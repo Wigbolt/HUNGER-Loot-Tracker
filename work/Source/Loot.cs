@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.53")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.54")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.53")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.54")]
 partial class Loot : Form
 {
     // Reuse a single pixel buffer on the scan thread. Never keep a GDI lock
@@ -1268,6 +1268,19 @@ partial class Loot : Form
         lastHover = state == "EXIT" ? "" : key;
         hoverHeartbeat.Restart();
     }
+    // Keep an open label moving during a sweep. Require the previous bag
+    // reading to corroborate the new target before skipping its initial dwell.
+    static bool CanSlideHover(Entry from, Entry next, Entry prior, long elapsed)
+    {
+        if(from==null || next==null || prior==null || elapsed>=300 ||
+           from.slot>=100 || next.slot>=100 || next.slot!=prior.slot ||
+           next.item==null || next.item!=prior.item || next.count<1 || next.count!=prior.count ||
+           next.bounds!=prior.bounds || from.bounds.Size!=new Size(106,106) ||
+           next.bounds.Size!=from.bounds.Size) return false;
+        int dx=Math.Abs(from.bounds.Left-next.bounds.Left);
+        int dy=Math.Abs(from.bounds.Top-next.bounds.Top);
+        return (dx==112 && dy==0) || (dy==112 && dx==0);
+    }
     class HoverTag : Glass
     {
         Rectangle target;
@@ -1299,39 +1312,40 @@ partial class Loot : Form
             tracked = null;
             dwell.Reset();
         }
-        public void Follow(List<Entry> entries, bool full, Point cursor)
+        public void Follow(Entry e, Entry prior, bool full, Point cursor)
         {
-            foreach (var e in entries)
+            if (e.bounds.IsEmpty || !e.bounds.Contains(cursor) || (!full && e.slot >= 100) ||
+                e.item == null || e.item.price <= 0 || e.count < 1)
             {
-                if (e.bounds.IsEmpty || !e.bounds.Contains(cursor) || (!full && e.slot >= 100) ||
-                    e.item == null || e.item.price <= 0 || e.count < 1)
-                    continue;
-                if (fullPanel != full || target != e.bounds || item == null || item.name != e.item.name)
-                {
-                    Clear();
-                    target = e.bounds;
-                    dwell.Restart();
-                }
-                fullPanel = full;
-                tracked = e.slot < 100 ? e : null;
-                seen.Restart();
-                float zoom=Math.Max(.75f,scale);
-                bool changed = item == null || item.price != e.item.price || quantity != e.count || labelScale!=zoom;
-                item = e.item;
-                quantity = e.count;
-                if ((!Visible && dwell.ElapsedMilliseconds >= 225) || (Visible && changed))
-                {
-                    labelScale=zoom;
-                    Size = new Size((int)Math.Ceiling(target.Width*zoom),(int)Math.Ceiling(PriceLayer.BarHeight*zoom));
-                    Left = Math.Max(0, Math.Min(Screen.PrimaryScreen.Bounds.Right - Width,
-                        ScreenOffset.Width+(int)Math.Round((target.Left+target.Width/2)*scale)-Width/2));
-                    Top = Math.Max(0,gridOffset.Y+(int)Math.Round(target.Top*scale) - Height - 3);
-                    Show();
-                    Refresh();
-                }
+                Clear();
                 return;
             }
-            Clear();
+            bool moved = target != e.bounds;
+            if (fullPanel != full || moved || item == null || item.name != e.item.name)
+            {
+                if (!Visible || fullPanel!=full || !CanSlideHover(tracked,e,prior,seen.ElapsedMilliseconds))
+                    Clear();
+                target = e.bounds;
+                dwell.Restart();
+            }
+            fullPanel = full;
+            tracked = e.slot < 100 ? e : null;
+            seen.Restart();
+            float zoom=Math.Max(.75f,scale);
+            bool changed = moved || item == null || item.price != e.item.price || quantity != e.count || labelScale!=zoom;
+            item = e.item;
+            quantity = e.count;
+            if ((!Visible && dwell.ElapsedMilliseconds >= 225) || (Visible && changed))
+            {
+                labelScale=zoom;
+                int width=(int)Math.Ceiling(target.Width*zoom), height=(int)Math.Ceiling(PriceLayer.BarHeight*zoom);
+                int left=Math.Max(0, Math.Min(Screen.PrimaryScreen.Bounds.Right - width,
+                    ScreenOffset.Width+(int)Math.Round((target.Left+target.Width/2)*scale)-width/2));
+                int top=Math.Max(0,gridOffset.Y+(int)Math.Round(target.Top*scale) - height - 3);
+                SetBounds(left,top,width,height);
+                if(!Visible) Show();
+                Refresh();
+            }
         }
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -1822,20 +1836,24 @@ partial class Loot : Form
     sealed class ExtractionStats
     {
         public Expedition best,previous;
-        public int wins,streak,partial;
+        public int wins,streak,partial,longest;
+        public long? perMinute;
         public long? average;
         public ExtractionStats(IEnumerable<Expedition> chronological)
         {
-            decimal total=0;
+            decimal total=0,timedLoot=0,timedSeconds=0;
             foreach(var r in chronological) {
                 if(r.result!="Extracted") { streak=0; continue; }
                 wins++;
                 streak++;
+                longest=Math.Max(longest,streak);
+                if(!r.partial && r.seconds>0) { timedLoot+=r.value; timedSeconds+=r.seconds; }
                 if(r.partial) partial++;
                 previous=r;
                 total+=r.value;
                 if(best==null || r.value>best.value || (r.value==best.value && best.partial && !r.partial)) best=r;
             }
+            if(timedSeconds>0) perMinute=(long)Math.Round(timedLoot*60/timedSeconds,MidpointRounding.AwayFromZero);
             if(wins>0) average=(long)Math.Round(total/wins,MidpointRounding.AwayFromZero);
         }
     }
@@ -2225,6 +2243,7 @@ partial class Loot : Form
         bool escapeDown;
         ValueMark tip;
         public Action<DialogResult> choose;
+        public DialogResult detected;
         public RaidReport(IntPtr foreground)
         {
             game=foreground;
@@ -2268,8 +2287,8 @@ partial class Loot : Form
             Refresh();
             primary.Size=new Size(160,38);
             secondary.Size=new Size(130,38);
-            primary.Place(report?"Copy to share":"Extracted",report?Right-318:Left+101,Bottom-52);
-            secondary.Place(report?"Close":"Died",report?Right-146:Left+273,Bottom-52);
+            primary.Place(report?"Copy to share":detected==DialogResult.None?"Extracted":"Yes",report?Right-318:Left+101,Bottom-52);
+            secondary.Place(report?"Close":detected==DialogResult.None?"Died":"No",report?Right-146:Left+273,Bottom-52);
             dismiss.Place("Close",Right+6,Top);
             watch.Start();
         }
@@ -2279,8 +2298,8 @@ partial class Loot : Form
             g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             if(image==null) {
                 SlotFrame(g,ClientRectangle,false);
-                CardText(g,"How did your raid end?",25,Width/2,42,Gold);
-                CardText(g,"Save your last scan and pause tracking.",16,Width/2,80,Paper);
+                CardText(g,detected==DialogResult.No?"Did you die?":detected==DialogResult.Yes?"Did you extract?":"How did your raid end?",25,Width/2,42,Gold);
+                CardText(g,detected==DialogResult.None?"Save your last scan and pause tracking.":"Yes saves the report. No keeps tracking.",16,Width/2,80,Paper);
                 CardText(g,hint,14,Width/2,112,Muted);
             } else {
                 g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
@@ -2322,7 +2341,7 @@ partial class Loot : Form
         bool rebuilt;
         return ReportImage(lastReport,out rebuilt);
     }
-    void ShowRaidOverlay(IntPtr foreground)
+    void ShowRaidOverlay(IntPtr foreground,DialogResult detected=DialogResult.None)
     {
         if(!reported && start==null) {
             hud.message="Open inventory first";
@@ -2330,7 +2349,7 @@ partial class Loot : Form
             return;
         }
         var ended=DateTime.UtcNow;
-        var panel=new RaidReport(foreground);
+        var panel=new RaidReport(foreground) { detected=detected };
         raidReport=panel;
         ending=true;
         ShowActions(false);
@@ -2342,6 +2361,8 @@ partial class Loot : Form
         };
         panel.choose=delegate(DialogResult result) {
             if(reported || panel!=raidReport) return;
+            result=ConfirmedOutcome(detected,result);
+            if(result==DialogResult.Cancel) { panel.Close(); return; }
             try {
                 FinishRun(result,ended);
                 panel.Present(LastOverlayCard());
@@ -2420,6 +2441,7 @@ partial class Loot : Form
         bool focused=HungerFocused(gameWindow);
         if(!focused || !hud.locked || !automatic.Checked || !Enabled || busy || ending)
             SyncOverlay(focused);
+        if(!focused || !hud.locked || !automatic.Checked || !Enabled || busy || ending) resultSequence.Clear();
         if(!focused) {
             hoverReason="focus-lost";
             DismissPrices();
@@ -2446,6 +2468,7 @@ partial class Loot : Form
             bool pouch = !grid && (!full || inContainer) && ProbePouch();
             if (pouch)
                 full = false;
+            if(grid || full || pouch) resultSequence.Clear();
             if(grid || full) Calibrate(full);
             hoverReason = full || grid ? "header-lost" : pouch ? "pouch-only" : "no-panel";
             inventoryOpen = full;
@@ -2454,8 +2477,8 @@ partial class Loot : Form
             if (!full && !PanelOpen(grid, pouch))
             {
                 pulse.Interval = 145;
-                if(!grid && !pouch) ProbePickup();
                 EndContainer();
+                if(!grid && !pouch) { ProbePickup(); ProbeResult(); }
                 candidate = "";
                 return;
             }
@@ -2589,7 +2612,7 @@ partial class Loot : Form
         hoverReason = (entry.count < 1 ? "unreadable-qty" : entry.item.price <= 0 ? "no-price" : probe.reason)
             +" slot="+entry.slot+" "+entry.item.name+" x"+entry.count;
         visibleSlots.Add(entry.bounds);
-        hover.Follow(new List<Entry>{entry},full,point);
+        hover.Follow(entry,probe.reason=="grid"?prior:null,full,point);
         hoverSample = true;
     }
     static bool CoveredSlotChanged(Reading before,Reading after,Rectangle cover)
@@ -2943,7 +2966,7 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.53 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.54 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -4935,6 +4958,8 @@ partial class Loot : Form
         if (!valid)
             return;
         lastQuantity.Clear();
+        resultSequence.Clear();
+        resultSequence.prompted=DialogResult.None;
         runStarted = DateTime.UtcNow;
         start = new Dictionary<string, int>(counts);
         pickups=new PickupPreview();
@@ -5296,7 +5321,13 @@ partial class Loot : Form
     void ShowHistory()
     {
         using(var dialog=ReportWindow("Expedition history",720,482)) {
-            var list=new ListBox { Bounds=new Rectangle(20,18,680,388),BackColor=Surface,ForeColor=Paper,
+            dialog.Paint+=delegate(object sender,PaintEventArgs e) {
+                JournalText(e.Graphics,"Streak  "+lifetime.streak+"    /    Best  "+lifetime.longest,20,30,15,Gold);
+                JournalText(e.Graphics,"Loot / min (complete wins)",287,30,14,Muted);
+                if(lifetime.perMinute.HasValue) CardMoney(e.Graphics,lifetime.perMinute.Value,596,30,15,180);
+                else JournalText(e.Graphics,"No info yet",550,30,14,Muted);
+            };
+            var list=new ListBox { Bounds=new Rectangle(20,58,680,348),BackColor=Surface,ForeColor=Paper,
                 DrawMode=DrawMode.OwnerDrawFixed,ItemHeight=42,BorderStyle=BorderStyle.None };
             dialog.Controls.Add(list);
             list.DrawItem+=delegate(object sender,DrawItemEventArgs e) {
@@ -5314,10 +5345,12 @@ partial class Loot : Form
             var view=ReportButton(dialog,"View report",20,423,156);
             var remove=ReportButton(dialog,"Delete",187,423,114);
             ReportButton(dialog,"Open folder",312,423,144).Click+=delegate { OpenReports(); };
-            var close=ReportButton(dialog,"Close",568,423,132,true);
+            ReportButton(dialog,"Timeline",466,423,102).Click+=delegate { ShowTimeline(dialog,list.SelectedItem as Expedition); };
+            var close=ReportButton(dialog,"Close",578,423,122,true);
             close.DialogResult=DialogResult.Cancel;
             dialog.CancelButton=close;
             Action fill=delegate {
+                dialog.Invalidate();
                 int index=Math.Max(0,list.SelectedIndex);
                 list.Items.Clear();
                 foreach(var item in journal) list.Items.Add(item);
@@ -5402,6 +5435,7 @@ partial class Loot : Form
             using(var style=StyleDialog()) style.ShowDialog(dialog);
             Invalidate();
         };
+        AddAutoReportSetting(dialog);
         ReportButton(dialog,"Preview gains",212,100,158).Click+=delegate { PreviewGains(); };
         ReportButton(dialog,"Open diagnostics",398,212,186).Click+=delegate { OpenDiagnostics(); };
         ReportButton(dialog,"Updates",26,387,130).Click+=delegate { ShowUpdates(); };
@@ -5594,7 +5628,7 @@ partial class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.53   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.54   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -5898,6 +5932,8 @@ partial class Loot : Form
             gain.Dispose();
             if (liveFrame != null)
                 liveFrame.Dispose();
+            if(deathTile!=null) deathTile.Dispose();
+            if(extractionTile!=null) extractionTile.Dispose();
             if(pickupTile!=null) pickupTile.Dispose();
             hud.Close();
             if (last != null)

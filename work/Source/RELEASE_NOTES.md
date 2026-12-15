@@ -1,8 +1,12 @@
-# HUNGER Loot Tracker 1.0.0-rc.53
+# HUNGER Loot Tracker 1.0.0-rc.54
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.53.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.54.exe. No installation required.
 
 ## Changes
+
+- RC54 asks for confirmation when it detects a death or extraction on a 16:9 screen. Choose Yes to save, or No to keep tracking. Settings → Raid end prompts controls this feature.
+- All expeditions now shows your current and longest streak, loot per minute and a local timeline of observed changes.
+- Hover prices move directly between verified adjacent backpack slots. Coin previews now also support 720p, 900p, 1080p and 4K UHD in tests with scaled images.
 
 - RC53 retries transient equipment losses during swaps and marks a single inferred backpack-to-lockbox transfer as provisional until confirmed.
 

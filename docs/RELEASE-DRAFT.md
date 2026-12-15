@@ -18,6 +18,12 @@ Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.30-win-x64.zip
 
 Compare all 64 characters with the ZIP entry in SHA256SUMS.txt. Stop if they differ. Keep Windows security protections enabled.
 
+### RC30 scan results
+
+Microsoft Security Intelligence closed its review after both Defender cloud and client scans reported **No malware detected** for the submitted EXE. Microsoft could not reproduce the earlier detection. The EXE's final determination still read **Pending** at closure.
+
+In the original [VirusTotal EXE scan](https://www.virustotal.com/gui/file/5f0d9522e2a2926a391f0199796365e222e8234ab65e9bfd7bc771ce4193c878), 3 of 69 engines flagged the file. The [ZIP scan](https://www.virustotal.com/gui/file/c492e9409e8fc02de4da0c690576414ab92b7b53f6dda4f795bfe9c363cfbd8e) returned 0 of 66 detections, but VirusTotal said the archive exceeded its limits for scanning the enclosed file.
+
 ## First run
 
 1. Close any previous version and extract the ZIP into a fresh folder.

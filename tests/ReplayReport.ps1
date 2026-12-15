@@ -105,12 +105,45 @@ function Test-DeathRecording($rows,$path) {
     }).Count -eq 0 -and [int]$result[-1].ms -ge 96000
     $checks
 }
+function Test-BagRecording($rows) {
+    $checks=[ordered]@{}
+    function Window([int]$from,[int]$until) {
+        $rows|Where-Object {[int]$_.ms -ge $from -and [int]$_.ms -lt $until}
+    }
+    $checks['00:02   Empty bag and starting Silver Pocket']=@((Window 1500 3100)|Where-Object {
+        $_.loot -eq 0 -and $_.items -eq 'E4=Silver Pocket*1;' -and $_.valid -eq 1
+    }).Count -ge 3
+    $checks['00:04   Purse and flour priced before pickup']=@((Window 4500 5300)|Where-Object {
+        $_.tags -eq "Grubber's Purse*1=938;Flour*5=15;" -and $_.loot -eq 0
+    }).Count -ge 3
+    $checks['00:06   Purse equipped inside container (5 to 12 slots)']=@((Window 5600 7000)|Where-Object {
+        $_.panel -eq 'container' -and $_.valid -eq 1 -and $_.loot -eq 938 -and $_.items.Contains("E2=Grubber's Purse*1;")
+    }).Count -ge 3
+    $move=@(Window 7000 15000)
+    $checks['00:07   No dip or duplicate during transfer']=$move.Count -ge 30 -and @($move|Where-Object {
+        $_.loot -ne 938 -or [regex]::Matches($_.items,"=Grubber's Purse\*1;").Count -ne 1
+    }).Count -eq 0
+    $checks['00:14   Purse in lockbox']=@((Window 14000 16000)|Where-Object {
+        $_.items.Contains("100=Grubber's Purse*1;") -and $_.loot -eq 938 -and $_.coins -eq 0
+    }).Count -ge 3
+    $last=@(Window 39000 57000)
+    $checks['00:50   Lockbox plus 12 copper before death']=$last.Count -ge 15 -and [int]$last[-1].ms -ge 50500 -and @($last|Where-Object {
+        $_.loot -ne 950 -or $_.coins -ne 12 -or !$_.items.Contains("100=Grubber's Purse*1;")
+    }).Count -eq 0
+    $checks
+}
 function Read-Replay([string]$path) {
     $meta=Get-Content -LiteralPath "$path/run.json" -Raw|ConvertFrom-Json
     $rows=@(Import-Csv -LiteralPath "$path/frames.tsv" -Delimiter ([char]9))
     if(!$rows.Count){throw 'Empty replay'}
+    # The bag clip continues into the hub. Its verified death is at ~57 s.
+    # The replay scanner has no interactive end-raid confirmation.
+    if($meta.Profile -eq 'Bag transfer') {
+        $rows=@($rows|Where-Object {[int]$_.ms -lt 57000})
+    }
     $checks=[ordered]@{}
     $metrics=Get-ReplayMetrics $rows
+    if($meta.Profile -eq 'Bag transfer') { $checks=Test-BagRecording $rows }
     if($meta.Profile -eq 'Death') { $checks=Test-DeathRecording $rows $path }
     if($meta.VideoHash -eq 'E1F747E0C43934ED469EB916E04A727B61B20498F904D84EC91D857FF003F9A3' -and $meta.Fps -eq 8) {
         $meta.Profile='Gold Coin'
@@ -199,6 +232,11 @@ $title=Encode-Text $current.Meta.Profile
 $loot=$current.Final
 $amount=if($loot -lt 0){'Pending'}else{"$([math]::Floor($loot/10000))g $([math]::Floor(($loot%10000)/100))s $($loot%100)c"}
 $series=@(Import-Csv -LiteralPath "$Folder/frames.tsv" -Delimiter ([char]9) | Where-Object {[long]$_.loot -ge 0})
+$clipNote=''
+if($current.Meta.Profile -eq 'Bag transfer') {
+    $series=@($series|Where-Object {[int]$_.ms -lt 57000})
+    $clipNote='<p>The clip starts after the baseline. The matching log provides five empty slots, one equipped Silver Pocket and zero coins. Loot, coins and the chart end at the last panel before death (00:57). Raw frames and performance data include the later Château visit.</p>'
+}
 $peak=[math]::Max(1.0,[double](($series|Measure-Object loot -Maximum).Maximum))
 $duration=[math]::Max(1.0,[double]$series[-1].ms)
 $points=foreach($frame in $series) {
@@ -220,6 +258,7 @@ td:first-child,th:first-child{text-align:left;width:60%}th{color:#daba7b}tr:hove
 p,small{color:#beb9ac}.Fail{color:#ff9985}.Pass{color:#95d4af}a{color:#ebc986}
 </style><header>HUNGER &nbsp; / &nbsp; LOOT TRACKER &nbsp; · &nbsp; OFFLINE REPLAY</header>
 <h1>$title &nbsp; $amount</h1><strong>$result</strong> &nbsp; · &nbsp; $($current.Meta.Fps) samples/s &nbsp; · &nbsp; $($current.Coins)c in coins
+$clipNote
 <svg viewBox="0 0 900 166" role="img" aria-label="Loot value over time in the current replay" style="display:block;width:100%;margin-top:24px">
 <path d="M0 8H900 M0 70H900 M0 132H900" stroke="#484034" stroke-dasharray="4 5"/>
 <polyline points="$path" stroke="#dbb96c" stroke-width="2.5" fill="none" stroke-linejoin="round"/>

@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.56")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.57")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.56")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.57")]
 partial class Loot : Form
 {
     // Reuse a single pixel buffer on the scan thread. Never keep a GDI lock
@@ -883,7 +883,14 @@ partial class Loot : Form
     Entry savedBox;
     List<Entry> savedSling = new List<Entry>();
     readonly Dictionary<Product,int> outsideSling = new Dictionary<Product,int>();
-    int boxBagCount;
+    int boxOutsideCount;
+    static int VisibleCopies(Reading r,Product item)
+    {
+        if(item==null) return 0;
+        int n=CountBag(r,item);
+        foreach(var e in r.equipped) if(e.item==item && e.count>0) n+=e.count;
+        return n;
+    }
     string pendingCapacity = "", suspect = "";
     int acceptedCapacity;
     bool inContainer, changedInContainer, containerRead, possibleFinal;
@@ -998,7 +1005,7 @@ partial class Loot : Form
             if(missing.count==1 && OutsideCount(r,missing.item)==0 && box.count==1)
                 source=missing;
         } else if(savedBox!=null && savedBox.item!=null && savedBox.count==1 &&
-                  box.count==1 && CountBag(r,savedBox.item)==boxBagCount &&
+                  box.count==1 && VisibleCopies(r,savedBox.item)==boxOutsideCount &&
                   !r.equipped.Exists(e=>e.item==savedBox.item)) source=savedBox;
         inferredBox=source!=null;
         if(inferredBox) {
@@ -1112,13 +1119,13 @@ partial class Loot : Form
         if (r.lockboxVisible)
         {
             savedBox = r.slots.Find(e => e.slot == 100);
-            boxBagCount = savedBox == null ? 0 : CountBag(r, savedBox.item);
+            boxOutsideCount = savedBox == null ? 0 : VisibleCopies(r, savedBox.item);
         }
         else if (savedBox != null)
         {
             r.cachedBox = true;
             if(inferredBox) r.provisional=true;
-            int moved = Math.Max(0, CountBag(r, savedBox.item) - boxBagCount);
+            int moved = Math.Max(0, VisibleCopies(r, savedBox.item) - boxOutsideCount);
             if (moved > 0)
                 r.ambiguous = true;
             if (savedBox.count > moved || savedBox.count < 0)
@@ -1154,7 +1161,28 @@ partial class Loot : Form
         foreach(var e in r.equipped) if(e.item==item && e.count>0) n+=e.count;
         return n;
     }
-    bool Accept(Reading r)
+    // A container tooltip can truncate the grid. Only expand it when the two
+    // visible bag slots independently account for the complete new capacity.
+    static string BagExpansion(Reading before,Reading after,Bitmap frame)
+    {
+        if(before==null || after.capacity<=before.capacity || after.capacity<=5 ||
+           (after.unreadGear & (3<<6))!=0 || Array.Exists(after.coins,n=>n<0)) return null;
+        int capacity=5;
+        bool changed=false;
+        string key="container:"+after.capacity;
+        for(int i=6;i<=7;i++) {
+            var bag=after.equipped.Find(e=>e.slot==i);
+            if(bag==null) continue;
+            if(bag.bounds!=GearBounds(false,i) || bag.item==null || bag.count!=1) return null;
+            int extra=Amount(frame,bag.bounds.X+74,bag.bounds.Y+77,false);
+            if(extra<2) return null;
+            capacity+=extra;
+            changed|=!before.equipped.Exists(e=>e.slot==i && e.item==bag.item);
+            key+="|"+i+"="+bag.item.name+"+"+extra;
+        }
+        return changed && capacity==after.capacity ? key : null;
+    }
+    bool Accept(Reading r,string expansion=null)
     {
         if (!r.valid || r.capacity < 2 ||
             r.full && !r.lockboxVisible && !r.slingVisible && r.capacity != acceptedCapacity &&
@@ -1162,15 +1190,15 @@ partial class Loot : Form
             return false;
         if (acceptedCapacity != 0 && r.capacity != acceptedCapacity)
         {
-            string next = r.capacity.ToString();
-            if (!r.full)
-                return false;
+            string next = r.full ? r.capacity.ToString() : expansion;
+            if (next==null) { pendingCapacity=""; return false; }
             if (pendingCapacity != next)
             {
                 pendingCapacity = next;
                 return false;
             }
         }
+        if(expansion!=null) WriteLog("BAG EXPANSION  "+acceptedCapacity+" -> "+expansion);
         pendingCapacity = "";
         acceptedCapacity = r.capacity;
         return true;
@@ -1257,6 +1285,7 @@ partial class Loot : Form
     }
     void EndContainer()
     {
+        if(pendingCapacity.StartsWith("container:")) pendingCapacity="";
         PreviewClose();
         prices.ClearAll();
         lostFrames = 0;
@@ -1675,7 +1704,7 @@ partial class Loot : Form
         public int minutes=-1;
         public string map;
         public int party;
-        public bool brute;
+        public bool brute,waif,cachedSplit;
         public long? protectedLoot;
         public int TimedSeconds { get { return minutes>=0?minutes*60:seconds; } }
         public string Duration { get { return minutes>=0?minutes+"m":"~"+(seconds/60)+":"+(seconds%60).ToString("00"); } }
@@ -1981,6 +2010,7 @@ partial class Loot : Form
             }
             if(!success && finds.Count>0 && run.value>0)
                 badge="TOP FIND    /    "+Math.Round(100m*finds[0].value/run.value)+"% OF LOOT VALUE";
+            if(run.waif) badge="CAUSE OF DEATH    /    WAIF";
             if(run.brute) badge="CAUSE OF DEATH    /    BRUTE";
             g.DrawLine(border,53,335,344,335);
             g.DrawLine(border,856,335,1147,335);
@@ -2002,6 +2032,7 @@ partial class Loot : Form
                 g.DrawLine(divider,650,y-24,1144,y-24);
                 bool split=run.protectedLoot.HasValue;
                 string label=i==2?"Time in raid":split?(i==0?"Loot in lockbox":"Loot outside lockbox"):(i==0?"Item value":"Loose coins");
+                if(split && run.cachedSplit && i<2) label=i==0?"Last seen in lockbox":"Outside lockbox (est.)";
                 JournalText(g,label,650,y,19,Muted);
                 if(i==2) CardText(g,run.Duration,24,1039,y,Paper);
                 else if(split) CardMoney(g,i==0?run.protectedLoot.Value:run.value-run.protectedLoot.Value,1039,y,22,208);
@@ -2235,7 +2266,7 @@ partial class Loot : Form
             using(var g=Graphics.FromImage(card)) {
                 var rows=new Rectangle(50,414,508,152);
                 g.DrawImage(saved,rows,rows,GraphicsUnit.Pixel);
-                if(run.result=="Died" && !run.brute) {
+                if(run.result=="Died" && !run.brute && !run.waif) {
                     var badge=new Rectangle(351,309,498,52);
                     g.DrawImage(saved,badge,badge,GraphicsUnit.Pixel);
                 }
@@ -2474,7 +2505,9 @@ partial class Loot : Form
             partial = EndNote().Length>0 };
         run.finds.AddRange(netFinds.Values);
         run.map=raidLocation; run.party=party; run.brute=brute && run.result=="Died";
+        run.waif=waif && run.result=="Died";
         run.protectedLoot=ProtectedValue(data,start,run);
+        run.cachedSplit=run.protectedLoot.HasValue && data.cachedBox;
         string file = Path.Combine(reportFolder,run.id+".png");
         using (var card = RunCard(run,history))
             card.Save(file,System.Drawing.Imaging.ImageFormat.Png);
@@ -2500,6 +2533,7 @@ partial class Loot : Form
             SyncOverlay(focused);
         if(!focused || !hud.locked || !automatic.Checked || !Enabled || busy || ending) resultSequence.Clear();
         if(!focused) {
+            pendingCapacity="";
             cycle.Interrupt();
             returnSeen=DateTime.MinValue;
             queueHits=0;
@@ -2796,7 +2830,11 @@ partial class Loot : Form
             cover.Size=new Size((int)Math.Ceiling(hover.Width/scale)+1,(int)Math.Ceiling(hover.Height/scale)+1);
         }
         string label = Scan(frame, full ? 12 : 10);
-        bool rejected = (data.valid && data.capacity < acceptedCapacity && data.capacity < 5) || !Accept(data);
+        bool gearRead=!full && data.valid && acceptedCapacity>0 && data.capacity>acceptedCapacity;
+        if(gearRead) ReadGear(frame,data,old);
+        string expansion=gearRead ? BagExpansion(old,data,frame) : null;
+        if(!data.valid || data.capacity<5) pendingCapacity="";
+        bool rejected = (data.valid && data.capacity < acceptedCapacity && data.capacity < 5) || !Accept(data,expansion);
         hoverGrid = (full ? "full" : "container") + (rejected ? " rejected="+label.Split('\n')[0] : " accepted");
         hoverReason = !hoverEnabled.Checked ? "disabled" : !hud.Visible ? "hud-hidden" : "mouse-button";
         // Hover is visual only, including scans held for a repeat or rejected due to a tooltip.
@@ -2858,7 +2896,7 @@ partial class Loot : Form
         }
         suspect = "";
         lastAcceptedRaw = beforeSections;
-        ReadGear(frame,data,start==null?null:old);
+        if(!gearRead) ReadGear(frame,data,start==null?null:old);
         if(start!=null && RetryTransfer(old,data)) {
             data=old;
             Notice("HOLD  Checking equipment or lockbox transfer");
@@ -3056,7 +3094,7 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.56 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.57 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -5735,7 +5773,7 @@ partial class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.56   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.57   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;

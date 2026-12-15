@@ -11,7 +11,8 @@ partial class Loot
     Expedition detailRun;
     DateTime nextDetails,detailsUntil;
     int lastParty,party;
-    bool lastBrute,brute,lastFarm;
+    bool lastBrute,brute,lastFarm,lastWaif,waif;
+    static readonly byte[] waifMask=Convert.FromBase64String("AAAAAHB3IBoAEYEZAJgJwACALE4OAGRZMwDgD5MBADaUDAAw8WQAgAi9AwAAAAAAAA==");
     static readonly byte[] causeMask=Convert.FromBase64String("AAAAAAAAAAAAAAAAAAAGBBuODeBhA3xYIHzcQQLBREACzFAAEwYIDCIQ4DBhUAAzHMCEAweDCAQ4RDAUwAwFMOHAwWACCQobCQEgQQBsmFAwmIDjhoXhAzA4gA8/Nwx3AAAAAAAAAAAAAAAAAAA=");
     static readonly byte[] bruteMask=Convert.FromBase64String("AAAAAOADAAAANgAAADABAACAzW3HADxOEg1gM5IMAJGRZACYjCQO4HMsYwAAAAAAAA==");
     static readonly byte[] partyMask=Convert.FromBase64String("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAAAAAAAAABAAAAAAAAAAAAAAAAAACaue+IjsE4FccUkRPTSOUiESOPlPakl6JE2yKTicBMBEJSkkIaE0UJ");
@@ -23,7 +24,7 @@ partial class Loot
         detailRun=null;
         raidLocation=null;
         lastParty=party=0;
-        lastFarm=lastBrute=brute=false;
+        lastFarm=lastBrute=brute=lastWaif=waif=false;
     }
 
     static int ReadParty(Bitmap b)
@@ -39,10 +40,15 @@ partial class Loot
 
     static bool ReadBrute(Bitmap b)
     {
+        return ReadCause(b,bruteMask,65);
+    }
+
+    static bool ReadCause(Bitmap b,byte[] nameMask,int end)
+    {
         if(!MatchesEndText(b,causeMask,0,0,110,8,2,false) ||
-           !MatchesEndText(b,bruteMask,0,40,35,11,2,false)) return false;
+           !MatchesEndText(b,nameMask,0,40,35,11,2,false)) return false;
         // Longer names sharing this prefix are not the same enemy.
-        for(int x=65;x<155;x+=2) for(int y=42;y<60;y+=2) if(Ink(b,x,y)) return false;
+        for(int x=end;x<155;x+=2) for(int y=42;y<60;y+=2) if(Ink(b,x,y)) return false;
         return true;
     }
 
@@ -72,11 +78,14 @@ partial class Loot
         }
         nextDetails=now.AddMilliseconds(450);
         try {
-            if(death && !brute && party==0 && raidReport==null) {
+            if(death && !brute && !waif && party==0 && raidReport==null) {
                 using(var b=DetailTile(1170,700,220,64)) {
                     bool hit=ReadBrute(b);
                     if(hit && lastBrute) brute=true;
                     lastBrute=hit;
+                    bool hitWaif=!hit && ReadCause(b,waifMask,53);
+                    if(hitWaif && lastWaif) waif=true;
+                    lastWaif=hitWaif;
                 }
             }
             if(party==0) {
@@ -97,8 +106,8 @@ partial class Loot
                 }
             }
             if(run==null || !reported || GetForegroundWindow()!=gameWindow) return;
-            if(run.party==party && run.map==raidLocation && run.brute==brute) return;
-            run.party=party; run.map=raidLocation; run.brute=brute;
+            if(run.party==party && run.map==raidLocation && run.brute==brute && run.waif==waif) return;
+            run.party=party; run.map=raidLocation; run.brute=brute; run.waif=waif;
             SaveDetails(run);
             string tmp=lastReport+"."+Guid.NewGuid().ToString("N");
             try {
@@ -113,10 +122,10 @@ partial class Loot
 
     static long? ProtectedValue(Reading reading,Dictionary<string,int> initial,Expedition run)
     {
-        if(run.result!="Died" || reading==null || !reading.lockboxVisible || reading.provisional ||
-           reading.ambiguous || reading.cachedBox || initial==null) return null;
+        if(run.result!="Died" || reading==null || (!reading.lockboxVisible && !reading.cachedBox) || reading.provisional ||
+           reading.ambiguous || initial==null) return null;
         var box=reading.slots.Find(e=>e.slot==100);
-        if(box==null) return 0;
+        if(box==null) return reading.cachedBox ? (long?)null : 0;
         if(box.item==null || box.count<=0 || box.item.name==KeyLabel) return null;
         int original;
         initial.TryGetValue(box.item.name,out original);
@@ -132,7 +141,7 @@ partial class Loot
     {
         try {
             File.WriteAllText(Path.Combine(reportFolder,run.id+".details"),
-                String.Join("|",run.map??"",run.party,run.brute,run.protectedLoot));
+                String.Join("|",run.map??"",run.party,run.result!="Died"?"False":run.waif?"Waif":run.brute.ToString(),run.protectedLoot,run.cachedSplit));
         } catch(IOException) { WriteLog("Could not save report details"); }
           catch(UnauthorizedAccessException) { WriteLog("Could not save report details"); }
     }
@@ -143,13 +152,15 @@ partial class Loot
             string path=Path.Combine(reportFolder,run.id+".details");
             if(!File.Exists(path)) return;
             var a=File.ReadAllText(path).Split('|');
-            if(a.Length!=4) return;
+            if(a.Length!=4 && a.Length!=5) return;
             if(a[0]=="Sarlat Farm") run.map=a[0];
             int n;
             if(int.TryParse(a[1],out n) && n>=1 && n<=3) run.party=n;
             run.brute=run.result=="Died" && a[2]=="True";
+            run.waif=run.result=="Died" && a[2]=="Waif";
             long v;
             if(run.result=="Died" && long.TryParse(a[3],out v) && v>=0 && v<=run.value-run.pouch) run.protectedLoot=v;
+            run.cachedSplit=run.protectedLoot.HasValue && a.Length==5 && a[4]=="True";
         } catch(IOException) { }
           catch(UnauthorizedAccessException) { }
     }

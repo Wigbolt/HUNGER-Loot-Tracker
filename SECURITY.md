@@ -26,12 +26,6 @@ Open `%LOCALAPPDATA%\HungerLootTracker` in File Explorer. The app keeps settings
 
 **RC30 Windows EXE · 15 December 2026** — [2 of 68 VirusTotal engines flagged this file](https://www.virustotal.com/gui/file/5f0d9522e2a2926a391f0199796365e222e8234ab65e9bfd7bc771ce4193c878/detection). Microsoft reported **Undetected**. CrowdStrike Falcon and SecureAge flagged the file.
 
-### Earlier results
-
-In the initial scan on 15 December 2026, [3 of 69 VirusTotal engines flagged the RC30 EXE](https://www.virustotal.com/gui/file/5f0d9522e2a2926a391f0199796365e222e8234ab65e9bfd7bc771ce4193c878). Microsoft reported `Trojan:Win32/Wacatac.B!ml`. The [Windows ZIP scan](https://www.virustotal.com/gui/file/c492e9409e8fc02de4da0c690576414ab92b7b53f6dda4f795bfe9c363cfbd8e) returned 0 of 66 detections, but VirusTotal said the archive exceeded its limits for scanning the enclosed file.
-
-Microsoft Security Intelligence subsequently closed the submission without further action. Both Defender cloud and client scans reported **No malware detected**. The analyst reported no telemetry indicators for the file. The EXE's final determination still read **Pending** when the case closed. Microsoft did not confirm a false positive or assess the other vendors' findings.
-
 These results apply to `LootTracker-1.0.0-rc.30.exe` with SHA-256 `5f0d9522e2a2926a391f0199796365e222e8234ab65e9bfd7bc771ce4193c878`. Rebuilding from source can produce a different hash.
 
 ## Verifying a package

@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.25")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.26")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -1249,7 +1249,7 @@ class Loot : Form
     sealed class RaidAction : Form
     {
         bool hot;
-        public bool eye, move, active;
+        public bool eye, move, active, cross;
         public RaidAction()
         {
             FormBorderStyle = FormBorderStyle.None;
@@ -1278,7 +1278,15 @@ class Loot : Form
         }
         protected override void OnPaint(PaintEventArgs e)
         {
-            if (eye || move) PaintHudControl(e.Graphics,ClientRectangle,active,hot,move);
+            if(cross) {
+                SlotFrame(e.Graphics,ClientRectangle,hot);
+                e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using(var pen=new Pen(hot?Color.White:Gold,2.5f)) {
+                    e.Graphics.DrawLine(pen,13,13,29,29);
+                    e.Graphics.DrawLine(pen,13,29,29,13);
+                }
+            }
+            else if (eye || move) PaintHudControl(e.Graphics,ClientRectangle,active,hot,move);
             else PaintAction(e.Graphics,ClientRectangle,Text,hot);
         }
         public void Place(string label, int x, int y)
@@ -1904,9 +1912,148 @@ class Loot : Form
         foreach (var field in money) field.ReadOnly = true;
         status.Text = "Report saved. Select New run when you are ready.";
     }
+    [DllImport("user32.dll")]
+    static extern short GetAsyncKeyState(int key);
+
+    // Keep HUNGER in the foreground. Only the action buttons receive mouse input.
+    sealed class RaidReport : Glass
+    {
+        readonly RaidAction primary=new RaidAction(), secondary=new RaidAction();
+        readonly RaidAction dismiss=new RaidAction { Size=new Size(42,42),AccessibleName="Close report",cross=true };
+        readonly Timer watch=new Timer { Interval=25 };
+        readonly IntPtr game;
+        Bitmap image;
+        string hint;
+        bool escapeDown;
+        public Action<DialogResult> choose;
+        public RaidReport(IntPtr foreground)
+        {
+            game=foreground;
+            AutoScaleMode=AutoScaleMode.None;
+            primary.MouseClick+=delegate(object sender,MouseEventArgs e) {
+                if(e.Button!=MouseButtons.Left || GetForegroundWindow()!=game) return;
+                if(image==null) { choose(DialogResult.Yes); return; }
+                try { Clipboard.SetImage(image); hint="Copied   ·   Paste with Ctrl + V"; }
+                catch { hint="Clipboard busy. Try again."; }
+                Invalidate();
+            };
+            secondary.MouseClick+=delegate(object sender,MouseEventArgs e) {
+                if(e.Button!=MouseButtons.Left || GetForegroundWindow()!=game) return;
+                if(image==null) choose(DialogResult.No);
+                else Close();
+            };
+            dismiss.MouseClick+=delegate(object sender,MouseEventArgs e) {
+                if(e.Button==MouseButtons.Left) Close();
+            };
+            escapeDown=GetAsyncKeyState((int)Keys.Escape)<0;
+            watch.Tick+=delegate {
+                bool down=GetAsyncKeyState((int)Keys.Escape)<0;
+                if(GetForegroundWindow()!=game || (down && !escapeDown)) { Close(); return; }
+                escapeDown=down;
+            };
+        }
+        public void Present(Bitmap card)
+        {
+            image=card;
+            bool report=image!=null;
+            var area=Screen.FromHandle(game).Bounds;
+            int width=report?Math.Min(1200,Math.Min(area.Width-160,(area.Height-156)*16/9)):504;
+            int height=report?width*9/16+66:202;
+            Bounds=new Rectangle(area.Left+(area.Width-width)/2,area.Top+(area.Height-height)/2,width,height);
+            hint=report?"Esc to close":"Esc to cancel";
+            if(!Visible) Show();
+            Refresh();
+            primary.Size=new Size(160,38);
+            secondary.Size=new Size(130,38);
+            primary.Place(report?"Copy to share":"Extracted",report?Right-318:Left+101,Bottom-52);
+            secondary.Place(report?"Close":"Died",report?Right-146:Left+273,Bottom-52);
+            dismiss.Place("Close",Right+6,Top);
+            watch.Start();
+        }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g=e.Graphics;
+            g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            if(image==null) {
+                SlotFrame(g,ClientRectangle,false);
+                CardText(g,"How did your raid end?",25,Width/2,42,Gold);
+                CardText(g,"Save your last scan and pause tracking.",16,Width/2,80,Paper);
+                CardText(g,hint,14,Width/2,112,Muted);
+            } else {
+                g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.DrawImage(image,0,0,Width,Height-66);
+                using(var brush=new SolidBrush(Surface)) g.FillRectangle(brush,0,Height-66,Width,66);
+                JournalText(g,hint,25,Height-33,16,Paper);
+            }
+        }
+        protected override void Dispose(bool disposing)
+        {
+            if(disposing) {
+                watch.Dispose();
+                primary.Dispose();
+                secondary.Dispose();
+                dismiss.Dispose();
+                if(image!=null) { image.Dispose(); image=null; }
+            }
+            base.Dispose(disposing);
+        }
+    }
+    RaidReport raidReport;
+    static bool HungerFocused(IntPtr foreground)
+    {
+        if(foreground==IntPtr.Zero) return false;
+        uint pid;
+        GetWindowThreadProcessId(foreground,out pid);
+        using(var current=System.Diagnostics.Process.GetCurrentProcess()) if(pid==current.Id) return false;
+        try {
+            using(var process=System.Diagnostics.Process.GetProcessById((int)pid))
+                return process.ProcessName.StartsWith("Hunger",StringComparison.OrdinalIgnoreCase);
+        } catch(ArgumentException) { return false; }
+          catch(InvalidOperationException) { return false; }
+          catch(System.ComponentModel.Win32Exception) { return false; }
+    }
+    void ShowRaidOverlay(IntPtr foreground)
+    {
+        if(!reported && start==null) {
+            hud.message="Open inventory first";
+            hud.Invalidate();
+            return;
+        }
+        var ended=DateTime.UtcNow;
+        var panel=new RaidReport(foreground);
+        raidReport=panel;
+        ending=true;
+        ShowActions(false);
+        DismissPrices();
+        hover.Clear();
+        gain.Stop();
+        panel.Disposed+=delegate {
+            if(raidReport==panel) { raidReport=null; ending=false; }
+        };
+        panel.choose=delegate(DialogResult result) {
+            if(reported || panel!=raidReport) return;
+            try {
+                FinishRun(result,ended);
+                panel.Present(new Bitmap(lastReport));
+            } catch(Exception ex) { OverlayFailure(panel,ex); }
+        };
+        try { panel.Present(reported?new Bitmap(lastReport):null); }
+        catch(Exception ex) { OverlayFailure(panel,ex); }
+    }
+    void OverlayFailure(RaidReport panel,Exception ex)
+    {
+        panel.Dispose();
+        status.Text=(reported?"Report saved, preview failed: ":"Report not saved: ")+ex.Message;
+        WriteLog("REPORT ERROR "+status.Text);
+        hud.message=reported?"Preview unavailable":"Could not save report";
+        hud.Invalidate();
+    }
     void SaveReport()
     {
+        if(raidReport!=null) { raidReport.Close(); return; }
         if (ending) return;
+        var foreground=GetForegroundWindow();
+        if(HungerFocused(foreground)) { ShowRaidOverlay(foreground); return; }
         ending = true;
         ShowActions(false);
         try
@@ -2358,7 +2505,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.25 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.26 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -4234,6 +4381,7 @@ class Loot : Form
     }
     void Toggle()
     {
+        if(raidReport!=null) raidReport.Close();
         if (hud.Visible)
         {
             gain.Stop();
@@ -4507,7 +4655,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.25";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.26";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -4519,7 +4667,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia",25,GraphicsUnit.Pixel);
-        Heading("L O O T   T R A C K E R    /    1.0 RC25", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC26", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate
@@ -4803,6 +4951,7 @@ class Loot : Form
         };
         FormClosed += delegate
         {
+            if(raidReport!=null) raidReport.Dispose();
             FlushTimings(timingMode);
             WriteLog("END  Tracker closed");
             UnregisterHotKey(Handle, 4);

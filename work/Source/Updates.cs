@@ -16,7 +16,7 @@ partial class Loot
     static string NoAutoCheck { get { return Path.Combine(Path.GetDirectoryName(positionFile),"updates-off"); } }
     Button updateButton;
     bool checking;
-    string available, checkMessage="No check yet.";
+    string available, zipDigest, checkMessage="No check yet.";
     event Action UpdateChanged;
 
     [DataContract] class Release
@@ -29,6 +29,7 @@ partial class Loot
     {
         [DataMember] public string name { get; set; }
         [DataMember] public string state { get; set; }
+        [DataMember] public string digest { get; set; }
     }
     // The fourth component orders RC9 before RC10 and the final build after either.
     static Version ReleaseVersion(string value)
@@ -40,6 +41,12 @@ partial class Loot
     }
     static string FindUpdate(Stream input,string installed)
     {
+        string digest;
+        return SelectUpdate(input,installed,out digest);
+    }
+    static string SelectUpdate(Stream input,string installed,out string digest)
+    {
+        digest=null;
         var releases=(Release[])new DataContractJsonSerializer(typeof(Release[])).ReadObject(input);
         var best=ReleaseVersion(installed);
         if(best==null || releases==null) throw new InvalidDataException();
@@ -50,14 +57,15 @@ partial class Loot
             var version=ReleaseVersion(r.tag_name);
             if(version==null) continue;
             string zip="LootTracker-"+r.tag_name.TrimStart('v')+"-win-x64.zip";
-            if(!Array.Exists(r.assets,a=>a!=null && a.state=="uploaded" && a.name==zip)) continue;
+            var asset=Array.Find(r.assets,a=>a!=null && a.state=="uploaded" && a.name==zip);
+            if(asset==null) continue;
             usable=true;
-            if(version>best) { best=version; tag=r.tag_name; }
+            if(version>best) { best=version; tag=r.tag_name; digest=asset.digest; }
         }
         if(!usable) throw new InvalidDataException();
         return tag;
     }
-    static string FetchUpdate(string installed)
+    static string FetchUpdate(string installed,out string digest)
     {
         // Legacy .NET Framework hosts may default to TLS 1.0.
         if((int)ServicePointManager.SecurityProtocol!=0)
@@ -78,7 +86,7 @@ partial class Loot
                 data.Write(buffer,0,n);
             }
             data.Position=0;
-            return FindUpdate(data,installed);
+            return SelectUpdate(data,installed,out digest);
         }
     }
     void RefreshUpdate()
@@ -95,14 +103,15 @@ partial class Loot
         checkMessage="Checking GitHub…";
         RefreshUpdate();
         System.Threading.ThreadPool.QueueUserWorkItem(delegate {
-            string tag=null, error=null;
-            try { tag=FetchUpdate(installed); }
+            string tag=null, error=null, digest=null;
+            try { tag=FetchUpdate(installed,out digest); }
             catch(Exception ex) { error=ex.GetType().Name; }
             try {
                 BeginInvoke(new Action(delegate {
                     if(IsDisposed || Disposing) return;
                     checking=false;
-                    if(error==null) available=tag;
+                    available=tag;
+                    zipDigest=digest;
                     checkMessage=error!=null?"Check unavailable. Try again later.":
                         tag==null?"No newer Windows release found.":"New version available   /   "+tag;
                     WriteLog("UPDATES "+(error??tag??"current"));
@@ -113,27 +122,39 @@ partial class Loot
     }
     void ShowUpdates()
     {
-        using(var dialog=ReportWindow("HUNGER  /  Updates",558,300)) {
+        using(var dialog=ReportWindow("HUNGER  /  Updates",612,300)) {
             var automaticCheck=new PanelCheck { Text="Check GitHub at startup",Checked=!File.Exists(NoAutoCheck),
                 Bounds=new System.Drawing.Rectangle(26,121,490,30) };
             dialog.Controls.Add(automaticCheck);
-            var check=ReportButton(dialog,"Check now",26,236,132);
-            var open=ReportButton(dialog,"Open GitHub",170,236,176,true);
-            var close=ReportButton(dialog,"Close",416,236,116);
+            var check=ReportButton(dialog,"Check now",26,236,112);
+            var open=ReportButton(dialog,"Open GitHub",148,236,130);
+            var install=ReportButton(dialog,"Update & Restart",288,236,182,true);
+            var close=ReportButton(dialog,"Close",480,236,106);
             close.DialogResult=DialogResult.Cancel;
             dialog.CancelButton=close;
-            string notice="";
+            string notice="",progress="";
+            bool busyUpdate=false;
+            bool inRaid=start!=null && !reported;
             Action refresh=delegate {
-                check.Enabled=!checking;
-                open.Text=available==null?"Open GitHub":"View "+available;
+                check.Enabled=!checking && !busyUpdate;
+                open.Enabled=automaticCheck.Enabled=close.Enabled=!busyUpdate;
+                install.Visible=available!=null;
+                install.Enabled=!busyUpdate && !checking && !inRaid && ValidDigest(zipDigest);
                 dialog.Invalidate();
+            };
+            dialog.FormClosing+=delegate(object sender,FormClosingEventArgs e) {
+                if(busyUpdate && e.CloseReason==CloseReason.UserClosing) e.Cancel=true;
             };
             dialog.Paint+=delegate(object sender,PaintEventArgs e) {
                 JournalText(e.Graphics,"Tracker updates",26,33,23,Paper);
                 JournalText(e.Graphics,"Installed   /   "+Application.ProductVersion,26,65,15,Muted);
-                JournalText(e.Graphics,checkMessage,26,97,17,Gold);
-                JournalText(e.Graphics,"Includes release candidates. Downloads are always manual.",26,171,14,Muted);
-                JournalText(e.Graphics,notice==""?"No loot, logs or screenshots are sent.":notice,26,198,14,Muted);
+                JournalText(e.Graphics,busyUpdate?progress:checkMessage,26,97,17,Gold);
+                string hint=available==null?"Includes release candidates. Updates require your approval.":
+                    inRaid?"Finish your current raid before updating.":
+                    !ValidDigest(zipDigest)?"No GitHub checksum available. Use Open GitHub.":
+                    "Updates replace this EXE and keep a backup in the same folder.";
+                JournalText(e.Graphics,hint,26,171,14,Muted);
+                JournalText(e.Graphics,notice==""?"Your saved settings and expedition history stay on this PC.":notice,26,198,14,Muted);
             };
             automaticCheck.Click+=delegate {
                 try {
@@ -149,7 +170,38 @@ partial class Loot
                 }
                 dialog.Invalidate();
             };
-            check.Click+=delegate { CheckUpdates(); };
+            check.Click+=delegate { notice=""; CheckUpdates(); };
+            install.Click+=delegate {
+                if(busyUpdate || checking || available==null || (start!=null && !reported)) return;
+                busyUpdate=true;
+                notice="";
+                progress="Downloading "+available+"…";
+                refresh();
+                string tag=available, digest=zipDigest, exe=Application.ExecutablePath;
+                WriteLog("UPDATE requested "+tag);
+                System.Threading.ThreadPool.QueueUserWorkItem(delegate {
+                    string error=null, failure=null;
+                    try {
+                        InstallUpdate(tag,digest,exe,delegate(string message) {
+                            dialog.BeginInvoke(new Action(delegate { progress=message; dialog.Invalidate(); }));
+                        });
+                    } catch(Exception ex) {
+                        error=ex is InvalidDataException?"Verification failed. Check the release on GitHub.":
+                            ex is WebException?"Download failed. Check your connection and retry.":
+                            ex is UnauthorizedAccessException?"Use a writable folder or update manually from GitHub.":
+                            "Update failed. Check the local log or use Open GitHub.";
+                        failure=ex.GetType().Name+" "+ex.HResult;
+                    }
+                    try {
+                        dialog.BeginInvoke(new Action(delegate {
+                            busyUpdate=false;
+                            if(error!=null) { WriteLog("UPDATE failed "+failure); notice=error; refresh(); return; }
+                            WriteLog("UPDATE restarted "+tag);
+                            Application.Exit();
+                        }));
+                    } catch(InvalidOperationException) {}
+                });
+            };
             open.Click+=delegate {
                 try { Process.Start(Releases+(available==null?"":"/tag/"+available)); }
                 catch(Exception) { notice="Could not open your browser."; dialog.Invalidate(); }

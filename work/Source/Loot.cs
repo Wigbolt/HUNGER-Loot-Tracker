@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.46")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.47")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.46")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.47")]
 partial class Loot : Form
 {
     // Reuse a single pixel buffer on the scan thread. Never keep a GDI lock
@@ -2762,7 +2762,7 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.46 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.47 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -5370,7 +5370,7 @@ partial class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.46   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.47   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -5704,7 +5704,8 @@ partial class Loot : Form
         Init();
         LoadDigits();
         Application.EnableVisualStyles();
-        if (args.Length > 0)
+        bool restarting=RestartRequested(args);
+        if (args.Length > 0 && !restarting)
         {
             using (var t = new Loot())
             {
@@ -5718,13 +5719,29 @@ partial class Loot : Form
             }
             return;
         }
-        bool firstInstance;
-        using(var guard=new System.Threading.Mutex(false,"Local\\HungerLootTracker.UI",out firstInstance)) {
-            if(!firstInstance) {
-                MessageBox.Show("The tracker is already running. Check the taskbar.","HUNGER Loot Tracker");
-                return;
+        if(restarting) {
+            using(var next=new Loot()) {
+                var handle=next.Handle;
+                try {
+                    using(var ready=System.Threading.EventWaitHandle.OpenExisting(ReadyPrefix+args[1])) ready.Set();
+                } catch(System.Threading.WaitHandleCannotBeOpenedException) { return; }
+                RunSingle(next);
             }
-            Application.Run(new Loot());
+        } else RunSingle(null);
+    }
+    static void RunSingle(Loot next)
+    {
+        for(int i=0;i<300;i++) {
+            bool firstInstance;
+            using(var guard=new System.Threading.Mutex(false,"Local\\HungerLootTracker.UI",out firstInstance)) {
+                if(firstInstance) {
+                    Application.Run(next??new Loot());
+                    return;
+                }
+            }
+            if(next==null) break;
+            System.Threading.Thread.Sleep(100);
         }
+        MessageBox.Show("The tracker is already running. Check the taskbar.","HUNGER Loot Tracker");
     }
 }

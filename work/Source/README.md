@@ -1,6 +1,6 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.24** · Private Windows test build
+**1.0.0-rc.25** · Private Windows test build
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. It does not read process memory or contact a server.
 
@@ -34,7 +34,7 @@ By [Wigbolt](https://github.com/Wigbolt). New users see a three-step guide. Help
 
 ## Read the overlay
 
-The HUD shows positive changes since the starting inventory. It combines matching item quantities across the backpack, sling, lockbox, toolbelt and equipped gear, plus positive coin pouch growth. Gear capacity and loaded ammo indicators do not count as extra items. For a reliable starting count, leave the full inventory open briefly with the cursor away from items. Covered starting slots can defer the baseline until they become readable. Before the baseline, the panel can display gross inventory value. Container prices describe available loot and do not count as acquired items. In scrollable six-column body inventories, Visible value covers fully visible rows only. Pause scrolling briefly to update the prices.
+The HUD shows positive changes since the starting inventory. It combines matching item quantities across the backpack, sling, lockbox, toolbelt and equipped gear, plus positive coin pouch growth. Gear capacity and loaded ammo indicators do not count as extra items. For a reliable starting count, leave the full inventory open briefly with the cursor away from items. Covered starting slots can defer the baseline until they become readable. Before the baseline, the panel can display gross inventory value. Container prices describe available loot and do not count as acquired items. Prices appear below regular containers. On scrollable six-column bodies each price appears on the item, and Visible value covers fully visible rows only. Pause scrolling briefly to update the prices.
 
 Coins and named items get separate gain lines. Repeated gains from the same source can combine while visible. More than five sources collapse into a summary after the fourth line. If simultaneous losses reduce the gain, Net gain shows the capped change. Preview gains simulates 23 copper in coins and 50 copper from a Shambler Hand without changing your run.
 

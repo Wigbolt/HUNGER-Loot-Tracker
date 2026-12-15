@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.24
+# HUNGER Loot Tracker 1.0.0-rc.25
 
-Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.24.exe. No installation required.
+Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.25.exe. No installation required.
 
 ## Changes
+
+- RC25 places prices in the lower left of each fully visible item in scrollable player loot. Regular containers retain their prices below the grid.
 
 - RC24 detects scrolling six-column player loot, aligns numbered prices to complete rows and shows their visible subtotal.
 

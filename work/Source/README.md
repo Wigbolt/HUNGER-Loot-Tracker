@@ -1,6 +1,6 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.27** · Private Windows test build
+**1.0.0-rc.28** · Private Windows test build
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. It does not read process memory or contact a server.
 
@@ -10,7 +10,7 @@ Use desktop capture to include the overlay in recordings. Game-only capture may 
 
 ## Overview
 
-The home screen shows the current expedition, number of saved runs, extraction rate and best complete extraction. View report opens a recent PNG for copying. Reports opens the folder with all runs. Developer options reveals manual scans, inventory corrections, logs and diagnostic controls. Choose Back to overview to return.
+The home screen shows the current expedition, number of saved runs, extraction rate and highest recorded extraction. View report opens a recent PNG for copying. Reports opens the folder with all runs. Developer options reveals manual scans, inventory corrections, logs and diagnostic controls. Choose Back to overview to return.
 
 The optional local font file is %LOCALAPPDATA%/HungerLootTracker/Friz Quadrata Std Medium.otf. It is not bundled. The app uses Palatino Linotype when Friz Quadrata Std is unavailable. Customize HUD changes the counter and gain font independently of the rest of the interface.
 
@@ -49,7 +49,7 @@ Coins and named items get separate gain lines. Repeated gains from the same sour
 
 With Auto scan, HUD and Hover prices enabled, pause over a recognized player slot for about a quarter second. The tag shows only the total stack value with coins. Unreadable quantities are skipped. It uses existing scans. Hidden or unrecognized items do not show prices.
 
-Before returning to the hub, open full inventory for a final check when possible. With Auto scan on and the HUD locked and visible, open the full inventory after establishing a baseline. Click End raid beside the coin counter or press Ctrl + F11. In HUNGER the choice and report appear over the game without taking focus. Select Extracted or Died to save and pause updates. Escape, the X and Ctrl + F11 dismiss the overlay. Escape can also affect the game. Switching applications dismisses the overlay. Only the buttons accept clicks, so clicks on the picture reach the game. Copy to share copies the PNG content to your clipboard. Close returns to the frozen result. View report reopens it. New run clears it for the next baseline. Discarding an active raid asks for confirmation. The PNG shows the most recently tracked loot, not guaranteed proceeds, and elapsed time since the baseline. Reports opens the folder containing PNGs and history.txt. Each run can be recorded once. Select New run for the next expedition. Personal best and average comparisons use prior complete extractions only. No automatic uploads.
+Before returning to the hub, open full inventory for a final check when possible. With Auto scan on and the HUD locked and visible, open the full inventory after establishing a baseline. Click End raid beside the coin counter or press Ctrl + F11. In HUNGER the choice and report appear over the game without taking focus. Select Extracted or Died to save and pause updates. Escape, the X and Ctrl + F11 dismiss the overlay. Escape can also affect the game. Switching applications dismisses the overlay. Only the buttons accept clicks, so clicks on the picture reach the game. Copy to share copies the PNG content to your clipboard. Close returns to the frozen result. View report reopens it. New run clears it for the next baseline. Discarding an active raid asks for confirmation. The PNG shows the most recently tracked loot, not guaranteed proceeds, and elapsed time since the baseline. Reports opens the folder containing PNGs and history.txt. Each run can be recorded once. Select New run for the next expedition. Previous extraction shows the last successful run before that report. Prior average includes all earlier successful runs, including recorded zeroes and partial values, rounded to the nearest copper. Deaths are excluded from value comparisons. Missing history shows No info yet. No automatic uploads.
 
 SCAN TIME log entries show median and 95th percentile processing time by scanner mode, not game FPS.
 
@@ -74,7 +74,7 @@ With the full inventory open during tracking, hold the four arrows at the top le
 
 ## Expedition report
 
-New PNG reports rank the three most valuable item groups above your starting quantities in the final reading. The report shows observed value before death, not retained loot. Incomplete readings are marked partial and excluded from value records. A streak counts consecutive extractions. Record percentages compare against the previous complete personal best. Earlier PNG reports remain unchanged. The build includes chateau.png, a generated background illustration.
+New PNG reports rank the three most valuable item groups above your starting quantities in the final reading. The report shows observed value before death, not retained loot. Incomplete readings are marked Partial and use the recorded value. A streak counts consecutive extractions. Record percentages compare against the previous highest recorded extraction. Earlier PNG reports remain unchanged. The build includes chateau.png, a generated background illustration.
 
 View report refreshes older report previews from local history. Copy to share uses this refreshed image. The original PNG stays unchanged. Item details from old logs are included only when their net value matches the saved amount.
 

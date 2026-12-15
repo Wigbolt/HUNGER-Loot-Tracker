@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.27")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.28")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -1580,24 +1580,61 @@ class Loot : Form
             CardMoney(g,find.value,462,y,20,168);
         }
     }
+    static List<Expedition> ReadHistory(string path)
+    {
+        var runs=new List<Expedition>();
+        var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if(File.Exists(path)) foreach(string line in File.ReadLines(path)) {
+            var r=Expedition.Parse(line);
+            if(r==null || r.value<0 || r.pouch<0 || r.pouch>r.value || r.seconds<0 ||
+               (r.result!="Extracted" && r.result!="Died") ||
+               !System.Text.RegularExpressions.Regex.IsMatch(r.id,@"^Run-[0-9a-fA-F-]+$") || !seen.Add(r.id)) continue;
+            runs.Add(r);
+        }
+        return runs;
+    }
+    // Both screens use recorded successful extractions, including partial and zero-value runs.
+    sealed class ExtractionStats
+    {
+        public Expedition best,previous;
+        public int wins,streak,partial;
+        public long? average;
+        public ExtractionStats(IEnumerable<Expedition> chronological)
+        {
+            decimal total=0;
+            foreach(var r in chronological) {
+                if(r.result!="Extracted") { streak=0; continue; }
+                wins++;
+                streak++;
+                if(r.partial) partial++;
+                previous=r;
+                total+=r.value;
+                if(best==null || r.value>best.value || (r.value==best.value && best.partial && !r.partial)) best=r;
+            }
+            if(wins>0) average=(long)Math.Round(total/wins,MidpointRounding.AwayFromZero);
+        }
+    }
+    static void DrawComparisons(Graphics g,ExtractionStats stats)
+    {
+        bool known=stats.previous!=null;
+        JournalText(g,"Previous extraction",364,known && stats.previous.partial?607:617,17,Muted);
+        if(known) {
+            if(stats.previous.partial) JournalText(g,"Partial",364,630,14,Muted);
+            CardMoney(g,stats.previous.value,650,617,19,169);
+        } else CardText(g,"No info yet",17,650,617,Paper);
+        JournalText(g,"Prior average",774,known?607:617,17,Muted);
+        if(known) {
+            string note=stats.wins+(stats.wins==1?" extraction":" extractions");
+            if(stats.partial>0) note+="   ·   "+stats.partial+" partial";
+            JournalText(g,note,774,630,13,Muted);
+            CardMoney(g,stats.average.Value,1060,617,19,169);
+        } else CardText(g,"No info yet",17,1060,617,Paper);
+    }
     static Bitmap RunCard(Expedition run,List<Expedition> history)
     {
-        long best=-1,previous=-1;
-        decimal total=0;
-        int wins=0,compared=0,streak=0;
-        foreach(var old in history) {
-            if(old.result!="Extracted") { streak=0; continue; }
-            wins++;
-            streak++;
-            if(old.partial || old.value<0) continue;
-            compared++;
-            previous=old.value;
-            total+=old.value;
-            best=Math.Max(best,old.value);
-        }
+        var stats=new ExtractionStats(history);
         bool success=run.result=="Extracted";
-        bool ranking=success && !run.partial;
-        bool record=ranking && compared>0 && run.value>best;
+        bool record=success && stats.best!=null && run.value>stats.best.value;
         Color accent=success?Gold:Color.FromArgb(228,148,121);
         var finds=SortedFinds(run);
         var card=new Bitmap(1200,675);
@@ -1620,20 +1657,14 @@ class Loot : Form
             Rule(g,448,163,304,accent);
             CardText(g,(success?"LOOT VALUE":"LAST OBSERVED VALUE")+(run.partial?"   /   PARTIAL":""),17,600,193,Muted);
             CardMoney(g,run.value,600,256,66,796);
-            string badge=record?"NEW PERSONAL BEST":!success?"EXPEDITION LOST":wins==0?"FIRST EXTRACTION":
-                streak>0?(streak+1)+" EXTRACTIONS IN A ROW":"SUCCESSFUL EXTRACTION";
-            if(record && best>0) {
-                decimal change=(run.value-(decimal)best)*100/best;
+            string badge=record?"NEW PERSONAL BEST":!success?"EXPEDITION LOST":stats.wins==0?"FIRST EXTRACTION":
+                stats.streak>0?(stats.streak+1)+" EXTRACTIONS IN A ROW":"SUCCESSFUL EXTRACTION";
+            if(record && stats.best.value>0) {
+                decimal change=(run.value-(decimal)stats.best.value)*100/stats.best.value;
                 if(change>=1 && change<10000) badge+="    +"+Math.Round(change)+"%";
             }
             if(!success && finds.Count>0 && run.value>0)
                 badge="TOP FIND    /    "+Math.Round(100m*finds[0].value/run.value)+"% OF LOOT VALUE";
-            string detail;
-            if(record) detail="Previous best";
-            else if(!success) detail="Loot shown before death";
-            else if(run.partial) detail="Excluded from value records";
-            else if(compared==0) detail="Your first complete result";
-            else detail="Previous extraction";
             g.DrawLine(border,53,335,344,335);
             g.DrawLine(border,856,335,1147,335);
             SlotFrame(g,new Rectangle(351,309,498,52));
@@ -1665,16 +1696,7 @@ class Loot : Form
             g.DrawLine(border,54,578,1146,578);
             g.DrawIcon(icon,new Rectangle(55,598,38,38));
             JournalText(g,"HUNGER   /   Loot Tracker",105,617,17,Muted);
-            if(ranking && compared>0) {
-                JournalText(g,detail,374,617,17,Muted);
-                CardMoney(g,record?best:previous,649,617,19,164);
-                JournalText(g,compared>1?"Prior average":"Extractions",792,617,17,Muted);
-                if(compared>1) CardMoney(g,(long)(total/compared),1040,617,19,178);
-                else CardText(g,(wins+1)+" / "+(history.Count+1),19,1040,617,Paper);
-            } else {
-                JournalText(g,detail,388,617,18,Muted);
-                CardText(g,(wins+(success?1:0))+" / "+(history.Count+1)+" extracted",19,1012,617,Paper);
-            }
+            DrawComparisons(g,stats);
         }
         return card;
     }
@@ -1857,28 +1879,8 @@ class Loot : Form
         rebuilt=false;
         string id=Path.GetFileNameWithoutExtension(path);
         int index=journal.FindIndex(r=>r.id==id);
-        if(File.Exists(path)) {
-            using(var saved=new Bitmap(path)) {
-                if(index<0) return new Bitmap(saved);
-                if(!OldReport(saved)) {
-                    // Upgrade only the finds area of an earlier castle report with verified totals.
-                    if(saved.Width!=1200 || saved.Height!=675 ||
-                       saved.GetPixel(91,420).ToArgb()!=Color.FromArgb(21,19,17).ToArgb()) return new Bitmap(saved);
-                    var entry=Expedition.Parse(journal[index].Record());
-                    RecoverFinds(entry,Path.Combine(Path.GetDirectoryName(reportFolder),"Logs",id+".txt"));
-                    if(entry.finds.Count==0) return new Bitmap(saved);
-                    var preview=new Bitmap(saved);
-                    using(var g=Graphics.FromImage(preview))
-                    using(var bg=new SolidBrush(Color.FromArgb(21,19,17)))
-                    using(var divider=new Pen(Color.FromArgb(71,63,53))) {
-                        g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-                        g.FillRectangle(bg,54,416,496,148);
-                        DrawFinds(g,SortedFinds(entry),entry.result=="Extracted"?Gold:Color.FromArgb(228,148,121),divider);
-                    }
-                    rebuilt=true;
-                    return preview;
-                }
-            }
+        if(index<0 && File.Exists(path)) {
+            using(var saved=new Bitmap(path)) return new Bitmap(saved);
         }
         if(index<0) throw new FileNotFoundException("No report or history entry found.",path);
         // Journal is newest first. Only earlier expeditions count for records and streaks.
@@ -1887,7 +1889,22 @@ class Loot : Form
         var run=Expedition.Parse(journal[index].Record());
         RecoverFinds(run,Path.Combine(Path.GetDirectoryName(reportFolder),"Logs",id+".txt"));
         rebuilt=true;
-        return RunCard(run,prior);
+        var card=RunCard(run,prior);
+        // Keep the original finds when the log cannot reconstruct them. Recalculate
+        // comparisons from earlier runs only and leave the archived PNG untouched.
+        if(run.finds.Count==0 && run.value>run.pouch && File.Exists(path)) {
+            using(var saved=new Bitmap(path))
+            if(saved.Width==1200 && saved.Height==675 && !OldReport(saved))
+            using(var g=Graphics.FromImage(card)) {
+                var rows=new Rectangle(50,414,508,152);
+                g.DrawImage(saved,rows,rows,GraphicsUnit.Pixel);
+                if(run.result=="Died") {
+                    var badge=new Rectangle(351,309,498,52);
+                    g.DrawImage(saved,badge,badge,GraphicsUnit.Pixel);
+                }
+            }
+        }
+        return card;
     }
     void OpenReport(string path)
     {
@@ -2085,13 +2102,7 @@ class Loot : Form
     {
         Directory.CreateDirectory(reportFolder);
         string path = Path.Combine(reportFolder, "history.txt");
-        var history = new List<Expedition>();
-        if (File.Exists(path))
-            foreach (var line in File.ReadAllLines(path))
-            {
-                var r = Expedition.Parse(line);
-                if (r != null) history.Add(r);
-            }
+        var history=ReadHistory(path);
         var run = new Expedition { id = Path.GetFileNameWithoutExtension(logFile),
             result = choice == DialogResult.Yes ? "Extracted" : "Died", value = loot,
             pouch = waitingPouch ? 0 : Math.Max(0, cash-initialCash),
@@ -2506,7 +2517,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.27 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.28 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -4399,26 +4410,15 @@ class Loot : Form
     readonly List<Expedition> journal=new List<Expedition>();
     readonly Button[] reports=new Button[3];
     Button modeButton;
-    int extracted;
-    long bestRun;
+    ExtractionStats lifetime;
     void RefreshJournal()
     {
         journal.Clear();
-        extracted=0;
-        bestRun=-1;
         journalError=false;
-        try {
-            string path=Path.Combine(reportFolder,"history.txt");
-            if(File.Exists(path)) foreach(string line in File.ReadLines(path)) {
-                var run=Expedition.Parse(line);
-                if(run==null || run.value<0 || run.seconds<0 || (run.result!="Extracted" && run.result!="Died") || !System.Text.RegularExpressions.Regex.IsMatch(run.id,@"^Run-[0-9a-fA-F-]+$")) continue;
-                journal.Add(run);
-                if(run.result!="Extracted") continue;
-                extracted++;
-                if(!run.partial) bestRun=Math.Max(bestRun,run.value);
-            }
-        } catch(IOException) { journalError=true; }
-          catch(UnauthorizedAccessException) { journalError=true; }
+        try { journal.AddRange(ReadHistory(Path.Combine(reportFolder,"history.txt"))); }
+        catch(IOException) { journalError=true; }
+        catch(UnauthorizedAccessException) { journalError=true; }
+        lifetime=new ExtractionStats(journal);
         journal.Reverse();
         for(int i=0;i<reports.Length;i++)
             reports[i].Visible=!developerMode && i<journal.Count;
@@ -4588,17 +4588,23 @@ class Loot : Form
                 start==null?"Open your inventory in HUNGER to start." :
                 uncertain || hud.estimate>0?"Estimated value. Open inventory to verify.":"Tracking automatically";
             JournalText(g,hint,49,157,14,Muted);
-            CardMoney(g,hud.value+hud.estimate,412,140,21,194);
+            if(start==null && !reported) CardText(g,"No info yet",16,412,140,Muted);
+            else CardMoney(g,hud.value+hud.estimate,412,140,21,194);
             g.FillRectangle(fill,28,210,764,94);
             for(int i=0;i<3;i++) {
                 int x=48+250*i;
                 if(i>0) g.DrawLine(edge,x-20,228,x-20,286);
-                JournalText(g,new[]{"Expeditions","Extraction rate","Best extraction"}[i],x,235,15,Muted);
+                JournalText(g,new[]{"Expeditions","Extraction rate",lifetime.best!=null && lifetime.best.partial?"Best extraction   ·   Partial":"Best extraction"}[i],x,235,15,Muted);
             }
-            JournalText(g,journal.Count.ToString(),48,272,25,Paper);
-            JournalText(g,journal.Count==0?"—":Math.Round(100.0*extracted/journal.Count)+"%",298,272,25,Paper);
-            if(bestRun<0) JournalText(g,"—",548,272,25,Paper);
-            else CardMoney(g,bestRun,639,272,20,190);
+            if(journal.Count==0) {
+                JournalText(g,journalError?"History unavailable":"No expeditions played",48,272,17,Paper);
+                JournalText(g,"No info yet",298,272,17,Paper);
+            } else {
+                JournalText(g,journal.Count.ToString(),48,272,25,Paper);
+                JournalText(g,Math.Round(100.0*lifetime.wins/journal.Count)+"%",298,272,25,Paper);
+            }
+            if(lifetime.best==null) JournalText(g,"No info yet",548,272,17,Paper);
+            else CardMoney(g,lifetime.best.value,639,272,20,190);
             JournalText(g,"Recent expeditions",27,341,21,Paper);
             if(journal.Count==0) {
                 JournalText(g,journalError?"Could not read the local history.":"Your first report will appear here.",29,412,18,Paper);
@@ -4656,7 +4662,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.27";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.28";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -4668,7 +4674,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia",25,GraphicsUnit.Pixel);
-        Heading("L O O T   T R A C K E R    /    1.0 RC27", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC28", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate

@@ -9,9 +9,25 @@ See estimated prices while looting, follow the value of your inventory in gold, 
 > **Release candidate · 1.0.0-rc.30**
 > Open **Releases**, choose the matching pre-release and expand **Assets**. Download `LootTracker-1.0.0-rc.30-win-x64.zip` and `SHA256SUMS.txt`. If no release is listed, a public build is not available yet. The automatically generated source archives are for developers.
 
-![HUNGER Loot Tracker by Wigbolt showing example extraction stats, recent expeditions and HUD settings](docs/launcher.png)
+## In the game
 
-*Example history. The launcher and report shown here use demonstration data.*
+**Check the loot before you take it.** Each price sits under its stack. The three items on this Drooler add up to **3 silver and 75 copper**.
+
+![Drooler with stack prices of 88 copper, 1 silver, and 1 silver 87 copper above the total](docs/container.png)
+
+**Already picked it up?** Hover over an inventory item. The small panel above the highlighted Machinist Tongs shows **17 silver and 69 copper** while the game tooltip stays open.
+
+![Machinist Tongs with the tracker’s coin label directly above the highlighted slot](docs/hover.png)
+
+**Watch the counter cross one gold.** Pick up 50 copper and an Opium Pipe worth 7 silver and 36 copper. Each gain appears on its own line.
+
+![Animated tracker rising from 92 silver 25 copper to 1 gold 11 copper](docs/gains.gif)
+
+**Scroll through player loot.** Prices sit on the items so you can follow each row. Here the subtotal covers 21 items in four complete rows. The cut-off row counts once it comes fully into view.
+
+![Scrollable player loot with individual prices and a visible subtotal of 59 silver 57 copper](docs/player-loot.png)
+
+*RC30 overlays rendered on gameplay screenshots. The animation, launcher history and report use example data.*
 
 ## Your first raid
 
@@ -29,6 +45,15 @@ See estimated prices while looting, follow the value of your inventory in gold, 
 | End a raid or reopen the report | Ctrl + F11 |
 | Close the report | X or Escape. Escape may also reach the game |
 | Review or delete saved runs | History in the launcher |
+
+<details>
+<summary>Preview the launcher and expedition history</summary>
+
+![HUNGER Loot Tracker by Wigbolt showing example extraction stats, recent expeditions and HUD settings](docs/launcher.png)
+
+</details>
+
+### Share your expedition
 
 ![Example expedition report with loot value, top finds and run breakdown](docs/report.png)
 

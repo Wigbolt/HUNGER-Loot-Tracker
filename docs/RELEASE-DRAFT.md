@@ -4,6 +4,8 @@
 
 Track loot in gold, silver and copper as you play. Inspect stack prices, check visible rows on scrollable bodies and save a shareable expedition report. The tracker estimates values from screen pixels and stores history on your PC.
 
+[Preview container prices, inventory hover, animated gains and scrollable player loot](https://github.com/Wigbolt/HUNGER-Loot-Tracker/tree/v1.0.0-rc.30#in-the-game)
+
 ## Download
 
 Under **Assets**, choose **LootTracker-1.0.0-rc.30-win-x64.zip** and **SHA256SUMS.txt**. Developers can download **Source-1.0.0-rc.30.zip** for the matching source and build inputs.

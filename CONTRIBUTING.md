@@ -14,7 +14,7 @@ Use Windows x64, Git, PowerShell and the .NET Framework 4 compiler. From the rep
 
 ```powershell
 .\work\Source\build.cmd
-.\tests\Smoke.ps1 -Exe .\work\Source\LootTracker-1.0.0-rc.55.exe
+.\tests\Smoke.ps1 -Exe .\work\Source\LootTracker-1.0.0-rc.56.exe
 .\tests\RaidChecks.ps1
 ```
 
@@ -33,13 +33,13 @@ Use the original 2560 × 1440 recording with the inventory visible before lootin
 
 Replace the last path with the folder printed by the earlier run. Reports go into `outputs/replays` by default. Open `report.html` for the comparison, `frames.tsv` for individual panel readings or `summary.json` for automation. The reference must use the same video, decoder, sampling rate and test harness. A failed checkpoint returns a nonzero exit code after saving the results.
 
-The original Raid 009 is identified by its SHA-256 digest and sampled at 8 fps. Its checks include ledger prices, key consumption, stack counts and the last unobstructed inventory before the report. The cursor fixture gives start and end times in milliseconds with x and y coordinates for six known hover intervals. The Gold Coin recording at 8 fps checks belt swaps, plate consumption, container prices and the distinction between seeing gold and receiving it. Other recordings produce exploratory measurements only. The video is private and is not distributed with the source. CI compiles the replay harness and runs the synthetic raid tests without the recording.
+The original Raid 009 is identified by its SHA-256 digest and sampled at 8 fps. Its checks include ledger prices, key consumption, stack counts and the last unobstructed inventory before the report. The cursor fixture gives start and end times in milliseconds with x and y coordinates for six known hover intervals. The Gold Coin recording at 8 fps checks belt swaps, plate consumption, container prices and the distinction between seeing gold and receiving it. The optional death recording checks the Apple Pie pickup and lockbox transfer, the death banner and the one-minute result. It writes result samples to `results.tsv`. Other recordings produce exploratory measurements only. The video is private and is not distributed with the source. CI compiles the replay harness and runs the synthetic raid tests without the recording.
 
 The replay uses the inventory and container recognizers, with a two-sample filter for price labels. It does not simulate clicks, mouse movement, popup drawing, foreground handling or real-time scheduling. A brief event can fall between samples. The per-panel scan timer excludes decoding and desktop capture. Run builds separately on an idle machine for comparable timing.
 
-### Build and replay both recordings
+### Build and replay the regression suite
 
-Developers with both original recordings can use this local build command to run both checks after every successful build. Set the paths once per PowerShell session.
+This local command runs both required recordings and an optional third recording after a successful build. Set the paths once per PowerShell session.
 
 ```powershell
 $env:HUNGER_RAID009 = 'D:\Recordings\raid009.mp4'
@@ -47,7 +47,7 @@ $env:HUNGER_GOLDCOIN = 'D:\Recordings\goldcoin video.mp4'
 .\tests\ReplaySuite.ps1 -FFmpegPath .\ffmpeg.exe
 ```
 
-Alternatively, pass `-Raid009` and `-GoldCoin` directly. Add `-CheckInputsOnly` to validate the input hashes and locate FFmpeg without building. Add `-Reference <previous-suite-folder>` to compare each recording with its previous run. Use the timestamped folder under `outputs/replay-suites` that contains `suite.json`. Both videos run sequentially at eight samples per second. A failure during either replay lets the other run finish and causes the suite to return an error. Each recording has its own HTML report. The regular `build.cmd` and public CI remain independent of private recordings.
+Alternatively, pass `-Raid009` and `-GoldCoin` directly. To include the death recording, pass `-Death <path-to-video>` or set `HUNGER_DEATH`. Add `-CheckInputsOnly` to validate the input hashes and locate FFmpeg without building. Add `-Reference <previous-suite-folder>` to compare each recording with its previous run. Use the timestamped folder under `outputs/replay-suites` that contains `suite.json`. Recordings run sequentially at eight samples per second. A failed replay lets the remaining runs finish and causes the suite to return an error. Each recording has its own HTML report. The regular `build.cmd` and public CI remain independent of private recordings.
 
 ### Replay performance
 

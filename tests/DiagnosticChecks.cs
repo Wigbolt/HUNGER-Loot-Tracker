@@ -26,6 +26,12 @@ partial class Loot
             app.captureIssues.Checked=true;
             app.SaveRecent();
             app.CheckShots(0,"disabled capture");
+            Directory.CreateDirectory(app.IssueFolder);
+            app.IndexUnknown("candidate=Apple Pie similarity=0.5 accepted=unknown","first.png");
+            app.IndexUnknown("candidate=Apple Pie similarity=0.6 accepted=unknown","second.png");
+            app.IndexUnknown("candidate=Apple Pie similarity=0.9 accepted=Apple Pie","known.png");
+            if(!File.ReadAllText(Path.Combine(app.IssueFolder,"unknown-items.txt")).Contains("2  Apple Pie"))
+                throw new Exception("Unknown review count");
 
             app.currentPanel=true;
             frame.SetPixel(450,600,Color.Coral);

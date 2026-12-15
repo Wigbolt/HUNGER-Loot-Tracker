@@ -49,7 +49,7 @@ partial class Loot
     void AddAutoReportSetting(Form dialog)
     {
         var toggle=new PanelCheck { Text="Raid end prompts",Checked=autoReport,
-            Bounds=new Rectangle(410,102,174,34),ForeColor=Paper,Font=Font,UseCompatibleTextRendering=true };
+            Bounds=new Rectangle(410,89,174,32),ForeColor=Paper,Font=Font,UseCompatibleTextRendering=true };
         dialog.Controls.Add(toggle);
         dialog.FormClosing+=delegate {
             if(toggle.Checked==autoReport) return;
@@ -69,8 +69,10 @@ partial class Loot
     void ProbeResult()
     {
         var now=DateTime.UtcNow;
-        if(!autoReport || start==null || reported || ending || !overlayEnabled ||
+        if((!autoStart && (!autoReport || !overlayEnabled)) || start==null || reported || ending ||
            preparedDisplay.Width*9!=preparedDisplay.Height*16 || now<nextResultProbe) return;
+        // A queue can still be observed if focus was lost during return.
+        if(autoStart && BackInQueue(now)) { PauseAtHub("Plotting Approach"); return; }
         // Alternate small regions until a match, then verify the same banner.
         var area=checkDeath?DeathArea:ExtractionArea;
         if(checkDeath && deathTile==null) deathTile=new Bitmap(area.Width,area.Height);
@@ -81,6 +83,12 @@ partial class Loot
         nextResultProbe=now.AddMilliseconds(match?135:350);
         var outcome=checkDeath?DialogResult.No:DialogResult.Yes;
         if(GetForegroundWindow()!=gameWindow) { resultSequence.Clear(); return; }
+        if(checkDeath && autoStart) {
+            bool returning=IsReturning(tile);
+            if(Returning(returning,now)) { PauseAtHub("Returning to Chateau"); return; }
+            if(returning) { nextResultProbe=now.AddMilliseconds(135); return; }
+        }
+        if(!autoReport || !overlayEnabled) { checkDeath=true; return; }
         if(!match) { if(!checkDeath) pendingMinutes=confirmedMinutes=-1; resultSequence.Miss(outcome); checkDeath=!checkDeath; return; }
         if(!checkDeath) ReadClock(false);
         if(!resultSequence.Observe(outcome,now)) {

@@ -45,8 +45,10 @@ partial class Loot
         try {
             using(var app=new Loot())
             using(var frame=new Bitmap(2560,1440,2560*4,System.Drawing.Imaging.PixelFormat.Format32bppArgb,pin.AddrOfPinnedObject()))
-            using(var rows=new StreamWriter(output)) {
-                if(cursorFile.Length>0) app.replayCursor=File.ReadAllLines(cursorFile);
+            using(var rows=new StreamWriter(output))
+            using(var outcomes=cursorFile=="--death"?new StreamWriter(Path.Combine(Path.GetDirectoryName(output),"results.tsv")):null) {
+                if(outcomes!=null) outcomes.WriteLine("ms\tdeath\tfailed\textracted\tminutes");
+                else if(cursorFile.Length>0) app.replayCursor=File.ReadAllLines(cursorFile);
                 app.showGain.Checked=false;
                 app.hoverEnabled.Checked=false;
                 app.liveFrame=frame;
@@ -63,6 +65,7 @@ partial class Loot
                     using(var pipe=process.StandardOutput.BaseStream) {
                         while(ReadFrame(pipe,pixels)) {
                             int ms=(int)((index++ +.5)*1000/fps);
+                            if(outcomes!=null) ReplayResult(frame,ms,outcomes);
                             if(app.ReplayPanel(frame,ms,rows)) panels++;
                             counters.Sample(index,panels);
                             if(index%(60*fps)==0) Console.WriteLine("{0}s / {1} panel frames / {2}c",index/fps,panels,app.loot);
@@ -77,6 +80,19 @@ partial class Loot
                 app.liveFrame=null;
             }
         } finally { pin.Free(); }
+    }
+
+    // Keep result frames separate, so they cannot affect panel timings or counts.
+    static void ReplayResult(Bitmap frame,int ms,StreamWriter outcomes)
+    {
+        using(var middle=frame.Clone(DeathArea,frame.PixelFormat))
+        using(var footer=frame.Clone(ExtractionArea,frame.PixelFormat)) {
+            bool failed=FailedBanner(footer);
+            int minutes=-1;
+            if(failed) using(var time=frame.Clone(TimeArea,frame.PixelFormat)) minutes=ReadMinutes(time,true);
+            outcomes.WriteLine("{0}\t{1}\t{2}\t{3}\t{4}",ms,IsDeathScreen(middle)?1:0,
+                failed?1:0,IsExtractionScreen(footer)?1:0,minutes);
+        }
     }
 
     HashSet<string> replayIds=new HashSet<string>();

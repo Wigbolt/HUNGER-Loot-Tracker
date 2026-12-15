@@ -78,12 +78,40 @@ function Test-GoldCoin($rows) {
     $checks['02:44   Gold still in container, no payout']=$end.Count -ge 8 -and [int]$rows[-1].ms -ge 164000 -and @($end|Where-Object {$_.loot -ne 877 -or $_.coins -ne 0}).Count -eq 0
     $checks
 }
+function Test-DeathRecording($rows,$path) {
+    $checks=[ordered]@{}
+    $result=@(Import-Csv -LiteralPath "$path/results.tsv" -Delimiter ([char]9))
+    $checks['00:02   Empty starting bag']=@($rows|Where-Object {
+        [int]$_.ms -lt 5000 -and $_.panel -eq 'inventory' -and $_.loot -eq 0 -and $_.items -notmatch 'Apple Pie'
+    }).Count -ge 2
+    $checks['00:21   Apple Pie and Flour priced separately']=@($rows|Where-Object {
+        [int]$_.ms -ge 20000 -and [int]$_.ms -lt 22000 -and $_.tags -eq 'Apple Pie*1=819;Flour*1=3;' -and $_.loot -eq 0
+    }).Count -ge 3
+    $checks['00:22   Only the pie picked up']=@($rows|Where-Object {
+        [int]$_.ms -ge 22000 -and [int]$_.ms -lt 25000 -and $_.items.StartsWith('1=Apple Pie*1;') -and $_.loot -eq 819
+    }).Count -ge 3
+    $box=@($rows|Where-Object {[int]$_.ms -ge 28500})
+    $checks['00:29   Lockbox transfer preserves 819c']=$box.Count -ge 10 -and @($box|Where-Object {
+        !$_.items.StartsWith('100=Apple Pie*1;') -or $_.loot -ne 819 -or $_.coins -ne 0
+    }).Count -eq 0
+    $checks['01:03   Death banner']=$result.Count -ge 760 -and @($result|Where-Object {
+        [int]$_.ms -ge 60000 -and [int]$_.ms -lt 67000 -and $_.death -eq 1
+    }).Count -ge 3
+    $checks['01:26   Failure footer reads one minute']=@($result|Where-Object {
+        [int]$_.ms -ge 85000 -and $_.failed -eq 1 -and $_.minutes -eq 1
+    }).Count -ge 20 -and @($result|Where-Object {$_.minutes -notin '-1','1'}).Count -eq 0
+    $checks['01:36   No early or conflicting outcome']=@($result|Where-Object {
+        $_.extracted -eq 1 -or ([int]$_.ms -lt 60000 -and $_.death -eq 1) -or ([int]$_.ms -lt 84000 -and $_.failed -eq 1)
+    }).Count -eq 0 -and [int]$result[-1].ms -ge 96000
+    $checks
+}
 function Read-Replay([string]$path) {
     $meta=Get-Content -LiteralPath "$path/run.json" -Raw|ConvertFrom-Json
     $rows=@(Import-Csv -LiteralPath "$path/frames.tsv" -Delimiter ([char]9))
     if(!$rows.Count){throw 'Empty replay'}
     $checks=[ordered]@{}
     $metrics=Get-ReplayMetrics $rows
+    if($meta.Profile -eq 'Death') { $checks=Test-DeathRecording $rows $path }
     if($meta.VideoHash -eq 'E1F747E0C43934ED469EB916E04A727B61B20498F904D84EC91D857FF003F9A3' -and $meta.Fps -eq 8) {
         $meta.Profile='Gold Coin'
         $checks=Test-GoldCoin $rows

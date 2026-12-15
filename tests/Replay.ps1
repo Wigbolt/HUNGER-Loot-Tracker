@@ -20,18 +20,19 @@ if (!$BuildOnly) {
     if ($Reference) { $Reference=(Resolve-Path -LiteralPath $Reference).Path }
     $hash=(Get-FileHash -LiteralPath $inputFile -Algorithm SHA256).Hash
     $recording=$hash -eq '1FEE2E115D7A0CC4CC336D0101FE864E69663E8B71E98AA91BB7531709822968'
+    $death=$hash -eq 'FBCEAE695A9E3B4B53FE6146FEE3979A1F04D34027E374977C6762AF91D365A5' -and $Fps -eq 8
     if ($recording -and $Fps -ne 8) { throw 'Raid 009 checkpoints require 8 fps.' }
 }
 $stage=New-Item -ItemType Directory -Path (Join-Path $env:TEMP ('loot-replay-'+[guid]::NewGuid().ToString('N')))
 Push-Location "$root/work/Source"
 try {
     $exe=Join-Path $stage.FullName 'Replay.exe'
-    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /optimize+ /main:Replay "/out:$exe" /r:System.Runtime.Serialization.dll /r:System.Xml.dll /r:System.IO.Compression.dll /resource:eyes.dat,eyes /resource:catalog.dat,catalog /resource:digits.dat,digits /resource:coins.png,coins /resource:finds.dat,finds /resource:chateau.png,chateau Loot.cs Updates.cs Diagnostics.cs Installer.cs CoinPickup.cs EndScreen.cs AutoReport.cs Timeline.cs RaidTime.cs ..\..\tests\Replay.cs ..\..\tests\ReplayPerformance.cs
+    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /optimize+ /main:Replay "/out:$exe" /r:System.Runtime.Serialization.dll /r:System.Xml.dll /r:System.IO.Compression.dll /resource:eyes.dat,eyes /resource:catalog.dat,catalog /resource:digits.dat,digits /resource:coins.png,coins /resource:finds.dat,finds /resource:chateau.png,chateau Loot.cs Updates.cs Diagnostics.cs Installer.cs CoinPickup.cs EndScreen.cs AutoReport.cs Timeline.cs RaidTime.cs RaidCycle.cs StartScreen.cs ReportDetails.cs ..\..\tests\Replay.cs ..\..\tests\ReplayPerformance.cs
     if ($LASTEXITCODE) { throw 'Replay build failed' }
     if ($BuildOnly) { Write-Output "PASS replay harness build"; return }
     $version=(Get-Item $exe).VersionInfo.ProductVersion
     $folder=(New-Item -ItemType Directory -Path (Join-Path $OutputRoot ("$version-"+(Get-Date -Format yyyyMMdd-HHmmssfff)))).FullName
-    $profile=if ($recording) {'Raid 009'} else {'Exploratory'}
+    $profile=if ($recording) {'Raid 009'} elseif ($death) {'Death'} else {'Exploratory'}
     # Git may normalize line endings when the harness is checked out on Windows.
     $sources=Get-Content "$PSScriptRoot/Replay.cs" -Raw
     $sources+=Get-Content "$PSScriptRoot/ReplayPerformance.cs" -Raw
@@ -43,6 +44,7 @@ try {
     $meta|ConvertTo-Json|Set-Content "$folder/run.json" -Encoding UTF8
     $options=@($ff,$inputFile,$Fps,"$folder/frames.tsv")
     if ($recording) { $options+="$PSScriptRoot/raid009-cursor.csv" }
+    if ($death) { $options+='--death' }
     Write-Host "Replaying $profile at $Fps fps into $folder"
     & $exe @options
     if ($LASTEXITCODE) { throw 'Incomplete replay. Check FFmpeg and the input file.' }

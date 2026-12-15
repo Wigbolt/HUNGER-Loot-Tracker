@@ -67,6 +67,8 @@ A gold warning icon marks uncertainty. Hover for details. Shared icons, unreadab
 
 ## Check your download
 
+**RC30 scan results.** Microsoft Security Intelligence closed its review after both Defender cloud and client scans reported no malware in the submitted EXE. Microsoft could not reproduce the earlier detection. [Review the original VirusTotal results and the scope of Microsoft's findings](SECURITY.md#rc30-scan-results).
+
 This candidate is **unsigned**. Download only from the [Wigbolt release page](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). From the folder containing the download, run this in PowerShell.
 
 ```powershell

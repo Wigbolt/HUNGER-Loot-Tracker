@@ -1,6 +1,6 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.60** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.61** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. Loot tracking runs locally and works offline.
 
@@ -14,15 +14,15 @@ GitHub receives a standard request with the app name and your IP address. No gam
 
 ## Download and verify
 
-Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.60-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
+Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.61-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
 
 This candidate is unsigned. Use PowerShell from the download folder to check the archive.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.60-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.61-win-x64.zip
 ```
 
-Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.60.exe as a standard user.
+Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.61.exe as a standard user.
 
 ## Recording
 
@@ -62,13 +62,13 @@ By [Wigbolt](https://github.com/Wigbolt). New users see a three-step guide. Help
 
 The overlay hides automatically when you leave HUNGER. In Tab, click **Hide** beside **New run**. To bring it back, open Tab and click **Show overlay** at the counter position. You can also use **Ctrl + F9** or **Hide overlay** or **Show overlay** in the launcher. The eye controls only the coin frame.
 
-When a bag auto-equips while looting, two matching scans must confirm both the larger grid and the capacity badges of the equipped bags. If a badge is obscured or the grid shrinks, open Tab to verify. The HUD shows positive changes since the starting inventory. It combines matching item quantities across the backpack, sling, lockbox, toolbelt and equipped gear, plus positive coin pouch growth. Gear capacity and loaded ammo indicators do not count as extra items. For a reliable starting count, leave the full inventory open briefly with the cursor away from items. Covered starting slots can defer the baseline until they become readable. Before the baseline, the panel can display gross inventory value. Coin stacks in containers use 10,000 copper per gold, 100 per silver and 1 per copper. Container prices describe available loot and do not count as acquired items. Prices appear below regular containers. On scrollable six-column bodies each price appears on the item, and Visible value covers fully visible rows only. Pause scrolling briefly to update the prices.
+When a bag auto-equips while looting, two matching scans must confirm both the larger grid and the capacity badges of the equipped bags. If a badge is obscured or the grid shrinks, open Tab to verify. The HUD shows positive changes since the starting inventory. It combines matching item quantities across the backpack, sling, lockbox, toolbelt and equipped gear, plus positive coin pouch growth. Gear capacity and loaded ammo indicators do not count as extra items. For a reliable starting count, leave the full inventory open briefly with the cursor away from items. Covered starting slots can defer the baseline until they become readable. Before the baseline, the panel can display gross inventory value. Coin stacks in containers use 10,000 copper per gold, 100 per silver and 1 per copper. Container prices describe available loot and do not count as acquired items. Prices appear below regular containers and may move above when a tooltip opens. Two matching views of both stowed slots can confirm their value during looting. Open Tab if the slots are clipped or covered. On scrollable six-column bodies each price appears on the item, and Visible value covers fully visible rows only. Pause scrolling briefly to update the prices.
 
 Coins and named items get separate gain lines. Repeated gains from the same source can combine while visible. More than five sources collapse into a summary after the fourth line. If simultaneous losses reduce the gain, Net gain shows the capped change. Preview gains simulates 23 copper in coins and 50 copper from a Shambler Hand without changing your run.
 
 - A tilde marks an estimate. Ctrl-clicking the last stable priced stack before a container closes may preview its value until the next scan. Other transfers may need a full inventory scan.
 - Container bars show stack totals. /ea means the quantity is uncertain. Partial totals can omit unresolved items.
-- L and S indicate lockbox and sling. T1 through T6 are toolbelt slots and E1 through E9 are equipment slots. An asterisk marks cached contents. A question mark flags an uncertain reading. Epic keys with shared artwork use an average price.
+- L and S indicate lockbox and sling. T1 through T6 are toolbelt slots and E1 through E9 are equipment slots. An asterisk marks cached contents. A question mark flags an uncertain reading. Epic keys with shared artwork use an average price. Remaining uses do not multiply their value.
 - Move HUD pauses automatic scanning. Lock HUD restores click-through. Edit an item, quantity or unit price to correct a scan. Learn coins saves corrected coin digit examples locally.
 - Opening images and manual scans can change the displayed inventory. Keep other windows clear of tracked areas.
 
@@ -82,7 +82,7 @@ At 1280×720, 1600×900, 1920×1080, 2560×1440 and 3840×2160 with the HUD visi
 
 **Time in raid** uses the whole minutes beside the hourglass on the yellow Extraction Complete or red Extraction Failed screen. Keep that screen visible for a moment. The tracker checks for up to two minutes after confirmation, including after closing the report. If the time arrives late, the current report and its PNG update. Copy the report again to share the updated time. A leading ~ means the time is an estimate from the initial inventory scan and may include time in the Chateau. A new run ends the previous check. Game minutes are saved next to the PNG in a .minutes file. Keep this file when backing up history.
 
-Death reports separate the last observed lockbox loot from other loot when the transfer and starting counts are known. This is an estimate based on the last inventory, not proof of what was kept. Map and group details may appear after confirmation. Keep the results screen visible briefly and close the overlay to expose the cause of death. Sarlat Farm, Brute, Waif and Solo have reference images. When a later container hides the lockbox, the report marks the last observed split as estimated. Duo and Trio are experimental. Unknown details are omitted. Back up .details files alongside the report PNGs.
+Death reports separate the last observed lockbox loot from other loot when the transfer and starting counts are known. This is an estimate based on the last inventory, not proof of what was kept. Map and group details may appear after confirmation. Keep the results screen visible briefly and close the overlay to expose the cause of death. Sarlat Farm, Brute, Waif, Solo and Duo have reference images. When a later container hides the lockbox, the report marks the last observed split as estimated. Trio is experimental. Unknown details are omitted. Back up .details files alongside the report PNGs.
 
 In **All expeditions**, select a run and choose **Timeline** to see observed item and coin changes from the local log. An item leaving your inventory may have been used or dropped. Gaps and delayed changes can occur with incomplete scans. Streaks include all extractions. Loot per minute divides loot from non-partial, timed extractions by their combined minutes.
 

@@ -41,6 +41,18 @@ partial class Loot
         }
         using(var tile=new Bitmap(318,24))
             if(ReadParty(tile)!=0) throw new Exception("Invented party size");
+        using(var panel=new Bitmap(318,24)) {
+            Action<byte[],int,int,int> paint=delegate(byte[] mask,int left,int width,int step) {
+                for(int i=0;i<mask.Length*8;i++)
+                    if((mask[i>>3]&(1<<(i&7)))!=0)
+                        panel.SetPixel(left+(i%width)*step,(i/width)*step,Color.White);
+            };
+            paint(duoMask,292,26,1);
+            if(ReadParty(panel)!=0) throw new Exception("Group size without result anchors");
+            paint(partyMask,0,106,2);
+            paint(partyIcon,260,15,2);
+            if(ReadParty(panel)!=2) throw new Exception("Duo reference not recognized");
+        }
         using(var tile=new Bitmap(220,64))
             if(ReadBrute(tile)) throw new Exception("Invented cause");
         Console.WriteLine("PASS observed lockbox split, ambiguous transfer and absent metadata");

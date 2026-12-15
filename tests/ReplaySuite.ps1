@@ -10,7 +10,8 @@ param(
     [switch]$CheckInputsOnly,
     [string]$Death=$env:HUNGER_DEATH,
     [string]$Bag=$env:HUNGER_BAG,
-    [string]$Tooltip=$env:HUNGER_TOOLTIP
+    [string]$Tooltip=$env:HUNGER_TOOLTIP,
+    [string]$Duo=$env:HUNGER_DUO
 )
 $ErrorActionPreference='Stop'
 $ff=(Get-Command $FFmpegPath -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
@@ -30,6 +31,10 @@ if($Bag) {
 if($Tooltip) {
     $videos.Tooltip=$Tooltip
     $hashes.Tooltip='EF56E4B2663EB555667092FBF61F61F7845D31F3B79A9C3D7B6D77C7B430C10F'
+}
+if($Duo) {
+    $videos.Duo=$Duo
+    $hashes.Duo='470FCA2EF63784B8D16CB5D3F35C5E3791E4C35F867218EC5DB364E73ADD4FCC'
 }
 function Get-RecordingRun($suite,$name) {
     $dirs=@(Get-ChildItem -LiteralPath (Join-Path $suite $name) -Directory)

@@ -143,6 +143,29 @@ function Read-Replay([string]$path) {
     }
     $checks=[ordered]@{}
     $metrics=Get-ReplayMetrics $rows
+    if($meta.Profile -eq 'Duo') {
+        $checks['Epic Key counts once at start']=@($rows|Where-Object {
+            [int]$_.ms -lt 16000 -and $_.items.Contains('2=Epic Key (average)*1;')
+        }).Count -ge 2
+        $chest=@($rows|Where-Object {[int]$_.ms -ge 424000 -and [int]$_.ms -lt 432000})
+        $checks['Five prices through Sinew String tooltip']=$chest.Count -eq 64 -and @($chest|Where-Object {
+            $_.tags -ne 'Red Ochre*1=110;Sinew String*1=176;Silver Candleholder*1=30;Tanned Hide*1=26;Marjoram*1=31;'
+        }).Count -eq 0
+        $checks['Rapier credited before Tab']=@($rows|Where-Object {
+            [int]$_.ms -ge 536000 -and [int]$_.ms -lt 537500 -and $_.loot -eq 8642 -and $_.items.Contains('101=Rapier*1;')
+        }).Count -ge 3
+        $checks['Scrolled sling hover']=@($rows|Where-Object {
+            [int]$_.ms -ge 542000 -and [int]$_.ms -lt 545500 -and $_.hover -eq 'Rapier'
+        }).Count -ge 24
+        $end=@($rows|Where-Object {[int]$_.ms -ge 631000 -and [int]$_.ms -le 632562})
+        $checks['Epic Key hover does not truncate inventory']=$end.Count -ge 8 -and @($end|Where-Object {
+            [int]$_.loot -ne 11516
+        }).Count -eq 0
+        $checks['One key, twelve gunpowder, 544 loose copper at death']=$rows[-1].items.Contains('8=Epic Key (average)*1;') -and
+            $rows[-1].items.Contains('100=Fresh Gunpowder*12;') -and $rows[-1].coins -eq 544
+        $party=@(Get-Content -LiteralPath "$path/party.tsv")
+        $checks['Consecutive Duo result samples']=($party -join ',') -match '\s2,\d+\s2,\d+\s2,\d+\s2,\d+\s2'
+    }
     if($meta.Profile -eq 'Tooltip') {
         $pair='Sprouting Tuber*2=10;Mouldy Baguette*1=38;'
         $barrel=$pair+'Lime Slag*3=216;'

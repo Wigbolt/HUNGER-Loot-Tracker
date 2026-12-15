@@ -44,6 +44,31 @@ partial class Loot
         if(loot!=expected) throw new Exception(label+" expected "+expected+" got "+loot);
     }
 
+    static void CheckStowedValue()
+    {
+        using(var app=new Loot())
+        using(var blank=new Bitmap(2560,1440)) {
+            var empty=new Entry[0];
+            app.CheckReading("empty sling",true,0,0,empty);
+            var stowed=TestItem("Rapier",101,1);
+            var observed=new Reading {valid=true,capacity=21,coins=new int[3]};
+            app.ObserveContainerSling(blank,observed);
+            if(observed.slingVisible) throw new Exception("Invented sling on empty frame");
+            observed.slingVisible=true;
+            observed.slots.Add(stowed);
+            data=observed;
+            app.Sections(data);
+            app.origin="AUTO";
+            app.Display("confirmed sling while looting");
+            if(app.loot!=600) throw new Exception("No sling credit before Tab");
+            app.CheckReading("hidden sling",false,0,600,empty);
+            app.CheckReading("confirmed with Tab",true,0,600,new[]{stowed});
+            app.CheckReading("equipped from sling",false,0,600,empty,TestItem("Rapier",0,1));
+            app.CheckReading("dropped",true,0,0,empty);
+        }
+        Console.WriteLine("PASS container sling credit, Tab, re-equip and drop");
+    }
+
     static void CheckClockHistory()
     {
         using(var app=new Loot()) {
@@ -329,6 +354,19 @@ partial class Loot
             if(app.Accept(current,proof) || !app.Accept(current,proof) || app.acceptedCapacity!=12)
                 throw new Exception("Repeated expansion not verified");
             if(app.Accept(new Reading {valid=true,capacity=5},null)) throw new Exception("Container shrink accepted");
+            // An Epic Key tooltip hid the remainder of a 21-slot grid and both lower sections.
+            app.acceptedCapacity=21;
+            var masked=new Reading { valid=true,full=true,capacity=8,coins=new[]{0,5,70} };
+            for(int i=0;i<8;i++) masked.slots.Add(new Entry { slot=i+1,count=1 });
+            for(int i=0;i<4;i++) if(app.Accept(masked) || app.acceptedCapacity!=21)
+                throw new Exception("Tooltip truncated the full inventory");
+            masked.lockboxVisible=true;
+            if(app.Accept(masked)) throw new Exception("First visible shrink accepted");
+            masked.lockboxVisible=false;
+            if(app.Accept(masked)) throw new Exception("Covered frame confirmed a shrink");
+            masked.slingVisible=true;
+            if(app.Accept(masked) || !app.Accept(masked) || app.acceptedCapacity!=8)
+                throw new Exception("Confirmed inventory shrink blocked");
             app.CheckReading("equipped during loot",false,0,938,empty,bag);
             app.CheckReading("still equipped",true,0,938,empty,bag);
             var box=TestItem(bag.item.name,100,1);
@@ -424,6 +462,7 @@ partial class Loot
         CheckPickups();
         CheckBagSwap();
         CheckPurse();
+        CheckStowedValue();
         CheckTransfers();
         CheckAutoReport();
         CheckMinuteReading();

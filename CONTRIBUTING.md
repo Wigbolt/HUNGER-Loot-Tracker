@@ -14,7 +14,7 @@ Use Windows x64, Git, PowerShell and the .NET Framework 4 compiler. From the rep
 
 ```powershell
 .\work\Source\build.cmd
-.\tests\Smoke.ps1 -Exe .\work\Source\LootTracker-1.0.0-rc.60.exe
+.\tests\Smoke.ps1 -Exe .\work\Source\LootTracker-1.0.0-rc.61.exe
 .\tests\RaidChecks.ps1
 ```
 
@@ -71,7 +71,7 @@ $env:HUNGER_GOLDCOIN = 'D:\Recordings\goldcoin video.mp4'
 .\tests\ReplaySuite.ps1 -FFmpegPath .\ffmpeg.exe
 ```
 
-Alternatively, pass `-Raid009` and `-GoldCoin` directly. To include the death recording, pass `-Death <path-to-video>` or set `HUNGER_DEATH`. For the bag transfer recording, pass `-Bag <path-to-video>` or set `HUNGER_BAG`. For the container tooltip recording, use `-Tooltip <path-to-video>` or `HUNGER_TOOLTIP`. Add `-CheckInputsOnly` to validate the input hashes and locate FFmpeg without building. Add `-Reference <previous-suite-folder>` to compare each recording with its previous run. Use the timestamped folder under `outputs/replay-suites` that contains `suite.json`. Recordings run sequentially at eight samples per second. A failed replay lets the remaining runs finish and causes the suite to return an error. Each recording has its own HTML report. The regular `build.cmd` and public CI remain independent of private recordings.
+Alternatively, pass `-Raid009` and `-GoldCoin` directly. To include the death recording, pass `-Death <path-to-video>` or set `HUNGER_DEATH`. For the bag transfer recording, pass `-Bag <path-to-video>` or set `HUNGER_BAG`. For the container tooltip recording, use `-Tooltip <path-to-video>` or `HUNGER_TOOLTIP`. For the Duo run with the scrolled sling and Epic Key, use `-Duo <path-to-video>` or `HUNGER_DUO`. Add `-CheckInputsOnly` to validate the input hashes and locate FFmpeg without building. Add `-Reference <previous-suite-folder>` to compare each recording with its previous run. Use the timestamped folder under `outputs/replay-suites` that contains `suite.json`. Recordings run sequentially at eight samples per second. A failed replay lets the remaining runs finish and causes the suite to return an error. Each recording has its own HTML report. The regular `build.cmd` and public CI remain independent of private recordings.
 
 ### Replay performance
 

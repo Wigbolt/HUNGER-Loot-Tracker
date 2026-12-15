@@ -14,7 +14,7 @@ Use Windows x64, Git, PowerShell and the .NET Framework 4 compiler. From the rep
 
 ```powershell
 .\work\Source\build.cmd
-.\tests\Smoke.ps1 -Exe .\work\Source\LootTracker-1.0.0-rc.42.exe
+.\tests\Smoke.ps1 -Exe .\work\Source\LootTracker-1.0.0-rc.43.exe
 ```
 
 The smoke check validates the compiled assembly, references and embedded data. It does not open HUNGER. For UI changes, test the affected flow on 1440p and report which other resolutions were simulated or tested on hardware. Check that a pickup followed by opening Tab never counts twice. Include an empty or uncertain reading as well as a successful one.

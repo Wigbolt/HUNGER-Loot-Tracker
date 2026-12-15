@@ -1,12 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.42
+# HUNGER Loot Tracker 1.0.0-rc.43
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.42.exe. No installation required.
-
-## Known RC42 issue
-
-A Club can go unpriced in a two-slot chest. This was observed at 2304 × 1440. A missing label can mean the container total is incomplete.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.43.exe. No installation required.
 
 ## Changes
+
+- RC43 adds a second check for the Club in wide container slots. In the reported 2304 × 1440 screenshot it restores the missing stack price of 2 silver and 48 copper.
 
 - RC42 centers each price in a frame spanning the full slot below the item. On scrollable bodies, fixed-width labels leave room for the item counter.
 

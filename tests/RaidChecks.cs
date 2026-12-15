@@ -40,6 +40,7 @@ partial class Loot
     public static void CheckRaid()
     {
         Init();
+        CheckDiagnostics();
         using(var app=new Loot())
         using(var frame=new Bitmap(2560,1440)) {
             frame.SetPixel(2559,1439,Color.Coral);

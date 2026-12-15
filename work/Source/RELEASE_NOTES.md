@@ -1,10 +1,13 @@
-# HUNGER Loot Tracker 1.0.0-rc.44
+# HUNGER Loot Tracker 1.0.0-rc.45
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.44.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.45.exe. No installation required.
 
 ## Changes
 
-- RC44 checks public GitHub releases in the background. Open Updates to check now or disable startup checks. The launcher never installs files or uploads tracking data.
+- RC45 groups overlay, diagnostic and update controls under Settings. Manage saved reports in All expeditions. Hover and container prices share one style.
+- Enable local issue screenshots in Settings before testing. Ctrl + F10 can save recent loot and inventory panels up to a minute after closing them. Repeated scan failures also trigger automatic captures.
+
+- RC44 checks public GitHub releases in the background. Open Settings → Updates to check now or disable startup checks. The launcher never installs files or uploads tracking data.
 - Improved scrolling loot detection on scaled screens and reduced time spent reading pixels during scans.
 - Moving items between your bag and equipment while the lockbox is hidden is less likely to inflate loot value. Unreadable starting stacks are reconciled together when their counts become readable.
 - Ctrl + F10 records more details about the slot under your pointer. Saving diagnostic images still requires opt-in.

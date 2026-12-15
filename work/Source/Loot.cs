@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.44")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.45")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.44")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.45")]
 partial class Loot : Form
 {
     // Reuse a single pixel buffer on the scan thread. Never keep a GDI lock
@@ -633,7 +633,7 @@ partial class Loot : Form
         return result;
     }
     Timer pulse = new Timer { Interval = 145 };
-    CheckBox automatic = new CheckBox { Checked = true, Text = "Auto scan", FlatStyle = FlatStyle.Flat };
+    CheckBox automatic = new PanelCheck { Checked = true, Text = "Auto scan", FlatStyle = FlatStyle.Flat };
     string candidate = "", previous = "";
     DateTime confirmed;
     static bool Header(Bitmap b, int x, int y)
@@ -1160,7 +1160,7 @@ partial class Loot : Form
         changedInContainer = false;
         containerRead = false;
     }
-    readonly CheckBox hoverEnabled = new CheckBox { Text = "Hover prices", Checked = true };
+    readonly CheckBox hoverEnabled = new PanelCheck { Text = "Hover prices", Checked = true };
     readonly HoverTag hover = new HoverTag();
     bool hoverSample;
     string hoverReason = "idle", hoverInfo = "", hoverGrid = "", lastHover = "";
@@ -1195,14 +1195,8 @@ partial class Loot : Form
         {
             get { return item == null ? "" : item.name+" x"+quantity+" "+target+" dwell="+dwell.ElapsedMilliseconds+"ms"; }
         }
-        int quantity, stackWidth;
-        static int MoneyWidth(long value)
-        {
-            int width = 8;
-            foreach (long n in new[]{value/10000,value/100%100,value%100})
-                if (n>0) width += 20 + 10*n.ToString().Length;
-            return width;
-        }
+        int quantity;
+        float labelScale;
         readonly System.Diagnostics.Stopwatch dwell = new System.Diagnostics.Stopwatch();
         public void Clear()
         {
@@ -1228,13 +1222,14 @@ partial class Loot : Form
                 fullPanel = full;
                 tracked = e.slot < 100 ? e : null;
                 seen.Restart();
-                bool changed = item == null || item.price != e.item.price || quantity != e.count;
+                float zoom=Math.Max(.75f,scale);
+                bool changed = item == null || item.price != e.item.price || quantity != e.count || labelScale!=zoom;
                 item = e.item;
                 quantity = e.count;
                 if ((!Visible && dwell.ElapsedMilliseconds >= 225) || (Visible && changed))
                 {
-                    stackWidth = MoneyWidth((long)item.price * quantity);
-                    Size = new Size(stackWidth + 26, 34);
+                    labelScale=zoom;
+                    Size = new Size((int)Math.Ceiling(target.Width*zoom),(int)Math.Ceiling(PriceLayer.BarHeight*zoom));
                     Left = Math.Max(0, Math.Min(Screen.PrimaryScreen.Bounds.Right - Width,
                         ScreenOffset.Width+(int)Math.Round((target.Left+target.Width/2)*scale)-Width/2));
                     Top = Math.Max(0,gridOffset.Y+(int)Math.Round(target.Top*scale) - Height - 3);
@@ -1247,11 +1242,11 @@ partial class Loot : Form
         }
         protected override void OnPaint(PaintEventArgs e)
         {
-            SlotFrame(e.Graphics,ClientRectangle);
-            if (item == null) return;
-            e.Graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-            PriceLayer.Money(e.Graphics,new Rectangle(13,0,stackWidth,Height),
-                (long)item.price * quantity,false,"","");
+            if (item == null || labelScale<=0) return;
+            var g=e.Graphics;
+            g.ScaleTransform(labelScale,labelScale);
+            PriceLayer.ItemBar(g,new Rectangle(0,0,target.Width,PriceLayer.BarHeight),
+                (long)item.price*quantity,item.name==KeyLabel,false,PriceLayer.ItemSize(labelScale));
         }
     }
     readonly List<double> timings = new List<double>();
@@ -1503,12 +1498,14 @@ partial class Loot : Form
         hoverSample = false;
         hoverReason = "inactive";
         hoverGrid = hoverInfo = "";
+        ExpireShots(DateTime.UtcNow);
         int previousMode = timingMode;
         timingMode = 0;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         try { TickLive(); }
         finally
         {
+            if(!currentPanel) problemTicks=0;
             ShowActions(inventoryOpen);
             if (!hoverSample) hover.Clear();
             LogHover();
@@ -2320,6 +2317,8 @@ partial class Loot : Form
 
     void TickLive()
     {
+        frameProblem=null;
+        currentPanel=false;
         visibleSlots.Clear();
         gameWindow=GetForegroundWindow();
         bool focused=HungerFocused(gameWindow);
@@ -2398,7 +2397,7 @@ partial class Loot : Form
                             g.Clear(Color.Black);
                             lastLayout = 10;
                         }
-                        if (showPrices.Checked && hud.Visible)
+                        if (captureIssues.Checked || (showPrices.Checked && hud.Visible))
                             CaptureRegion(g,100,75+ContainerOffset(preparedDisplay),906,1030);
                         CaptureRegion(g,1112,256,900,116);
                         CaptureRegion(g,1112,492,1012,116);
@@ -2420,11 +2419,14 @@ partial class Loot : Form
                     if(grid) PanelOpen(false,true);
                     grid=false;
                 }
+                if(captureIssues.Checked && GetForegroundWindow()!=gameWindow) return;
+                currentPanel=captureIssues.Checked && (!full || Header(frame,88,168));
                 CachePixels(frame);
                 if (!full && showPrices.Checked && hud.Visible)
                     UpdatePrices(frame);
                 if (full || grid)
                     Live(frame);
+                if(currentPanel) RememberPanel(full,DateTime.UtcNow);
             }
         }
         catch (Exception ex)
@@ -2432,6 +2434,10 @@ partial class Loot : Form
             candidate = "";
             DismissPrices();
             hoverReason = "scan-error";
+            if(currentPanel) {
+                frameProblem="scan-error";
+                RememberPanel(timingMode==12,DateTime.UtcNow);
+            }
             Notice("AUTO ERROR " + ex.GetType().Name);
             status.Text = "Auto scan paused: " + ex.Message;
         }
@@ -2616,7 +2622,7 @@ partial class Loot : Form
             hud.Invalidate();
         }
     }
-    readonly CheckBox captureIssues = new CheckBox { Text = "Save diagnostic crops locally", Checked = false };
+    readonly CheckBox captureIssues = new PanelCheck { Text = "Save issue screenshots locally", Checked = false };
     readonly List<Rectangle> visibleSlots = new List<Rectangle>();
     readonly Dictionary<string, int> lastIssue = new Dictionary<string, int>();
     readonly HashSet<string> savedIssues = new HashSet<string>();
@@ -2654,8 +2660,12 @@ partial class Loot : Form
             " mode="+(active?(timingMode==12?"inventory":"container"):"idle")+" frame="+diagnosticFrame;
         if(!region.IsEmpty) {
             info+=" cursor="+cursor+" slot="+region+" "+SlotDetails(region);
-            if(captureIssues.Checked) Diagnose(region,"marked","manual",true);
+            if(captureIssues.Checked && currentPanel) Diagnose(region,"marked","manual",true);
         } else info+=" no visible slot";
+        if(captureIssues.Checked) {
+            if(active && currentPanel) RememberPanel(timingMode==12,DateTime.UtcNow,true);
+            SaveRecent();
+        }
         WriteLog(info+" crops="+captureIssues.Checked+" hover="+hoverReason);
     }
     void Diagnose(Rectangle region, string area, string reason, bool manual = false)
@@ -2685,6 +2695,7 @@ partial class Loot : Form
             }
             else
                 key += "-" + savedIssues.Count;
+            if(!manual) frameProblem=area+" "+reason;
             string detail = " frame="+diagnosticFrame+" "+SlotDetails(region);
             Directory.CreateDirectory(IssueFolder);
             string file = String.Format("{0:D3}-{1}-{2}-{3}.png", savedIssues.Count + 1, area, region.X, region.Y);
@@ -2731,6 +2742,8 @@ partial class Loot : Form
                                "Run-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" +
                                    Guid.NewGuid().ToString("N").Substring(0, 4) + ".txt");
         lastHover = "";
+        ClearShots();
+        shotCount=0;
         savedIssues.Clear();
         autoCrops = 0;
         reported = false;
@@ -2749,7 +2762,7 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.44 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.45 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -3435,17 +3448,27 @@ partial class Loot : Form
             e.Graphics.ScaleTransform(scale,scale);
             PaintPrices(e.Graphics);
         }
-        public static void Money(Graphics g, Rectangle bounds, long value, bool large, string prefix, string suffix, int itemSize=14)
+        public const int BarHeight=25;
+        public static int ItemSize(float zoom)
+        {
+            return Math.Min(26,Math.Max(18,(int)Math.Ceiling(15f/zoom)));
+        }
+        public static void ItemBar(Graphics g, Rectangle bounds, long value, bool estimate, bool perUnit, int itemSize)
+        {
+            SlotFrame(g,bounds);
+            bounds.Inflate(-5,0);
+            Money(g,bounds,value,false,estimate?"~":"",perUnit?"/ea":"",itemSize);
+        }
+        static void Money(Graphics g, Rectangle bounds, long value, bool large, string prefix, string suffix, int itemSize=22)
         {
             long[] part = { value / 10000, value / 100 % 100, value % 100 };
-            bool compact=!large && itemSize>14;
-            using (var face = GameFace(large ? 22 : itemSize)) using (
+            using (var face = GameFace(itemSize)) using (
                 var fmt = (StringFormat)StringFormat.GenericTypographic.Clone())
             {
                 fmt.LineAlignment = StringAlignment.Center;
                 fmt.FormatFlags |= StringFormatFlags.NoWrap;
                 int dot = large ? 21 : itemSize-2, gap = large ? 8 : 4;
-                int space=compact?2:4;
+                int space=large?4:2;
                 float width = 0;
                 foreach (string s in new[] { prefix, suffix })
                     if (s.Length > 0)
@@ -3455,12 +3478,10 @@ partial class Loot : Form
                         width += dot + space + g.MeasureString(part[i].ToString(), face, 1000, fmt).Width + gap;
                 width -= gap;
                 var state = g.Save();
-                if(compact) {
-                    SlotFrame(g,bounds);
-                    bounds.Inflate(-5,0);
-                }
+                g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
                 float scale = Math.Min(1, (bounds.Width - 4) / width);
-                if(compact) scale=Math.Min(scale,(bounds.Height-6f)/dot);
+                if(!large) scale=Math.Min(scale,(bounds.Height-6f)/dot);
                 g.TranslateTransform(bounds.Left + (bounds.Width - width * scale) / 2, bounds.Top + bounds.Height / 2f);
                 g.ScaleTransform(scale, scale);
                 float left = 0;
@@ -3479,7 +3500,7 @@ partial class Loot : Form
                         left += dot + space;
                         string s = part[i].ToString();
                         g.DrawString(s, face, ink, left, 0, fmt);
-                        if(compact) g.DrawString(s,face,ink,left+.55f,0,fmt);
+                        if(!large) g.DrawString(s,face,ink,left+.55f,0,fmt);
                         left += g.MeasureString(s, face, 1000, fmt).Width + gap;
                     }
                 }
@@ -3516,8 +3537,8 @@ partial class Loot : Form
                 // Aim for 15 screen pixels while keeping the amount within its own column.
                 int itemSize;
                 using(var transform=g.Transform)
-                    itemSize=Math.Min(26,Math.Max(18,(int)Math.Ceiling(15f/transform.Elements[0])));
-                int barHeight=25, pitch=barHeight+2;
+                    itemSize=ItemSize(transform.Elements[0]);
+                int barHeight=BarHeight, pitch=barHeight+2;
                 int pricesTop = gridBottom + (extent>0 ? 34 : 0);
                 foreach (var t in shown)
                 {
@@ -3529,7 +3550,7 @@ partial class Loot : Form
                         int row=(t.y-firstRow)/112;
                         bar=new Rectangle(t.x,pricesTop+row*pitch,t.width,barHeight);
                     }
-                    Money(g,bar,t.price,false,t.product.name==KeyLabel?"~":"",t.qty<0?"/ea":"",itemSize);
+                    ItemBar(g,bar,t.price,t.product.name==KeyLabel,t.qty<0,itemSize);
                     left = Math.Min(left, t.x);
                     right = Math.Max(right, t.x + t.width);
                     if (t.qty > 0)
@@ -3714,9 +3735,9 @@ partial class Loot : Form
         for(int ms=1000;ms<=6000;ms+=100) durations.Add((ms/1000.0).ToString("0.0")+" s");
         var duration=Option(form,"Gain duration",506,156,durations.ToArray(),durations[(draft.duration-1000)/100]);
         var opacity=Option(form,"Counter opacity",30,226,Percentages(40,100),draft.opacity+"%");
-        var bold=new CheckBox { Text="Bold text",Checked=draft.bold,Bounds=new Rectangle(268,226,202,26) };
-        var frame=new CheckBox { Text="Coin frame",Checked=draft.frame,Bounds=new Rectangle(268,256,202,26) };
-        var names=new CheckBox { Text="Item names in gains",Checked=draft.names,Bounds=new Rectangle(506,256,212,26) };
+        var bold=new PanelCheck { Text="Bold text",Checked=draft.bold,Bounds=new Rectangle(268,226,202,26) };
+        var frame=new PanelCheck { Text="Coin frame",Checked=draft.frame,Bounds=new Rectangle(268,256,202,26) };
+        var names=new PanelCheck { Text="Item names in gains",Checked=draft.names,Bounds=new Rectangle(506,256,212,26) };
         form.Controls.Add(names);
         form.Controls.Add(frame);
         form.Controls.Add(bold);
@@ -4009,8 +4030,8 @@ partial class Loot : Form
     }
     PriceLayer prices = new PriceLayer();
     Gain gain = new Gain();
-    CheckBox showPrices = new CheckBox { Checked = true, Text = "Container prices", FlatStyle = FlatStyle.Flat };
-    CheckBox showGain = new CheckBox { Checked = true, Text = "Loot gains", FlatStyle = FlatStyle.Flat };
+    CheckBox showPrices = new PanelCheck { Checked = true, Text = "Container prices", FlatStyle = FlatStyle.Flat };
+    CheckBox showGain = new PanelCheck { Checked = true, Text = "Loot gains", FlatStyle = FlatStyle.Flat };
     long confirmedLoot;
     bool awaitingGain;
     Bitmap labeled;
@@ -4291,13 +4312,43 @@ partial class Loot : Form
         Controls.Add(l);
         return l;
     }
+    sealed class PanelCheck : CheckBox
+    {
+        public PanelCheck() { Cursor=Cursors.Hand; DoubleBuffered=true; }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g=e.Graphics;
+            var box=new Rectangle(2,(Height-15)/2,15,15);
+            bool hot=Focused || ClientRectangle.Contains(PointToClient(Cursor.Position));
+            using(var border=new Pen(hot?Paper:Checked?Gold:Muted))
+                g.DrawRectangle(border,box);
+            if(Checked) {
+                using(var fill=new SolidBrush(Gold)) g.FillRectangle(fill,box);
+                using(var pen=new Pen(Surface,2)) {
+                    g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    g.DrawLines(pen,new[]{new Point(5,box.Top+7),new Point(8,box.Top+11),new Point(14,box.Top+4)});
+                }
+            }
+            using(var ink=new SolidBrush(Enabled?Paper:Muted))
+            using(var fmt=new StringFormat { LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap })
+                FaceText(g,Text,Font,ink,new Rectangle(24,0,Width-24,Height),fmt);
+        }
+    }
     sealed class PanelButton : Button
     {
+        public bool quiet;
         protected override void OnPaint(PaintEventArgs e)
         {
             if (Enabled)
             {
-                PaintAction(e.Graphics,ClientRectangle,Text,Focused || ClientRectangle.Contains(PointToClient(Cursor.Position)));
+                bool hot=Focused || ClientRectangle.Contains(PointToClient(Cursor.Position));
+                if(quiet) {
+                    e.Graphics.Clear(Parent.BackColor);
+                    JournalText(e.Graphics,Text,24,Height/2,15,hot?Paper:Gold);
+                    if(hot) e.Graphics.DrawLine(Pens.Wheat,25,30,110,30);
+                    using(var pen=new Pen(Gold,1.4f))
+                        e.Graphics.DrawLines(pen,new[]{new Point(116,14),new Point(120,18),new Point(116,22)});
+                } else PaintAction(e.Graphics,ClientRectangle,Text,hot);
                 return;
             }
             e.Graphics.Clear(Surface);
@@ -4821,6 +4872,7 @@ partial class Loot : Form
         bool focused=HungerFocused(GetForegroundWindow());
         SyncOverlay(focused,inventoryOpen,inContainer);
         ShowActions(inventoryOpen && focused);
+        UpdateOverview();
         WriteLog("OVERLAY "+(overlayEnabled?"enabled":"hidden"));
         Invalidate();
     }
@@ -4828,7 +4880,8 @@ partial class Loot : Form
     readonly Dictionary<Control,Rectangle> advancedLayout=new Dictionary<Control,Rectangle>();
     readonly Dictionary<Control,Rectangle> homeLayout=new Dictionary<Control,Rectangle>();
     readonly List<Expedition> journal=new List<Expedition>();
-    readonly Button[] reports=new Button[3], removeRuns=new Button[3];
+    readonly Button[] reports=new Button[3];
+    Button preferences, newRun, overlayButton;
     Button historyButton;
     Button modeButton;
     readonly List<ValueMark> homeMarks=new List<ValueMark>();
@@ -4874,7 +4927,7 @@ partial class Loot : Form
         }
         historyButton.Visible=!developerMode && journal.Count>0;
         for(int i=0;i<reports.Length;i++)
-            removeRuns[i].Visible=reports[i].Visible=!developerMode && i<journal.Count;
+            reports[i].Visible=!developerMode && i<journal.Count;
         Invalidate();
     }
     Button helpButton;
@@ -4888,8 +4941,12 @@ partial class Loot : Form
     }
     void BuildHelp()
     {
-        updateButton=ActionButton("Updates",317,24,130,delegate { ShowUpdates(); });
-        helpButton=ActionButton("Help and support",459,24,145,delegate { Guide(false); });
+        updateButton=ActionButton("Updates",353,25,158,delegate { ShowUpdates(); });
+        updateButton.Visible=false;
+        preferences=ActionButton("Settings",660,25,132,delegate { ShowSettings(); });
+        preferences.TabIndex=0;
+        ActiveControl=preferences;
+        helpButton=ActionButton("Help",544,25,104,delegate { Guide(false); });
         WriteLog("DISPLAY "+DisplayLabel(Screen.PrimaryScreen.Bounds.Size));
         if(DisplayScale(Screen.PrimaryScreen.Bounds.Size)==0)
             DisplayWarning(SupportedDisplays);
@@ -5030,6 +5087,7 @@ partial class Loot : Form
             };
             var view=ReportButton(dialog,"View report",20,423,156);
             var remove=ReportButton(dialog,"Delete",187,423,114);
+            ReportButton(dialog,"Open folder",312,423,144).Click+=delegate { OpenReports(); };
             var close=ReportButton(dialog,"Close",568,423,132,true);
             close.DialogResult=DialogResult.Cancel;
             dialog.CancelButton=close;
@@ -5068,50 +5126,109 @@ partial class Loot : Form
             if(journal.Count>0) dialog.ShowDialog(this);
         }
     }
+    void OpenReports() { OpenLocalFolder(reportFolder); }
+    void OpenDiagnostics() { OpenLocalFolder(IssueFolder); }
+    void OpenLocalFolder(string folder)
+    {
+        try {
+            Directory.CreateDirectory(folder);
+            System.Diagnostics.Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"), "\""+folder+"\"");
+        } catch { MessageBox.Show(this,"Could not open the folder.","HUNGER Loot Tracker"); }
+    }
+    void PreviewGains()
+    {
+        if(!hud.Visible) hud.Show();
+        gain.Stop();
+        gain.Pop(hud,23,"Coins",true);
+        gain.Pop(hud,50,"Shambler Hand",true);
+    }
+    void ShowSettings()
+    {
+        using(var dialog=SettingsWindow()) {
+            if(dialog.ShowDialog(this)==DialogResult.Retry) SetDeveloper(true);
+        }
+    }
+    Form SettingsWindow()
+    {
+        var dialog=ReportWindow("HUNGER   /   Settings",610,466);
+        dialog.Paint+=delegate(object sender,PaintEventArgs e) {
+            var g=e.Graphics;
+            JournalText(g,"Overlay",26,33,22,Paper);
+            JournalText(g,"Diagnostics",26,194,22,Paper);
+            JournalText(g,"Press Ctrl + F10 within 60 seconds of closing a chest or inventory",26,268,15,Muted);
+            JournalText(g,"to save recent views. Repeated scan errors save images automatically.",26,291,15,Muted);
+            JournalText(g,"Local only. Images may include overlapping windows.",26,318,15,Gold);
+            using(var border=new Pen(Color.FromArgb(70,65,57)))
+                foreach(int y in new[]{162,351}) g.DrawLine(border,26,y,584,y);
+        };
+        int x=26;
+        foreach(var source in new[]{showPrices,hoverEnabled,showGain,captureIssues}) {
+            bool diagnostic=source==captureIssues;
+            var target=source;
+            var toggle=new PanelCheck { Text=diagnostic?"Save issue screenshots this session":source.Text,
+                Checked=source.Checked,Bounds=diagnostic?new Rectangle(26,214,348,34):new Rectangle(x,55,180,32),
+                ForeColor=Paper,UseCompatibleTextRendering=true,Font=Font };
+            toggle.CheckedChanged+=delegate { target.Checked=toggle.Checked; };
+            dialog.Controls.Add(toggle);
+            x+=192;
+        }
+        ReportButton(dialog,"Customize HUD",26,100,172).Click+=delegate {
+            using(var style=StyleDialog()) style.ShowDialog(dialog);
+            Invalidate();
+        };
+        ReportButton(dialog,"Preview gains",212,100,158).Click+=delegate { PreviewGains(); };
+        ReportButton(dialog,"Open diagnostics",398,212,186).Click+=delegate { OpenDiagnostics(); };
+        ReportButton(dialog,"Updates",26,387,130).Click+=delegate { ShowUpdates(); };
+        ReportButton(dialog,"Developer options",170,387,192).DialogResult=DialogResult.Retry;
+        var close=ReportButton(dialog,"Done",448,387,136,true);
+        close.DialogResult=DialogResult.OK;
+        dialog.CancelButton=close;
+        return dialog;
+    }
+    void UpdateOverview()
+    {
+        if(overlayButton==null) return;
+        overlayButton.Visible=!developerMode;
+        overlayButton.Text=overlayEnabled?"Hide overlay":"Show overlay";
+        newRun.Visible=endRaid.Visible=developerMode || reported || start!=null;
+    }
     void BuildHome()
     {
         foreach(Control c in Controls) advancedLayout.Add(c,c.Bounds);
         foreach(Control c in Controls) {
             if(!(c is Button || c is CheckBox)) continue;
             switch(c.Text) {
-                case "Customize HUD": homeLayout[c]=new Rectangle(616,24,176,39); break;
                 case "End raid": homeLayout[c]=new Rectangle(531,120,125,38); break;
-                case "New run": homeLayout[c]=new Rectangle(666,120,106,38); break;
-                case "Reports": homeLayout[c]=new Rectangle(636,323,156,34); break;
-                case "Toggle overlay": homeLayout[c]=new Rectangle(28,548,111,36); break;
-                case "Preview gains": homeLayout[c]=new Rectangle(147,548,128,36); break;
-                case "Container prices": homeLayout[c]=new Rectangle(314,548,171,36); break;
-                case "Loot gains": homeLayout[c]=new Rectangle(493,548,128,36); break;
-                case "Hover prices": homeLayout[c]=new Rectangle(631,548,158,36); break;
+                case "New run": newRun=(Button)c; homeLayout[c]=new Rectangle(666,120,106,38); break;
             }
         }
         for(int i=0;i<reports.Length;i++) {
             int row=i;
-            removeRuns[i]=ActionButton("Delete",710,367+row*47,82,delegate {
-                if(row<journal.Count) DeleteExpedition(this,journal[row]);
-            });
-            reports[i]=ActionButton("View report",582,367+row*47,120,delegate {
+            reports[i]=ActionButton("View report",650,367+row*47,142,delegate {
                 if(row>=journal.Count) return;
                 try { OpenReport(Path.Combine(reportFolder,journal[row].id+".png")); }
                 catch(Exception ex) { MessageBox.Show(this,ex.Message,"Could not open report"); }
             });
+            ((PanelButton)reports[i]).quiet=true;
         }
-        historyButton=ActionButton("History",509,323,119,delegate { ShowHistory(); });
+        historyButton=ActionButton("All expeditions",650,323,142,delegate { ShowHistory(); });
         historyButton.Height=34;
+        overlayButton=ActionButton("Hide overlay",650,530,142,delegate { Toggle(); });
         modeButton=ActionButton("Developer options",618,603,174,delegate { SetDeveloper(!developerMode); });
         RefreshJournal();
         SetDeveloper(false);
         automatic.CheckedChanged+=delegate { Invalidate(); };
         hud.VisibleChanged+=delegate { if(!IsDisposed) Invalidate(); };
-        runState.TextChanged+=delegate { Invalidate(); };
-        status.TextChanged+=delegate { if(!developerMode) Invalidate(new Rectangle(20,601,595,45)); };
+        runState.TextChanged+=delegate { UpdateOverview(); Invalidate(); };
+        status.TextChanged+=delegate { if(!developerMode) Invalidate(new Rectangle(20,515,595,68)); };
     }
     void SetDeveloper(bool show)
     {
         SuspendLayout();
         developerMode=AllowDrop=show;
         if(helpButton!=null) helpButton.Visible=!show;
-        if(updateButton!=null) updateButton.Visible=!show;
+        if(preferences!=null) preferences.Visible=!show;
+        if(updateButton!=null) updateButton.Visible=!show && available!=null;
         if(!show) {
             table.EndEdit();
             if(!hud.locked) {
@@ -5119,7 +5236,7 @@ partial class Loot : Form
                 foreach(Control c in Controls) if(c.Text=="Lock HUD") c.Text="Move HUD";
             }
         }
-        ClientSize=show ? new Size(1024,754) : new Size(820,654);
+        ClientSize=show ? new Size(1024,754) : new Size(820,592);
         foreach(var pair in advancedLayout) {
             var c=pair.Key;
             c.Visible=show || homeLayout.ContainsKey(c);
@@ -5128,11 +5245,13 @@ partial class Loot : Form
         }
         modeButton.Text=show?"Back to overview":"Developer options";
         modeButton.SetBounds(show?424:618,show?704:603,show?244:174,36);
+        modeButton.Visible=show;
+        UpdateOverview();
         modeButton.BringToFront();
         foreach(var pair in advancedLayout)
             if(pair.Key is Label && pair.Value.Y==704) pair.Key.Width=show?390:pair.Value.Width;
         historyButton.Visible=!show && journal.Count>0;
-        for(int i=0;i<reports.Length;i++) removeRuns[i].Visible=reports[i].Visible=!show && i<journal.Count;
+        for(int i=0;i<reports.Length;i++) reports[i].Visible=!show && i<journal.Count;
         if(Visible) {
             var area=Screen.FromControl(this).WorkingArea;
             Location=new Point(Math.Max(area.Left,Math.Min(Left,area.Right-Width)),Math.Max(area.Top,Math.Min(Top,area.Bottom-Height)));
@@ -5164,8 +5283,8 @@ partial class Loot : Form
                 start==null?"Open your inventory in HUNGER to start." :
                 uncertain || hud.estimate>0?"Estimated value. Open inventory to verify.":"Tracking automatically";
             JournalText(g,hint,49,157,14,Muted);
-            if(start==null && !reported) CardText(g,"No info yet",16,412,140,Muted);
-            else CardMoney(g,hud.value+hud.estimate,412,140,21,194);
+            if(start!=null || reported) CardMoney(g,hud.value+hud.estimate,412,140,21,194);
+            else JournalText(g,captureIssues.Checked?"Diagnostics on":"Auto scan "+(automatic.Checked?"on":"off"),624,140,16,Gold);
             g.FillRectangle(fill,28,210,764,94);
             for(int i=0;i<3;i++) {
                 int x=48+250*i;
@@ -5200,10 +5319,9 @@ partial class Loot : Form
             foreach(var mark in homeMarks) mark.Draw(g);
             if(homeTip!=null) homeTip.Explain(g,1200,true);
             g.DrawLine(edge,28,508,792,508);
-            JournalText(g,overlayEnabled?"Overlay   ·   "+HudStyle.Modes[hud.style.mode]:"Overlay hidden   ·   Tab to show",28,529,16,Gold);
-            g.DrawLine(edge,28,597,792,597);
+            JournalText(g,overlayEnabled?"Overlay   ·   "+HudStyle.Modes[hud.style.mode]:"Overlay hidden",28,534,16,Gold);
             JournalText(g,displayWarning.Length>0?displayWarning:shortcutWarning.Length>0?shortcutWarning:
-                "Tab   ·   Drag arrows to move. Eye toggles frame. Ctrl + F9 hides or shows all.",28,620,14,Muted);
+                captureIssues.Checked?"Ctrl + F10   Save recent panels    ·    Ctrl + F9   Toggle overlay":"Ctrl + F9   Toggle overlay    ·    Ctrl + F10   Mark an issue",28,562,14,Muted);
         }
         g.Restore(state);
     }
@@ -5250,7 +5368,7 @@ partial class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.44   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.45   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -5274,14 +5392,7 @@ partial class Loot : Form
             status.Text = automatic.Checked ? "Auto scan on. Focus HUNGER to resume." : "Auto scan off. Use Ctrl + F8.";
         };
         endRaid = ActionButton("End raid", 424, 24, 132, delegate { SaveReport(); });
-        ActionButton("Reports", 566, 24, 127, delegate {
-            try
-            {
-                Directory.CreateDirectory(reportFolder);
-                System.Diagnostics.Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"), "\"" + reportFolder + "\"");
-            }
-            catch { status.Text = "Could not open reports."; }
-        });
+        ActionButton("Reports", 566, 24, 127, delegate { OpenReports(); });
         ActionButton("New run", 860, 24, 136, delegate { ResetRun(); });
         Paint += delegate(object o, PaintEventArgs e)
         {
@@ -5480,16 +5591,11 @@ partial class Loot : Form
             lastIssue.Clear();
             visibleSlots.Clear();
             captureFailed = false;
+            ClearShots();
+            Invalidate();
             WriteLog("DIAGNOSTICS enabled=" + captureIssues.Checked);
         };
-        ActionButton("Open diagnostics", 844, 597, 152, delegate {
-            try
-            {
-                Directory.CreateDirectory(IssueFolder);
-                System.Diagnostics.Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"), "\"" + IssueFolder + "\"");
-            }
-            catch { status.Text = "Could not open diagnostics."; }
-        });
+        ActionButton("Open diagnostics", 844, 597, 152, delegate { OpenDiagnostics(); });
         showPrices.CheckedChanged += delegate
         {
             DismissPrices();
@@ -5504,13 +5610,7 @@ partial class Loot : Form
         hoverEnabled.BackColor = Color.Transparent;
         hoverEnabled.ForeColor = Paper;
         Controls.Add(hoverEnabled);
-        ActionButton("Preview gains", 864, 340, 132, delegate {
-            if (!hud.Visible)
-                hud.Show();
-            gain.Stop();
-            gain.Pop(hud, 23, "Coins", true);
-            gain.Pop(hud, 50, "Shambler Hand", true);
-        });
+        ActionButton("Preview gains", 864, 340, 132, delegate { PreviewGains(); });
         BuildHome();
         BuildHelp();
         DragEnter += delegate(object o, DragEventArgs e)
@@ -5548,6 +5648,7 @@ partial class Loot : Form
         FormClosed += delegate
         {
             if(raidReport!=null) raidReport.Dispose();
+            ClearShots();
             FlushTimings(timingMode);
             WriteLog("END  Tracker closed");
             UnregisterHotKey(Handle, 4);

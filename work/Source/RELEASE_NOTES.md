@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.31
+# HUNGER Loot Tracker 1.0.0-rc.32
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.31.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.32.exe. No installation required.
 
 ## Changes
+
+- RC32 adds automatic detection for top-aligned 16:10 inventories at 2304 × 1440 and 1920 × 1200. Container placement and hover prices still need live testing on these displays.
 
 - RC31 keeps the hover price visible when the highlight pulses over a recognized item. This also applies while a tooltip covers nearby slots.
 

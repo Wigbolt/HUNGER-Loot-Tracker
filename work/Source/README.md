@@ -1,6 +1,6 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.22** · Private Windows test build
+**1.0.0-rc.23** · Private Windows test build
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. It does not read process memory or contact a server.
 
@@ -34,13 +34,13 @@ By [Wigbolt](https://github.com/Wigbolt). New users see a three-step guide. Help
 
 ## Read the overlay
 
-The HUD shows positive changes since the starting inventory. It combines matching item quantities across the backpack, sling and lockbox, plus positive coin pouch growth. Equipped gear and the toolbelt are excluded. Before the baseline, the panel can display gross inventory value. Container prices describe available loot and do not count as acquired items.
+The HUD shows positive changes since the starting inventory. It combines matching item quantities across the backpack, sling, lockbox, toolbelt and equipped gear, plus positive coin pouch growth. Gear capacity and loaded ammo indicators do not count as extra items. For a reliable starting count, leave the full inventory open briefly with the cursor away from items. Covered starting slots can defer the baseline until they become readable. Before the baseline, the panel can display gross inventory value. Container prices describe available loot and do not count as acquired items.
 
 Coins and named items get separate gain lines. Repeated gains from the same source can combine while visible. More than five sources collapse into a summary after the fourth line. If simultaneous losses reduce the gain, Net gain shows the capped change. Preview gains simulates 23 copper in coins and 50 copper from a Shambler Hand without changing your run.
 
 - A tilde marks an estimate. Ctrl-clicking the last stable priced stack before a container closes may preview its value until the next scan. Other transfers may need a full inventory scan.
 - Container bars show stack totals. /ea means the quantity is uncertain. Partial totals can omit unresolved items.
-- L and S indicate lockbox and sling. An asterisk marks cached contents. A question mark flags an uncertain reading. Epic keys with shared artwork use an average price.
+- L and S indicate lockbox and sling. T1 through T6 are toolbelt slots and E1 through E9 are equipment slots. An asterisk marks cached contents. A question mark flags an uncertain reading. Epic keys with shared artwork use an average price.
 - Move HUD pauses automatic scanning. Lock HUD restores click-through. Edit an item, quantity or unit price to correct a scan. Learn coins saves corrected coin digit examples locally.
 - Opening images and manual scans can change the displayed inventory. Keep other windows clear of tracked areas.
 

@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.22")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.23")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -337,7 +337,7 @@ class Loot : Form
         if(found!=null && best>.91f && (found.name=="Leather Armour Plate" || (wide && found.name=="Longsword")) &&
             GreenRim(b,x,y)) return found;
         if(found!=null && found.name=="Cloth Armour Plate" && best>.95f && best-next>.028f &&
-            Math.Abs(rim.R-rim.G)<12 && Math.Abs(rim.G-rim.B)<12) return found;
+            Math.Abs(rim.R-rim.G)<18 && Math.Abs(rim.G-rim.B)<16) return found;
         if (found != null && best > .91 && found.name == "Ceramic Armour Plate")
         {
             Color border = b.GetPixel(x + 32, y + 1);
@@ -508,6 +508,14 @@ class Loot : Form
         public bool provisional, cachedBox, ambiguous, slingVisible, cachedSling;
         public int[] coins = { -1, -1, -1 };
         public List<Entry> slots = new List<Entry>();
+        public List<Entry> equipped = new List<Entry>();
+        public int unreadGear;
+        public bool gearPartial { get { return unreadGear!=0; } }
+        public IEnumerable<Entry> AllItems()
+        {
+            foreach(var e in slots) yield return e;
+            foreach(var e in equipped) yield return e;
+        }
     }
     static Reading data;
     static void ReadItems(Bitmap b, int x, int y, int c, int cap)
@@ -841,6 +849,59 @@ class Loot : Form
         }
         if (reliable)
             previousBag = bag;
+    }
+    // T1..T6 and E1..E9 keep their identities when the inventory changes layout.
+    static Rectangle GearBounds(bool full,int i)
+    {
+        int x,y;
+        if(full) {
+            x=i<2 ? 1892+i*224 : i<6 ? 1892+(i-2)*112 : i<10 ? 1773 : 2347;
+            y=i<2 ? 976 : i<6 ? 1088 : 224+(i<10?i-6:i-10)*128;
+        } else {
+            x=1116+112*(i<2?2*i:i<6?i+2:i-6);
+            y=i<6?261:496;
+        }
+        return new Rectangle(x,y,i<2?218:106,106);
+    }
+    static string GearLabel(int i) { return i<6 ? "T"+(i+1) : "E"+(i-5); }
+    static void ReadGear(Bitmap b,Reading r,Reading prior)
+    {
+        if(!r.valid || b.Width<2455 || b.Height<1200) return;
+        var held=new List<Entry>();
+        for(int i=0;i<15;i++) {
+            var box=GearBounds(r.full,i);
+            int x=box.X,y=box.Y;
+            bool framed=Edge(b,x,y,box.Width)>=15 && Side(b,x,y,1);
+            if(framed) {
+                // Dim placeholder drawings and the lock in the upper corner are not items.
+                int bright=0;
+                for(int v=28;v<86 && bright<3;v+=4)
+                    for(int u=16;u<box.Width-16;u+=4)
+                        if(G(b,x+u,y+v)>125) bright++;
+                if(bright<3) continue;
+            }
+            var p=framed?CachedMatch(b,x,y,(i<2?5100:1800)+i):null;
+            // Capacity, durability and loaded ammo are not extra copies of equipped gear.
+            int n=1;
+            if(p!=null && i>=2 && i<6 && (p.max>1 || p.name.EndsWith("Armour Plate") || p.name.EndsWith("Ampoule"))) {
+                n=Amount(b,x+74,y+77,false);
+                if(p.max>1 && n>p.max) n=-1;
+            }
+            if(p!=null && n>0) {
+                r.equipped.Add(new Entry{slot=i,item=p,count=n,bounds=box});
+                continue;
+            }
+            r.unreadGear|=1<<i;
+            var old=prior==null?null:prior.equipped.Find(e=>e.slot==i);
+            if(old!=null) held.Add(old);
+        }
+        // Only retain covered gear up to the last observed combined quantity.
+        foreach(var old in held) {
+            int remaining=0;
+            foreach(var e in prior.AllItems()) if(e.item==old.item && e.count>0) remaining+=e.count;
+            foreach(var e in r.AllItems()) if(e.item==old.item && e.count>0) remaining-=e.count;
+            if(remaining>0) r.equipped.Add(new Entry{slot=old.slot,item=old.item,count=Math.Min(old.count,remaining)});
+        }
     }
     void Sections(Reading r)
     {
@@ -1970,6 +2031,9 @@ class Loot : Form
                             lastLayout = 12;
                         }
                         CaptureRegion(g,78,155,1380,1040);
+                        CaptureRegion(g,1768,220,116,500);
+                        CaptureRegion(g,2344,220,116,628);
+                        CaptureRegion(g,1888,972,452,228);
                         CaptureRegion(g,1970,1230,285,55);
                     }
                     else
@@ -1981,6 +2045,8 @@ class Loot : Form
                         }
                         if (showPrices.Checked)
                             CaptureRegion(g,100,75,906,1030);
+                        CaptureRegion(g,1112,256,900,116);
+                        CaptureRegion(g,1112,492,1012,116);
                         CaptureRegion(g,1080,655,1160,785);
                         CaptureRegion(g,1330,108,300,62);
                     }
@@ -2128,12 +2194,18 @@ class Loot : Form
         suspect = "";
         lastAcceptedRaw = beforeSections;
         Sections(data);
+        ReadGear(frame,data,start==null?null:old);
         string signature = label + ":" + String.Join(",", data.coins);
         foreach (var e in data.slots)
             signature += "|" + e.slot + ":" + (e.item == null ? "?" : e.item.name) + ":" + e.count;
         string baseSignature = label;
         foreach (var e in data.slots)
             baseSignature += "|" + e.slot + ":" + (e.item == null ? "?" : e.item.name) + ":" + e.count;
+        string gear="|gear:"+data.unreadGear;
+        foreach(var e in data.equipped)
+            gear+="|"+GearLabel(e.slot)+(e.bounds.IsEmpty?"*":"")+":"+e.item.name+":"+e.count;
+        signature+=gear;
+        baseSignature+=gear;
         if (start == null && candidate != baseSignature)
         {
             WriteLog("CANDIDATE  " + signature);
@@ -2286,7 +2358,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.22 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.23 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -2308,6 +2380,10 @@ class Loot : Form
                               (data.cachedSling    ? "cached"
                                : data.slingVisible ? "full"
                                                    : "unavailable"));
+        if(data.gearPartial) {
+            s.AppendLine().Append("  GEAR PARTIAL  Unreadable:");
+            for(int i=0;i<15;i++) if((data.unreadGear & (1<<i))!=0) s.Append(" "+GearLabel(i));
+        }
         if (!pouchKnown)
             s.AppendLine().Append("  POUCH HELD  " + cash + "c | items still active");
         bool edit = origin == "EDIT" || origin == "FILE" || origin == "BASELINE";
@@ -2381,6 +2457,7 @@ class Loot : Form
         netFinds.Clear();
         loot=0;
         start = null;
+        pendingGear=0;
         gain.Stop();
         confirmedLoot = 0;
         awaitingGain = false;
@@ -3783,6 +3860,30 @@ class Loot : Form
             status.Text = "Digit training failed: " + e.Message;
         }
     }
+    int pendingGear;
+    void ResolveStartingGear()
+    {
+        if(pendingGear==0 || start==null || origin=="FILE") return;
+        // A slot first seen after the baseline is uncertain. Only reserve newly visible units.
+        var reserved=new Dictionary<string,int>();
+        foreach(var e in data.equipped) {
+            if((pendingGear & (1<<e.slot))==0 || e.bounds.IsEmpty) continue;
+            string name=e.item.name;
+            int previousCount,already,original;
+            counts.TryGetValue(name,out previousCount);
+            reserved.TryGetValue(name,out already);
+            start.TryGetValue(name,out original);
+            int visible=0;
+            foreach(var item in data.AllItems())
+                if(item.item!=null && item.item.name==name && item.count>0) visible+=item.count;
+            int added=Math.Min(e.count,visible-previousCount-already);
+            if(added<=0) continue;
+            reserved[name]=already+added;
+            start[name]=original+added;
+            WriteLog("GEAR BASELINE "+GearLabel(e.slot)+" "+name+" x"+added);
+        }
+        pendingGear &= data.unreadGear;
+    }
     void Calculate()
     {
         if (reported || ending || busy || data == null || !data.valid)
@@ -3790,8 +3891,9 @@ class Loot : Form
         busy = true;
         try
         {
-            bool estimated = data.cachedBox || data.cachedSling || data.ambiguous ||
+            bool estimated = data.gearPartial || data.cachedBox || data.cachedSling || data.ambiguous ||
                              (data.full && (!data.lockboxVisible || !data.slingVisible));
+            ResolveStartingGear();
             bool held = false;
             int issues = 0;
             counts = new Dictionary<string, int>();
@@ -3899,7 +4001,7 @@ class Loot : Form
             totals.Text = "Inventory   " + FormatMoney(total) + "       " +
                           (start == null ? "No baseline" : "Loot   " + FormatMoney(loot));
             status.Text = issues > 0 ? issues + " unresolved. Edit the missing values or scan again."
-                                     : "L = Lockbox    S = Sling    * = Last full scan    ~ = Estimate";
+                                     : "L = Lockbox    S = Sling    T = Toolbelt    E = Equipment    * = Cached";
             if (origin != "AUTO")
             {
                 ClearPreview();
@@ -3944,7 +4046,8 @@ class Loot : Form
         start = new Dictionary<string, int>(counts);
         initialCash = cash;
         waitingPouch = !pouchKnown;
-        partialStart = missing > 0;
+        partialStart = missing > 0 || data.gearPartial;
+        pendingGear=data.unreadGear;
         deferred.Clear();
         foreach (DataGridViewRow row in table.Rows)
         {
@@ -3972,7 +4075,9 @@ class Loot : Form
         using(var normalized=ratio==0 || ratio==1 ? null : NormalizeShot(shot)) {
             var input=normalized ?? shot;
             int preset=normalized==null ? 0 : Header(input,88,168) ? 12 : Header(input,1098,674) ? 10 : 0;
-            ApplyShot(shot,source,Scan(input,preset));
+            string label=Scan(input,preset);
+            ReadGear(input,data,null);
+            ApplyShot(shot,source,label);
         }
     }
     void ApplyShot(Bitmap shot,string source,string text)
@@ -4008,9 +4113,10 @@ class Loot : Form
         busy = true;
         summary.Text = text;
         table.Rows.Clear();
-        foreach (var e in data.slots)
+        foreach (var e in data.AllItems())
         {
-            int index = table.Rows.Add(e.slot == 100  ? (data.provisional ? "L?"
+            int index = table.Rows.Add(data.equipped.Contains(e) ? GearLabel(e.slot)+(e.bounds.IsEmpty?"*":"")
+                                       : e.slot == 100  ? (data.provisional ? "L?"
                                                          : data.cachedBox ? "L*"
                                                                           : "L")
                                        : e.slot > 100 ? (data.cachedSling ? "S*" : "S") + (e.slot - 100)
@@ -4345,7 +4451,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.22";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.23";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -4357,7 +4463,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia",25,GraphicsUnit.Pixel);
-        Heading("L O O T   T R A C K E R    /    1.0 RC22", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC23", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate

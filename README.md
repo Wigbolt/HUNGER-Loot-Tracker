@@ -67,7 +67,7 @@ A gold warning icon marks uncertainty. Hover for details. Shared icons, unreadab
 
 ## Check your download
 
-**RC30 Windows EXE · 15 December 2026** — [2 of 68 VirusTotal engines flagged this file](https://www.virustotal.com/gui/file/5f0d9522e2a2926a391f0199796365e222e8234ab65e9bfd7bc771ce4193c878/detection). Microsoft reported **Undetected**. CrowdStrike Falcon and SecureAge flagged the file. [Scan history](SECURITY.md#rc30-scan-results)
+**RC30 Windows EXE · 15 December 2026** — [2 of 68 VirusTotal engines flagged this file](https://www.virustotal.com/gui/file/5f0d9522e2a2926a391f0199796365e222e8234ab65e9bfd7bc771ce4193c878/detection). Microsoft reported **Undetected**. CrowdStrike Falcon and SecureAge flagged the file.
 
 This candidate is **unsigned**. Download only from the [Wigbolt release page](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). From the folder containing the download, run this in PowerShell.
 

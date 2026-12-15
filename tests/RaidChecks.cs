@@ -105,10 +105,42 @@ partial class Loot
         Console.WriteLine("PASS update hosts, ZIP hash, exact entry and rollback");
     }
 
+    static void CheckCoinStacks()
+    {
+        using(var tile=new Bitmap(106,106))
+        using(var app=new Loot()) {
+            var empty=new Entry[0];
+            app.CheckReading("initial gold",true,10000,0,empty);
+            string[] names={"Gold Coin","Silver Coin","Copper Coin"};
+            int[] values={10000,100,1};
+            long sum=0;
+            for(int i=0;i<names.Length;i++) {
+                var product=TestItem(names[i],1,1).item;
+                using(var g=Graphics.FromImage(tile)) g.Clear(i==0?Color.Goldenrod:i==1?Color.Silver:Color.Peru);
+                foreach(var descriptor in product.variants) {
+                    var found=Identify(tile,0,0,descriptor,container:true);
+                    if(found==null || found.name!=names[i]) throw new Exception("Unrecognized "+names[i]);
+                }
+                var tag=new TagPrice { product=product,qty=i+1 };
+                app.WatchLast(tag);
+                if(app.watched!=null || tag.price!=values[i]*(i+1)) throw new Exception("Coin preview or price error");
+                sum+=tag.price;
+            }
+            if(sum!=10203) throw new Exception("Unexpected mixed coin value");
+            app.CheckReading("pouch only",false,20203,10203,empty);
+            app.CheckReading("pouch repeat",true,20203,10203,empty);
+            var gold=TestItem("Gold Coin",1,1).item;
+            using(var g=Graphics.FromImage(tile)) g.Clear(Color.Gray);
+            if(Identify(tile,0,0,gold.variants[0],container:true)!=null) throw new Exception("Grey tile identified as gold");
+        }
+        Console.WriteLine("PASS container coin values, template matching and pouch-only pickup");
+    }
+
     public static void CheckRaid()
     {
         Init();
         CheckInstaller();
+        CheckCoinStacks();
         CheckSettingsPaint();
         CheckDiagnostics();
         CheckHoverQuantity();

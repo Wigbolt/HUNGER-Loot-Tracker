@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.49
+# HUNGER Loot Tracker 1.0.0-rc.50
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.49.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.50.exe. No installation required.
 
 ## Changes
+
+- RC50 shows loose gold, silver and copper at face value in containers. Duplicate gold coin templates no longer compete with each other. Pickups use the pouch balance to avoid duplicate gains.
 
 - RC49 checks the shape of the loading eye before pricing a container slot. The tracker asks for a repeat reading when multiple stacks suddenly shrink or a count appears to lose its leading digit. Hover labels can retain the previous count while the cursor obscures the same item. This display fallback does not alter the raid total.
 

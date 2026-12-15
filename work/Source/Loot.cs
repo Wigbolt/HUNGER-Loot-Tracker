@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.37")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.38")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.37")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.38")]
 class Loot : Form
 {
     static int G(Bitmap b, int x, int y)
@@ -423,6 +423,11 @@ class Loot : Form
         if((a>0 && a==d) || (c>0 && c==d)) return d;
         int original=ReadAmount(b,x,y,false,158,pixels);
         if(original>0 && (original==a || original==c || original==d)) return original;
+        // On small displays a bright background can merge into one digit before
+        // the other has enough contrast. Require agreement on both sides of 151.
+        if(c>=10 && a<0 && d<0 && original<0 && DisplayScale((Size)b.Tag)<.75f &&
+            ReadAmount(b,x,y,false,144,pixels)==c && ReadAmount(b,x,y,false,155,pixels)==c)
+            return c;
         return -1;
     }
     static bool ScaledInput(Bitmap b) { return b.Tag is Size; }
@@ -2635,7 +2640,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.37 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.38 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -5041,7 +5046,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.37   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.38   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -5053,7 +5058,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia",25,GraphicsUnit.Pixel);
-        Heading("L O O T   T R A C K E R    /    1.0 RC37", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC38", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate

@@ -9,6 +9,7 @@ The GPL-3.0-only grant covers Wigbolt's original program code and build scripts.
 | `work/Source/coins.png`, `digits.dat`, `eyes.dat` | Coin sprites and recognition samples derived from game screenshots. |
 | `work/Source/chateau.png`, `Tracker.ico` | Project report illustration and application emblem. The château background is generated artwork. |
 | `docs/launcher.png`, `docs/report.png` | Demonstration renders of the tracker. They include embedded artwork. |
+| `docs/container.png`, `docs/hover.png`, `docs/player-loot.png`, `docs/gains.gif` | Tracker overlays rendered over supplied HUNGER gameplay screenshots. The animation uses sample gains. |
 | Friz Quadrata Std Medium | Optional user-provided desktop font. Neither the font nor an installer is included. System fonts use the user's Windows installation. |
 
 [HUNGER](https://playhunger.com/) and its imagery belong to their respective rights holders. This project has no official affiliation. Permission to distribute the game-derived resources and external database material has not been verified. This applies to public source archives, repository history and binaries with embedded data.

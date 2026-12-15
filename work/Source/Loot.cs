@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.26")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.27")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -1984,6 +1984,7 @@ class Loot : Form
                 g.DrawImage(image,0,0,Width,Height-66);
                 using(var brush=new SolidBrush(Surface)) g.FillRectangle(brush,0,Height-66,Width,66);
                 JournalText(g,hint,25,Height-33,16,Paper);
+                if(Width>=900) CardText(g,"github.com/Wigbolt",16,Width/2,Height-33,Gold);
             }
         }
         protected override void Dispose(bool disposing)
@@ -2505,7 +2506,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.26 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.27 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -4655,7 +4656,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.26";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.27";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -4667,7 +4668,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia",25,GraphicsUnit.Pixel);
-        Heading("L O O T   T R A C K E R    /    1.0 RC26", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC27", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate

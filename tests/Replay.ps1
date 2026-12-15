@@ -30,7 +30,13 @@ try {
     $version=(Get-Item $exe).VersionInfo.ProductVersion
     $folder=(New-Item -ItemType Directory -Path (Join-Path $OutputRoot ("$version-"+(Get-Date -Format yyyyMMdd-HHmmssfff)))).FullName
     $profile=if ($recording) {'Raid 009'} else {'Exploratory'}
-    $meta=[ordered]@{Version=$version;Profile=$profile;VideoHash=$hash;Fps=$Fps;Decoder=(Get-FileHash -LiteralPath $ff).Hash;Harness=(Get-FileHash "$PSScriptRoot/Replay.cs").Hash}
+    # Git may normalize line endings when the harness is checked out on Windows.
+    $sources=Get-Content "$PSScriptRoot/Replay.cs" -Raw
+    if ($recording) { $sources+=Get-Content "$PSScriptRoot/raid009-cursor.csv" -Raw }
+    $bytes=[Text.Encoding]::UTF8.GetBytes($sources.Replace("`r`n","`n"))
+    $stream=[IO.MemoryStream]::new($bytes)
+    try { $harness=(Get-FileHash -InputStream $stream).Hash } finally { $stream.Dispose() }
+    $meta=[ordered]@{Version=$version;Profile=$profile;VideoHash=$hash;Fps=$Fps;Decoder=(Get-FileHash -LiteralPath $ff).Hash;Harness=$harness}
     $meta|ConvertTo-Json|Set-Content "$folder/run.json" -Encoding UTF8
     $options=@($ff,$inputFile,$Fps,"$folder/frames.tsv")
     if ($recording) { $options+="$PSScriptRoot/raid009-cursor.csv" }

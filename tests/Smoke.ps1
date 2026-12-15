@@ -45,4 +45,18 @@ foreach ($case in @(
         throw "Unexpected layout for $size"
     }
 }
-Write-Output "PASS $($info.ProductVersion) x64, metadata, dependencies, all six embedded resources and display geometry"
+$parse = $asm.GetType('Loot+HudStyle', $true).GetMethod('Parse')
+$legacy = $parse.Invoke($null,@('Georgia|21|20|True|Left|False|True'))
+if ($legacy.counter -ne 21 -or !$legacy.frame -or !$legacy.ShowIn($false,$false)) {
+    throw 'Existing HUD preferences did not migrate'
+}
+foreach ($mode in 0..2) {
+    $encoded = "Georgia|48|40|True|Right|True|True|$mode|28|140|40|6000|False"
+    $style = $parse.Invoke($null,@($encoded))
+    if ($style.Encode() -ne $encoded -or !$style.ShowIn($true,$false) -or
+        $style.ShowIn($false,$false) -ne ($mode -eq 0) -or
+        $style.ShowIn($false,$true) -ne ($mode -ne 2)) {
+        throw "Unexpected HUD settings or visibility for mode $mode"
+    }
+}
+Write-Output "PASS $($info.ProductVersion) x64, metadata, dependencies, embedded resources, display geometry and HUD preferences"

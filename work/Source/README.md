@@ -1,20 +1,20 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.38** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.39** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. It does not read process memory or contact a server.
 
 ## Download and verify
 
-Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.38-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
+Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.39-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
 
 This candidate is unsigned. Use PowerShell from the download folder to check the archive.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.38-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.39-win-x64.zip
 ```
 
-Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.38.exe as a standard user.
+Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.39.exe as a standard user.
 
 ## Recording
 
@@ -51,7 +51,7 @@ By [Wigbolt](https://github.com/Wigbolt). New users see a three-step guide. Help
 
 ## Read the overlay
 
-The overlay hides automatically when you leave HUNGER and returns when the game regains focus. In Tab, **Hide** beside **New run** keeps it hidden until you press **Ctrl + F9** or use **Toggle overlay** in the launcher. The eye controls only the coin frame.
+The overlay hides automatically when you leave HUNGER. In Tab, click **Hide** beside **New run**. To bring it back, open Tab and click **Show overlay** at the counter position. You can also use **Ctrl + F9** or **Toggle overlay** in the launcher. The eye controls only the coin frame.
 
 The HUD shows positive changes since the starting inventory. It combines matching item quantities across the backpack, sling, lockbox, toolbelt and equipped gear, plus positive coin pouch growth. Gear capacity and loaded ammo indicators do not count as extra items. For a reliable starting count, leave the full inventory open briefly with the cursor away from items. Covered starting slots can defer the baseline until they become readable. Before the baseline, the panel can display gross inventory value. Container prices describe available loot and do not count as acquired items. Prices appear below regular containers. On scrollable six-column bodies each price appears on the item, and Visible value covers fully visible rows only. Pause scrolling briefly to update the prices.
 
@@ -84,7 +84,9 @@ HOVER entries in the local run log record visibility transitions, cursor coordin
 
 ## Customize HUD
 
-Choose Customize HUD for a live preview. Adjust font, bold weight, counter size, notification size and the positions of raid actions and gain notifications. Press Save to persist preferences locally in hud-style.txt next to position.txt. Defaults resets the preview. Use Move HUD to drag the counter. Actions switch sides when needed to avoid the screen edge and the notification area.
+Under **Show overlay**, choose **Always** (default), **Inventory + loot** for Tab and open containers, or **Inventory only** for Tab alone. Inventory only also hides container prices. Automatic inventory tracking continues while hidden.
+
+Preview the counter (10–48 px), coin size and spacing, opacity, font, frame and bold weight. Adjust gain text (10–40 px), duration (1–6 seconds), item names and placement. Defaults resets the preview. Save writes preferences to hud-style.txt next to position.txt.
 
 The coin frame is off by default. During a tracked run, open the full inventory with Tab and click the eye at the upper right of the locked counter to toggle the frame immediately. The eye hides when you leave inventory. In Customize HUD, click the preview eye or select Coin frame, then Save.
 

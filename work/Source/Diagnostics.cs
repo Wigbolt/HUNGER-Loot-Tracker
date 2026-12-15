@@ -7,6 +7,29 @@ using System.Threading;
 
 partial class Loot
 {
+    // Group already deduplicated opt-in crops by the recognizer's best guess.
+    // These are investigation hints only and never train or price an item.
+    readonly System.Collections.Generic.SortedDictionary<string,int> misses =
+        new System.Collections.Generic.SortedDictionary<string,int>();
+    void IndexUnknown(string detail,string file)
+    {
+        if(!captureIssues.Checked || !detail.Contains(" accepted=unknown")) return;
+        int first=detail.IndexOf("candidate=",StringComparison.Ordinal);
+        int end=detail.IndexOf(" similarity=",StringComparison.Ordinal);
+        string name=first>=0 && end>first+10 ? detail.Substring(first+10,end-first-10) : "Unmatched";
+        int count;
+        misses.TryGetValue(name,out count);
+        misses[name]=count+1;
+        WriteLog("UNKNOWN REVIEW  candidate="+name+" samples="+(count+1)+" file="+file);
+        try {
+            using(var output=new StreamWriter(Path.Combine(IssueFolder,"unknown-items.txt"))) {
+                output.WriteLine("Unconfirmed candidates by distinct diagnostic sample. See UNKNOWN REVIEW in the run log for file names.");
+                foreach(var pair in misses) output.WriteLine(pair.Value+"  "+pair.Key);
+            }
+        } catch(IOException) { WriteLog("Could not write unknown item summary"); }
+          catch(UnauthorizedAccessException) { WriteLog("Could not write unknown item summary"); }
+    }
+
     // Reuse the scanner's panel pixels only. Never read the desktop on a hotkey.
     sealed class PanelShot
     {

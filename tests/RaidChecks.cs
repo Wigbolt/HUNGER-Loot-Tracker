@@ -120,6 +120,55 @@ partial class Loot
         Console.WriteLine("PASS outcome stability, streaks and weighted loot per minute");
     }
 
+    static void CheckCycle()
+    {
+        var c=new RaidCycle();
+        var now=DateTime.UtcNow;
+        foreach(var signal in new[]{EntrySignal.Queue,EntrySignal.Loading}) {
+            if(c.Observe(signal,true,now) || c.Observe(signal,true,now.AddMilliseconds(160)))
+                throw new Exception("Premature raid start");
+            now=now.AddSeconds(3);
+        }
+        if(c.Next(now)!=EntrySignal.Spawn || c.Observe(EntrySignal.Spawn,true,now))
+            throw new Exception("Missing spawn confirmation");
+        c.Interrupt();
+        if(c.Observe(EntrySignal.Spawn,true,now.AddMilliseconds(180)) ||
+           !c.Observe(EntrySignal.Spawn,true,now.AddMilliseconds(350)))
+            throw new Exception("Spawn after focus interruption");
+        using(var app=new Loot()) {
+            app.autoStart=true;
+            app.preparedDisplay=new Size(2560,1440);
+            if(!app.AwaitingSpawn) throw new Exception("Fresh launch accepted hub inventory");
+            app.ResetRun();
+            if(app.AwaitingSpawn) throw new Exception("Manual baseline blocked");
+            app.CheckReading("manual",true,0,0,new Entry[0]);
+            if(app.AwaitingSpawn) throw new Exception("Live raid reset risk");
+            app.reported=true;
+            if(!app.AwaitingSpawn) throw new Exception("Hub sales not blocked");
+            app.ResetRun();
+            if(app.reported || app.start!=null || app.AwaitingSpawn || app.loot!=0)
+                throw new Exception("Previous run leaked through reset");
+            app.preparedDisplay=new Size(2304,1440);
+            app.readyForBag=false;
+            if(app.AwaitingSpawn) throw new Exception("Legacy layout blocked");
+            if(app.Returning(true,now) || !app.Returning(true,now.AddMilliseconds(145)) ||
+               app.Returning(false,now.AddMilliseconds(300)) || app.Returning(true,now.AddSeconds(3)))
+                throw new Exception("Hub confirmation");
+        }
+        using(var frame=new Bitmap(2560,1440)) {
+            Bitmap copy=null;
+            try {
+                frame.SetPixel(511,330,Color.Red);
+                CachePixels(frame); CopySnapshot(frame,ref copy);
+                var first=copy;
+                frame.SetPixel(511,330,Color.Blue);
+                if(copy.GetPixel(511,330).ToArgb()!=Color.Red.ToArgb()) throw new Exception("Shared export");
+                CachePixels(frame); CopySnapshot(frame,ref copy);
+                if(first!=copy || copy.GetPixel(511,330).ToArgb()!=Color.Blue.ToArgb()) throw new Exception("Export refresh");
+            } finally { cachedFrame=null; if(copy!=null) copy.Dispose(); }
+        }
+        Console.WriteLine("PASS queue, loading, stable spawn, return, independent export buffers");
+    }
     static void CheckSettingsPaint()
     {
         using(var app=new Loot())
@@ -144,7 +193,7 @@ partial class Loot
                     }
                 }
             }
-            if(count!=5) throw new Exception("Missing Settings checkboxes");
+            if(count!=6) throw new Exception("Missing Settings checkboxes");
         }
         Console.WriteLine("PASS Settings checkbox repaints");
     }
@@ -340,6 +389,8 @@ partial class Loot
         CheckAutoReport();
         CheckMinuteReading();
         CheckClockHistory();
+        CheckCycle();
+        CheckReportDetails();
         CheckSettingsPaint();
         CheckDiagnostics();
         CheckHoverQuantity();

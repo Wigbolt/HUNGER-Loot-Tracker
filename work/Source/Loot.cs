@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.55")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.56")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.55")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.56")]
 partial class Loot : Form
 {
     // Reuse a single pixel buffer on the scan thread. Never keep a GDI lock
@@ -30,6 +30,24 @@ partial class Loot : Form
             Marshal.Copy(bits.Scan0,scanPixels,0,scanPixels.Length);
             cachedFrame=frame;
         } finally { frame.UnlockBits(bits); }
+    }
+    // Preserve independent export frames without allocating another 14 MiB
+    // bitmap every time the displayed count or container labels change.
+    static void CopySnapshot(Bitmap frame,ref Bitmap copy)
+    {
+        if(!ReferenceEquals(frame,cachedFrame)) {
+            var next=new Bitmap(frame);
+            if(copy!=null) copy.Dispose();
+            copy=next;
+            return;
+        }
+        if(copy==null || copy.Size!=frame.Size || copy.PixelFormat!=frame.PixelFormat) {
+            if(copy!=null) copy.Dispose();
+            copy=new Bitmap(frame.Width,frame.Height,frame.PixelFormat);
+        }
+        var bits=copy.LockBits(new Rectangle(Point.Empty,copy.Size),System.Drawing.Imaging.ImageLockMode.WriteOnly,copy.PixelFormat);
+        try { Marshal.Copy(scanPixels,0,bits.Scan0,scanPixels.Length); }
+        finally { copy.UnlockBits(bits); }
     }
     static int Pixel(Bitmap b,int x,int y)
     {
@@ -837,6 +855,8 @@ partial class Loot : Form
         DisplayWarning("");
         if(next!=scale || preparedDisplay!=area.Size) {
             preparedDisplay=area.Size;
+            cycle.Interrupt();
+            UpdateOverview();
             DismissPrices();
             hover.Clear();
             FreeTiles();
@@ -1576,8 +1596,11 @@ partial class Loot : Form
             if (moveAction.Visible) moveAction.Hide();
             if (eyeAction.Visible) eyeAction.Hide();
             if (finishAction.Visible) finishAction.Hide();
-            if (resetAction.Visible) resetAction.Hide();
             if (hideAction.Visible) hideAction.Hide();
+            if(open && !ending && hud.Visible && hud.locked && AwaitingSpawn) {
+                var place=hud.style.Buttons(hud.Bounds,Screen.PrimaryScreen.Bounds);
+                resetAction.Place("New run",place.X,place.Y);
+            } else if(resetAction.Visible) resetAction.Hide();
             return;
         }
         if (eyeAction.active!=hud.style.frame) { eyeAction.active=hud.style.frame; eyeAction.Invalidate(); }
@@ -1650,6 +1673,10 @@ partial class Loot : Form
         public long value, pouch;
         public int seconds;
         public int minutes=-1;
+        public string map;
+        public int party;
+        public bool brute;
+        public long? protectedLoot;
         public int TimedSeconds { get { return minutes>=0?minutes*60:seconds; } }
         public string Duration { get { return minutes>=0?minutes+"m":"~"+(seconds/60)+":"+(seconds%60).ToString("00"); } }
         public string result, id;
@@ -1938,7 +1965,10 @@ partial class Loot : Form
             if(run.id!=null && run.id.Length>=19 && DateTime.TryParseExact(run.id.Substring(4,15),"yyyyMMdd-HHmmss",
                 System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out stamp))
                 CardText(g,stamp.ToString("dd MMM yyyy",System.Globalization.CultureInfo.InvariantCulture),16,106,47,Paper);
-            CardText(g,"E X P E D I T I O N    /    "+(history.Count+1).ToString("000"),17,600,51,Paper);
+            string title="E X P E D I T I O N    /    "+(history.Count+1).ToString("000");
+            if(run.map!=null) title+="    ·    "+run.map;
+            if(run.party>0) title+="    ·    "+new[]{"","Solo","Duo","Trio"}[run.party];
+            CardText(g,title,17,600,51,Paper);
             CardText(g,success?"Extracted":"Fallen",71,600,111,success?Paper:accent);
             Rule(g,448,163,304,accent);
             CardText(g,success?"LOOT VALUE":"LAST OBSERVED VALUE",17,600,193,Muted);
@@ -1951,6 +1981,7 @@ partial class Loot : Form
             }
             if(!success && finds.Count>0 && run.value>0)
                 badge="TOP FIND    /    "+Math.Round(100m*finds[0].value/run.value)+"% OF LOOT VALUE";
+            if(run.brute) badge="CAUSE OF DEATH    /    BRUTE";
             g.DrawLine(border,53,335,344,335);
             g.DrawLine(border,856,335,1147,335);
             SlotFrame(g,new Rectangle(351,309,498,52));
@@ -1969,8 +2000,11 @@ partial class Loot : Form
             for(int i=0;i<3;i++) {
                 int y=440+i*49;
                 g.DrawLine(divider,650,y-24,1144,y-24);
-                JournalText(g,new[]{"Item value","Loose coins","Time in raid"}[i],650,y,19,Muted);
+                bool split=run.protectedLoot.HasValue;
+                string label=i==2?"Time in raid":split?(i==0?"Loot in lockbox":"Loot outside lockbox"):(i==0?"Item value":"Loose coins");
+                JournalText(g,label,650,y,19,Muted);
                 if(i==2) CardText(g,run.Duration,24,1039,y,Paper);
+                else if(split) CardMoney(g,i==0?run.protectedLoot.Value:run.value-run.protectedLoot.Value,1039,y,22,208);
                 else CardMoney(g,i==0?Math.Max(0,run.value-run.pouch):run.pouch,1039,y,22,208);
             }
             DrawFinds(g,finds,accent,divider);
@@ -2188,6 +2222,7 @@ partial class Loot : Form
         ReadNote(journal[index]);
         var run=Expedition.Parse(journal[index].Record());
         run.minutes=journal[index].minutes;
+        ReadDetails(run);
         run.note=journal[index].note;
         RecoverFinds(run,Path.Combine(Path.GetDirectoryName(reportFolder),"Logs",id+".txt"));
         rebuilt=true;
@@ -2200,7 +2235,7 @@ partial class Loot : Form
             using(var g=Graphics.FromImage(card)) {
                 var rows=new Rectangle(50,414,508,152);
                 g.DrawImage(saved,rows,rows,GraphicsUnit.Pixel);
-                if(run.result=="Died") {
+                if(run.result=="Died" && !run.brute) {
                     var badge=new Rectangle(351,309,498,52);
                     g.DrawImage(saved,badge,badge,GraphicsUnit.Pixel);
                 }
@@ -2438,12 +2473,17 @@ partial class Loot : Form
             seconds = (int)Math.Max(0,(ended-runStarted).TotalSeconds),
             partial = EndNote().Length>0 };
         run.finds.AddRange(netFinds.Values);
+        run.map=raidLocation; run.party=party; run.brute=brute && run.result=="Died";
+        run.protectedLoot=ProtectedValue(data,start,run);
         string file = Path.Combine(reportFolder,run.id+".png");
         using (var card = RunCard(run,history))
             card.Save(file,System.Drawing.Imaging.ImageFormat.Png);
         File.AppendAllText(path,run.Record()+Environment.NewLine);
         if(run.partial) WriteLog("VALUE NOTE  "+EndNote());
         FreezeRun(file,run.result);
+        SaveDetails(run);
+        detailRun=run;
+        detailsUntil=DateTime.UtcNow.AddMinutes(2);
         RefreshJournal();
         WriteLog("REPORT " + run.Record());
         BeginClock(run,choice);
@@ -2460,10 +2500,17 @@ partial class Loot : Form
             SyncOverlay(focused);
         if(!focused || !hud.locked || !automatic.Checked || !Enabled || busy || ending) resultSequence.Clear();
         if(!focused) {
+            cycle.Interrupt();
+            returnSeen=DateTime.MinValue;
+            queueHits=0;
             hoverReason="focus-lost";
             DismissPrices();
             candidate="";
             return;
+        }
+        if(((reported && detailRun!=null && DateTime.UtcNow<=detailsUntil) || (ending && raidReport!=null)) && automatic.Checked && !busy && Enabled && hud.locked && !preparedDisplay.IsEmpty) {
+            try { if(PrepareDisplay()) ProbeDetails(); }
+            catch(Exception ex) { Notice("REPORT DETAILS "+ex.Message); }
         }
         if(reported && timedRun!=null) {
             try { CheckLateClock(); }
@@ -2484,6 +2531,28 @@ partial class Loot : Form
         try
         {
             if(!PrepareDisplay()) { SyncOverlay(true); return; }
+            if(hubPaused && !reported) {
+                pulse.Interval=250;
+                inventoryOpen=Probe(88,168);
+                SyncOverlay(true,inventoryOpen,false);
+                return;
+            }
+            // Once a result is saved the hub can never alter its contents.
+            // Avoid all pouch and inventory reads while waiting for the spawn.
+            if(AwaitingSpawn) {
+                pulse.Interval=145;
+                inventoryOpen=Probe(88,168);
+                SyncOverlay(true,inventoryOpen,false);
+                if(!inventoryOpen) ProbeEntry();
+                else {
+                    cycle.Interrupt();
+                    if(hud.message!="In raid? Click New run") {
+                        hud.message="In raid? Click New run";
+                        hud.Invalidate();
+                    }
+                }
+                return;
+            }
             bool grid = Probe(1098, 674);
             bool full = !grid && Probe(88, 168);
             bool pouch = !grid && (!full || inContainer) && ProbePouch();
@@ -2832,9 +2901,7 @@ partial class Loot : Form
             changedInContainer = true;
         containerRead = !full;
         previous = signature;
-        if (last != null)
-            last.Dispose();
-        last = new Bitmap(frame);
+        CopySnapshot(frame,ref last);
         save.Enabled = true;
         origin = "AUTO";
         Display(label);
@@ -2927,6 +2994,7 @@ partial class Loot : Form
             using (var crop = liveFrame.Clone(region, liveFrame.PixelFormat))
                 crop.Save(Path.Combine(IssueFolder, file), System.Drawing.Imaging.ImageFormat.Png);
             savedIssues.Add(key);
+            IndexUnknown(detail,file);
             if (!manual)
                 autoCrops++;
             WriteLog("DIAGNOSTIC " + file + " " + reason + detail);
@@ -2970,6 +3038,7 @@ partial class Loot : Form
         ClearShots();
         shotCount=0;
         savedIssues.Clear();
+        misses.Clear();
         autoCrops = 0;
         reported = false;
         timings.Clear();
@@ -2987,7 +3056,7 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.55 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.56 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -3074,6 +3143,14 @@ partial class Loot : Form
             finally { ending = false; }
         }
         ClearPreview();
+        ResetDetails();
+        cycle=new RaidCycle();
+        readyForBag=true;
+        queueHits=0;
+        nextQueueCheck=DateTime.UtcNow.AddSeconds(3);
+        hubPaused=false;
+        returnSeen=DateTime.MinValue;
+        suspect=lastAcceptedRaw="";
         BeginLog();
         endRaid.Text = "End raid";
         lastReport = null;
@@ -4327,9 +4404,7 @@ partial class Loot : Form
                     WriteLog("WIDE UNKNOWN "+slot+" "+SlotDetails(slot));
         if (prices.shown.Count == 0 && tags.Count > 0)
             return;
-        if (labeled != null)
-            labeled.Dispose();
-        labeled = new Bitmap(b);
+        CopySnapshot(b,ref labeled);
         using (var g = Graphics.FromImage(labeled)) prices.PaintPrices(g);
         exportLabels.Enabled = true;
     }
@@ -5260,7 +5335,7 @@ partial class Loot : Form
             JournalText(g,display,42,108,18,Gold);
             JournalText(g,"Use borderless fullscreen on the primary display with the English UI.",42,135,15,Paper);
             string[] headings={"Start before looting","Check your loot","Finish the run"};
-            string[] notes={"Open Tab and wait for Tracking active. Your starting items are excluded.",
+            string[] notes={"Open Tab after spawning. Click New run if the map was not detected.",
                 "Hover for prices. Drag the arrows to move the HUD. Ctrl + F9 toggles it.",
                 "Choose End raid in Tab or press Ctrl + F11. Pick the outcome, then New run."};
             for(int i=0;i<3;i++) {
@@ -5339,10 +5414,13 @@ partial class Loot : Form
             try { File.Delete(report); }
             catch { File.Replace(backup,path,null); throw; }
         } finally { if(File.Exists(tmp)) File.Delete(tmp); }
+        try { File.Delete(Path.Combine(reportFolder,run.id+".details")); }
+        catch(IOException) { WriteLog("Could not remove details for "+run.id); }
+        catch(UnauthorizedAccessException) { WriteLog("Could not remove details for "+run.id); }
         try { File.Delete(TimeFile(reportFolder,run.id)); }
         catch(IOException) { WriteLog("Could not remove duration for "+run.id); }
         catch(UnauthorizedAccessException) { WriteLog("Could not remove duration for "+run.id); }
-        if(reported && lastReport==report) ResetRun();
+        if(reported && lastReport==report) { ResetRun(); readyForBag=false; }
         File.Delete(backup);
     }
     void ShowHistory()
@@ -5463,6 +5541,7 @@ partial class Loot : Form
             Invalidate();
         };
         AddAutoReportSetting(dialog);
+        AddStartSetting(dialog);
         ReportButton(dialog,"Preview gains",212,100,158).Click+=delegate { PreviewGains(); };
         ReportButton(dialog,"Open diagnostics",398,212,186).Click+=delegate { OpenDiagnostics(); };
         ReportButton(dialog,"Updates",26,387,130).Click+=delegate { ShowUpdates(); };
@@ -5477,7 +5556,8 @@ partial class Loot : Form
         if(overlayButton==null) return;
         overlayButton.Visible=!developerMode;
         overlayButton.Text=overlayEnabled?"Hide overlay":"Show overlay";
-        newRun.Visible=endRaid.Visible=developerMode || reported || start!=null;
+        endRaid.Visible=developerMode || reported || start!=null;
+        newRun.Visible=developerMode || reported || start!=null || AwaitingSpawn;
     }
     void BuildHome()
     {
@@ -5564,14 +5644,14 @@ partial class Loot : Form
             JournalText(g,"Loot Tracker",93,59,15,Muted);
             JournalText(g,"by Wigbolt",210,59,15,Gold);
             SlotFrame(g,new Rectangle(28,88,764,104));
-            string heading=reported ? runState.Text : start==null ? "Ready for an expedition" : "Current expedition";
+            string heading=reported ? runState.Text : hubPaused?"Awaiting outcome":start==null ? "Ready for an expedition" : "Current expedition";
             JournalText(g,heading,49,119,21,Paper);
-            string hint=displayWarning.Length>0?"Check display settings below.":reported?"Select New run to begin again." : !automatic.Checked?"Auto scan is off in Developer options." :
+            string hint=displayWarning.Length>0?"Check display settings below.":AwaitingSpawn?"Auto start on spawn, or click New run.":hubPaused && !reported?"Choose End raid to save the outcome.":reported?"Select New run to begin again." : !automatic.Checked?"Auto scan is off in Developer options." :
                 start==null?"Open your inventory in HUNGER to start." :
                 uncertain || hud.estimate+hud.pickup>0?"Estimated value. Open inventory to verify.":"Tracking automatically";
             JournalText(g,hint,49,157,14,Muted);
             if(start!=null || reported) CardMoney(g,hud.value+hud.estimate+hud.pickup,412,140,21,194);
-            else JournalText(g,captureIssues.Checked?"Diagnostics on":"Auto scan "+(automatic.Checked?"on":"off"),624,140,16,Gold);
+            else if(!AwaitingSpawn) JournalText(g,captureIssues.Checked?"Diagnostics on":"Auto scan "+(automatic.Checked?"on":"off"),624,140,16,Gold);
             g.FillRectangle(fill,28,210,764,94);
             for(int i=0;i<3;i++) {
                 int x=48+250*i;
@@ -5655,7 +5735,7 @@ partial class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.55   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.56   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -5959,6 +6039,7 @@ partial class Loot : Form
             gain.Dispose();
             if (liveFrame != null)
                 liveFrame.Dispose();
+            foreach(var tile in entryTiles) if(tile!=null) tile.Dispose();
             if(deathTile!=null) deathTile.Dispose();
             if(extractionTile!=null) extractionTile.Dispose();
             if(pickupTile!=null) pickupTile.Dispose();

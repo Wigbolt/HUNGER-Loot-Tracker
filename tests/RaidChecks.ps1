@@ -4,7 +4,7 @@ $stage = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ('raid-check-' 
 Push-Location "$PSScriptRoot/../work/Source"
 try {
     $exe = Join-Path $stage.FullName 'RaidChecks.exe'
-    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /optimize+ /main:RaidChecks "/out:$exe" /r:System.Runtime.Serialization.dll /r:System.Xml.dll /r:System.IO.Compression.dll /resource:eyes.dat,eyes /resource:catalog.dat,catalog /resource:digits.dat,digits /resource:coins.png,coins /resource:finds.dat,finds /resource:chateau.png,chateau Loot.cs Updates.cs Diagnostics.cs Installer.cs CoinPickup.cs EndScreen.cs AutoReport.cs Timeline.cs RaidTime.cs ..\..\tests\RaidChecks.cs ..\..\tests\DiagnosticChecks.cs ..\..\tests\HoverChecks.cs ..\..\tests\RaidTimeChecks.cs
+    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /optimize+ /main:RaidChecks "/out:$exe" /r:System.Runtime.Serialization.dll /r:System.Xml.dll /r:System.IO.Compression.dll /resource:eyes.dat,eyes /resource:catalog.dat,catalog /resource:digits.dat,digits /resource:coins.png,coins /resource:finds.dat,finds /resource:chateau.png,chateau Loot.cs Updates.cs Diagnostics.cs Installer.cs CoinPickup.cs EndScreen.cs AutoReport.cs Timeline.cs RaidTime.cs RaidCycle.cs StartScreen.cs ReportDetails.cs ..\..\tests\RaidChecks.cs ..\..\tests\DiagnosticChecks.cs ..\..\tests\HoverChecks.cs ..\..\tests\RaidTimeChecks.cs ..\..\tests\ReportDetailChecks.cs
     if ($LASTEXITCODE) { throw 'Test build failed' }
     & $exe
     if ($LASTEXITCODE) { throw 'Raid check failed' }

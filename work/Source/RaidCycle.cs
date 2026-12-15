@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System;
+using System.Drawing;
+using System.IO;
+using System.Windows.Forms;
+
+partial class Loot
+{
+    enum EntrySignal { Queue, Loading, Spawn }
+    sealed class RaidCycle
+    {
+        public string status="Waiting for spawn";
+        DateTime queued,loading,seen;
+        EntrySignal candidate;
+        int hits,turn;
+        public void Interrupt() { hits=0; }
+        public EntrySignal Next(DateTime now)
+        {
+            if(hits>0 && (now-seen).TotalSeconds<1) return candidate;
+            if((now-loading).TotalSeconds<90) return EntrySignal.Spawn;
+            if((now-queued).TotalMinutes<10)
+                return ++turn%2==0?EntrySignal.Loading:EntrySignal.Spawn;
+            if(status!="Waiting for spawn") status="Waiting for spawn";
+            // Check spawn twice per rotation so a missed queue is harmless.
+            switch(++turn%4) {
+                case 0: return EntrySignal.Queue;
+                case 2: return EntrySignal.Loading;
+                default: return EntrySignal.Spawn;
+            }
+        }
+        public bool Observe(EntrySignal signal,bool match,DateTime now)
+        {
+            if(!match) { Interrupt(); return false; }
+            if(signal!=candidate || now<seen || (now-seen).TotalSeconds>1) hits=0;
+            if(hits>0 && (now-seen).TotalMilliseconds<90) return false;
+            seen=now;
+            candidate=signal;
+            if(++hits<2) return false;
+            Interrupt();
+            if(signal==EntrySignal.Queue) {
+                queued=now;
+                status="Searching for a raid";
+            } else if(signal==EntrySignal.Loading) {
+                loading=now;
+                status="Loading Sarlat Farm";
+            } else return true;
+            return false;
+        }
+    }
+
+    static string ManualStartFile { get { return Path.Combine(Path.GetDirectoryName(positionFile),"manual-start.txt"); } }
+    bool autoStart=!File.Exists(ManualStartFile),readyForBag;
+    RaidCycle cycle=new RaidCycle();
+    DateTime nextEntryCheck;
+    readonly Bitmap[] entryTiles=new Bitmap[3];
+    bool AwaitingSpawn {
+        get {
+            var size=preparedDisplay.IsEmpty?Screen.PrimaryScreen.Bounds.Size:preparedDisplay;
+            return autoStart && size.Width*9==size.Height*16 && (reported || (start==null && !readyForBag));
+        }
+    }
+
+    bool hubPaused;
+    DateTime returnSeen;
+    bool Returning(bool match,DateTime now)
+    {
+        bool confirmed=match && now>returnSeen && (now-returnSeen).TotalSeconds<=1;
+        returnSeen=match?now:DateTime.MinValue;
+        return confirmed;
+    }
+
+    DateTime nextQueueCheck;
+    int queueHits;
+    bool BackInQueue(DateTime now)
+    {
+        if(now<nextQueueCheck) return false;
+        int i=(int)EntrySignal.Queue;
+        var a=QueueArea;
+        var tile=entryTiles[i] ?? (entryTiles[i]=new Bitmap(a.Width,a.Height));
+        using(var g=Graphics.FromImage(tile)) CaptureRegion(g,a.X,a.Y,a.Width,a.Height,true);
+        if((now-nextQueueCheck).TotalSeconds>1) queueHits=0;
+        queueHits=IsQueue(tile) && GetForegroundWindow()==gameWindow ? queueHits+1 : 0;
+        nextQueueCheck=now.AddMilliseconds(queueHits>0?135:2400);
+        return queueHits>=2;
+    }
+
+    void PauseAtHub(string signal)
+    {
+        hubPaused=true;
+        hud.message="Raid paused · Ctrl + F11";
+        hud.Invalidate();
+        gain.Stop();
+        WriteLog("RAID PAUSED  "+signal+". Awaiting outcome.");
+        Invalidate();
+        if(autoReport && overlayEnabled) ShowRaidOverlay(gameWindow);
+    }
+
+    void ProbeEntry()
+    {
+        DateTime now=DateTime.UtcNow;
+        if(now<nextEntryCheck) return;
+        EntrySignal signal=cycle.Next(now);
+        var area=signal==EntrySignal.Queue?QueueArea:signal==EntrySignal.Loading?LoadingArea:SpawnArea;
+        int index=(int)signal;
+        var tile=entryTiles[index] ?? (entryTiles[index]=new Bitmap(area.Width,area.Height));
+        using(var g=Graphics.FromImage(tile)) CaptureRegion(g,area.X,area.Y,area.Width,area.Height,true);
+        bool match=signal==EntrySignal.Queue?IsQueue(tile):signal==EntrySignal.Loading?IsLoadingFarm(tile):IsSpawnFarm(tile);
+        nextEntryCheck=now.AddMilliseconds(match?120:290);
+        if(GetForegroundWindow()!=gameWindow) { cycle.Interrupt(); return; }
+        if(cycle.Observe(signal,match,now)) {
+            if(!AwaitingSpawn || ending) return;
+            ResetRun();
+            raidLocation="Sarlat Farm";
+            WriteLog("AUTO START  Sarlat Farm spawn confirmed. Awaiting starting gear.");
+        } else if(hud.message!=cycle.status) {
+            hud.message=cycle.status;
+            hud.Invalidate();
+            WriteLog("RAID WAIT  "+cycle.status);
+            Invalidate();
+        }
+    }
+
+    void AddStartSetting(Form dialog)
+    {
+        var toggle=new PanelCheck { Text="Auto start (Farm)",Checked=autoStart,
+            Bounds=new Rectangle(410,123,174,32),ForeColor=Paper,Font=Font,UseCompatibleTextRendering=true };
+        dialog.Controls.Add(toggle);
+        dialog.FormClosing+=delegate {
+            if(toggle.Checked==autoStart) return;
+            try {
+                if(toggle.Checked) File.Delete(ManualStartFile);
+                else {
+                    Directory.CreateDirectory(Path.GetDirectoryName(ManualStartFile));
+                    File.WriteAllText(ManualStartFile,"manual");
+                }
+                autoStart=toggle.Checked;
+                cycle=new RaidCycle();
+                if(start==null) {
+                    readyForBag=false;
+                    hud.message=AwaitingSpawn?cycle.status:"Open inventory to start tracking";
+                    hud.Invalidate();
+                }
+                UpdateOverview();
+                Invalidate();
+            } catch(Exception ex) { MessageBox.Show(dialog,ex.Message,"Could not save auto start"); }
+        };
+    }
+}

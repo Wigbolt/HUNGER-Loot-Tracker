@@ -1,6 +1,6 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.55** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.56** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. Loot tracking runs locally and works offline.
 
@@ -14,15 +14,15 @@ GitHub receives a standard request with the app name and your IP address. No gam
 
 ## Download and verify
 
-Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.55-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
+Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.56-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
 
 This candidate is unsigned. Use PowerShell from the download folder to check the archive.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.55-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.56-win-x64.zip
 ```
 
-Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.55.exe as a standard user.
+Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.56.exe as a standard user.
 
 ## Recording
 
@@ -47,8 +47,9 @@ By [Wigbolt](https://github.com/Wigbolt). New users see a three-step guide. Help
 ## Start a run
 
 1. Close any previous tracker. Use Windows x64 and borderless fullscreen HUNGER with the English UI on your primary display. Check the display notes above for experimental layouts.
-2. Launch the executable, minimize the tracker while automatic scanning is active. Open your full inventory before looting. Wait for Tracking active.
-3. Loot normally. Open your full inventory to verify any uncertain transfers. Select New run between expeditions. Returning to the hub does not automatically end a run.
+2. Launch the tracker. On 16:9 screens **Settings → Auto start (Farm)** waits for the Sarlat Farm spawn title. Queue and loading screens show progress. Inventory changes in the Château are ignored while waiting.
+3. After spawning, open Tab before picking anything up. Wait for **Tracking active**. The first stable inventory sets your starting gear. If the title was missed, you joined mid-raid or you play a different map, click **New run** in Tab or on the launcher before looting. Other aspect ratios keep the inventory-based start.
+4. Check your inventory before leaving. Confirm the result when prompted. If the tracker sees a return to the Château or another queue with an unfinished run, it pauses and asks for the outcome. Use **Ctrl + F11** if needed. After saving, the next recognized spawn starts a fresh run. Keep HUNGER focused during transitions. A missed return can leave the tracker active until you end the raid manually.
 
 | Shortcut | Action |
 | --- | --- |
@@ -81,9 +82,11 @@ At 1280×720, 1600×900, 1920×1080, 2560×1440 and 3840×2160 with the HUD visi
 
 **Time in raid** uses the whole minutes beside the hourglass on the yellow Extraction Complete or red Extraction Failed screen. Keep that screen visible for a moment. The tracker checks for up to two minutes after confirmation, including after closing the report. If the time arrives late, the current report and its PNG update. Copy the report again to share the updated time. A leading ~ means the time is an estimate from the initial inventory scan and may include time in the Chateau. A new run ends the previous check. Game minutes are saved next to the PNG in a .minutes file. Keep this file when backing up history.
 
+Death reports separate the last observed lockbox loot from other loot when the transfer and starting counts are known. This is an estimate based on the last inventory, not proof of what was kept. Map and group details may appear after confirmation. Keep the results screen visible briefly and close the overlay to expose the cause of death. Sarlat Farm, Brute and Solo have reference images. Duo and Trio are experimental. Unknown details are omitted. Back up .details files alongside the report PNGs.
+
 In **All expeditions**, select a run and choose **Timeline** to see observed item and coin changes from the local log. An item leaving your inventory may have been used or dropped. Gaps and delayed changes can occur with incomplete scans. Streaks include all extractions. Loot per minute divides loot from non-partial, timed extractions by their combined minutes.
 
-Before returning to the hub, open full inventory for a final check when possible. With Auto scan on and the HUD locked and visible, open the full inventory after establishing a baseline. Click End raid beside the coin counter or press Ctrl + F11. In HUNGER the choice and report appear over the game without taking focus. Select Extracted or Died to save and pause updates. Escape, the X and Ctrl + F11 dismiss the overlay. Escape can also affect the game. Switching applications dismisses the overlay. Only the buttons accept clicks, so clicks on the picture reach the game. Copy to share copies the PNG content to your clipboard. Close returns to the frozen result. View report reopens it. New run clears it for the next baseline. Discarding an active raid asks for confirmation. The PNG shows the most recently tracked loot, not guaranteed proceeds, and the raid duration. All expeditions → Open folder opens the folder containing PNGs and history.txt. Each run can be recorded once. Select New run for the next expedition. Previous extraction shows the last successful run before that report. Prior average includes all earlier successful runs, including recorded zeroes and partial values, rounded to the nearest copper. Deaths are excluded from value comparisons. Missing history shows No info yet. No automatic uploads.
+Before returning to the hub, open full inventory for a final check when possible. With Auto scan on and the HUD locked and visible, open the full inventory after establishing a baseline. Click End raid beside the coin counter or press Ctrl + F11. In HUNGER the choice and report appear over the game without taking focus. Select Extracted or Died to save and pause updates. Escape, the X and Ctrl + F11 dismiss the overlay. Escape can also affect the game. Switching applications dismisses the overlay. Only the buttons accept clicks, so clicks on the picture reach the game. Copy to share copies the PNG content to your clipboard. Close returns to the frozen result. View report reopens it. New run manually clears it for the next baseline. Discarding an active raid asks for confirmation. The PNG shows the most recently tracked loot, not guaranteed proceeds, and the raid duration. All expeditions → Open folder opens the folder containing PNGs and history.txt. Each run can be recorded once. Select New run for the next expedition. Previous extraction shows the last successful run before that report. Prior average includes all earlier successful runs, including recorded zeroes and partial values, rounded to the nearest copper. Deaths are excluded from value comparisons. Missing history shows No info yet. No automatic uploads.
 
 SCAN TIME log entries show median and 95th percentile processing time by scanner mode, not game FPS.
 
@@ -91,7 +94,7 @@ SCAN TIME log entries show median and 95th percentile processing time by scanner
 
 Before a test, open **Settings** and enable **Save issue screenshots this session**. It starts off each launch. Press **Ctrl + F10** during an issue or within 60 seconds of closing the panel. **Settings → Open diagnostics** opens the current run folder under %LOCALAPPDATA%/HungerLootTracker/Logs. Leave the tracker running until the images finish saving.
 
-The tracker keeps up to two recent inventory and two loot views in memory, sampled from the normalized scan regions. Other areas are black. Another chest can replace the earlier views. Repeated recognition failures, unstable hover matches and rejected scans can trigger a save without a hotkey. Overlapping windows can appear in the images. Review files before sharing. Turning capture off or starting a new run clears the buffer. Saved images remain on disk until deleted.
+With diagnostics enabled, unknown-items.txt groups distinct samples by the closest candidate for review. These guesses never assign prices. The tracker keeps up to two recent inventory and two loot views in memory, sampled from the normalized scan regions. Other areas are black. Another chest can replace the earlier views. Repeated recognition failures, unstable hover matches and rejected scans can trigger a save without a hotkey. Overlapping windows can appear in the images. Review files before sharing. Turning capture off or starting a new run clears the buffer. Saved images remain on disk until deleted.
 
 Each run allows 24 automatic panel images and 40 total, plus up to 90 automatic slot crops and 100 total. Automatic panel captures have a five-second cooldown. The log links filenames to frame numbers and recognition details. A candidate is a hint, not a confirmed match.
 

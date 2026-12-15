@@ -1,8 +1,13 @@
-# HUNGER Loot Tracker 1.0.0-rc.55
+# HUNGER Loot Tracker 1.0.0-rc.56
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.55.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.56.exe. No installation required.
 
 ## Changes
+
+- RC56 waits for the Sarlat Farm spawn on 16:9 screens. Open Tab after spawning to establish your starting gear. Use New run on other maps or if you miss the title. Disable Auto start (Farm) in Settings for the previous behavior.
+- Unfinished runs pause on detected return to the Château or matchmaking. You still confirm the outcome.
+- Reports can show the map, party size, Brute deaths and the last known lockbox split. Duo and Trio need live testing.
+- Reused export buffers, grouped unknown item samples in opt-in diagnostics and added the death recording to the local regression suite.
 
 - RC55 reads whole minutes from 16:9 extraction and failure screens for new reports, history and loot per minute. A ~ marks fallback timing from the inventory scan.
 

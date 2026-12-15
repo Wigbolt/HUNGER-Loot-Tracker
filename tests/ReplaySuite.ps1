@@ -7,7 +7,8 @@ param(
     [string]$FFmpegPath='ffmpeg.exe',
     [string]$Reference,
     [string]$OutputRoot="$PSScriptRoot/../outputs/replay-suites",
-    [switch]$CheckInputsOnly
+    [switch]$CheckInputsOnly,
+    [string]$Death=$env:HUNGER_DEATH
 )
 $ErrorActionPreference='Stop'
 $ff=(Get-Command $FFmpegPath -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
@@ -15,6 +16,10 @@ $videos=[ordered]@{Raid009=$Raid009; GoldCoin=$GoldCoin}
 $hashes=@{
     Raid009='1FEE2E115D7A0CC4CC336D0101FE864E69663E8B71E98AA91BB7531709822968'
     GoldCoin='E1F747E0C43934ED469EB916E04A727B61B20498F904D84EC91D857FF003F9A3'
+}
+if($Death) {
+    $videos.Death=$Death
+    $hashes.Death='FBCEAE695A9E3B4B53FE6146FEE3979A1F04D34027E374977C6762AF91D365A5'
 }
 function Get-RecordingRun($suite,$name) {
     $dirs=@(Get-ChildItem -LiteralPath (Join-Path $suite $name) -Directory)
@@ -37,7 +42,7 @@ foreach($name in $hashes.Keys) {
         $references[$name]=$dir
     }
 }
-Write-Host 'PASS both original recordings verified'
+Write-Host "PASS $($videos.Count) original recordings verified"
 if($CheckInputsOnly) { return }
 
 & "$PSScriptRoot/../work/Source/build.cmd"

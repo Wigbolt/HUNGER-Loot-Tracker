@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.24")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.25")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -2358,7 +2358,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.24 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.25 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -2968,7 +2968,7 @@ class Loot : Form
             e.Graphics.ScaleTransform(scale,scale);
             PaintPrices(e.Graphics);
         }
-        public static void Money(Graphics g, Rectangle bounds, long value, bool large, string prefix, string suffix)
+        public static void Money(Graphics g, Rectangle bounds, long value, bool large, string prefix, string suffix, bool onItem=false)
         {
             long[] part = { value / 10000, value / 100 % 100, value % 100 };
             using (var face = GameFace(large ? 23 : 14)) using (
@@ -2986,6 +2986,12 @@ class Loot : Form
                         width += dot + 4 + g.MeasureString(part[i].ToString(), face, 1000, fmt).Width + gap;
                 width -= gap;
                 var state = g.Save();
+                if(onItem) {
+                    bounds.Width=Math.Min(bounds.Width,(int)Math.Ceiling(width)+8);
+                    g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.None;
+                    g.FillRectangle(Brushes.Black,bounds);
+                    g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                }
                 float scale = Math.Min(1, (bounds.Width - 4) / width);
                 g.TranslateTransform(bounds.Left + (bounds.Width - width * scale) / 2, bounds.Top + bounds.Height / 2f);
                 g.ScaleTransform(scale, scale);
@@ -3041,22 +3047,22 @@ class Loot : Form
                     extent = Math.Max(extent, Math.Abs(tag.y - 533));
                 int firstRow = 533 - extent, gridBottom = 639 + extent;
                 int lastRow=extent/56;
-                if(viewportRow>0) {
-                    firstRow=viewportRow;
-                    gridBottom=853;
-                    lastRow=(747-firstRow)/112;
-                }
+                bool scrolling=viewportRow>0;
                 int pricesTop = gridBottom + (extent>0 ? 34 : 0);
                 foreach (var t in shown)
                 {
-                    // Mirror the grid below its last row, including undiscovered positions.
-                    int row = (t.y - firstRow) / 112;
-                    var bar = new Rectangle(t.x, pricesTop + row * 24, t.width, 22);
-                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
-                    g.FillRectangle(shade, bar);
-                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                    Money(g, bar, t.price, false, t.product.name == KeyLabel ? "~" : "", t.qty < 0 ? "/ea" : "");
-
+                    Rectangle bar;
+                    if(scrolling) {
+                        // Keep the frame and the lower-right stack counter clear.
+                        bar=new Rectangle(t.x+4,t.y+84,t.width==106?66:116,17);
+                    } else {
+                        int row=(t.y-firstRow)/112;
+                        bar=new Rectangle(t.x,pricesTop+row*24,t.width,22);
+                        g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.None;
+                        g.FillRectangle(shade,bar);
+                        g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    }
+                    Money(g,bar,t.price,false,t.product.name==KeyLabel?"~":"",t.qty<0?"/ea":"",scrolling);
                     left = Math.Min(left, t.x);
                     right = Math.Max(right, t.x + t.width);
                     if (t.qty > 0)
@@ -3066,7 +3072,7 @@ class Loot : Form
                 }
                 int half = Math.Max(halfWidth, Math.Max(560 - left, right - 560) + 22);
                 int x = 560 - Math.Max(80, half), w = 2 * (560 - x);
-                if(extent>0) {
+                if(!scrolling && extent>0) {
                     // Label the two grids outside the scan area of the slot icons.
                     int markerX=Math.Max(0,x-27);
                     for(int i=0;i<=lastRow;i++) {
@@ -3080,7 +3086,7 @@ class Loot : Form
                     }
                 }
                 int labelsBottom = pricesTop + lastRow * 24 + 22;
-                int y = Math.Max(gridBottom + 27, labelsBottom) + 12;
+                int y = scrolling ? 886 : Math.Max(gridBottom + 27, labelsBottom) + 12;
                 g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
                 g.FillRectangle(panel, x, y, w, 97);
                 g.DrawRectangle(trim, x, y, w - 1, 96);
@@ -4501,7 +4507,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.24";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.25";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -4513,7 +4519,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia",25,GraphicsUnit.Pixel);
-        Heading("L O O T   T R A C K E R    /    1.0 RC24", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC25", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate

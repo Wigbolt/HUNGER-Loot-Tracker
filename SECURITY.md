@@ -1,0 +1,27 @@
+# Security and privacy
+
+## Reporting a concern
+
+For a security vulnerability, use [private vulnerability reporting](https://github.com/Wigbolt/HUNGER-Loot-Tracker/security/advisories/new) if available. If unavailable, ask [Wigbolt](https://github.com/Wigbolt) for a private channel without disclosing sensitive details. Include the build version, Windows version, impact and minimal reproduction. Please keep private logs, desktop screenshots and exploit details out of public issues.
+
+The project is in pre-release testing. Review the most recent candidate first. No independent audit, signed publisher identity or guaranteed anti-cheat compatibility is claimed.
+
+## Inspect the implementation
+
+| Area in [Loot.cs](work/Source/Loot.cs) | Behavior |
+| --- | --- |
+| `TickLive`, `CaptureRegion`, `ScanScreen` | Read on-screen pixels. Automatic scans use foreground process names and screen geometry. Ctrl + F8 can capture the primary screen manually. A matching process name does not authenticate a window. |
+| `CheckClick`, `RaidReport`, `WndProc` | Observe relevant mouse and modifier state, Escape while the overlay is open, and registered Ctrl + F8 through F11 shortcuts. |
+| `WriteLog`, `LogReading`, `Diagnose` | Save timestamps, item readings, stack counts, balances, scan timings and hover positions. Optional crops may show unrelated desktop content. |
+| `FinishRun`, `RemoveSavedRun` | Save history and PNG reports locally. Confirmed deletion removes the selected history record and its PNG. Diagnostic files remain. |
+| `Clipboard.SetImage`, `Clipboard.SetText`, `Process.Start` | Copy reports, setup details or a project link on request. Open local folders and logs with Windows Explorer or Notepad. Windows clipboard synchronization may copy data across devices. |
+
+Automatic desktop capture and streaming software can include the overlay. A report can reveal loot and play times. Inspect screenshots before sharing them. Do not send an entire diagnostic directory.
+
+## Local files and removal
+
+Open `%LOCALAPPDATA%\HungerLootTracker` in File Explorer. The app keeps settings, digit samples, Logs and Reports here. Manual exports can also be saved at locations you choose. To uninstall, close the tracker and remove its extracted application folder. Back up any reports you want to keep before removing local data. Removing the application alone leaves personal data intact.
+
+## Verifying a package
+
+Check the archive and EXE against the release checksums. If either differs, do not launch the file. Do not disable Defender or add exclusions to run this app. If you have concerns, review the source and build locally. A hash distributed alongside a file cannot protect against compromise of the release account itself.

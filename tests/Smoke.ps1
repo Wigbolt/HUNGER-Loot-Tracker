@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-3.0-only
+param([Parameter(Mandatory=$true)][string]$Exe)
+$ErrorActionPreference = 'Stop'
+$path = (Resolve-Path -LiteralPath $Exe).ProviderPath
+$info = [Diagnostics.FileVersionInfo]::GetVersionInfo($path)
+if ($info.CompanyName -ne 'Wigbolt' -or [IO.Path]::GetFileName($path) -ne "LootTracker-$($info.ProductVersion).exe") {
+    throw 'Unexpected author or version metadata'
+}
+# Read a byte copy to avoid locking the EXE during packaging.
+$asm = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($path))
+$kind = [Reflection.PortableExecutableKinds]0
+$machine = [Reflection.ImageFileMachine]::I386
+$asm.ManifestModule.GetPEKind([ref]$kind, [ref]$machine)
+if ($machine -ne 'AMD64') { throw "Unexpected target $machine" }
+foreach ($ref in $asm.GetReferencedAssemblies()) {
+    if ($ref.Name -notin @('mscorlib','System','System.Core','System.Windows.Forms','System.Drawing')) {
+        throw "Review new dependency $($ref.Name)"
+    }
+}
+$assets = @{coins='coins.png';chateau='chateau.png';catalog='catalog.dat';finds='finds.dat';eyes='eyes.dat';digits='digits.dat'}
+if ($asm.GetManifestResourceNames().Length -ne $assets.Count) { throw 'Unexpected resource count' }
+foreach ($name in $assets.Keys) {
+    $stream = $asm.GetManifestResourceStream($name)
+    if (!$stream -or $stream.Length -eq 0) { throw "Missing $name" }
+    try {
+        $source = Join-Path "$PSScriptRoot/../work/Source" $assets[$name]
+        if ((Get-FileHash -InputStream $stream).Hash -ne (Get-FileHash -LiteralPath $source).Hash) {
+            throw "Embedded data differs from $source"
+        }
+    } finally { $stream.Dispose() }
+}
+Write-Output "PASS $($info.ProductVersion) x64, metadata, dependencies and all six embedded resources"

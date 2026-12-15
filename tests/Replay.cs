@@ -57,15 +57,19 @@ partial class Loot
                     RedirectStandardOutput=true,UseShellExecute=false,CreateNoWindow=true
                 };
                 int index=0, panels=0;
+                using(var counters=new ReplayPerformance(output))
                 using(var process=Process.Start(startInfo)) {
+                    counters.Start(process);
                     using(var pipe=process.StandardOutput.BaseStream) {
                         while(ReadFrame(pipe,pixels)) {
                             int ms=(int)((index++ +.5)*1000/fps);
                             if(app.ReplayPanel(frame,ms,rows)) panels++;
+                            counters.Sample(index,panels);
                             if(index%(60*fps)==0) Console.WriteLine("{0}s / {1} panel frames / {2}c",index/fps,panels,app.loot);
                         }
                     }
                     process.WaitForExit();
+                    counters.Sample(index,panels,true);
                     if(process.ExitCode!=0 || index==0 || panels==0 || app.start==null)
                         throw new InvalidDataException("Decode failed or no usable starting inventory");
                 }

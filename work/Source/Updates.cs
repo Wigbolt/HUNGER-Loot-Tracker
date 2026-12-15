@@ -83,6 +83,7 @@ partial class Loot
     }
     void RefreshUpdate()
     {
+        updateButton.Visible=!developerMode && available!=null;
         updateButton.Text=available!=null?"Update available":checking?"Checking…":"Updates";
         if(UpdateChanged!=null) UpdateChanged();
     }
@@ -113,7 +114,7 @@ partial class Loot
     void ShowUpdates()
     {
         using(var dialog=ReportWindow("HUNGER  /  Updates",558,300)) {
-            var automaticCheck=new CheckBox { Text="Check GitHub at startup",Checked=!File.Exists(NoAutoCheck),
+            var automaticCheck=new PanelCheck { Text="Check GitHub at startup",Checked=!File.Exists(NoAutoCheck),
                 Bounds=new System.Drawing.Rectangle(26,121,490,30) };
             dialog.Controls.Add(automaticCheck);
             var check=ReportButton(dialog,"Check now",26,236,132);

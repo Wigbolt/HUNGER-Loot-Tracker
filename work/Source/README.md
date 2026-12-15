@@ -1,26 +1,26 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.44** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.45** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. Loot tracking runs locally and works offline.
 
 ## Updates
 
-The launcher checks GitHub once at startup for a newer Windows ZIP, including pre-releases. **Updates** shows your installed version and lets you check manually or turn startup checks off. **Update available** opens the same dialog. Select **View** to open the release in your browser. No download or installation happens automatically.
+The launcher checks GitHub once at startup for a newer Windows ZIP, including pre-releases. **Settings → Updates** shows your installed version and lets you check manually or turn startup checks off. **Update available** opens the same dialog. Select **View** to open the release in your browser. No download or installation happens automatically.
 
 GitHub receives a standard request with the app name and your IP address. No game data, screenshots or logs are included. For offline use from the first launch, create an empty file called `updates-off` in `%LOCALAPPDATA%\HungerLootTracker` before starting the tracker.
 
 ## Download and verify
 
-Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.44-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
+Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.45-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
 
 This candidate is unsigned. Use PowerShell from the download folder to check the archive.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.44-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.45-win-x64.zip
 ```
 
-Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.44.exe as a standard user.
+Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.45.exe as a standard user.
 
 ## Recording
 
@@ -28,11 +28,11 @@ Use desktop capture to include the overlay in recordings. Game-only capture may 
 
 ## Overview
 
-The home screen shows the current expedition, number of saved runs, extraction rate and highest recorded extraction. View report opens a recent PNG for copying. Reports opens the folder with all runs. Developer options reveals manual scans, inventory corrections, logs and diagnostic controls. Choose Back to overview to return.
+The home screen shows the current expedition, number of saved runs, extraction rate and highest recorded extraction. View report opens a recent PNG for copying. All expeditions → Open folder opens the reports folder. Settings → Developer options reveals manual scans, inventory corrections, logs and diagnostic controls. Choose Back to overview to return.
 
 The optional local font file is %LOCALAPPDATA%/HungerLootTracker/Friz Quadrata Std Medium.otf. It is not bundled. The app uses Palatino Linotype when Friz Quadrata Std is unavailable. Customize HUD changes the counter and gain font independently of the rest of the interface.
 
-Use **History** to browse all saved expeditions. Choose **Delete** and confirm **Yes, delete** to remove a run and its PNG permanently. Cancel is selected by default. Records, averages and streaks update when the run is removed. Diagnostic logs and other saved PNGs stay on disk. Reopen a report in the tracker for updated comparisons.
+Use **All expeditions** to browse all saved expeditions. Choose **Delete** and confirm **Yes, delete** to remove a run and its PNG permanently. Cancel is selected by default. Records, averages and streaks update when the run is removed. Diagnostic logs and other saved PNGs stay on disk. Reopen a report in the tracker for updated comparisons.
 
 **Bold text** in Customize HUD affects the coin counter, gain amounts and item names. Friz Quadrata Medium uses a heavier rendering when no bold face is installed.
 
@@ -53,11 +53,11 @@ By [Wigbolt](https://github.com/Wigbolt). New users see a three-step guide. Help
 | Ctrl + F11 | End the raid or view its report |
 | Ctrl + F8 | Scan the primary display manually |
 | Ctrl + F9 | Hide or restore the entire overlay while tracking continues |
-| Ctrl + F10 | Log the current scan mode, scale and hover state. Point at a detected slot to include recognition scores or a coin reading. Slot images are saved only if diagnostic crops are enabled. |
+| Ctrl + F10 | Log the current scan mode, scale and hover state. Point at a detected slot to include recognition scores or a coin reading. With screenshots enabled, also save recent panels, even after closing the chest. |
 
 ## Read the overlay
 
-The overlay hides automatically when you leave HUNGER. In Tab, click **Hide** beside **New run**. To bring it back, open Tab and click **Show overlay** at the counter position. You can also use **Ctrl + F9** or **Toggle overlay** in the launcher. The eye controls only the coin frame.
+The overlay hides automatically when you leave HUNGER. In Tab, click **Hide** beside **New run**. To bring it back, open Tab and click **Show overlay** at the counter position. You can also use **Ctrl + F9** or **Hide overlay** or **Show overlay** in the launcher. The eye controls only the coin frame.
 
 The HUD shows positive changes since the starting inventory. It combines matching item quantities across the backpack, sling, lockbox, toolbelt and equipped gear, plus positive coin pouch growth. Gear capacity and loaded ammo indicators do not count as extra items. For a reliable starting count, leave the full inventory open briefly with the cursor away from items. Covered starting slots can defer the baseline until they become readable. Before the baseline, the panel can display gross inventory value. Container prices describe available loot and do not count as acquired items. Prices appear below regular containers. On scrollable six-column bodies each price appears on the item, and Visible value covers fully visible rows only. Pause scrolling briefly to update the prices.
 
@@ -73,13 +73,17 @@ Coins and named items get separate gain lines. Repeated gains from the same sour
 
 With Auto scan, HUD and Hover prices enabled, pause over a recognized player slot for about a quarter second. The tag shows only the total stack value with coins. Unreadable quantities are skipped. It uses existing scans. Hidden or unrecognized items do not show prices.
 
-Before returning to the hub, open full inventory for a final check when possible. With Auto scan on and the HUD locked and visible, open the full inventory after establishing a baseline. Click End raid beside the coin counter or press Ctrl + F11. In HUNGER the choice and report appear over the game without taking focus. Select Extracted or Died to save and pause updates. Escape, the X and Ctrl + F11 dismiss the overlay. Escape can also affect the game. Switching applications dismisses the overlay. Only the buttons accept clicks, so clicks on the picture reach the game. Copy to share copies the PNG content to your clipboard. Close returns to the frozen result. View report reopens it. New run clears it for the next baseline. Discarding an active raid asks for confirmation. The PNG shows the most recently tracked loot, not guaranteed proceeds, and elapsed time since the baseline. Reports opens the folder containing PNGs and history.txt. Each run can be recorded once. Select New run for the next expedition. Previous extraction shows the last successful run before that report. Prior average includes all earlier successful runs, including recorded zeroes and partial values, rounded to the nearest copper. Deaths are excluded from value comparisons. Missing history shows No info yet. No automatic uploads.
+Before returning to the hub, open full inventory for a final check when possible. With Auto scan on and the HUD locked and visible, open the full inventory after establishing a baseline. Click End raid beside the coin counter or press Ctrl + F11. In HUNGER the choice and report appear over the game without taking focus. Select Extracted or Died to save and pause updates. Escape, the X and Ctrl + F11 dismiss the overlay. Escape can also affect the game. Switching applications dismisses the overlay. Only the buttons accept clicks, so clicks on the picture reach the game. Copy to share copies the PNG content to your clipboard. Close returns to the frozen result. View report reopens it. New run clears it for the next baseline. Discarding an active raid asks for confirmation. The PNG shows the most recently tracked loot, not guaranteed proceeds, and elapsed time since the baseline. All expeditions → Open folder opens the folder containing PNGs and history.txt. Each run can be recorded once. Select New run for the next expedition. Previous extraction shows the last successful run before that report. Prior average includes all earlier successful runs, including recorded zeroes and partial values, rounded to the nearest copper. Deaths are excluded from value comparisons. Missing history shows No info yet. No automatic uploads.
 
 SCAN TIME log entries show median and 95th percentile processing time by scanner mode, not game FPS.
 
 ## Local data
 
-Run logs and optional diagnostic crops are stored under %LOCALAPPDATA%/HungerLootTracker/Logs. Open diagnostics opens the current run folder. Repeated recognition failures can save up to 90 automatic crops per run, 100 including manual markers. Similar samples are filtered. A candidate in the log is a hint, not a confirmed match. Files remain on disk until deleted. Diagnostic crops are off by default. To enable them for this session, select Save diagnostic crops locally in Developer options. Saved images can include overlapping windows or desktop content.
+Before a test, open **Settings** and enable **Save issue screenshots this session**. It starts off each launch. Press **Ctrl + F10** during an issue or within 60 seconds of closing the panel. **Settings → Open diagnostics** opens the current run folder under %LOCALAPPDATA%/HungerLootTracker/Logs. Leave the tracker running until the images finish saving.
+
+The tracker keeps up to two recent inventory and two loot views in memory, sampled from the normalized scan regions. Other areas are black. Another chest can replace the earlier views. Repeated recognition failures, unstable hover matches and rejected scans can trigger a save without a hotkey. Overlapping windows can appear in the images. Review files before sharing. Turning capture off or starting a new run clears the buffer. Saved images remain on disk until deleted.
+
+Each run allows 24 automatic panel images and 40 total, plus up to 90 automatic slot crops and 100 total. Automatic panel captures have a five-second cooldown. The log links filenames to frame numbers and recognition details. A candidate is a hint, not a confirmed match.
 
 ## Build and limitations
 
@@ -88,7 +92,7 @@ In the source archive, run work/Source/build.cmd on Windows with the .NET Framew
 This candidate still needs live testing. OCR, fast transfers, tooltips, scroll position and hidden slots can cause incomplete or delayed readings. No compatibility or endorsement by the game developer is implied. Before public distribution, review game rules and redistribution rights for HUNGER coin artwork, catalog and recognition data. Base prices and low-resolution matching descriptors derive from [MetaForge](https://metaforge.app/hunger/database/all), dated 2026-12-14. Digit and search-state templates are derived from supplied screenshots.
 HOVER entries in the local run log record visibility transitions, cursor coordinates over slots, match source, fallback scores and scan state. Stable states repeat every two seconds. A weak match can retain a visible price for up to 360 ms since the last positive reading.
 
-## Customize HUD
+## Settings → Customize HUD
 
 Under **Show overlay**, choose **Always** (default), **Inventory + loot** for Tab and open containers, or **Inventory only** for Tab alone. Inventory only also hides container prices. Automatic inventory tracking continues while hidden.
 

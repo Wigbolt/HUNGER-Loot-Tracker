@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
-param([Parameter(Mandatory)][string]$Folder,[string]$Reference)
+param([Parameter(Mandatory)][string]$Folder,[string]$Reference,
+      [ValidateRange(0,100)][double]$MaxCpuPercent=0,[ValidateRange(0,1048576)][double]$MaxRamMiB=0)
 $ErrorActionPreference='Stop'
+. "$PSScriptRoot/ReplayResources.ps1"
 function Get-ReplayMetrics($rows) {
     $cost=@($rows|ForEach-Object {[int]$_.micros}|Sort-Object)
     $dips=0
@@ -66,7 +68,7 @@ function Read-Replay([string]$path) {
         $checks['02:47   Correct quantities throughout the hover sweep']=($correct.Count -eq 30)
         $checks['02:46   All six hover names identified']=($hover.Count -eq 30 -and $metrics['Hover samples with wrong or missing name'] -eq 0)
     }
-    [pscustomobject]@{Meta=$meta;Metrics=$metrics;Checks=$checks;Final=[int]$rows[-1].loot;Coins=[int]$rows[-1].coins}
+    [pscustomobject]@{Meta=$meta;Metrics=$metrics;Checks=$checks;Final=[int]$rows[-1].loot;Coins=[int]$rows[-1].coins;Performance=(Measure-ReplayResources $path $meta.Fps)}
 }
 $current=Read-Replay $Folder
 $baseline=$null
@@ -96,6 +98,29 @@ if($Reference) {
 function Encode-Text($s) { [Net.WebUtility]::HtmlEncode([string]$s) }
 $before=if($baseline){Encode-Text $baseline.Meta.Version}else{'Reference'}
 $after=Encode-Text $current.Meta.Version
+$perf=$current.Performance
+$resourceHtml=''
+$over=@()
+if($perf) {
+    if($MaxCpuPercent -gt 0 -and $perf['Tracker CPU mean (%)'] -gt $MaxCpuPercent){$over+="Mean CPU above $MaxCpuPercent%"}
+    if($MaxRamMiB -gt 0 -and $perf['Tracker RAM peak (MiB)'] -gt $MaxRamMiB){$over+="Peak RAM above $MaxRamMiB MiB"}
+    $warning=if($over.Count){'<p class="Fail">'+($over -join ' · ')+'</p>'}
+    $perfRows=foreach($name in $perf.Keys) {
+        $old=if($baseline.Performance){$baseline.Performance[$name]}else{'—'}
+        "<tr><td>$name</td><td>$old</td><td>$($perf[$name])</td></tr>"
+    }
+    $resourceHtml=@"
+<h2>Process performance</h2>$warning
+<strong>Tracker replay</strong> &nbsp; $($perf['Tracker CPU mean (%)'])% mean CPU · $($perf['Tracker CPU peak (%)'])% peak CPU · $($perf['Tracker RAM mean (MiB)']) MiB mean RAM · $($perf['Tracker RAM peak (MiB)']) MiB peak RAM
+<p style="color:#7ebdd4">FFmpeg decoder &nbsp; $($perf['Decoder CPU mean (%)'])% mean CPU · $($perf['Decoder CPU peak (%)'])% peak CPU · $($perf['Decoder RAM mean (MiB)']) MiB mean RAM · $($perf['Decoder RAM peak (MiB)']) MiB peak RAM</p>
+$(New-ResourceChart $Folder CPU $perf)
+$(New-ResourceChart $Folder RAM $perf)
+<details><summary>Full counters and comparison</summary>
+<table><tr><th>Counter</th><th>$before</th><th>$after</th></tr>$perfRows</table></details>
+<p>CPU uses all logical processors as 100%. Peaks use half-second intervals. RAM is the working set, including shared pages. Private bytes measure committed memory. The tracker process includes frame transfer, analysis and test logging. This offline replay runs as fast as possible without the game or desktop capture. <a href="performance.csv">Raw samples</a></p>
+"@
+    Write-Host "Tracker CPU $($perf['Tracker CPU mean (%)'])% mean, RAM $($perf['Tracker RAM peak (MiB)']) MiB peak"
+} elseif($MaxCpuPercent -or $MaxRamMiB){throw 'Resource limits require a measured run.'}
 $metricRows=foreach($name in $current.Metrics.Keys) {
     $old=if($baseline){$baseline.Metrics[$name]}else{'—'}
     "<tr><td>$name</td><td>$old</td><td>$($current.Metrics[$name])</td></tr>"
@@ -140,6 +165,7 @@ p,small{color:#beb9ac}.Fail{color:#ff9985}.Pass{color:#95d4af}a{color:#ebc986}
 <path d="M0 8H900 M0 70H900 M0 132H900" stroke="#484034" stroke-dasharray="4 5"/>
 <polyline points="$path" stroke="#dbb96c" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
 <g fill="#c7bcaa" font-size="13"><text y="156">00:00:00</text><text x="450" y="156" text-anchor="middle">Current loot · sampled panels</text><text x="900" y="156" text-anchor="end">$minutes</text></g></svg>
+$resourceHtml
 <h2>Recognition and timing</h2><p>$comparison</p><table><tr><th>Observation</th><th>$before</th><th>$after</th></tr>
 $metricRows</table>
 <p>Slot counts include repeated observations. Hover estimates use recorded cursor positions, not visible popup timings. Scan times exclude capture, decoding and drawing the overlay. They do not measure game FPS.</p>
@@ -151,3 +177,4 @@ $current | ConvertTo-Json -Depth 6 | Set-Content "$Folder/summary.json" -Encodin
 Write-Host "$result  /  $amount  /  $Folder/report.html"
 if($failed){throw "Failed checkpoints: $(($current.Checks.Keys|Where-Object {!$current.Checks[$_]}) -join ', ')"}
 if($baseline -and $losses.Count){throw "Review $($losses.Count) changed price readings in $Folder/changed-labels.txt"}
+if($over.Count){throw ($over -join ', ')}

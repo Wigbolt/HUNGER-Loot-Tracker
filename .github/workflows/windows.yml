@@ -23,6 +23,9 @@ jobs:
       - name: Compile offline video replay harness
         shell: powershell
         run: .\tests\Replay.ps1 -BuildOnly
+      - name: Verify process counter calculations
+        shell: powershell
+        run: .\tests\ReplayResourceChecks.ps1
       - name: Check raid calculations
         shell: powershell
         run: .\tests\RaidChecks.ps1

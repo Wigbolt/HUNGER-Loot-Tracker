@@ -6,6 +6,8 @@ param(
     [string]$FFmpegPath='ffmpeg.exe',
     [string]$Reference,
     [string]$OutputRoot,
+    [ValidateRange(0,100)][double]$MaxCpuPercent=0,
+    [ValidateRange(0,1048576)][double]$MaxRamMiB=0,
     [ValidateRange(1,30)][int]$Fps=8
 )
 $ErrorActionPreference='Stop'
@@ -24,7 +26,7 @@ $stage=New-Item -ItemType Directory -Path (Join-Path $env:TEMP ('loot-replay-'+[
 Push-Location "$root/work/Source"
 try {
     $exe=Join-Path $stage.FullName 'Replay.exe'
-    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /optimize+ /main:Replay "/out:$exe" /r:System.Runtime.Serialization.dll /r:System.Xml.dll /r:System.IO.Compression.dll /resource:eyes.dat,eyes /resource:catalog.dat,catalog /resource:digits.dat,digits /resource:coins.png,coins /resource:finds.dat,finds /resource:chateau.png,chateau Loot.cs Updates.cs Diagnostics.cs Installer.cs ..\..\tests\Replay.cs
+    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /optimize+ /main:Replay "/out:$exe" /r:System.Runtime.Serialization.dll /r:System.Xml.dll /r:System.IO.Compression.dll /resource:eyes.dat,eyes /resource:catalog.dat,catalog /resource:digits.dat,digits /resource:coins.png,coins /resource:finds.dat,finds /resource:chateau.png,chateau Loot.cs Updates.cs Diagnostics.cs Installer.cs ..\..\tests\Replay.cs ..\..\tests\ReplayPerformance.cs
     if ($LASTEXITCODE) { throw 'Replay build failed' }
     if ($BuildOnly) { Write-Output "PASS replay harness build"; return }
     $version=(Get-Item $exe).VersionInfo.ProductVersion
@@ -32,6 +34,7 @@ try {
     $profile=if ($recording) {'Raid 009'} else {'Exploratory'}
     # Git may normalize line endings when the harness is checked out on Windows.
     $sources=Get-Content "$PSScriptRoot/Replay.cs" -Raw
+    $sources+=Get-Content "$PSScriptRoot/ReplayPerformance.cs" -Raw
     if ($recording) { $sources+=Get-Content "$PSScriptRoot/raid009-cursor.csv" -Raw }
     $bytes=[Text.Encoding]::UTF8.GetBytes($sources.Replace("`r`n","`n"))
     $stream=[IO.MemoryStream]::new($bytes)
@@ -43,7 +46,7 @@ try {
     Write-Host "Replaying $profile at $Fps fps into $folder"
     & $exe @options
     if ($LASTEXITCODE) { throw 'Incomplete replay. Check FFmpeg and the input file.' }
-    & "$PSScriptRoot/ReplayReport.ps1" -Folder $folder -Reference $Reference
+    & "$PSScriptRoot/ReplayReport.ps1" -Folder $folder -Reference $Reference -MaxCpuPercent $MaxCpuPercent -MaxRamMiB $MaxRamMiB
 } finally {
     Pop-Location
     if ($stage.Parent.FullName -eq (Resolve-Path $env:TEMP).Path -and $stage.Name -match '^loot-replay-[0-9a-f]{32}$' -and

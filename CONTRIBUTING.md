@@ -35,7 +35,15 @@ Replace the last path with the folder printed by the earlier run. Reports go int
 
 The original Raid 009 is identified by its SHA-256 digest and sampled at 8 fps. Its checks include ledger prices, key consumption, stack counts and the last unobstructed inventory before the report. The cursor fixture gives start and end times in milliseconds with x and y coordinates for six known hover intervals. Other recordings produce exploratory measurements only. The video is private and is not distributed with the source. CI compiles the replay harness and runs the synthetic raid tests without the recording.
 
-The replay uses the inventory and container recognizers, with a two-sample filter for price labels. It does not simulate clicks, mouse movement, popup drawing, foreground handling or real-time scheduling. A brief event can fall between samples. Timing excludes decoding and desktop capture. Run builds separately on an idle machine for comparable timing.
+The replay uses the inventory and container recognizers, with a two-sample filter for price labels. It does not simulate clicks, mouse movement, popup drawing, foreground handling or real-time scheduling. A brief event can fall between samples. The per-panel scan timer excludes decoding and desktop capture. Run builds separately on an idle machine for comparable timing.
+
+### Replay performance
+
+The test executable samples its own Windows process and the FFmpeg child about every half second of elapsed time. The measurement starts just before FFmpeg launches and ends when decoding and scanning finish. It excludes compilation, hashing and report generation. The tracker column includes receiving decoded frames through the pipe, recognition, bookkeeping and test logging. Decoding runs in a separate process. These counters are only compiled into the test executable.
+
+Open the performance section of `report.html` for the CPU and RAM graphs. Expand the table for the reference run. `performance.csv` contains cumulative CPU milliseconds, bytes, managed heap and collection counts. CPU percentages use the entire logical processor capacity. Averages use total CPU time and peaks use intervals of at least 250 ms. Working-set averages are time-weighted. Peak RAM uses the Windows process high-water mark, which can include startup. Private memory is sampled committed memory. Shared pages can be counted in both working sets.
+
+For version comparisons, start with tracker CPU milliseconds per sampled video frame. CPU percentages depend on how quickly the decoder feeds the scanner. The breakdown by panel presence uses only sampling intervals containing exclusively one type of frame. To enforce optional limits, pass `-MaxCpuPercent` for average tracker CPU or `-MaxRamMiB` for peak tracker RAM to Replay.ps1. Both default to zero, which disables the limits. To check a saved run without replaying it, use `.\tests\ReplayReport.ps1 -Folder <run-folder> -MaxRamMiB 200`. The report is saved even if a limit is exceeded.
 
 ## Optional FPS comparison
 

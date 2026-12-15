@@ -22,6 +22,17 @@ The smoke check validates the compiled assembly, references and embedded data. I
 
 Keep pull requests scoped. Describe the original symptom and how to reproduce the fix. Contribute only material you can share under the applicable license. Original code is GPL-3.0-only. Leave binaries, personal diagnostics and unrelated assets out of patches.
 
+## Simulate inventory changes
+
+Run the offline stress tests with the same Windows setup as RaidChecks. The default CI run includes 40 simulated raids of 50 actions each. To explore more sequences or reproduce the first failure, run
+
+```powershell
+.\tests\RaidChecks.ps1 -Stress -Seed 1001 -Raids 1000
+.\tests\RaidChecks.ps1 -Stress -Seed 1001 -Raids 1
+```
+
+Use the failing seed from the trace in the second command. Each mixed raid starts from a known balance and stack count. A separate calculation checks net loot after each action. In the trace, 0 means absent, 1 means backpack, 2 means equipped and 3 means lockbox. The mixed test feeds readings into the tracker after recognition. Use video replay to check actual pixels and timing.
+
 ## Replay a local raid
 
 Use the original 2560 × 1440 recording with the inventory visible before looting. Supply a local FFmpeg executable. This runs the scanner from the current checkout without starting the tracker UI or connecting to GitHub. The video stays on your computer. The initial scan uses the bundled digit templates, independent of any locally trained digits.

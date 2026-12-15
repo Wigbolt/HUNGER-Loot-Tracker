@@ -9,6 +9,7 @@ class RaidChecks
     [STAThread]
     static int Main(string[] args)
     {
+        if(args.Length==1) return Loot.ScreenChecks(args[0]);
         if(args.Length==2) return Loot.Stress(int.Parse(args[0]),int.Parse(args[1]));
         Loot.CheckRaid();
         return 0;

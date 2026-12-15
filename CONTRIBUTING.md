@@ -14,7 +14,7 @@ Use Windows x64, Git, PowerShell and the .NET Framework 4 compiler. From the rep
 
 ```powershell
 .\work\Source\build.cmd
-.\tests\Smoke.ps1 -Exe .\work\Source\LootTracker-1.0.0-rc.58.exe
+.\tests\Smoke.ps1 -Exe .\work\Source\LootTracker-1.0.0-rc.59.exe
 .\tests\RaidChecks.ps1
 ```
 
@@ -32,6 +32,19 @@ Run the offline stress tests with the same Windows setup as RaidChecks. The defa
 ```
 
 Use the failing seed from the trace in the second command. Each mixed raid starts from a known balance and stack count. A separate calculation checks net loot after each action. In the trace, 0 means absent, 1 means backpack, 2 means equipped and 3 means lockbox. The mixed test feeds readings into the tracker after recognition. Use video replay to check actual pixels and timing.
+
+### Check visual stability
+
+The stress run also renders catalog icons under tints and obstructions, simulated cursors over hover targets, and quantity digits at 14 resolutions. The icon test allows an obscured icon to remain unknown. The scale test reports unreadable digits and rejects incorrect quantities.
+
+For an optional local check with full-size PNGs, run `.\tests\RaidChecks.ps1 -Screens .\local\screens.txt`. Each line contains a path relative to the manifest, inventory capacity, gold/silver/copper counts and the ordered container contents. Use a trailing pipe for inventory-only frames.
+
+```text
+chest.png|5|0,0,26|Bone Char*18,Copper Twine*4
+inventory.png|5|0,0,26|
+```
+
+This checks the original readings, masks the counter at 252 pointer positions and sizes per item, then verifies recovery. It also checks empty slots, replacements and partial stack removal where possible. Changes affect only the test buffer. Keep screenshots and manifests private and outside Git.
 
 ## Replay a local raid
 

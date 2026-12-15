@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.58")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.59")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.58")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.59")]
 partial class Loot : Form
 {
     // Reuse a single pixel buffer on the scan thread. Never keep a GDI lock
@@ -455,7 +455,26 @@ partial class Loot : Form
         if (container && wide && found != null &&
             (found.name == "Club" || (found.name == "Longboy" && best-next>=.015f)) && best > .91f &&
             best > next && best - next <= .035 && ConfirmWideDetail(a,found)) return found;
-        return best > .67 && best - next > .035 ? found : null;
+        if(best<=.67 || best-next<=.035) return null;
+        // A dark overlay can make a plate resemble a box. Only inspect close
+        // calls on square container icons and leave an uncertain price blank.
+        if(container && !wide && best<.85f && best-next<.075f && DarkIconBand(b,x,y)) return null;
+        return found;
+    }
+    static bool DarkIconBand(Bitmap b,int x,int y)
+    {
+        for(int u=x+12;u<=x+88;u+=4) {
+            // Count dark samples bracketed by lighter pixels in an eight-row window.
+            int window=0,hits=0;
+            for(int v=y+16;v<=y+92;v+=4) {
+                int c=G(b,u,v);
+                int hit=c<100 && G(b,u-8,v)>c+16 && G(b,u+10,v)>c+16 ? 1 : 0;
+                hits+=hit-(window>>7);
+                window=((window<<1)|hit)&255;
+                if(hits>=6) return true;
+            }
+        }
+        return false;
     }
     static bool Ink(Bitmap b, int x, int y)
     {
@@ -554,6 +573,10 @@ partial class Loot : Form
         for (int i = first; i > 0; i--)
             if (pts[i].X - pts[i - 1].X > 3 && (!ScaledInput(b) || pts[i-1].X < x+5))
             {
+                // The two narrow strokes in 11 can have the same gap as stray
+                // icon pixels. Keep both only if the pair and whole template agree.
+                if (ReadPair(pts,i)==11 && Recognize(pts,false)==11)
+                    return 11;
                 pts.RemoveRange(0, i);
                 break;
             }
@@ -2702,6 +2725,21 @@ partial class Loot : Form
            current.slot>=100 || !current.bounds.Contains(cursor)) return current;
         return cursor.X>=current.bounds.Right-48 && cursor.Y>=current.bounds.Bottom-48 ? prior : current;
     }
+    static Entry PointerQuantity(Bitmap frame,Entry current,Entry prior,Point cursor)
+    {
+        var visual=HoverQuantity(current,prior,cursor);
+        // A rendered pointer at the far right can append a false 1 to an intact digit.
+        // Reuse only the verified hover value, leaving inventory and valid changes alone.
+        if(current!=null && prior!=null && current.item!=null && current.item==prior.item &&
+           current.item.max==1 && (current.item.name.EndsWith("Armour Plate") || current.item.name.EndsWith("Ampoule")) &&
+           current.slot<100 && current.slot==prior.slot && current.bounds==prior.bounds &&
+           prior.count>0 && prior.count<10 && current.count==prior.count*10+1 &&
+           current.bounds.Contains(cursor) && cursor.X>=current.bounds.Right-12 &&
+           cursor.X<current.bounds.Right-6 && cursor.Y>=current.bounds.Bottom-48 &&
+           cursor.Y<current.bounds.Bottom-8 && Ink(frame,cursor.X+3,cursor.Y+8))
+            return prior;
+        return visual;
+    }
     void UpdateHover(Bitmap frame, bool full, Point point, Reading old)
     {
         Entry entry = data.slots.Find(e => e.bounds.Contains(point) && e.item != null);
@@ -2714,7 +2752,7 @@ partial class Loot : Form
             entry = HighlightedSlot(frame,full,point,prior,probe);
         else
             probe.reason = "grid";
-        var visual=HoverQuantity(entry,prior,point);
+        var visual=PointerQuantity(frame,entry,prior,point);
         if(visual!=entry) {
             entry=visual;
             probe.reason="prior-qty";
@@ -3098,7 +3136,7 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.58 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.59 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -3532,15 +3570,23 @@ partial class Loot : Form
     }
     // A hover highlight can obscure a border or lower the catalog score.
     // Require fresh evidence from both the icon and the stack counter.
-    static short[] IconDetail(Bitmap b,int x,int y)
+    static short[] IconDetail(Bitmap b,int x,int y,int width=106)
     {
         // Local contrast preserves thin lines through the moving glow. Skip badges and digits.
         var detail=new short[20*16];
         int i=0;
         for(int v=y+30;v<y+78;v+=3)
-            for(int u=x+24;u<x+84;u+=3)
+            for(int u=x+24;u<x+width-22;u+=width==218?9:3)
                 detail[i++]=(short)(2*G(b,u,v)-G(b,u,v-3)-G(b,u,v+3));
         return detail;
+    }
+    static bool CoveredCounter(Bitmap b,TagPrice old,Point cursor)
+    {
+        if(old.width!=106 || !old.hasCounter || old.qty<1) return false;
+        var counter=new Rectangle(old.x+74,old.y+77,26,23);
+        if(!counter.IntersectsWith(new Rectangle(cursor.X-4,cursor.Y-4,44,64))) return false;
+        int n=Amount(b,counter.X,counter.Y,false);
+        return n<1 || (old.product.max>1 && n>old.product.max);
     }
     static bool SameCounter(Bitmap b, TagPrice old)
     {
@@ -3571,21 +3617,32 @@ partial class Loot : Form
     // A pointer can obscure the centre, so check the remaining contours separately.
     static bool HoverDetail(Bitmap b, TagPrice old, Point? cursor)
     {
-        if(old.detail==null || !cursor.HasValue || !new Rectangle(old.x,old.y,106,106).Contains(cursor.Value))
+        if(old.detail==null || !cursor.HasValue || !new Rectangle(old.x,old.y,old.width,106).Contains(cursor.Value))
             return false;
-        var current=IconDetail(b,old.x,old.y);
+        var current=IconDetail(b,old.x,old.y,old.width);
         var pointer=new Rectangle(cursor.Value.X-5,cursor.Value.Y-6,32,42);
-        for(int pass=0;pass<2;pass++) {
+        for(int pass=0;pass<3;pass++) {
+            // Only widen the mask when the captured frame shows a bright pointer tip.
+            if(pass==2) {
+                if(cursor.Value.X+3>=old.x+old.width || cursor.Value.Y+8>=old.y+106 ||
+                   !Ink(b,cursor.Value.X+3,cursor.Value.Y+8)) return false;
+                pointer.Size=new Size(45,66);
+            }
             double dot=0,a=0,c=0;
-            int edges=0;
+            int edges=0,visible=0;
             for(int i=0;i<current.Length;i++) {
-                if(pass==1 && pointer.Contains(old.x+24+3*(i%20),old.y+30+3*(i/20))) continue;
+                int px=old.x+24+(old.width==218?9:3)*(i%20),py=old.y+30+3*(i/20);
+                if(pass>0 && pointer.Contains(px,py)) {
+                    int dx=px-cursor.Value.X,dy=py-cursor.Value.Y;
+                    if(pass==1 || (dx<=10+dy*1.3 && (dy<37 || dx>=5))) continue;
+                }
+                visible++;
                 if(Math.Abs(old.detail[i])>=12) edges++;
                 dot+=old.detail[i]*current[i];
                 a+=old.detail[i]*old.detail[i];
                 c+=current[i]*current[i];
             }
-            if(edges>=10 && c>a*.2 && dot>.80*Math.Sqrt(a*c)) return true;
+            if(visible>=current.Length/4 && edges>=10 && c>a*.2 && dot>.80*Math.Sqrt(a*c)) return true;
         }
         return false;
     }
@@ -3654,15 +3711,17 @@ partial class Loot : Form
                     trace+="empty";
                     continue;
                 }
-                if(prior!=null && cursor.HasValue && region.Contains(cursor.Value) && w==106)
+                TagPrice anchor=null;
+                if(prior!=null && cursor.HasValue && region.Contains(cursor.Value))
                 {
-                    var anchor=prior.Find(t=>t.x==x && t.y==y && t.panelOffset==offset && t.width==w);
-                    if(anchor!=null && anchor.product!=item && SameCounter(b,anchor) && HoverDetail(b,anchor,cursor))
+                    anchor=prior.Find(t=>t.x==x && t.y==y && t.panelOffset==offset && t.width==w && t.qty>0);
+                    if(anchor!=null && item==null && (w==218 || SameCounter(b,anchor) ||
+                        CoveredCounter(b,anchor,cursor.Value)) && HoverDetail(b,anchor,cursor))
                     {
                         anchor.held=true;
                         tags.Add(anchor);
                         trace+="hover verified "+anchor.product.name;
-                        x+=56;
+                        x+=w==218?168:56;
                         continue;
                     }
                 }
@@ -3690,12 +3749,21 @@ partial class Loot : Form
                 trace += " x" + n;
                 if (n < 1 || item.max > 1 && n > item.max)
                     n = -1;
+                // Only retain an already displayed stack while the same icon remains visible.
+                if(n<1 && anchor!=null && anchor.product==item && CoveredCounter(b,anchor,cursor.Value) &&
+                    HoverDetail(b,anchor,cursor)) {
+                    anchor.held=true;
+                    tags.Add(anchor);
+                    trace+=" covered counter";
+                    x+=56;
+                    continue;
+                }
                 if (observe != null && n < 1)
                     observe(region, "quantity " + item.name);
                 var tag=new TagPrice { x = x, y = y, panelOffset = offset, width = w, product = item, qty = n, hasCounter = ink >= 8 };
-                if(!scrolling && w==106 && tag.hasCounter && n>0 && prior!=null) {
-                    var previous=prior.Find(t=>t.x==x && t.y==y && t.product==item && t.qty==n && t.width==w);
-                    tag.detail=previous!=null && previous.detail!=null ? previous.detail : IconDetail(b,x,y);
+                if(!scrolling && (w==218 || tag.hasCounter) && n>0 && prior!=null) {
+                    var previous=prior.Find(t=>t.x==x && t.y==y && t.product==item && t.qty==n && t.width==w && t.panelOffset==offset);
+                    tag.detail=previous!=null && previous.detail!=null ? previous.detail : IconDetail(b,x,y,w);
                 }
                 tags.Add(tag);
                 x += scrolling ? (w==218?112:0) : (w==218?168:56);
@@ -5785,7 +5853,7 @@ partial class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.58   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.59   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;

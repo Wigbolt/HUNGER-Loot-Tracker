@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.58
+# HUNGER Loot Tracker 1.0.0-rc.59
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.58.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.59.exe. No installation required.
 
 ## Changes
+
+- RC59 keeps verified container labels visible when the pointer masks a count, improves large cursor handling, rejects uncertain covered icons and fixes narrow stacks of 11.
 
 - RC58 shows confirmed Solo, Duo or Trio labels in Recent expeditions and All expeditions. Unknown sizes stay blank.
 

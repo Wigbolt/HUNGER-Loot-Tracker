@@ -75,6 +75,9 @@ partial class Loot
         run("drop and replacement cases",CheckDropStress);
         run("coin cases",CheckCoinStress);
         run("bag capacity and lockbox cases",CheckBagStress);
+        run("icon pixels",CheckIconPixels);
+        run("hover pixels",CheckHoverPixels);
+        run("scaled digits",CheckScalePixels);
         return failures;
     }
 }

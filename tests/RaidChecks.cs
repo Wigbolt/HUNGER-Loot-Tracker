@@ -424,6 +424,7 @@ partial class Loot
         CheckClockHistory();
         CheckCycle();
         CheckReportDetails();
+        CheckPartyHistory();
         CheckSettingsPaint();
         CheckDiagnostics();
         CheckHoverQuantity();

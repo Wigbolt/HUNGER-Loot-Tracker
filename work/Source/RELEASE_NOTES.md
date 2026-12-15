@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.57
+# HUNGER Loot Tracker 1.0.0-rc.58
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.57.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.58.exe. No installation required.
 
 ## Changes
+
+- RC58 shows confirmed Solo, Duo or Trio labels in Recent expeditions and All expeditions. Unknown sizes stay blank.
 
 - RC57 counts verified bag expansions while the container stays open. Re-equipping a stored bag no longer counts a hidden copy in the lockbox. Death reports label cached lockbox amounts and recognize Waif.
 

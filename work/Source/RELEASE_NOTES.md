@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.45
+# HUNGER Loot Tracker 1.0.0-rc.46
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.45.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.46.exe. No installation required.
 
 ## Changes
+
+- RC46 fixes overlapping labels and black rectangles when checkboxes repaint in Settings, Customize HUD, Updates and Developer options.
 
 - RC45 groups overlay, diagnostic and update controls under Settings. Manage saved reports in All expeditions. Hover and container prices share one style.
 - Enable local issue screenshots in Settings before testing. Ctrl + F10 can save recent loot and inventory panels up to a minute after closing them. Repeated scan failures also trigger automatic captures.

@@ -37,9 +37,39 @@ partial class Loot
         if(loot!=expected) throw new Exception(label+" expected "+expected+" got "+loot);
     }
 
+    static void CheckSettingsPaint()
+    {
+        using(var app=new Loot())
+        using(var dialog=app.SettingsWindow()) {
+            int count=0;
+            var paint=typeof(PanelCheck).GetMethod("OnPaint",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            foreach(var control in dialog.Controls) {
+                var check=control as PanelCheck;
+                if(check==null) continue;
+                count++;
+                using(var image=new Bitmap(check.Width,check.Height))
+                using(var g=Graphics.FromImage(image)) {
+                    for(int i=0;i<6;i++) {
+                        check.Checked=!check.Checked;
+                        g.Clear(Color.Magenta); // Simulate a reused WinForms buffer.
+                        using(var args=new System.Windows.Forms.PaintEventArgs(g,check.ClientRectangle))
+                            paint.Invoke(check,new object[]{args});
+                        if(image.GetPixel(check.Width-2,2).ToArgb()!=dialog.BackColor.ToArgb() ||
+                           (!check.Checked && image.GetPixel(9,check.Height/2).ToArgb()!=dialog.BackColor.ToArgb()))
+                            throw new Exception("Stale checkbox pixels on "+check.Text);
+                    }
+                }
+            }
+            if(count!=4) throw new Exception("Missing Settings checkboxes");
+        }
+        Console.WriteLine("PASS Settings checkbox repaints");
+    }
+
     public static void CheckRaid()
     {
         Init();
+        CheckSettingsPaint();
         CheckDiagnostics();
         using(var app=new Loot())
         using(var frame=new Bitmap(2560,1440)) {

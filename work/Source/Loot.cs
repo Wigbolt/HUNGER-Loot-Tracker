@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.52")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.53")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.52")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.53")]
 partial class Loot : Form
 {
     // Reuse a single pixel buffer on the scan thread. Never keep a GDI lock
@@ -960,6 +960,34 @@ partial class Loot : Form
             }
         return false;
     }
+    bool inferredBox;
+    void CheckBoxTransfer(Reading r, List<Entry> bag, Entry box)
+    {
+        if(box==null || box.item!=null || start==null) { inferredBox=false; return; }
+        Entry source=null;
+        if(sawEmptyBox && previousBag!=null && previousBag.Count==bag.Count+1 &&
+           !r.gearPartial && !bag.Exists(e=>e.item==null || e.count<1)) {
+            // Require identical remaining stacks, allowing slot compaction.
+            var remaining=new List<Entry>(previousBag);
+            foreach(var e in bag) {
+                int i=remaining.FindIndex(p=>p.item==e.item && p.count==e.count);
+                if(i<0) return;
+                remaining.RemoveAt(i);
+            }
+            var missing=remaining[0];
+            if(missing.count==1 && OutsideCount(r,missing.item)==0 && box.count==1)
+                source=missing;
+        } else if(savedBox!=null && savedBox.item!=null && savedBox.count==1 &&
+                  box.count==1 && CountBag(r,savedBox.item)==boxBagCount &&
+                  !r.equipped.Exists(e=>e.item==savedBox.item)) source=savedBox;
+        inferredBox=source!=null;
+        if(inferredBox) {
+            box.item=source.item;
+            r.provisional=true;
+            if(source!=savedBox) WriteLog("LOCKBOX inferred transfer: "+source.item.name);
+        }
+    }
+
     void ReconcileBox(Reading r,Bitmap opening)
     {
         var bag = r.slots.FindAll(e => e.slot < 100);
@@ -967,6 +995,7 @@ partial class Loot : Form
         if (r.lockboxVisible)
         {
             var box = r.slots.Find(e => e.slot == 100);
+            CheckBoxTransfer(r,bag,box);
             if (possibleBox != null)
                 WriteLog("LOCKBOX resolved: " +
                          (box != null && box.item != null ? box.item.name : "empty or unreadable"));
@@ -1068,6 +1097,7 @@ partial class Loot : Form
         else if (savedBox != null)
         {
             r.cachedBox = true;
+            if(inferredBox) r.provisional=true;
             int moved = Math.Max(0, CountBag(r, savedBox.item) - boxBagCount);
             if (moved > 0)
                 r.ambiguous = true;
@@ -1595,7 +1625,7 @@ partial class Loot : Form
     string valueNote="";
     string EndNote()
     {
-        if(unreadableFrames>0) return "A backpack icon was awaiting verification.";
+        if(retryingTransfer || unreadableFrames>0) return "An item was awaiting verification.";
         if(hud.pending || preview!=null || hud.pickup>0) return "A pickup was still unconfirmed when the raid ended.";
         return uncertain ? valueNote : "";
     }
@@ -2572,6 +2602,25 @@ partial class Loot : Form
         return a.Count!=b.Count || a.Exists(e=>!b.Exists(n=>n.bounds==e.bounds && n.item==e.item && n.count==e.count));
     }
     int unreadableFrames;
+    bool retryingTransfer;
+    bool RetryTransfer(Reading before,Reading after)
+    {
+        // During drag-and-drop the destination can render one scan late.
+        // Never block a persistent removal, even if the slot stays unreadable.
+        if(retryingTransfer) { retryingTransfer=false; return false; }
+        if(before==null || before.full!=after.full) return false;
+        foreach(var old in before.equipped) {
+            if(after.equipped.Exists(e=>e.slot==old.slot)) continue;
+            bool swapped=CountBag(after,old.item)>CountBag(before,old.item);
+            if((after.unreadGear & (1<<old.slot))!=0 || (swapped &&
+                before.slots.Exists(e=>e.slot<100 && e.item!=null && CountBag(after,e.item)<CountBag(before,e.item))))
+                return retryingTransfer=true;
+        }
+        if(before.lockboxVisible && after.lockboxVisible && before.slots.Exists(e=>e.slot==100 && e.item!=null)
+           && after.slots.Exists(e=>e.slot==100 && e.item==null) && after.slots.Exists(e=>e.slot<100 && e.item==null))
+            return retryingTransfer=true;
+        return false;
+    }
     bool RetryBagIcon(Reading before, Reading after)
     {
         // One occupied slot lost its identity while everything else in the
@@ -2697,6 +2746,11 @@ partial class Loot : Form
         suspect = "";
         lastAcceptedRaw = beforeSections;
         ReadGear(frame,data,start==null?null:old);
+        if(start!=null && RetryTransfer(old,data)) {
+            data=old;
+            Notice("HOLD  Checking equipment or lockbox transfer");
+            return;
+        }
         Sections(data,!full && !containerRead && ReferenceEquals(frame,liveFrame)?frame:null);
         string signature = label + ":" + String.Join(",", data.coins);
         foreach (var e in data.slots)
@@ -2707,7 +2761,7 @@ partial class Loot : Form
         string gear="|gear:"+data.unreadGear;
         foreach(var e in data.equipped)
             gear+="|"+GearLabel(e.slot)+(e.bounds.IsEmpty?"*":"")+":"+e.item.name+":"+e.count;
-        signature+=gear+"|ambiguous="+data.ambiguous+"|cached="+data.cachedSling+","+data.cachedBox;
+        signature+=gear+"|provisional="+data.provisional+"|ambiguous="+data.ambiguous+"|cached="+data.cachedSling+","+data.cachedBox;
         baseSignature+=gear;
         if (start == null && candidate != baseSignature)
         {
@@ -2889,7 +2943,7 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.52 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.53 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -2983,7 +3037,7 @@ partial class Loot : Form
         foreach (var field in money) field.ReadOnly = false;
         possibleBox = null;
         previousBag = null;
-        sawEmptyBox = false;
+        sawEmptyBox = inferredBox = false;
         lastQuantity.Clear();
         netFinds.Clear();
         loot=0;
@@ -3005,6 +3059,7 @@ partial class Loot : Form
         pickups=new PickupPreview();
         hud.pickup=0;
         unreadableFrames=0;
+        retryingTransfer=inferredBox=false;
         initialCash = savedCash = 0;
         waitingPouch = partialStart = uncertain = false;
         valueNote="";
@@ -4885,6 +4940,7 @@ partial class Loot : Form
         pickups=new PickupPreview();
         hud.pickup=0;
         unreadableFrames=0;
+        retryingTransfer=inferredBox=false;
         initialCash = cash;
         waitingPouch = !pouchKnown;
         partialStart = missing > 0 || data.gearPartial;
@@ -5538,7 +5594,7 @@ partial class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.52   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.53   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;

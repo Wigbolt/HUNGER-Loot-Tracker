@@ -136,6 +136,41 @@ partial class Loot
         Console.WriteLine("PASS container coin values, template matching and pouch-only pickup");
     }
 
+    static void CheckTransfers()
+    {
+        using(var app=new Loot()) {
+            var empty=new Entry[0];
+            app.CheckReading("empty",true,0,0,empty);
+            var pin=TestItem("Polished Firing Pin",1,1);
+            app.CheckReading("pickup",true,0,584,new[]{pin});
+            app.ConfirmGain();
+            for(int i=0;i<2;i++) {
+                app.CheckReading("occupied but unreadable",true,0,584,new[]{new Entry { slot=100,count=1 }});
+                if(!data.provisional || !app.hud.pendingBox) throw new Exception("Inferred transfer not flagged");
+            }
+            app.CheckReading("hidden",false,0,584,empty);
+            if(!data.provisional) throw new Exception("Unverified transfer lost its flag");
+            app.CheckReading("verified",true,0,584,new[]{TestItem(pin.item.name,100,1)});
+            if(data.provisional || app.hud.pendingBox) throw new Exception("Transfer still provisional");
+            var before=data;
+            var during=new Reading { full=true,lockboxVisible=true,slots={new Entry{slot=100},new Entry{slot=2}} };
+            if(!app.RetryTransfer(before,during) || app.RetryTransfer(before,during))
+                throw new Exception("Lockbox retry did not expire");
+            app.CheckReading("withdrawal",true,0,584,new[]{pin});
+            if(app.confirmedLoot!=584 || app.loot!=app.confirmedLoot) throw new Exception("Duplicate credit");
+            app.CheckReading("empty again",true,0,0,empty);
+            app.CheckReading("two candidates",true,0,704,new[]{pin,TestItem("Delicate Chain",2,1)});
+            app.CheckReading("ambiguous",true,0,0,new[]{new Entry{slot=100,count=1}});
+            if(data.slots[0].item!=null) throw new Exception("Ambiguous transfer guessed");
+            var tongs=TestItem("Journeyman Tongs",3,1);
+            var belt=new Reading { slots={TestItem("Leather Armour Plate",4,2)},equipped={tongs} };
+            var swap=new Reading { slots={TestItem(tongs.item.name,5,1)} };
+            if(!app.RetryTransfer(belt,swap) || app.RetryTransfer(belt,swap))
+                throw new Exception("Toolbelt retry did not expire");
+        }
+        Console.WriteLine("PASS single lockbox transfer, withdrawal, ambiguous loss and toolbelt exchange");
+    }
+
     static void CheckBagSwap()
     {
         using(var app=new Loot()) {
@@ -219,6 +254,7 @@ partial class Loot
         CheckCoinStacks();
         CheckPickups();
         CheckBagSwap();
+        CheckTransfers();
         CheckSettingsPaint();
         CheckDiagnostics();
         CheckHoverQuantity();

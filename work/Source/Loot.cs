@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.54")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.55")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.54")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.55")]
 partial class Loot : Form
 {
     // Reuse a single pixel buffer on the scan thread. Never keep a GDI lock
@@ -1649,6 +1649,9 @@ partial class Loot : Form
         public readonly List<FindValue> finds=new List<FindValue>();
         public long value, pouch;
         public int seconds;
+        public int minutes=-1;
+        public int TimedSeconds { get { return minutes>=0?minutes*60:seconds; } }
+        public string Duration { get { return minutes>=0?minutes+"m":"~"+(seconds/60)+":"+(seconds%60).ToString("00"); } }
         public string result, id;
         public bool partial;
         public string note;
@@ -1828,6 +1831,7 @@ partial class Loot : Form
             if(r==null || r.value<0 || r.pouch<0 || r.pouch>r.value || r.seconds<0 ||
                (r.result!="Extracted" && r.result!="Died") ||
                !System.Text.RegularExpressions.Regex.IsMatch(r.id,@"^Run-[0-9a-fA-F-]+$") || !seen.Add(r.id)) continue;
+            LoadGameTime(Path.GetDirectoryName(path),r);
             runs.Add(r);
         }
         return runs;
@@ -1847,7 +1851,7 @@ partial class Loot : Form
                 wins++;
                 streak++;
                 longest=Math.Max(longest,streak);
-                if(!r.partial && r.seconds>0) { timedLoot+=r.value; timedSeconds+=r.seconds; }
+                if(!r.partial && r.TimedSeconds>0) { timedLoot+=r.value; timedSeconds+=r.TimedSeconds; }
                 if(r.partial) partial++;
                 previous=r;
                 total+=r.value;
@@ -1966,7 +1970,7 @@ partial class Loot : Form
                 int y=440+i*49;
                 g.DrawLine(divider,650,y-24,1144,y-24);
                 JournalText(g,new[]{"Item value","Loose coins","Time in raid"}[i],650,y,19,Muted);
-                if(i==2) CardText(g,String.Format("{0:00}:{1:00}",run.seconds/60,run.seconds%60),24,1039,y,Paper);
+                if(i==2) CardText(g,run.Duration,24,1039,y,Paper);
                 else CardMoney(g,i==0?Math.Max(0,run.value-run.pouch):run.pouch,1039,y,22,208);
             }
             DrawFinds(g,finds,accent,divider);
@@ -2183,6 +2187,7 @@ partial class Loot : Form
         ReadNote(prior.FindLast(r=>r.result=="Extracted"));
         ReadNote(journal[index]);
         var run=Expedition.Parse(journal[index].Record());
+        run.minutes=journal[index].minutes;
         run.note=journal[index].note;
         RecoverFinds(run,Path.Combine(Path.GetDirectoryName(reportFolder),"Logs",id+".txt"));
         rebuilt=true;
@@ -2274,6 +2279,14 @@ partial class Loot : Form
                 }
             };
         }
+        public void ReplaceCard(Bitmap card)
+        {
+            if(image!=null) image.Dispose();
+            image=card;
+            tip=null;
+            hint="Time updated from game";
+            Invalidate();
+        }
         public void Present(Bitmap card)
         {
             image=card;
@@ -2357,7 +2370,10 @@ partial class Loot : Form
         hover.Clear();
         gain.Stop();
         panel.Disposed+=delegate {
-            if(raidReport==panel) { raidReport=null; ending=false; }
+            if(raidReport==panel) {
+                if(!reported) pendingMinutes=confirmedMinutes=-1;
+                raidReport=null; ending=false;
+            }
         };
         panel.choose=delegate(DialogResult result) {
             if(reported || panel!=raidReport) return;
@@ -2430,6 +2446,7 @@ partial class Loot : Form
         FreezeRun(file,run.result);
         RefreshJournal();
         WriteLog("REPORT " + run.Record());
+        BeginClock(run,choice);
     }
 
     void TickLive()
@@ -2447,6 +2464,10 @@ partial class Loot : Form
             DismissPrices();
             candidate="";
             return;
+        }
+        if(reported && timedRun!=null) {
+            try { CheckLateClock(); }
+            catch(Exception ex) { WriteLog("GAME TIME CHECK  "+ex.Message); }
         }
         if (ending) return;
         diagnosticFrame++;
@@ -2966,7 +2987,7 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.54 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.55 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -3056,6 +3077,8 @@ partial class Loot : Form
         BeginLog();
         endRaid.Text = "End raid";
         lastReport = null;
+        timedRun=null;
+        pendingMinutes=confirmedMinutes=-1;
         table.Enabled = true;
         foreach (var field in money) field.ReadOnly = false;
         possibleBox = null;
@@ -4960,6 +4983,7 @@ partial class Loot : Form
         lastQuantity.Clear();
         resultSequence.Clear();
         resultSequence.prompted=DialogResult.None;
+        pendingMinutes=confirmedMinutes=-1;
         runStarted = DateTime.UtcNow;
         start = new Dictionary<string, int>(counts);
         pickups=new PickupPreview();
@@ -5315,6 +5339,9 @@ partial class Loot : Form
             try { File.Delete(report); }
             catch { File.Replace(backup,path,null); throw; }
         } finally { if(File.Exists(tmp)) File.Delete(tmp); }
+        try { File.Delete(TimeFile(reportFolder,run.id)); }
+        catch(IOException) { WriteLog("Could not remove duration for "+run.id); }
+        catch(UnauthorizedAccessException) { WriteLog("Could not remove duration for "+run.id); }
         if(reported && lastReport==report) ResetRun();
         File.Delete(backup);
     }
@@ -5338,7 +5365,7 @@ partial class Loot : Form
                 g.FillRectangle((e.State & DrawItemState.Selected)!=0?Brushes.DimGray:Brushes.Black,e.Bounds);
                 JournalText(g,RunStamp(r,true),12,y,15,Paper);
                 JournalText(g,r.result,236,y,16,r.result=="Extracted"?Gold:Color.LightSalmon);
-                JournalText(g,(r.seconds/60)+":"+(r.seconds%60).ToString("00"),357,y,15,Paper);
+                JournalText(g,r.Duration,357,y,15,Paper);
                 CardMoney(g,r.value,518,y,17,180);
                 if(r.partial) new ValueMark(633,y,"").Draw(g);
             };
@@ -5572,7 +5599,7 @@ partial class Loot : Form
                 g.DrawLine(edge,28,y-23,792,y-23);
                 JournalText(g,stamp,28,y,15,Muted);
                 JournalText(g,run.result,184,y,16,run.result=="Extracted"?Gold:Color.LightSalmon);
-                JournalText(g,(run.seconds/60)+":"+(run.seconds%60).ToString("00"),318,y,15,Muted);
+                JournalText(g,run.Duration,318,y,15,Muted);
                 CardMoney(g,run.value,466,y,17,154);
 
             }
@@ -5628,7 +5655,7 @@ partial class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.54   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.55   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;

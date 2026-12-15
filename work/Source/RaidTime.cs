@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System;
+using System.IO;
+using System.Drawing;
+using System.Windows.Forms;
+using System.Collections.Generic;
+
+partial class Loot
+{
+    // Upright small-cap digits from inventory counts. Stack quantities use
+    // different (italic) glyphs. Each row is packed left-to-right, LSB first.
+    static readonly int[][] minuteDigits={
+        new[]{248,974,774,1539,1539,1537,1539,1539,774,924,504},
+        new[]{255,255,60,56,56,56,56,56,56,56,254,255},
+        new[]{252,510,487,450,224,224,112,48,1564,1854,1023,16},
+        new[]{120,252,510,480,480,224,112,56,126,254,240,480,448,224,224,127,127,31},
+        new[]{448,448,480,496,496,504,460,460,454,7671,8191,8191,480,224,224,480,480,480},
+        new[]{252,254,126,7,7,15,31,62,60,56,56,56,56,28,28,14,7,3},
+        null,
+        new[]{6,2046,2046,1539,1539,1536,1536,512,512,768,768,256,384,384,384,192,192,192},
+        new[]{62,103,231,231,199,103,111,62,60,124,246,230,199,231,199,239,62},
+        new[]{1008,1848,1820,3612,3612,3612,1820,1848,1008,448,224,248,62,30,7}
+    };
+    static int MinuteDigit(List<Point> ink,int x,int y,int w,int h)
+    {
+        if(w<4 || w>15 || h<9 || h>22) return -1;
+        double best=0,next=0;
+        int digit=-1;
+        for(int d=0;d<10;d++) {
+            var rows=minuteDigits[d==6?9:d];
+            int width=0;
+            foreach(int row in rows) while(row>=(1<<width)) width++;
+            if(Math.Abs(width*.82-w)>3 || Math.Abs(rows.Length*.82-h)>3) continue;
+            int both=0,expected=0;
+            for(int j=0;j<h;j++) for(int i=0;i<w;i++) {
+                int u=(2*i+1)*width/(2*w),v=(2*j+1)*rows.Length/(2*h);
+                if(d==6) { u=width-1-u; v=rows.Length-1-v; }
+                if((rows[v] & (1<<u))==0) continue;
+                expected++;
+                if(ink.Contains(new Point(x+i,y+j))) both++;
+            }
+            double score=2.0*both/(expected+ink.Count);
+            if(score>best) { next=best; best=score; digit=d; }
+            else next=Math.Max(next,score);
+        }
+        return best>=.62 && best-next>=.055?digit:-1;
+    }
+
+    static readonly Rectangle TimeArea=new Rectangle(1904,1368,104,40);
+    static int ReadMinutes(Bitmap tile,bool death)
+    {
+        if(tile.Size!=TimeArea.Size) return -1;
+        // Expect an hourglass, one or two digits and an M, in this order.
+        int glass=0,index=0,minutes=0,first=0,top=40,bottom=0;
+        var ink=new List<Point>();
+        for(int x=0;x<=69;x++) {
+            int before=ink.Count;
+            if(x<69) for(int y=4;y<36;y++) {
+                int g=tile.GetPixel(x,y).G;
+                if(death?g<116:g>155) continue;
+                if(ink.Count==0) first=x;
+                top=Math.Min(top,y);
+                bottom=Math.Max(bottom,y);
+                ink.Add(new Point(x,y));
+            }
+            if(ink.Count==0 || ink.Count>before) continue;
+            int width=x-first,height=bottom-top+1;
+
+            if(index==0) {
+                glass=first;
+                if(first<7 || first>40 || width<14 || width>21 || height<20 || height>27) return -1;
+            } else {
+                if((index==1 && Math.Abs(first-glass-31)>4) || index>2 || (index==2 && minutes==0)) return -1;
+                int digit=MinuteDigit(ink,first,top,width,height);
+                if(digit<0) return -1;
+                minutes=minutes*10+digit;
+            }
+            index++;
+            ink.Clear(); top=40; bottom=0;
+        }
+        int left=0,right=0;
+        for(int x=71;x<=94;x++) for(int y=12;y<=24;y++) {
+            int g=tile.GetPixel(x,y).G;
+            if(death?g<116:g>155) continue;
+            if(x<82) left++; else right++;
+        }
+        return ((index==2 && glass>=24) || (index==3 && glass<24)) && left>=12 && right>=12 ? minutes : -1;
+    }
+
+    static readonly byte[] failedLetters=Convert.FromBase64String(
+        "HDZ+HAAYfhwOM8CD4Dg4nIACgQSDRAIhwgAQEAgCAXEgIHBACEAgRDgACgFB4CAKDAQIHBEIhAgNQKEgCBREQoHAQkICgSAhAQgSBIGEAAA=");
+    static bool FailedBanner(Bitmap tile)
+    {
+        int hits=0;
+        for(int x=20;x<500;x+=40) {
+            var c=tile.GetPixel(x,18);
+            if(c.R>75 && c.R>c.G+35 && c.R>c.B+35) hits++;
+        }
+        return hits>=10 && MatchesEndText(tile,failedLetters,21,37,125,5,3,false);
+    }
+
+    // Preserve the original tracker record for older versions and log recovery.
+    // Only the run confirmed in this process can receive a new time.
+    Expedition timedRun;
+    DateTime timeDeadline,nextTimeCheck;
+    int pendingMinutes=-1;
+    DialogResult pendingOutcome;
+
+    static string TimeFile(string folder,string id) { return Path.Combine(folder,id+".minutes"); }
+    static void LoadGameTime(string folder,Expedition run)
+    {
+        try {
+            string file=TimeFile(folder,run.id);
+            int minutes;
+            if(File.Exists(file) && int.TryParse(File.ReadAllText(file),out minutes) && minutes>=0 && minutes<=99)
+                run.minutes=minutes;
+        } catch(IOException) { }
+          catch(UnauthorizedAccessException) { }
+    }
+
+    void ReadClock(bool death)
+    {
+        var a=TimeArea;
+        using(var tile=new Bitmap(a.Width,a.Height)) {
+            using(var g=Graphics.FromImage(tile)) CaptureRegion(g,a.X,a.Y,a.Width,a.Height,true);
+            int minutes=ReadMinutes(tile,death);
+            if(GetForegroundWindow()!=gameWindow) minutes=-1;
+            var outcome=death?DialogResult.No:DialogResult.Yes;
+            if(minutes>=0 && pendingMinutes==minutes && pendingOutcome==outcome) {
+                if(timedRun!=null) ApplyGameTime(minutes);
+                else confirmedMinutes=minutes;
+            } else confirmedMinutes=-1;
+            pendingMinutes=minutes;
+            pendingOutcome=outcome;
+        }
+    }
+
+    int confirmedMinutes=-1;
+    void BeginClock(Expedition run,DialogResult result)
+    {
+        timedRun=run;
+        timeDeadline=DateTime.UtcNow.AddMinutes(2);
+        if(pendingOutcome==result && confirmedMinutes>=0) ApplyGameTime(confirmedMinutes);
+        else pendingMinutes=-1;
+    }
+
+    void CheckLateClock()
+    {
+        var now=DateTime.UtcNow;
+        if(timedRun==null || now<nextTimeCheck || !automatic.Checked || !hud.locked || !Enabled) return;
+        nextTimeCheck=now.AddMilliseconds(350);
+        if(now>timeDeadline) { timedRun=null; return; }
+        if(!PrepareDisplay() || preparedDisplay.Width*9!=preparedDisplay.Height*16) return;
+        var a=ExtractionArea;
+        if(extractionTile==null) extractionTile=new Bitmap(a.Width,a.Height);
+        using(var g=Graphics.FromImage(extractionTile)) CaptureRegion(g,a.X,a.Y,a.Width,a.Height,true);
+        bool death=timedRun.result=="Died";
+        if(death?FailedBanner(extractionTile):IsExtractionScreen(extractionTile)) ReadClock(death);
+        else pendingMinutes=-1;
+    }
+
+    void ApplyGameTime(int minutes)
+    {
+        var run=timedRun;
+        timedRun=null;
+        if(run==null || !reported || run.id!=Path.GetFileNameWithoutExtension(lastReport) ||
+           !journal.Exists(r=>r.Record()==run.Record())) return;
+        string sidecar=TimeFile(reportFolder,run.id);
+        string temp=lastReport+".time-"+Guid.NewGuid().ToString("N");
+        try {
+            run.minutes=minutes;
+            var prior=journal.FindAll(r=>r.id!=run.id);
+            prior.Reverse();
+            using(var card=RunCard(run,prior)) card.Save(temp,System.Drawing.Imaging.ImageFormat.Png);
+            using(var file=new FileStream(sidecar,FileMode.CreateNew,FileAccess.Write))
+            using(var writer=new StreamWriter(file)) writer.Write(minutes);
+            try { File.Replace(temp,lastReport,null); }
+            catch { File.Delete(sidecar); throw; }
+            RefreshJournal();
+            WriteLog("GAME TIME  "+run.id+" "+minutes+"m");
+            if(raidReport!=null && !raidReport.IsDisposed) raidReport.ReplaceCard(LastOverlayCard());
+        } catch(Exception ex) { WriteLog("GAME TIME ERROR  "+ex.Message); }
+        finally { if(File.Exists(temp)) File.Delete(temp); }
+    }
+}

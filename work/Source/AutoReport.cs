@@ -81,7 +81,8 @@ partial class Loot
         nextResultProbe=now.AddMilliseconds(match?135:350);
         var outcome=checkDeath?DialogResult.No:DialogResult.Yes;
         if(GetForegroundWindow()!=gameWindow) { resultSequence.Clear(); return; }
-        if(!match) { resultSequence.Miss(outcome); checkDeath=!checkDeath; return; }
+        if(!match) { if(!checkDeath) pendingMinutes=confirmedMinutes=-1; resultSequence.Miss(outcome); checkDeath=!checkDeath; return; }
+        if(!checkDeath) ReadClock(false);
         if(!resultSequence.Observe(outcome,now)) {
             if(resultSequence.prompted==outcome) checkDeath=!checkDeath;
             return;

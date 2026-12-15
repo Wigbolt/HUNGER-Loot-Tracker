@@ -38,6 +38,36 @@ partial class Loot
         if(loot!=expected) throw new Exception(label+" expected "+expected+" got "+loot);
     }
 
+    static void CheckClockHistory()
+    {
+        using(var app=new Loot()) {
+            Directory.CreateDirectory(app.reportFolder);
+            string history=Path.Combine(app.reportFolder,"history.txt");
+            string old="Run-20251201-150000-111-ab12|Died|819|0|231|False";
+            File.WriteAllText(history,old+Environment.NewLine);
+            app.logFile=Path.Combine(Path.GetDirectoryName(positionFile),"Logs","Run-20261215-111111-111-ab12.txt");
+            app.runStarted=DateTime.UtcNow.AddSeconds(-231);
+            app.FinishRun(System.Windows.Forms.DialogResult.No,DateTime.UtcNow);
+            if(app.journal[0].minutes!=-1) throw new Exception("Invented game time");
+            app.ApplyGameTime(1);
+            app.ApplyGameTime(2);
+            var runs=ReadHistory(history);
+            if(runs.Count!=2 || runs[0].Record()!=old || runs[0].minutes!=-1 ||
+               runs[1].Duration!="1m" || runs[1].TimedSeconds!=60 || !File.Exists(app.lastReport))
+                throw new Exception("Late game time or duplicate report");
+            app.RemoveSavedRun(runs[1]);
+            if(File.Exists(TimeFile(app.reportFolder,runs[1].id)) || ReadHistory(history).Count!=1)
+                throw new Exception("Game time cleanup");
+            app.logFile=Path.Combine(Path.GetDirectoryName(positionFile),"Logs","Run-20261215-111222-111-ab12.txt");
+            app.pendingOutcome=System.Windows.Forms.DialogResult.Yes;
+            app.confirmedMinutes=18;
+            app.FinishRun(System.Windows.Forms.DialogResult.Yes,DateTime.UtcNow);
+            if(app.journal[0].Duration!="18m" || app.journal[0].TimedSeconds!=1080)
+                throw new Exception("Extraction minutes unavailable");
+        }
+        Console.WriteLine("PASS late death time, extraction time, deletion and legacy records");
+    }
+
     static void CheckAutoReport()
     {
         using(var tile=new Bitmap(DeathArea.Width,DeathArea.Height))
@@ -308,6 +338,8 @@ partial class Loot
         CheckBagSwap();
         CheckTransfers();
         CheckAutoReport();
+        CheckMinuteReading();
+        CheckClockHistory();
         CheckSettingsPaint();
         CheckDiagnostics();
         CheckHoverQuantity();

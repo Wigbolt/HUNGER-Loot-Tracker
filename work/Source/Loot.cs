@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.28")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.29")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -1405,6 +1405,12 @@ class Loot : Form
 
     DateTime runStarted;
     bool reported, uncertain;
+    string valueNote="";
+    string EndNote()
+    {
+        if(hud.pending || preview!=null) return "A pickup was still unconfirmed when the raid ended.";
+        return uncertain ? valueNote : "";
+    }
     readonly string reportFolder = Path.Combine(Path.GetDirectoryName(positionFile), "Reports");
     class Expedition
     {
@@ -1413,6 +1419,7 @@ class Loot : Form
         public int seconds;
         public string result, id;
         public bool partial;
+        public string note;
         public string Record()
         {
             return String.Join("|", id, result, value, pouch, seconds, partial);
@@ -1614,19 +1621,58 @@ class Loot : Form
             if(wins>0) average=(long)Math.Round(total/wins,MidpointRounding.AwayFromZero);
         }
     }
+    sealed class ValueMark
+    {
+        public int x,y;
+        public string text;
+        public ValueMark(int x,int y,string text) { this.x=x; this.y=y; this.text=text; }
+        public void Draw(Graphics g)
+        {
+            var state=g.Save();
+            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using(var ring=new Pen(Gold,1.4f)) g.DrawEllipse(ring,x-7,y-7,14,14);
+            using(var ink=new SolidBrush(Gold)) {
+                g.FillRectangle(ink,x-1,y-4,2,5);
+                g.FillEllipse(ink,x-1.2f,y+2,2.4f,2.4f);
+            }
+            g.Restore(state);
+        }
+        public static ValueMark Hit(List<ValueMark> marks,Point cursor,int width=1200)
+        {
+            if(marks==null || width<=0) return null;
+            int x=cursor.X*1200/width,y=cursor.Y*1200/width;
+            return marks.Find(m=>Math.Abs(x-m.x)<=12 && Math.Abs(y-m.y)<=12);
+        }
+        public void Explain(Graphics g,int width,bool home=false)
+        {
+            int cx=Math.Max(230,Math.Min((home?(y<350?798:505):width)-230,x*width/1200));
+            int top=home && y<350?191:y*width/1200+(y>350?-60:20);
+            var box=new Rectangle(cx-224,top,448,home?32:40);
+            SlotFrame(g,box,false);
+            CardText(g,text,14,cx,top+box.Height/2,Paper);
+        }
+    }
+    static string ValueReason(Expedition r)
+    {
+        return r.note ?? "Estimated value. No further details were saved.";
+    }
+    static List<ValueMark> ReportMarks(Expedition run,ExtractionStats stats)
+    {
+        var marks=new List<ValueMark>();
+        if(run.partial) marks.Add(new ValueMark(run.result=="Extracted"?683:724,193,ValueReason(run)));
+        if(stats.previous!=null && stats.previous.partial)
+            marks.Add(new ValueMark(550,617,ValueReason(stats.previous)));
+        if(stats.partial>0) marks.Add(new ValueMark(923,617,stats.partial+" of "+stats.wins+" prior extractions used estimated values."));
+        return marks;
+    }
     static void DrawComparisons(Graphics g,ExtractionStats stats)
     {
-        bool known=stats.previous!=null;
-        JournalText(g,"Previous extraction",364,known && stats.previous.partial?607:617,17,Muted);
-        if(known) {
-            if(stats.previous.partial) JournalText(g,"Partial",364,630,14,Muted);
-            CardMoney(g,stats.previous.value,650,617,19,169);
-        } else CardText(g,"No info yet",17,650,617,Paper);
-        JournalText(g,"Prior average",774,known?607:617,17,Muted);
-        if(known) {
-            string note=stats.wins+(stats.wins==1?" extraction":" extractions");
-            if(stats.partial>0) note+="   ·   "+stats.partial+" partial";
-            JournalText(g,note,774,630,13,Muted);
+        JournalText(g,"Previous extraction",364,617,17,Muted);
+        if(stats.previous!=null) CardMoney(g,stats.previous.value,650,617,19,164);
+        else CardText(g,"No info yet",17,650,617,Paper);
+        JournalText(g,"Prior average",774,stats.wins>0?607:617,17,Muted);
+        if(stats.wins>0) {
+            JournalText(g,stats.wins+(stats.wins==1?" extraction":" extractions"),774,630,13,Muted);
             CardMoney(g,stats.average.Value,1060,617,19,169);
         } else CardText(g,"No info yet",17,1060,617,Paper);
     }
@@ -1655,7 +1701,7 @@ class Loot : Form
             CardText(g,"E X P E D I T I O N    /    "+(history.Count+1).ToString("000"),17,600,51,Paper);
             CardText(g,success?"Extracted":"Fallen",71,600,111,success?Paper:accent);
             Rule(g,448,163,304,accent);
-            CardText(g,(success?"LOOT VALUE":"LAST OBSERVED VALUE")+(run.partial?"   /   PARTIAL":""),17,600,193,Muted);
+            CardText(g,success?"LOOT VALUE":"LAST OBSERVED VALUE",17,600,193,Muted);
             CardMoney(g,run.value,600,256,66,796);
             string badge=record?"NEW PERSONAL BEST":!success?"EXPEDITION LOST":stats.wins==0?"FIRST EXTRACTION":
                 stats.streak>0?(stats.streak+1)+" EXTRACTIONS IN A ROW":"SUCCESSFUL EXTRACTION";
@@ -1697,6 +1743,9 @@ class Loot : Form
             g.DrawIcon(icon,new Rectangle(55,598,38,38));
             JournalText(g,"HUNGER   /   Loot Tracker",105,617,17,Muted);
             DrawComparisons(g,stats);
+            var marks=ReportMarks(run,stats);
+            foreach(var mark in marks) mark.Draw(g);
+            card.Tag=marks;
         }
         return card;
     }
@@ -1796,8 +1845,15 @@ class Loot : Form
         int w = Math.Min(1200, Math.Min(area.Width-64,(area.Height-170)*16/9));
         int h = w*9/16;
         var window = ReportWindow("HUNGER  /  Expedition report",w,h+78);
-        window.Controls.Add(new PictureBox { Image = card, SizeMode = PictureBoxSizeMode.Zoom,
-            Bounds = new Rectangle(0,0,w,h) });
+        var picture=new PictureBox { Image=card,SizeMode=PictureBoxSizeMode.Zoom,Bounds=new Rectangle(0,0,w,h) };
+        window.Controls.Add(picture);
+        ValueMark tip=null;
+        picture.MouseMove+=delegate(object sender,MouseEventArgs e) {
+            var hit=ValueMark.Hit(card.Tag as List<ValueMark>,e.Location,w);
+            if(hit!=tip) { tip=hit; picture.Invalidate(); }
+        };
+        picture.MouseLeave+=delegate { tip=null; picture.Invalidate(); };
+        picture.Paint+=delegate(object sender,PaintEventArgs e) { if(tip!=null) tip.Explain(e.Graphics,w); };
         var note = new Label { Text = rebuilt ? "Updated preview. The original file is unchanged." : "Report saved. Copy the image to share your run.", ForeColor = Muted,
             UseCompatibleTextRendering=true,Bounds = new Rectangle(24,h+19,Math.Max(0,w-490),38), TextAlign = ContentAlignment.MiddleLeft };
         window.Controls.Add(note);
@@ -1886,7 +1942,10 @@ class Loot : Form
         // Journal is newest first. Only earlier expeditions count for records and streaks.
         var prior=journal.GetRange(index+1,journal.Count-index-1);
         prior.Reverse();
+        ReadNote(prior.FindLast(r=>r.result=="Extracted"));
+        ReadNote(journal[index]);
         var run=Expedition.Parse(journal[index].Record());
+        run.note=journal[index].note;
         RecoverFinds(run,Path.Combine(Path.GetDirectoryName(reportFolder),"Logs",id+".txt"));
         rebuilt=true;
         var card=RunCard(run,prior);
@@ -1942,6 +2001,7 @@ class Loot : Form
         Bitmap image;
         string hint;
         bool escapeDown;
+        ValueMark tip;
         public Action<DialogResult> choose;
         public RaidReport(IntPtr foreground)
         {
@@ -1967,6 +2027,10 @@ class Loot : Form
                 bool down=GetAsyncKeyState((int)Keys.Escape)<0;
                 if(GetForegroundWindow()!=game || (down && !escapeDown)) { Close(); return; }
                 escapeDown=down;
+                if(image!=null) {
+                    var hit=ValueMark.Hit(image.Tag as List<ValueMark>,PointToClient(Cursor.Position),Width);
+                    if(hit!=tip) { tip=hit; Invalidate(); }
+                }
             };
         }
         public void Present(Bitmap card)
@@ -1999,6 +2063,7 @@ class Loot : Form
             } else {
                 g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
                 g.DrawImage(image,0,0,Width,Height-66);
+                if(tip!=null) tip.Explain(g,Width);
                 using(var brush=new SolidBrush(Surface)) g.FillRectangle(brush,0,Height-66,Width,66);
                 JournalText(g,hint,25,Height-33,16,Paper);
                 if(Width>=900) CardText(g,"github.com/Wigbolt",16,Width/2,Height-33,Gold);
@@ -2030,6 +2095,11 @@ class Loot : Form
           catch(InvalidOperationException) { return false; }
           catch(System.ComponentModel.Win32Exception) { return false; }
     }
+    Bitmap LastOverlayCard()
+    {
+        bool rebuilt;
+        return ReportImage(lastReport,out rebuilt);
+    }
     void ShowRaidOverlay(IntPtr foreground)
     {
         if(!reported && start==null) {
@@ -2052,10 +2122,10 @@ class Loot : Form
             if(reported || panel!=raidReport) return;
             try {
                 FinishRun(result,ended);
-                panel.Present(new Bitmap(lastReport));
+                panel.Present(LastOverlayCard());
             } catch(Exception ex) { OverlayFailure(panel,ex); }
         };
-        try { panel.Present(reported?new Bitmap(lastReport):null); }
+        try { panel.Present(reported?LastOverlayCard():null); }
         catch(Exception ex) { OverlayFailure(panel,ex); }
     }
     void OverlayFailure(RaidReport panel,Exception ex)
@@ -2107,12 +2177,13 @@ class Loot : Form
             result = choice == DialogResult.Yes ? "Extracted" : "Died", value = loot,
             pouch = waitingPouch ? 0 : Math.Max(0, cash-initialCash),
             seconds = (int)Math.Max(0,(ended-runStarted).TotalSeconds),
-            partial = uncertain || hud.pending || preview != null };
+            partial = EndNote().Length>0 };
         run.finds.AddRange(netFinds.Values);
         string file = Path.Combine(reportFolder,run.id+".png");
         using (var card = RunCard(run,history))
             card.Save(file,System.Drawing.Imaging.ImageFormat.Png);
         File.AppendAllText(path,run.Record()+Environment.NewLine);
+        if(run.partial) WriteLog("VALUE NOTE  "+EndNote());
         FreezeRun(file,run.result);
         RefreshJournal();
         WriteLog("REPORT " + run.Record());
@@ -2517,7 +2588,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.28 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.29 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -2630,7 +2701,8 @@ class Loot : Form
         changedInContainer = false;
         containerRead = false;
         initialCash = savedCash = 0;
-        waitingPouch = partialStart = false;
+        waitingPouch = partialStart = uncertain = false;
+        valueNote="";
         deferred.Clear();
         previous = candidate = "";
         matches.Clear();
@@ -3266,7 +3338,7 @@ class Loot : Form
             g.Restore(state);
         }
     }
-    static void OverlayText(Graphics g, string text, Font font, Rectangle rect)
+    static void OverlayText(Graphics g, string text, Font font, Rectangle rect,bool embolden=false)
     {
         var state = g.Save();
         // Binary edges prevent antialiasing against the transparency key.
@@ -3278,6 +3350,10 @@ class Loot : Form
             // Reserve GDI+ overhang outside the measured column, including on two-digit values.
             rect.Inflate(6, 0);
             g.DrawString(text, font, Brushes.WhiteSmoke, rect, format);
+            if(embolden) {
+                rect.Offset(1,0);
+                g.DrawString(text,font,Brushes.WhiteSmoke,rect,format);
+            }
         }
         g.Restore(state);
     }
@@ -3291,8 +3367,11 @@ class Loot : Form
         public Font Face(int size)
         {
             if(family!=Friz) return new Font(family,size,Weight,GraphicsUnit.Pixel);
-            return GameFace(size);
+            if(frizFace==null) return new Font("Palatino Linotype",size,Weight,GraphicsUnit.Pixel);
+            return new Font(frizFace,size,Embolden?FontStyle.Regular:Weight,GraphicsUnit.Pixel);
         }
+        // Some private desktop fonts only ship a medium face.
+        public bool Embolden { get { return bold && family==Friz && frizFace!=null && !frizFace.IsStyleAvailable(FontStyle.Bold); } }
         public FontStyle Weight { get { return bold ? FontStyle.Bold : FontStyle.Regular; } }
         public int Row { get { return gains+9; } }
         public int PopupWidth { get { return Math.Max(330,352*gains/17); } }
@@ -3426,12 +3505,6 @@ class Loot : Form
             sample.Invalidate();
         };
         foreach(var field in new[]{family,counter,amount,buttons,placement}) field.SelectedIndexChanged+=update;
-        EventHandler weight=delegate {
-            bold.Enabled=family.Text!=Friz;
-            if(!bold.Enabled) bold.Checked=false;
-        };
-        family.SelectedIndexChanged+=weight;
-        weight(null,EventArgs.Empty);
         bold.CheckedChanged+=update;
         frame.CheckedChanged+=update;
         var note=new Label { Text="In Tab, drag the arrows to move the HUD. Click the eye to toggle the frame.",
@@ -3497,7 +3570,7 @@ class Loot : Form
             int x = (width - (popup ? GainWidth(value,px) : total)) / 2;
             if (popup)
             {
-                OverlayText(g, "+", font, new Rectangle(x, 0, px, height));
+                OverlayText(g, "+", font, new Rectangle(x, 0, px, height),style.Embolden);
                 x += px;
             }
             for (int i = 0; i < 3; i++)
@@ -3506,7 +3579,7 @@ class Loot : Form
                 string digits = parts[i].ToString();
                 int number = popup ? digit*digits.Length : widths[i];
                 Coin(g, i, x, (height - icon + 1) / 2, icon);
-                OverlayText(g, digits, font, new Rectangle(x + icon + 3, 0, number, height));
+                OverlayText(g, digits, font, new Rectangle(x + icon + 3, 0, number, height),style.Embolden);
                 x += icon + number + (popup ? 9 : gap+3);
             }
         }
@@ -3629,6 +3702,7 @@ class Loot : Form
                     DrawMoney(g,value,true,GainWidth(value,style.gains),RowHeight,style);
                     g.DrawString(name, face, Brushes.Black, new RectangleF(column+11, 1, label, RowHeight), format);
                     g.DrawString(name, face, Brushes.Ivory, new RectangleF(column+10, 0, label, RowHeight), format);
+                    if(style.Embolden) g.DrawString(name,face,Brushes.Ivory,new RectangleF(column+11,0,label,RowHeight),format);
                     g.Restore(row);
                 }
                 g.Restore(state);
@@ -4109,7 +4183,7 @@ class Loot : Form
             bool estimated = data.gearPartial || data.cachedBox || data.cachedSling || data.ambiguous ||
                              (data.full && (!data.lockboxVisible || !data.slingVisible));
             ResolveStartingGear();
-            bool held = false;
+            bool held = false, averageKey=false;
             int issues = 0;
             counts = new Dictionary<string, int>();
             total = 0;
@@ -4154,6 +4228,7 @@ class Loot : Form
                 row.DefaultCellStyle.ForeColor = Color.WhiteSmoke;
                 if (name == KeyLabel)
                 {
+                    averageKey=true;
                     estimated = true;
                     row.Cells[4].Style.ForeColor = Color.Wheat;
                 }
@@ -4236,7 +4311,17 @@ class Loot : Form
             if (data.provisional)
                 status.Text = "L?   Possible transfer or drop. Open full inventory to verify.";
             RememberQuantities();
-            uncertain = estimated || held || issues > 0 || !pouchKnown;
+            // Recompute for each accepted scan. Recovered reads do not leave a warning behind.
+            valueNote = !pouchKnown ? "The final coin balance could not be verified." :
+                held ? "An unreadable stack uses its last known count." :
+                issues>0 ? "Some items or stack counts could not be read." :
+                data.provisional || data.ambiguous ? "An inventory transfer could not be confirmed." :
+                data.gearPartial ? "Some equipment or toolbelt slots could not be verified." :
+                data.cachedBox || data.cachedSling ? "Some stored gear uses the last available scan." :
+                data.full && (!data.lockboxVisible || !data.slingVisible) ? "The sling or lockbox could not be checked." :
+                partialStart ? "The starting inventory was incomplete." :
+                averageKey && netFinds.ContainsKey(KeyLabel) ? "An unidentified epic key uses an average price." : "";
+            uncertain = valueNote.Length>0;
             LogReading(issues, estimated);
             // A new reading replaces the estimate immediately. Keep its popup receipt until stable.
             hud.estimate = 0;
@@ -4244,7 +4329,7 @@ class Loot : Form
             hud.value = start == null ? total : loot;
             Invalidate(developerMode ? new Rectangle(696, 90, 310, 110) : new Rectangle(20,88,780,116));
             hud.caption =
-                (start == null ? "BAG + COIN" : "LOOT") + (estimated ? " ~" : "") + (issues > 0 && !held ? " !" : "");
+                (start == null ? "BAG + COIN" : "LOOT") + (uncertain ? " ~" : "") + (issues > 0 && !held ? " !" : "");
             hud.Invalidate();
         }
         finally
@@ -4408,9 +4493,32 @@ class Loot : Form
     readonly Dictionary<Control,Rectangle> advancedLayout=new Dictionary<Control,Rectangle>();
     readonly Dictionary<Control,Rectangle> homeLayout=new Dictionary<Control,Rectangle>();
     readonly List<Expedition> journal=new List<Expedition>();
-    readonly Button[] reports=new Button[3];
+    readonly Button[] reports=new Button[3], removeRuns=new Button[3];
+    Button historyButton;
     Button modeButton;
+    readonly List<ValueMark> homeMarks=new List<ValueMark>();
+    ValueMark homeTip;
     ExtractionStats lifetime;
+    // Keep history.txt compatible. The log stores the reason immediately before REPORT.
+    void ReadNote(Expedition r)
+    {
+        if(r==null || !r.partial || r.note!=null) return;
+        try {
+            string path=Path.Combine(Path.GetDirectoryName(reportFolder),"Logs",r.id+".txt");
+            if(!File.Exists(path)) return;
+            using(var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite)) {
+                file.Position=Math.Max(0,file.Length-8192);
+                using(var reader=new StreamReader(file)) {
+                    string line;
+                    while((line=reader.ReadLine())!=null) {
+                        int pos=line.IndexOf("  VALUE NOTE  ",StringComparison.Ordinal);
+                        if(pos>=0) r.note=line.Substring(pos+"  VALUE NOTE  ".Length);
+                    }
+                }
+            }
+        } catch(IOException) { }
+          catch(UnauthorizedAccessException) { }
+    }
     void RefreshJournal()
     {
         journal.Clear();
@@ -4420,8 +4528,18 @@ class Loot : Form
         catch(UnauthorizedAccessException) { journalError=true; }
         lifetime=new ExtractionStats(journal);
         journal.Reverse();
+        homeMarks.Clear();
+        homeTip=null;
+        ReadNote(lifetime.best);
+        if(lifetime.best!=null && lifetime.best.partial)
+            homeMarks.Add(new ValueMark(747,235,ValueReason(lifetime.best)));
+        for(int i=0;i<Math.Min(3,journal.Count);i++) {
+            ReadNote(journal[i]);
+            if(journal[i].partial) homeMarks.Add(new ValueMark(562,385+i*47,ValueReason(journal[i])));
+        }
+        historyButton.Visible=!developerMode && journal.Count>0;
         for(int i=0;i<reports.Length;i++)
-            reports[i].Visible=!developerMode && i<journal.Count;
+            removeRuns[i].Visible=reports[i].Visible=!developerMode && i<journal.Count;
         Invalidate();
     }
     Button helpButton;
@@ -4500,6 +4618,118 @@ class Loot : Form
         dialog.CancelButton=done;
         return dialog;
     }
+    static string RunStamp(Expedition run,bool detailed=false)
+    {
+        DateTime date;
+        return run.id.Length>=19 && DateTime.TryParseExact(run.id.Substring(4,15),"yyyyMMdd-HHmmss",
+            System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out date)
+            ?date.ToString(detailed?"dd MMM yyyy   HH:mm:ss":"dd MMM   HH:mm",System.Globalization.CultureInfo.InvariantCulture):run.id;
+    }
+    Form DeletePrompt(Expedition run)
+    {
+        var dialog=ReportWindow("Delete expedition",560,264);
+        dialog.Paint+=delegate(object sender,PaintEventArgs e) {
+            var g=e.Graphics;
+            CardText(g,"Delete this expedition?",25,280,34,Gold);
+            CardText(g,RunStamp(run,true)+"     /     "+run.result,17,280,75,Paper);
+            CardMoney(g,run.value,280,108,19,260);
+            CardText(g,"This permanently removes the run and its PNG report.",16,280,146,Paper);
+            CardText(g,"Stats and averages will update. Diagnostic logs stay on disk.",15,280,173,Muted);
+        };
+        var cancel=ReportButton(dialog,"Cancel",106,205,158,true);
+        cancel.DialogResult=DialogResult.Cancel;
+        dialog.CancelButton=cancel;
+        dialog.AcceptButton=cancel;
+        dialog.ActiveControl=cancel;
+        ReportButton(dialog,"Yes, delete",282,205,172).DialogResult=DialogResult.Yes;
+        return dialog;
+    }
+    void DeleteExpedition(Form owner,Expedition run)
+    {
+        if(ending || journalError || !journal.Contains(run)) return;
+        using(var prompt=DeletePrompt(run))
+            if(prompt.ShowDialog(owner)!=DialogResult.Yes) return;
+        try { RemoveSavedRun(run); }
+        catch(Exception ex) { MessageBox.Show(owner,ex.Message,"Could not delete expedition"); }
+        finally { RefreshJournal(); }
+    }
+    void RemoveSavedRun(Expedition run)
+    {
+        string path=Path.Combine(reportFolder,"history.txt");
+        var lines=new List<string>(File.ReadAllLines(path));
+        if(!lines.Contains(run.Record()) || !System.Text.RegularExpressions.Regex.IsMatch(run.id,@"^Run-[0-9a-fA-F-]+$"))
+            throw new IOException("The history changed. Select the expedition again.");
+        lines.RemoveAll(line=>line.StartsWith(run.id+"|",StringComparison.OrdinalIgnoreCase));
+        string report=Path.Combine(reportFolder,run.id+".png");
+        string tmp=Path.Combine(reportFolder,Guid.NewGuid().ToString("N")+".tmp");
+        string backup=tmp+".bak";
+        try {
+            File.WriteAllLines(tmp,lines);
+            File.Replace(tmp,path,backup);
+            try { File.Delete(report); }
+            catch { File.Replace(backup,path,null); throw; }
+        } finally { if(File.Exists(tmp)) File.Delete(tmp); }
+        if(reported && lastReport==report) ResetRun();
+        File.Delete(backup);
+    }
+    void ShowHistory()
+    {
+        using(var dialog=ReportWindow("Expedition history",720,482)) {
+            var list=new ListBox { Bounds=new Rectangle(20,18,680,388),BackColor=Surface,ForeColor=Paper,
+                DrawMode=DrawMode.OwnerDrawFixed,ItemHeight=42,BorderStyle=BorderStyle.None };
+            dialog.Controls.Add(list);
+            list.DrawItem+=delegate(object sender,DrawItemEventArgs e) {
+                if(e.Index<0 || e.Index>=list.Items.Count) return;
+                var r=(Expedition)list.Items[e.Index];
+                int y=e.Bounds.Top+21;
+                var g=e.Graphics;
+                g.FillRectangle((e.State & DrawItemState.Selected)!=0?Brushes.DimGray:Brushes.Black,e.Bounds);
+                JournalText(g,RunStamp(r,true),12,y,15,Paper);
+                JournalText(g,r.result,236,y,16,r.result=="Extracted"?Gold:Color.LightSalmon);
+                JournalText(g,(r.seconds/60)+":"+(r.seconds%60).ToString("00"),357,y,15,Paper);
+                CardMoney(g,r.value,518,y,17,180);
+                if(r.partial) new ValueMark(633,y,"").Draw(g);
+            };
+            var view=ReportButton(dialog,"View report",20,423,156);
+            var remove=ReportButton(dialog,"Delete",187,423,114);
+            var close=ReportButton(dialog,"Close",568,423,132,true);
+            close.DialogResult=DialogResult.Cancel;
+            dialog.CancelButton=close;
+            Action fill=delegate {
+                int index=Math.Max(0,list.SelectedIndex);
+                list.Items.Clear();
+                foreach(var item in journal) list.Items.Add(item);
+                view.Enabled=remove.Enabled=list.Items.Count>0;
+                if(list.Items.Count>0) list.SelectedIndex=Math.Min(index,list.Items.Count-1);
+                else dialog.Close();
+            };
+            fill();
+            var tooltip=new ToolTip();
+            dialog.Disposed+=delegate { tooltip.Dispose(); };
+            list.MouseMove+=delegate(object sender,MouseEventArgs e) {
+                int index=list.IndexFromPoint(e.Location);
+                string tip="";
+                if(index>=0 && Math.Abs(e.X-633)<=12) {
+                    var r=(Expedition)list.Items[index];
+                    if(r.partial) { ReadNote(r); tip=ValueReason(r); }
+                }
+                if(tooltip.GetToolTip(list)!=tip) tooltip.SetToolTip(list,tip);
+            };
+            view.Click+=delegate {
+                var r=list.SelectedItem as Expedition;
+                if(r==null) return;
+                try { OpenReport(Path.Combine(reportFolder,r.id+".png")); }
+                catch(Exception ex) { MessageBox.Show(dialog,ex.Message,"Could not open report"); }
+            };
+            remove.Click+=delegate {
+                var r=list.SelectedItem as Expedition;
+                if(r==null) return;
+                DeleteExpedition(dialog,r);
+                fill();
+            };
+            if(journal.Count>0) dialog.ShowDialog(this);
+        }
+    }
     void BuildHome()
     {
         foreach(Control c in Controls) advancedLayout.Add(c,c.Bounds);
@@ -4519,12 +4749,17 @@ class Loot : Form
         }
         for(int i=0;i<reports.Length;i++) {
             int row=i;
-            reports[i]=ActionButton("View report",674,367+row*47,118,delegate {
+            removeRuns[i]=ActionButton("Delete",710,367+row*47,82,delegate {
+                if(row<journal.Count) DeleteExpedition(this,journal[row]);
+            });
+            reports[i]=ActionButton("View report",582,367+row*47,120,delegate {
                 if(row>=journal.Count) return;
                 try { OpenReport(Path.Combine(reportFolder,journal[row].id+".png")); }
                 catch(Exception ex) { MessageBox.Show(this,ex.Message,"Could not open report"); }
             });
         }
+        historyButton=ActionButton("History",509,323,119,delegate { ShowHistory(); });
+        historyButton.Height=34;
         modeButton=ActionButton("Developer options",618,603,174,delegate { SetDeveloper(!developerMode); });
         RefreshJournal();
         SetDeveloper(false);
@@ -4557,7 +4792,8 @@ class Loot : Form
         modeButton.BringToFront();
         foreach(var pair in advancedLayout)
             if(pair.Key is Label && pair.Value.Y==704) pair.Key.Width=show?390:pair.Value.Width;
-        for(int i=0;i<reports.Length;i++) reports[i].Visible=!show && i<journal.Count;
+        historyButton.Visible=!show && journal.Count>0;
+        for(int i=0;i<reports.Length;i++) removeRuns[i].Visible=reports[i].Visible=!show && i<journal.Count;
         if(Visible) {
             var area=Screen.FromControl(this).WorkingArea;
             Location=new Point(Math.Max(area.Left,Math.Min(Left,area.Right-Width)),Math.Max(area.Top,Math.Min(Top,area.Bottom-Height)));
@@ -4594,7 +4830,7 @@ class Loot : Form
             for(int i=0;i<3;i++) {
                 int x=48+250*i;
                 if(i>0) g.DrawLine(edge,x-20,228,x-20,286);
-                JournalText(g,new[]{"Expeditions","Extraction rate",lifetime.best!=null && lifetime.best.partial?"Best extraction   ·   Partial":"Best extraction"}[i],x,235,15,Muted);
+                JournalText(g,new[]{"Expeditions","Extraction rate","Best extraction"}[i],x,235,15,Muted);
             }
             if(journal.Count==0) {
                 JournalText(g,journalError?"History unavailable":"No expeditions played",48,272,17,Paper);
@@ -4613,17 +4849,16 @@ class Loot : Form
             for(int i=0;i<Math.Min(3,journal.Count);i++) {
                 var run=journal[i];
                 int y=385+i*47;
-                DateTime date;
-                string stamp=run.id.Length>=19 && DateTime.TryParseExact(run.id.Substring(4,15),"yyyyMMdd-HHmmss",
-                    System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out date)
-                    ?date.ToString("dd MMM   HH:mm",System.Globalization.CultureInfo.InvariantCulture):"Expedition";
+                string stamp=RunStamp(run);
                 g.DrawLine(edge,28,y-23,792,y-23);
                 JournalText(g,stamp,28,y,15,Muted);
                 JournalText(g,run.result,184,y,16,run.result=="Extracted"?Gold:Color.LightSalmon);
                 JournalText(g,(run.seconds/60)+":"+(run.seconds%60).ToString("00"),318,y,15,Muted);
-                CardMoney(g,run.value,466,y,17,166);
-                if(run.partial) JournalText(g,"Partial",567,y,14,Muted);
+                CardMoney(g,run.value,466,y,17,154);
+
             }
+            foreach(var mark in homeMarks) mark.Draw(g);
+            if(homeTip!=null) homeTip.Explain(g,1200,true);
             g.DrawLine(edge,28,508,792,508);
             JournalText(g,hud.Visible?"Overlay":"Overlay hidden",28,529,16,Gold);
             g.DrawLine(edge,28,597,792,597);
@@ -4634,6 +4869,11 @@ class Loot : Form
     }
     Loot()
     {
+        MouseMove+=delegate(object sender,MouseEventArgs e) {
+            var hit=developerMode?null:ValueMark.Hit(homeMarks,e.Location);
+            if(hit!=homeTip) { homeTip=hit; Invalidate(); }
+        };
+        MouseLeave+=delegate { if(homeTip!=null) { homeTip=null; Invalidate(); } };
         hover.VisibleChanged += delegate {
             WriteLog("HOVER " + (hover.Visible ? "SHOW " : "HIDE ") + hover.Description +
                 " reason=" + hoverReason + " " + hoverGrid + " " + hoverInfo);
@@ -4662,7 +4902,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.28";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.29";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -4674,7 +4914,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia",25,GraphicsUnit.Pixel);
-        Heading("L O O T   T R A C K E R    /    1.0 RC28", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC29", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate

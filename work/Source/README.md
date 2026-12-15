@@ -1,6 +1,6 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.28** · Private Windows test build
+**1.0.0-rc.29** · Private Windows test build
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. It does not read process memory or contact a server.
 
@@ -13,6 +13,10 @@ Use desktop capture to include the overlay in recordings. Game-only capture may 
 The home screen shows the current expedition, number of saved runs, extraction rate and highest recorded extraction. View report opens a recent PNG for copying. Reports opens the folder with all runs. Developer options reveals manual scans, inventory corrections, logs and diagnostic controls. Choose Back to overview to return.
 
 The optional local font file is %LOCALAPPDATA%/HungerLootTracker/Friz Quadrata Std Medium.otf. It is not bundled. The app uses Palatino Linotype when Friz Quadrata Std is unavailable. Customize HUD changes the counter and gain font independently of the rest of the interface.
+
+Use **History** to browse all saved expeditions. Choose **Delete** and confirm **Yes, delete** to remove a run and its PNG permanently. Cancel is selected by default. Records, averages and streaks update when the run is removed. Diagnostic logs and other saved PNGs stay on disk. Reopen a report in the tracker for updated comparisons.
+
+**Bold text** in Customize HUD affects the coin counter, gain amounts and item names. Friz Quadrata Medium uses a heavier rendering when no bold face is installed.
 
 ## Setup and support
 
@@ -74,7 +78,7 @@ With the full inventory open during tracking, hold the four arrows at the top le
 
 ## Expedition report
 
-New PNG reports rank the three most valuable item groups above your starting quantities in the final reading. The report shows observed value before death, not retained loot. Incomplete readings are marked Partial and use the recorded value. A streak counts consecutive extractions. Record percentages compare against the previous highest recorded extraction. Earlier PNG reports remain unchanged. The build includes chateau.png, a generated background illustration.
+New PNG reports rank the three most valuable item groups above your starting quantities in the final reading. The report shows observed value before death, not retained loot. A small gold warning icon marks estimates. Hover over the icon for details. Older runs without a saved reason show a general explanation. A streak counts consecutive extractions. Record percentages compare against the previous highest recorded extraction. Earlier PNG reports remain unchanged. The build includes chateau.png, a generated background illustration.
 
 View report refreshes older report previews from local history. Copy to share uses this refreshed image. The original PNG stays unchanged. Item details from old logs are included only when their net value matches the saved amount.
 

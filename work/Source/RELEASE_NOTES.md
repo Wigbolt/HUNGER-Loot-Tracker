@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.28
+# HUNGER Loot Tracker 1.0.0-rc.29
 
-Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.28.exe. No installation required.
+Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.29.exe. No installation required.
 
 ## Changes
+
+- RC29 adds a confirmation before deleting an expedition and its PNG, with immediate statistics updates. Hover over a gold warning for details on estimated values. Bold text now works with Friz Quadrata Medium.
 
 - RC28 uses recorded extractions consistently for the overview, records and report comparisons. Partial values are labeled. Missing values are distinct from zero. View report refreshes comparisons without changing saved files.
 

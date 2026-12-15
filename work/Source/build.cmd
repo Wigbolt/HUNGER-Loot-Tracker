@@ -8,7 +8,8 @@ if not exist "%CSC%" (
 )
 "%CSC%" /nologo /noconfig /codepage:65001 /target:winexe /platform:x64 /optimize+ ^
  /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll ^
+ /reference:System.Runtime.Serialization.dll /reference:System.Xml.dll ^
  /win32icon:Tracker.ico /resource:finds.dat,finds /resource:coins.png,coins /resource:chateau.png,chateau ^
  /resource:eyes.dat,eyes /resource:catalog.dat,catalog /resource:digits.dat,digits ^
- /out:LootTracker-1.0.0-rc.43.exe Loot.cs
+ /out:LootTracker-1.0.0-rc.44.exe Loot.cs Updates.cs
 exit /b %errorlevel%

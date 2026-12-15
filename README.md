@@ -2,7 +2,9 @@
 
 **A Windows overlay for tracking what you bring home from a raid.** Built by [Wigbolt](https://github.com/Wigbolt).
 
-See estimated prices while looting, follow the value of your inventory in gold, silver and copper, and save a shareable expedition report. The tracker runs locally, without an account or a connection to a tracking service.
+See estimated prices while looting, follow the value of your inventory in gold, silver and copper, and save a shareable expedition report. Loot tracking runs locally and works offline.
+
+**Source preview (RC44).** The launcher checks GitHub for newer Windows releases on startup. Turn this off in **Updates** or [disable it before first launch](SECURITY.md#local-files-and-removal). Download and installation are manual. RC43 users need to upgrade manually to get this feature.
 
 **[Download for Windows x64](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases)** · [Quick start](#your-first-raid) · [Verify the download](#check-your-download) · [Build from source](#build-from-source) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
@@ -119,7 +121,7 @@ On Windows with the x64 .NET Framework 4 compiler installed, extract the matchin
 .\work\Source\build.cmd
 ```
 
-The build produces `work\Source\LootTracker-1.0.0-rc.43.exe`. No package restore or game installation is needed to compile. All compiler flags and embedded resources are listed in [build.cmd](work/Source/build.cmd). The application code is in [Loot.cs](work/Source/Loot.cs). The legacy compiler can produce different hashes on independent builds.
+The build produces a versioned EXE in `work\Source`. No package restore or game installation is needed to compile. All compiler flags and embedded resources are listed in [build.cmd](work/Source/build.cmd). See [Loot.cs](work/Source/Loot.cs) and [Updates.cs](work/Source/Updates.cs). The legacy compiler can produce different hashes on independent builds.
 
 [Contributing and tests](CONTRIBUTING.md) · [Release procedure](docs/RELEASING.md) · [Security contact](SECURITY.md)
 

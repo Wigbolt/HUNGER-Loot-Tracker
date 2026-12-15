@@ -13,7 +13,7 @@ $machine = [Reflection.ImageFileMachine]::I386
 $asm.ManifestModule.GetPEKind([ref]$kind, [ref]$machine)
 if ($machine -ne 'AMD64') { throw "Unexpected target $machine" }
 foreach ($ref in $asm.GetReferencedAssemblies()) {
-    if ($ref.Name -notin @('mscorlib','System','System.Core','System.Windows.Forms','System.Drawing')) {
+    if ($ref.Name -notin @('mscorlib','System','System.Core','System.Windows.Forms','System.Drawing','System.Runtime.Serialization','System.Xml')) {
         throw "Review new dependency $($ref.Name)"
     }
 }
@@ -59,4 +59,25 @@ foreach ($mode in 0..2) {
         throw "Unexpected HUD settings or visibility for mode $mode"
     }
 }
-Write-Output "PASS $($info.ProductVersion) x64, metadata, dependencies, embedded resources, display geometry and HUD preferences"
+function Test-ReleaseSelection([string]$Installed, [string[]]$Tags, [string]$Expected) {
+    $entries = foreach ($tag in $Tags) {
+        $zip = "LootTracker-$($tag.TrimStart('v'))-win-x64.zip"
+        @{tag_name=$tag;draft=$false;assets=@(@{name=$zip;state='uploaded'})}
+    }
+    $data = @($entries) + @(
+        @{tag_name='v9.0.0';draft=$true;assets=@(@{name='LootTracker-9.0.0-win-x64.zip';state='uploaded'})},
+        @{tag_name='v8.0.0';assets=@(@{name='Source-8.0.0.zip';state='uploaded'})},
+        @{tag_name='v7.0.0';assets=@(@{name='LootTracker-7.0.0-win-x64.zip';state='starter'})}
+    )
+    $json = ConvertTo-Json -InputObject $data -Depth 6
+    $stream = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($json))
+    try {
+        $selected = $tracker.GetMethod('FindUpdate',$flags).Invoke($null,@($stream,$Installed))
+        if ([string]$selected -ne $Expected) { throw "Unexpected update for $Installed -> $selected" }
+    } finally { $stream.Dispose() }
+}
+Test-ReleaseSelection '1.0.0-rc.9' @('v1.0.0-rc.10','v1.0.0-rc.8','v2.0.0/elsewhere') 'v1.0.0-rc.10'
+Test-ReleaseSelection '1.0.0-rc.44' @('v1.0.0','v1.0.0-rc.99') 'v1.0.0'
+Test-ReleaseSelection '1.0.0' @('v1.0.0','v1.0.0-rc.99') ''
+Test-ReleaseSelection '1.0.0' @('v2.0.0-rc.1','v1.0.1') 'v2.0.0-rc.1'
+Write-Output "PASS $($info.ProductVersion) x64, metadata, dependencies, embedded resources, display geometry, HUD preferences and release selection"

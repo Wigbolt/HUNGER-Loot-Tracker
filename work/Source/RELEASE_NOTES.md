@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.43
+# HUNGER Loot Tracker 1.0.0-rc.44
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.43.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.44.exe. No installation required.
 
 ## Changes
+
+- RC44 checks public GitHub releases in the background. Open Updates to check now or disable startup checks. The launcher never installs files or uploads tracking data.
 
 - RC43 adds a second check for the Club in wide container slots. In the reported 2304 × 1440 screenshot it restores the missing stack price of 2 silver and 48 copper.
 

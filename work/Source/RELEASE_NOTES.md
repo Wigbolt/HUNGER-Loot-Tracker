@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.23
+# HUNGER Loot Tracker 1.0.0-rc.24
 
-Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.23.exe. No installation required.
+Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.24.exe. No installation required.
 
 ## Changes
+
+- RC24 detects scrolling six-column player loot, aligns numbered prices to complete rows and shows their visible subtotal.
 
 - RC23 tracks equipment and toolbelt stacks in both inventory layouts. Moving starting items between slots no longer counts as loot when the items are recognized. Logs identify unreadable gear slots.
 

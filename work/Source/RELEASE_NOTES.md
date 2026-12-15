@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.37
+# HUNGER Loot Tracker 1.0.0-rc.38
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.37.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.38.exe. No installation required.
 
 ## Changes
+
+- RC38 retries uncertain two-digit stack counts at smaller interface scales. The additional contrast checks must agree before the stack contributes to the total.
 
 - RC37 hides the overlay when HUNGER loses focus. Hide in the inventory or Ctrl + F9 toggles overlay visibility without ending the raid. Confirmed stack prices can stay visible through hover effects while the visible icon details and quantity still match.
 

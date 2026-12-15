@@ -1,20 +1,20 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.32** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.33** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. It does not read process memory or contact a server.
 
 ## Download and verify
 
-Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.32-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
+Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.33-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
 
 This candidate is unsigned. Use PowerShell from the download folder to check the archive.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.32-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.33-win-x64.zip
 ```
 
-Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.32.exe as a standard user.
+Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.33.exe as a standard user.
 
 ## Recording
 
@@ -34,7 +34,7 @@ Use **History** to browse all saved expeditions. Choose **Delete** and confirm *
 
 By [Wigbolt](https://github.com/Wigbolt). New users see a three-step guide. Help and support reopens it and shows the primary display and any shortcut conflicts. Copy setup puts a brief technical summary on the clipboard, without account details, paths, screenshots or logs. Nothing is sent automatically.
 
-2560 × 1440 is the reference resolution. 1920 × 1080 and 4K UHD are beta. 2304 × 1440 and 1920 × 1200 are experimental for top-aligned 16:10 layouts. They have been checked with resampled captures and still need native gameplay validation. Use the default interface scale, borderless fullscreen, and the primary monitor. Unsupported displays and mismatched game windows pause automatic scanning. Close older versions before starting the tracker.
+2560 × 1440 is the reference resolution. 1920 × 1080 and 4K UHD are beta. 2304 × 1440 and 1920 × 1200 are experimental for top-aligned 16:10 layouts. Tests include native 2304 × 1440 screenshots and simulated 1920 × 1200 captures. Live validation is still needed. Use the default interface scale, borderless fullscreen, and the primary monitor. Unsupported displays and mismatched game windows pause automatic scanning. Close older versions before starting the tracker.
 
 ## Start a run
 

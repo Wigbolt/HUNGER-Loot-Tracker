@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Test assembly only. Never starts the launcher, hotkeys or network check.
+using System;
+using System.IO;
+using System.Drawing;
+using System.Diagnostics;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+
+class Replay
+{
+    [STAThread]
+    static void Main(string[] args)
+    {
+        System.Threading.Thread.CurrentThread.CurrentCulture=CultureInfo.InvariantCulture;
+        Loot.ReplayVideo(args[0],args[1],int.Parse(args[2]),args[3],args.Length>4?args[4]:"");
+    }
+}
+
+partial class Loot
+{
+    static Loot() { positionFile=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"position.txt"); }
+
+    static bool ReadFrame(Stream stream,byte[] buffer)
+    {
+        int offset=0;
+        while(offset<buffer.Length) {
+            int read=stream.Read(buffer,offset,buffer.Length-offset);
+            if(read==0) {
+                if(offset!=0) throw new InvalidDataException("Truncated raw frame");
+                return false;
+            }
+            offset+=read;
+        }
+        return true;
+    }
+
+    public static void ReplayVideo(string ffmpeg,string video,int fps,string output,string cursorFile)
+    {
+        Init();
+        var pixels=new byte[2560*1440*4];
+        var pin=GCHandle.Alloc(pixels,GCHandleType.Pinned);
+        try {
+            using(var app=new Loot())
+            using(var frame=new Bitmap(2560,1440,2560*4,System.Drawing.Imaging.PixelFormat.Format32bppArgb,pin.AddrOfPinnedObject()))
+            using(var rows=new StreamWriter(output)) {
+                if(cursorFile.Length>0) app.replayCursor=File.ReadAllLines(cursorFile);
+                app.showGain.Checked=false;
+                app.hoverEnabled.Checked=false;
+                app.liveFrame=frame;
+                rows.AutoFlush=true;
+                rows.WriteLine("ms\tpanel\tloot\tcoins\tkey\ttags\tunknown\tloading\tstacks\titems\thover\tmicros\tvalid");
+                var startInfo=new ProcessStartInfo(ffmpeg,"-nostdin -v error -xerror -threads 6 -i \""+video+
+                    "\" -map 0:v:0 -an -sn -vf fps="+fps+",scale=2560:1440 -pix_fmt bgra -f rawvideo pipe:1") {
+                    RedirectStandardOutput=true,UseShellExecute=false,CreateNoWindow=true
+                };
+                int index=0, panels=0;
+                using(var process=Process.Start(startInfo)) {
+                    using(var pipe=process.StandardOutput.BaseStream) {
+                        while(ReadFrame(pipe,pixels)) {
+                            int ms=(int)((index++ +.5)*1000/fps);
+                            if(app.ReplayPanel(frame,ms,rows)) panels++;
+                            if(index%(60*fps)==0) Console.WriteLine("{0}s / {1} panel frames / {2}c",index/fps,panels,app.loot);
+                        }
+                    }
+                    process.WaitForExit();
+                    if(process.ExitCode!=0 || index==0 || panels==0 || app.start==null)
+                        throw new InvalidDataException("Decode failed or no usable starting inventory");
+                }
+                Console.WriteLine("Scanned {0} frames, {1} panels. Last value {2}c",index,panels,app.loot);
+                app.liveFrame=null;
+            }
+        } finally { pin.Free(); }
+    }
+
+    HashSet<string> replayIds=new HashSet<string>();
+    List<TagPrice> replayTags=new List<TagPrice>();
+    Entry lastHighlighted;
+    int previousPanelMs=-1000;
+    // Older builds don't have the counter-occlusion fallback. Keep one
+    // replay implementation for comparing those builds to current source.
+    static readonly System.Reflection.MethodInfo hoverQuantity=typeof(Loot).GetMethod("HoverQuantity",
+        System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static);
+    string[] replayCursor=new string[0];
+    // Test the grid and highlighted-slot recognizers, not wall-clock WinForms dwell.
+    string ReplayHover(Bitmap frame,bool full,int ms)
+    {
+        foreach(string record in replayCursor) {
+            var fields=record.Split(',');
+            if(ms<int.Parse(fields[0]) || ms>=int.Parse(fields[1])) continue;
+            var point=new Point(int.Parse(fields[2]),int.Parse(fields[3]));
+            int columns=full?12:10;
+            int x=full?107:1116,y=full?224:731;
+            int col=(point.X-x)/112,row=(point.Y-y)/112;
+            int slot=row*columns+col+1;
+            x+=col*112; y+=row*112;
+            Entry prior=lastHighlighted!=null && lastHighlighted.bounds.Contains(point)?lastHighlighted:
+                data==null || data.full!=full?null:data.slots.Find(e=>e.item!=null && e.bounds.Contains(point));
+            var item=Filled(frame,x,y,106)?CachedMatch(frame,x,y,columns*100+slot-1):null;
+            Entry selected=null;
+            if(item!=null) {
+                int qty=item.max==1 && !item.name.EndsWith("Armour Plate") && !item.name.EndsWith("Ampoule")
+                    ?1:Amount(frame,x+74,y+77,false);
+                selected=new Entry{item=item,slot=slot,count=qty,bounds=new Rectangle(x,y,106,106)};
+            } else selected=HighlightedSlot(frame,full,point,prior,new HoverProbe());
+            if(hoverQuantity!=null) selected=(Entry)hoverQuantity.Invoke(null,new object[]{selected,prior,point});
+            lastHighlighted=selected;
+            return slot+"="+(selected==null?"?":selected.item.name+"*"+selected.count);
+        }
+        lastHighlighted=null;
+        return "";
+    }
+
+    bool ReplayPanel(Bitmap frame,int ms,StreamWriter rows)
+    {
+        bool full=Header(frame,88,168);
+        if(!full && !Header(frame,1098,674)) {
+            if(ms-previousPanelMs>250) {
+                containerRead=false; candidate=""; replayIds.Clear(); replayTags.Clear(); lastHighlighted=null;
+            }
+            return false;
+        }
+        previousPanelMs=ms;
+        var timer=Stopwatch.StartNew();
+        CachePixels(frame);
+        try {
+            string tags="";
+            int stacks=0;
+            if(full) {
+                replayIds.Clear(); replayTags.Clear(); containerRead=false;
+            } else {
+                var raw=Inspect(frame,replayTags);
+                replayTags=raw.FindAll(t=>replayIds.Contains(t.id));
+                replayIds.Clear();
+                foreach(var t in raw) {
+                    replayIds.Add(t.id);
+                    if(t.qty<1) stacks++;
+                }
+                foreach(var t in replayTags)
+                    tags+=t.product.name+"*"+t.qty+"="+(t.qty>0?t.price.ToString():"?")+";";
+            }
+            string hoverValue=ReplayHover(frame,full,ms);
+            Live(frame);
+            timer.Stop();
+            string items="";
+            if(data!=null) foreach(var e in data.AllItems())
+                items+=(data.equipped.Contains(e)?GearLabel(e.slot):e.slot.ToString())+"="+
+                    (e.item==null?"?":e.item.name)+"*"+e.count+";";
+
+            rows.WriteLine(String.Join("\t",new object[]{ms,full?"inventory":"container",start==null?-1:loot,
+                cash-initialCash,start==null?0:CountOf("Bronze Key"),tags,full?0:unknownCount,full?0:hiddenCount,stacks,items,hoverValue,
+                (long)(timer.Elapsed.TotalMilliseconds*1000),hoverGrid.Contains("accepted")?1:0}));
+        } finally { cachedFrame=null; }
+        return true;
+    }
+}

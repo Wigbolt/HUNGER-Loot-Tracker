@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[CmdletBinding(DefaultParameterSetName="Run")]
+param(
+    [Parameter(Mandatory,ParameterSetName="Run")][string]$Video,
+    [Parameter(Mandatory,ParameterSetName="Build")][switch]$BuildOnly,
+    [string]$FFmpegPath='ffmpeg.exe',
+    [string]$Reference,
+    [string]$OutputRoot,
+    [ValidateRange(1,30)][int]$Fps=8
+)
+$ErrorActionPreference='Stop'
+$root=(Resolve-Path "$PSScriptRoot/..").Path
+if (!$BuildOnly) {
+    $inputFile=(Get-Item -LiteralPath $Video -ErrorAction Stop).FullName
+    $ff=(Get-Command $FFmpegPath -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    if (!$OutputRoot) { $OutputRoot=Join-Path $root 'outputs/replays' }
+    $OutputRoot=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputRoot)
+    if ($Reference) { $Reference=(Resolve-Path -LiteralPath $Reference).Path }
+    $hash=(Get-FileHash -LiteralPath $inputFile -Algorithm SHA256).Hash
+    $recording=$hash -eq '1FEE2E115D7A0CC4CC336D0101FE864E69663E8B71E98AA91BB7531709822968'
+    if ($recording -and $Fps -ne 8) { throw 'Raid 009 checkpoints require 8 fps.' }
+}
+$stage=New-Item -ItemType Directory -Path (Join-Path $env:TEMP ('loot-replay-'+[guid]::NewGuid().ToString('N')))
+Push-Location "$root/work/Source"
+try {
+    $exe=Join-Path $stage.FullName 'Replay.exe'
+    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /optimize+ /main:Replay "/out:$exe" /r:System.Runtime.Serialization.dll /r:System.Xml.dll /r:System.IO.Compression.dll /resource:eyes.dat,eyes /resource:catalog.dat,catalog /resource:digits.dat,digits /resource:coins.png,coins /resource:finds.dat,finds /resource:chateau.png,chateau Loot.cs Updates.cs Diagnostics.cs Installer.cs ..\..\tests\Replay.cs
+    if ($LASTEXITCODE) { throw 'Replay build failed' }
+    if ($BuildOnly) { Write-Output "PASS replay harness build"; return }
+    $version=(Get-Item $exe).VersionInfo.ProductVersion
+    $folder=(New-Item -ItemType Directory -Path (Join-Path $OutputRoot ("$version-"+(Get-Date -Format yyyyMMdd-HHmmssfff)))).FullName
+    $profile=if ($recording) {'Raid 009'} else {'Exploratory'}
+    $meta=[ordered]@{Version=$version;Profile=$profile;VideoHash=$hash;Fps=$Fps;Decoder=(Get-FileHash -LiteralPath $ff).Hash;Harness=(Get-FileHash "$PSScriptRoot/Replay.cs").Hash}
+    $meta|ConvertTo-Json|Set-Content "$folder/run.json" -Encoding UTF8
+    $options=@($ff,$inputFile,$Fps,"$folder/frames.tsv")
+    if ($recording) { $options+="$PSScriptRoot/raid009-cursor.csv" }
+    Write-Host "Replaying $profile at $Fps fps into $folder"
+    & $exe @options
+    if ($LASTEXITCODE) { throw 'Incomplete replay. Check FFmpeg and the input file.' }
+    & "$PSScriptRoot/ReplayReport.ps1" -Folder $folder -Reference $Reference
+} finally {
+    Pop-Location
+    if ($stage.Parent.FullName -eq (Resolve-Path $env:TEMP).Path -and $stage.Name -match '^loot-replay-[0-9a-f]{32}$' -and
+        !((Get-Item -LiteralPath $stage.FullName).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        Remove-Item -LiteralPath $stage.FullName -Recurse -Force
+    }
+}

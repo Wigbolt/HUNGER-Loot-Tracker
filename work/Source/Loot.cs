@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.48")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.49")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.48")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.49")]
 partial class Loot : Form
 {
     // Reuse a single pixel buffer on the scan thread. Never keep a GDI lock
@@ -2477,6 +2477,15 @@ partial class Loot : Form
         }
         finally { cachedFrame=null; }
     }
+    // The pointer can cover the count even with an independently recognized icon.
+    // Only the hover display may reuse this quantity. Never modify the scan entry.
+    static Entry HoverQuantity(Entry current, Entry prior, Point cursor)
+    {
+        if(current==null || current.count>0 || current.item==null || prior==null || prior.count<1 ||
+           current.item!=prior.item || current.slot!=prior.slot || current.bounds!=prior.bounds ||
+           current.slot>=100 || !current.bounds.Contains(cursor)) return current;
+        return cursor.X>=current.bounds.Right-48 && cursor.Y>=current.bounds.Bottom-48 ? prior : current;
+    }
     void UpdateHover(Bitmap frame, bool full, Point point, Reading old)
     {
         Entry entry = data.slots.Find(e => e.bounds.Contains(point) && e.item != null);
@@ -2489,6 +2498,11 @@ partial class Loot : Form
             entry = HighlightedSlot(frame,full,point,prior,probe);
         else
             probe.reason = "grid";
+        var visual=HoverQuantity(entry,prior,point);
+        if(visual!=entry) {
+            entry=visual;
+            probe.reason="prior-qty";
+        }
         Rectangle bounds = entry != null ? entry.bounds : prior != null ? prior.bounds : Rectangle.Empty;
         if (bounds.IsEmpty && (probe.reason == "outside" || probe.edges < 5))
         {
@@ -2521,6 +2535,21 @@ partial class Loot : Form
         var a=before.slots.FindAll(covered);
         var b=after.slots.FindAll(covered);
         return a.Count!=b.Count || a.Exists(e=>!b.Exists(n=>n.bounds==e.bounds && n.item==e.item && n.count==e.count));
+    }
+    static bool SuspiciousStackDrop(Reading old,Reading current)
+    {
+        // Opening/fading panels can lose several leading digits for one scan.
+        // Confirm a missing leading digit too. Normal single uses stay immediate.
+        Product first=null;
+        foreach(var slot in current.slots) {
+            if(slot.slot>=100 || slot.item==null || slot.count<1) continue;
+            var before=old.slots.Find(e=>e.slot==slot.slot && e.item==slot.item);
+            if(before==null || before.count<=slot.count) continue;
+            if(before.count>=10 && slot.count<10 && before.count%10==slot.count) return true;
+            if(first!=null && first!=slot.item) return true;
+            first=slot.item;
+        }
+        return false;
     }
     void Live(Bitmap frame)
     {
@@ -2594,7 +2623,8 @@ partial class Loot : Form
             beforeSections += "|" + slot.slot + ":" + (slot.item == null ? "?" : slot.item.name) + ":" + slot.count;
         if (start != null && old != null &&
             (data.slots.Exists(q => q.item == null || q.count < 1) ||
-             data.slots.Count < old.slots.FindAll(q => q.slot < 100).Count) &&
+             data.slots.Count < old.slots.FindAll(q => q.slot < 100).Count ||
+             SuspiciousStackDrop(old,data)) &&
             suspect != beforeSections && lastAcceptedRaw != beforeSections)
         {
             suspect = beforeSections;
@@ -2796,7 +2826,7 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.48 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.49 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -3043,7 +3073,31 @@ partial class Loot : Form
             }
             if(error<256*17 && color<=30) dim=true;
         }
+        // The spinning rays change the template correlation. The pupil and
+        // iris stay put even when the lower edge is already revealing loot.
+        if(color<=30 && LoadingIris(samples)) {
+            confirmed=true;
+            return true;
+        }
         return dim;
+    }
+    static bool LoadingIris(int[] samples)
+    {
+        int ring=0, rim=0, inside=0, outside=0;
+        for(int k=0;k<256;k++) {
+            int x=k%16-8,y=k/16-8,d=x*x+y*y;
+            if(d>=9 && d<=20) { ring+=samples[k]; inside++; }
+            if(d>=45 && y<=4) { rim+=samples[k]; outside++; }
+        }
+        int bright=ring/inside, dark=rim/outside;
+        if(bright-dark<24 || samples[136]>dark+(bright-dark)/3) return false;
+        // A horizontal reveal sweep can dim just the top or bottom of the iris.
+        int weak=0,cut=dark+Math.Min(18,(bright-dark)/2);
+        for(int k=0;k<256;k++) {
+            int x=k%16-8,y=k/16-8,d=x*x+y*y;
+            if(d>=9 && d<=20 && samples[k]<cut && ++weak>3) return false;
+        }
+        return true;
     }
     static bool HasCategoryBadge(Bitmap b,int x,int y,int width)
     {
@@ -5404,7 +5458,7 @@ partial class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.48   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.49   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;

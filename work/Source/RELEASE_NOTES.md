@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.48
+# HUNGER Loot Tracker 1.0.0-rc.49
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.48.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.49.exe. No installation required.
 
 ## Changes
+
+- RC49 checks the shape of the loading eye before pricing a container slot. The tracker asks for a repeat reading when multiple stacks suddenly shrink or a count appears to lose its leading digit. Hover labels can retain the previous count while the cursor obscures the same item. This display fallback does not alter the raid total.
 
 - RC48 infers Bronze Key use when the last single key disappears on opening a recognized English Ledger Desk. Other unconfirmed transfers keep the existing lockbox check. Confirm with Tab if unsure.
 

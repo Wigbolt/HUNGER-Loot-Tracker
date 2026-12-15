@@ -20,6 +20,9 @@ jobs:
       - name: Build and verify the tracked source
         shell: powershell
         run: .\scripts\Package.ps1
+      - name: Compile offline video replay harness
+        shell: powershell
+        run: .\tests\Replay.ps1 -BuildOnly
       - name: Check raid calculations
         shell: powershell
         run: .\tests\RaidChecks.ps1

@@ -1,20 +1,20 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.36** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.37** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. It does not read process memory or contact a server.
 
 ## Download and verify
 
-Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.36-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
+Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.37-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
 
 This candidate is unsigned. Use PowerShell from the download folder to check the archive.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.36-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.37-win-x64.zip
 ```
 
-Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.36.exe as a standard user.
+Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.37.exe as a standard user.
 
 ## Recording
 
@@ -46,10 +46,12 @@ By [Wigbolt](https://github.com/Wigbolt). New users see a three-step guide. Help
 | --- | --- |
 | Ctrl + F11 | End the raid or view its report |
 | Ctrl + F8 | Scan the primary display manually |
-| Ctrl + F9 | Toggle the transparent HUD |
+| Ctrl + F9 | Hide or restore the entire overlay while tracking continues |
 | Ctrl + F10 | Mark an issue and save the detected slot under the pointer if diagnostic crops are enabled |
 
 ## Read the overlay
+
+The overlay hides automatically when you leave HUNGER and returns when the game regains focus. In Tab, **Hide** beside **New run** keeps it hidden until you press **Ctrl + F9** or use **Toggle overlay** in the launcher. The eye controls only the coin frame.
 
 The HUD shows positive changes since the starting inventory. It combines matching item quantities across the backpack, sling, lockbox, toolbelt and equipped gear, plus positive coin pouch growth. Gear capacity and loaded ammo indicators do not count as extra items. For a reliable starting count, leave the full inventory open briefly with the cursor away from items. Covered starting slots can defer the baseline until they become readable. Before the baseline, the panel can display gross inventory value. Container prices describe available loot and do not count as acquired items. Prices appear below regular containers. On scrollable six-column bodies each price appears on the item, and Visible value covers fully visible rows only. Pause scrolling briefly to update the prices.
 

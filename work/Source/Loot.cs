@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.39")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.40")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.39")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.40")]
 class Loot : Form
 {
     static int G(Bitmap b, int x, int y)
@@ -2653,7 +2653,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.39 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.40 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -3303,14 +3303,9 @@ class Loot : Form
             viewportRow=scrollRow;
             view += "|" + halfWidth;
             view += "|" + revealed + "/" + allItems + ":" + depth + ":" + unpriced;
-            if (view == lastView && stable.Count > 0 && !Visible)
-            {
-                Show();
-                Refresh();
-            }
             // Refresh recognition timestamps even when the displayed text is identical.
             shown = stable;
-            if (view == lastView)
+            if (view == lastView && (Visible || stable.Count == 0))
                 return;
             lastView = view;
             if (stable.Count == 0)
@@ -3318,9 +3313,20 @@ class Loot : Form
                 Hide();
                 return;
             }
-            if (!Visible)
+            if (Visible) {
+                Refresh();
+                return;
+            }
+            // Keep the entire layered window transparent until its first frame is painted.
+            Opacity=0;
+            try {
                 Show();
-            Refresh();
+                Refresh();
+                Opacity=1;
+            } catch {
+                Hide();
+                throw;
+            }
         }
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -5131,7 +5137,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.39   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.40   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -5143,7 +5149,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia",25,GraphicsUnit.Pixel);
-        Heading("L O O T   T R A C K E R    /    1.0 RC39", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC40", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate

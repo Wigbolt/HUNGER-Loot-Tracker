@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.54
+# HUNGER Loot Tracker 1.0.0-rc.55
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.54.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.55.exe. No installation required.
 
 ## Changes
+
+- RC55 reads whole minutes from 16:9 extraction and failure screens for new reports, history and loot per minute. A ~ marks fallback timing from the inventory scan.
 
 - RC54 asks for confirmation when it detects a death or extraction on a 16:9 screen. Choose Yes to save, or No to keep tracking. Settings → Raid end prompts controls this feature.
 - All expeditions now shows your current and longest streak, loot per minute and a local timeline of observed changes.

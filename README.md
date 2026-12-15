@@ -4,7 +4,7 @@
 
 See estimated prices while looting, follow the value of your inventory in gold, silver and copper, and save a shareable expedition report. Loot tracking runs locally and works offline.
 
-**Source preview (RC45).** The launcher checks GitHub for newer Windows releases on startup. Turn this off in **Settings → Updates** or [disable it before first launch](SECURITY.md#local-files-and-removal). Download and installation are manual. RC43 users need to upgrade manually to get this feature.
+**Source preview (RC47).** The launcher checks GitHub for newer Windows releases on startup. Turn this off in **Settings → Updates** or [disable it before first launch](SECURITY.md#local-files-and-removal). Starting with RC47, **Update & Restart** downloads and verifies a newer release on request, then replaces the EXE and restarts. Earlier versions need a manual upgrade.
 
 **[Download for Windows x64](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases)** · [Quick start](#your-first-raid) · [Verify the download](#check-your-download) · [Build from source](#build-from-source) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
@@ -110,7 +110,7 @@ Compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** on the same r
 
 - Automatic scans read regions of the primary display when a matching HUNGER window is in front. A manual scan can read the entire primary screen. Overlapping windows can appear in captures.
 - The tracker checks the foreground process name, cursor position, mouse buttons and shortcut keys. It uses standard Windows overlay windows. It does not inject code into the game, read game memory or automate gameplay.
-- Settings, run logs, reports and optional diagnostic crops are stored in `%LOCALAPPDATA%\HungerLootTracker`. RC45 can also save recent scan panels on repeated failures or Ctrl + F10. Image capture for diagnostics is off by default. Sharing copies a PNG to the clipboard. The app has no built-in telemetry, uploader or auto-updater.
+- Settings, run logs, reports and optional diagnostic crops are stored in `%LOCALAPPDATA%\HungerLootTracker`. RC45 can also save recent scan panels on repeated failures or Ctrl + F10. Image capture for diagnostics is off by default. Sharing copies a PNG to the clipboard. The app has no built-in telemetry or uploader.
 - Review [security, privacy and removal](SECURITY.md) before sharing logs. This is an independent fan project. Game compatibility and anti-cheat approval are unverified. Check the current game rules before using an overlay.
 
 ## Build from source
@@ -121,7 +121,7 @@ On Windows with the x64 .NET Framework 4 compiler installed, extract the matchin
 .\work\Source\build.cmd
 ```
 
-The build produces a versioned EXE in `work\Source`. No package restore or game installation is needed to compile. All compiler flags and embedded resources are listed in [build.cmd](work/Source/build.cmd). See [Loot.cs](work/Source/Loot.cs), [Updates.cs](work/Source/Updates.cs) and [Diagnostics.cs](work/Source/Diagnostics.cs). The legacy compiler can produce different hashes on independent builds.
+The build produces a versioned EXE in `work\Source`. No package restore or game installation is needed to compile. All compiler flags and embedded resources are listed in [build.cmd](work/Source/build.cmd). See [Loot.cs](work/Source/Loot.cs), [Updates.cs](work/Source/Updates.cs), [Installer.cs](work/Source/Installer.cs) and [Diagnostics.cs](work/Source/Diagnostics.cs). The legacy compiler can produce different hashes on independent builds.
 
 [Contributing and tests](CONTRIBUTING.md) · [Release procedure](docs/RELEASING.md) · [Security contact](SECURITY.md)
 

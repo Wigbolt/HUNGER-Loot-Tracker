@@ -66,9 +66,48 @@ partial class Loot
         Console.WriteLine("PASS Settings checkbox repaints");
     }
 
+    static void CheckInstaller()
+    {
+        if(AssetHost(new Uri("http://github.com/x")) ||
+           AssetHost(new Uri("https://github.com.example.com/x")) ||
+           !AssetHost(new Uri("https://release-assets.githubusercontent.com/x")))
+            throw new Exception("Unexpected release host handling");
+        string version="1.0.0-rc.48";
+        using(var zip=new MemoryStream())
+        using(var result=new MemoryStream()) {
+            using(var archive=new System.IO.Compression.ZipArchive(zip,System.IO.Compression.ZipArchiveMode.Create,true)) {
+                archive.CreateEntry("../ignored.exe");
+                using(var entry=archive.CreateEntry("LootTracker-"+version+".exe").Open()) entry.WriteByte(42);
+            }
+            string hash;
+            using(var sha=System.Security.Cryptography.SHA256.Create())
+                hash="sha256:"+BitConverter.ToString(sha.ComputeHash(zip.ToArray())).Replace("-","").ToLowerInvariant();
+            foreach(var bad in new[]{null,"sha256:"+new string('0',64),hash}) {
+                try {
+                    VerifyPackage(zip,bad,bad==hash?"1.0.0":version,result);
+                    throw new Exception("Accepted unverified or wrong release");
+                } catch(InvalidDataException) {}
+            }
+            VerifyPackage(zip,hash,version,result);
+            if(result.Length!=1 || result.ToArray()[0]!=42) throw new Exception("Unexpected extracted data");
+        }
+        string path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"swap-test.txt");
+        File.WriteAllText(path,"original");
+        File.WriteAllText(path+".new","update");
+        try {
+            ReplaceAndStart(path,path+".new",delegate(string installed) {
+                if(File.ReadAllText(installed)!="update") throw new Exception("Replacement failed");
+                throw new InvalidOperationException("Simulated startup failure");
+            });
+        } catch(InvalidOperationException) {}
+        if(File.ReadAllText(path)!="original") throw new Exception("Rollback failed");
+        Console.WriteLine("PASS update hosts, ZIP hash, exact entry and rollback");
+    }
+
     public static void CheckRaid()
     {
         Init();
+        CheckInstaller();
         CheckSettingsPaint();
         CheckDiagnostics();
         using(var app=new Loot())

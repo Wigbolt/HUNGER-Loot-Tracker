@@ -13,7 +13,7 @@ $machine = [Reflection.ImageFileMachine]::I386
 $asm.ManifestModule.GetPEKind([ref]$kind, [ref]$machine)
 if ($machine -ne 'AMD64') { throw "Unexpected target $machine" }
 foreach ($ref in $asm.GetReferencedAssemblies()) {
-    if ($ref.Name -notin @('mscorlib','System','System.Core','System.Windows.Forms','System.Drawing','System.Runtime.Serialization','System.Xml')) {
+    if ($ref.Name -notin @('mscorlib','System','System.Core','System.Windows.Forms','System.Drawing','System.Runtime.Serialization','System.Xml','System.IO.Compression')) {
         throw "Review new dependency $($ref.Name)"
     }
 }

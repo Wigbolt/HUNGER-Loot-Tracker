@@ -38,7 +38,7 @@ By [Wigbolt](https://github.com/Wigbolt). New users see a three-step guide. Help
 
 ## Start a run
 
-1. Close any previous tracker. Use Windows x64, a 1920 × 1080, 1920 × 1200, 2304 × 1440, 2560 × 1440 or 3840 × 2160 primary display and borderless HUNGER with English UI.
+1. Close any previous tracker. Use Windows x64 and borderless fullscreen HUNGER with the English UI on your primary display. Check the display notes above for experimental layouts.
 2. Launch the executable, minimize the tracker while automatic scanning is active. Open your full inventory before looting. Wait for Tracking active.
 3. Loot normally. Open your full inventory to verify any uncertain transfers. Select New run between expeditions. Returning to the hub does not automatically end a run.
 

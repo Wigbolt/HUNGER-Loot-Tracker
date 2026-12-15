@@ -90,6 +90,8 @@ Prices come from a bundled snapshot and can become outdated. A container shows p
 
 A gold warning icon marks uncertainty. Hover for details. Shared icons, unreadable quantities, covered slots and rapidly closing containers can affect the result. Unrecognized items can be missing from the total. The tracker records the outcome you choose manually.
 
+**Known RC42 issue.** A Club in a two-slot chest can go unpriced. This was observed at 2304 × 1440. A missing label means the tracker could not confirm a value, so the container total may be incomplete.
+
 [Full guide and troubleshooting](work/Source/README.md) · [Release notes](work/Source/RELEASE_NOTES.md)
 
 ## Check your download

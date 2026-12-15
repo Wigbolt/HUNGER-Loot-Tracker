@@ -37,6 +37,7 @@ Local history and preferences are stored under `%LOCALAPPDATA%\HungerLootTracker
 
 ## Known limits
 
+- A Club may have no price in a two-slot chest, observed at 2304 × 1440. The total may then be incomplete.
 - 2560 × 1440 is the reference. In-game checks across development builds include 1920 × 1080, 1920 × 1200, 2304 × 1440, 1680 × 1050 and 1920 × 1440. Small text and thin icons can still be missed. 4K and ultrawide layouts have only been simulated.
 - Missives with shared icons may remain unpriced. Bag swaps can delay updates until you reopen Tab.
 - Recording, other overlays and tooltips can affect recognition. A gold warning marks estimated values.

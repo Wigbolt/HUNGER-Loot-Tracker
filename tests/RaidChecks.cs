@@ -111,6 +111,16 @@ partial class Loot
         CheckInstaller();
         CheckSettingsPaint();
         CheckDiagnostics();
+        CheckHoverQuantity();
+        var ring=new int[256];
+        if(LoadingIris(ring)) throw new Exception("Flat tile matched loading eye");
+        for(int k=0;k<256;k++) {
+            int dx=k%16-8,dy=k/16-8,d=dx*dx+dy*dy;
+            ring[k]=d>=9 && d<=20 ? (dy>0?60:180) : 24;
+        }
+        if(!LoadingIris(ring)) throw new Exception("Dimmed loading eye missed");
+        ring[136]=150;
+        if(LoadingIris(ring)) throw new Exception("Solid center matched loading eye");
         using(var app=new Loot())
         using(var frame=new Bitmap(2560,1440)) {
             frame.SetPixel(2559,1439,Color.Coral);
@@ -132,6 +142,18 @@ partial class Loot
         var tongs=TestItem("Machinist Tongs",3,1);
         var heal=TestItem("Basic Ampoule",2,5);
         var empty=new Entry[0];
+        var prior=new Reading();
+        prior.slots.Add(plates);
+        prior.slots.Add(heal);
+        var current=new Reading();
+        current.slots.Add(TestItem(plates.item.name,1,1));
+        if(SuspiciousStackDrop(prior,current)) throw new Exception("Single use should stay immediate");
+        current.slots.Add(TestItem(heal.item.name,2,1));
+        if(!SuspiciousStackDrop(prior,current)) throw new Exception("Missed double quantity drop");
+        prior.slots.Add(TestItem("Iron Nails",3,12));
+        current.slots.Clear();
+        current.slots.Add(TestItem("Iron Nails",3,2));
+        if(!SuspiciousStackDrop(prior,current)) throw new Exception("Missed leading digit loss");
         var key=TestItem("Bronze Key",1,1);
         var extra=TestItem("Journeyman Tongs",2,1);
         using(var heading=new Bitmap(2560,1440)) {

@@ -1,0 +1,153 @@
+# SPDX-License-Identifier: GPL-3.0-only
+param([Parameter(Mandatory)][string]$Folder,[string]$Reference)
+$ErrorActionPreference='Stop'
+function Get-ReplayMetrics($rows) {
+    $cost=@($rows|ForEach-Object {[int]$_.micros}|Sort-Object)
+    $dips=0
+    for($i=1;$i -lt $rows.Count-1;$i++) {
+        $p,$r,$n=$rows[$i-1],$rows[$i],$rows[$i+1]
+        if([int]$r.loot -ge 0 -and [int]$r.loot -lt [int]$p.loot -and [int]$n.loot -ge [int]$p.loot -and
+           ([int]$n.ms-[int]$r.ms) -lt 500){$dips++}
+    }
+    [ordered]@{
+        'Panel frames'=$rows.Count
+        'Unidentified container slots'=[int]($rows|Measure-Object unknown -Sum).Sum
+        'Loading slots'=[int]($rows|Measure-Object loading -Sum).Sum
+        'Unreadable stack quantities'=[int]($rows|Measure-Object stacks -Sum).Sum
+        'One-sample dips recovered within 500 ms'=$dips
+        'Median scan (ms)'=[math]::Round($cost[[int][math]::Floor($cost.Count/2)]/1000,2)
+        'P95 scan (ms)'=[math]::Round($cost[[int][math]::Ceiling($cost.Count*.95)-1]/1000,2)
+    }
+}
+function Test-Recording($rows) {
+    $checks=[ordered]@{}
+    function Get-Window([int]$from,[int]$until) {
+        foreach($row in $rows) {
+            if([int]$row.ms -ge $until){break}
+            if([int]$row.ms -ge $from){$row}
+        }
+    }
+    $checks['00:02   Starting loadout']=@((Get-Window 2400 3400)|Where-Object {$_.loot -eq 0 -and $_.items.Contains('1=Cloth Armour Plate*5;2=Crude Ammunition*11;')}).Count -ge 3
+    $eye=@(Get-Window 27300 28250)
+    $checks['00:27   Loading eye without price or unknown item']=$eye.Count -ge 7 -and @($eye|Where-Object {$_.tags -or $_.loading -ne 1 -or $_.unknown -ne 0}).Count -eq 0
+    $checks['00:29   Drooler Jaw (100c)']=@((Get-Window 28000 31000)|Where-Object {$_.tags.Contains('Drooler Jaw*1=100;')}).Count -ge 2
+    $checks['01:09   First full check (397c)']=@((Get-Window 68000 70000)|Where-Object {$_.panel -eq 'inventory' -and $_.loot -eq 397 -and $_.coins -eq 11}).Count -ge 2
+    $checks['03:03   No transient stack collapse']=@((Get-Window 183100 183700)|Where-Object {$_.loot -eq 1112}).Count -ge 3 -and @((Get-Window 183100 183700)|Where-Object {$_.loot -ne 1112}).Count -eq 0
+    $checks['03:18   Journeyman Tongs (477c)']=@((Get-Window 197000 201000)|Where-Object {$_.tags.Contains('Journeyman Tongs*1=477;')}).Count -ge 2
+    $checks['04:06   Bronze Key price (460c)']=@((Get-Window 245000 248000)|Where-Object {$_.tags.Contains('Bronze Key*1=460;')}).Count -ge 2
+    $checks['04:19   Key in bag (2459c)']=@((Get-Window 259000 265000)|Where-Object {$_.key -eq 1 -and $_.loot -eq 2459}).Count -ge 2
+    $checks['04:57   Key used and tongs added (2476c)']=@((Get-Window 296600 298000)|Where-Object {$_.key -eq 0 -and $_.loot -eq 2476}).Count -ge 4
+    $checks['05:01   Ledger Desk (301c)']=@((Get-Window 300000 303000)|Where-Object {$_.tags -eq 'Dank Tobacco*3=54;Red Ochre*2=220;Coat Toggle*1=27;'}).Count -ge 2
+    $checks['06:04   Keep both leading digits']=@((Get-Window 364200 365000)|Where-Object {$_.items.Contains('9=Crude Ammunition*17;') -and $_.items.Contains('11=Iron Nails*12;')}).Count -ge 3 -and @((Get-Window 364200 365000)|Where-Object {[int]$_.loot -lt 2476}).Count -eq 0
+    $checks['09:07   One gold (10066c in pouch)']=@((Get-Window 546000 549000)|Where-Object {$_.coins -eq 10066 -and $_.loot -eq 14106}).Count -ge 3
+    $checks['11:14   Keep 12 Iron Nails']=@((Get-Window 674300 675000)|Where-Object {$_.loot -eq 14531}).Count -ge 3 -and @((Get-Window 674300 675000)|Where-Object {$_.loot -ne 14531}).Count -eq 0
+    $end=@(Get-Window 796000 798500)
+    $checks['13:17   Final inventory before report']=$end.Count -ge 8 -and @($end|Where-Object {$_.panel -ne 'inventory' -or $_.valid -ne 1 -or $_.loot -ne 14649 -or $_.coins -ne 10515 -or $_.key -ne 0}).Count -eq 0
+    $checks['13:17   Swapped gear and counts']=@($end|Where-Object {$_.items.Contains('T4=Cloth Armour Plate*2;') -and $_.items.Contains('15=Iron Nails*12;') -and [regex]::Matches($_.items,'=Journeyman Tongs\*1;').Count -eq 3}).Count -ge 8
+    $expectedBag='1=Brute Foot*1;2=Drooler Jaw*2;3=Tail Hair*1;4=Iron Ore*6;5=Shiny Buckle*1;6=Basic Ampoule*1;7=Journeyman Tongs*1;8=Journeyman Tongs*1;9=Journeyman Tongs*1;10=Leather Barrel Bag*1;11=Lime Slag*2;12=Madder Root*2;13=Crude Ammunition*13;14=Damaged Screws*1;15=Iron Nails*12;'
+    $checks['13:17   All 15 backpack items and quantities']=@($end|Where-Object {$_.items.StartsWith($expectedBag)}).Count -ge 8
+    $checks['13:29   End of recording reached']=[int]$rows[-1].ms -ge 809000
+    $checks
+}
+function Read-Replay([string]$path) {
+    $meta=Get-Content -LiteralPath "$path/run.json" -Raw|ConvertFrom-Json
+    $rows=@(Import-Csv -LiteralPath "$path/frames.tsv" -Delimiter ([char]9))
+    if(!$rows.Count){throw 'Empty replay'}
+    $checks=[ordered]@{}
+    $metrics=Get-ReplayMetrics $rows
+    if($meta.Profile -eq 'Raid 009') {
+        $checks=Test-Recording $rows
+        $expected=@('1=Drooler Jaw*1','2=Tail Hair*1','3=Lime Slag*2','4=Madder Root*2','5=Cloth Armour Plate*5','6=Crude Ammunition*17')
+        $hover=@($rows|Where-Object hover)
+        $correct=@($hover|Where-Object {$expected -contains $_.hover})
+        $metrics['Hover samples with correct name and count']=$correct.Count
+        $metrics['Hover samples with no reliable quantity']=@($hover|Where-Object {$_.hover.EndsWith('*-1')}).Count
+        $metrics['Hover samples with wrong or missing name']=@($hover|Where-Object {$_.hover.Split('*')[0] -notin ($expected|ForEach-Object {$_.Split('*')[0]})}).Count
+        $checks['02:47   Correct quantities throughout the hover sweep']=($correct.Count -eq 30)
+        $checks['02:46   All six hover names identified']=($hover.Count -eq 30 -and $metrics['Hover samples with wrong or missing name'] -eq 0)
+    }
+    [pscustomobject]@{Meta=$meta;Metrics=$metrics;Checks=$checks;Final=[int]$rows[-1].loot;Coins=[int]$rows[-1].coins}
+}
+$current=Read-Replay $Folder
+$baseline=$null
+if($Reference) {
+    $baseline=Read-Replay $Reference
+    foreach($field in 'VideoHash','Decoder','Harness','Fps','Profile') {
+        if(!$current.Meta.$field -or $baseline.Meta.$field -ne $current.Meta.$field){throw "Incompatible reference ($field)"}
+    }
+    # Compare every stable, priced label at the same sample time. Keep additions
+    # and deliberate repricings reviewable without treating additions as losses.
+    $currentTags=@{}
+    foreach($row in (Import-Csv -LiteralPath "$Folder/frames.tsv" -Delimiter ([char]9))) {
+        if($row.tags){$currentTags[$row.ms]=$row.tags.Split(';')}
+    }
+    $losses=@(foreach($row in (Import-Csv -LiteralPath "$Reference/frames.tsv" -Delimiter ([char]9))) {
+        if(!$row.tags){continue}
+        $remaining=@($currentTags[$row.ms])
+        foreach($tag in $row.tags.Split(';')) {
+            if(!$tag -or $tag.EndsWith('=?')){continue}
+            $index=[array]::IndexOf($remaining,$tag)
+            if($index -ge 0){$remaining[$index]=$null}
+            else{"$($row.ms) ms   $tag"}
+        }
+    })
+    $losses | Set-Content "$Folder/changed-labels.txt" -Encoding UTF8
+}
+function Encode-Text($s) { [Net.WebUtility]::HtmlEncode([string]$s) }
+$before=if($baseline){Encode-Text $baseline.Meta.Version}else{'Reference'}
+$after=Encode-Text $current.Meta.Version
+$metricRows=foreach($name in $current.Metrics.Keys) {
+    $old=if($baseline){$baseline.Metrics[$name]}else{'—'}
+    "<tr><td>$name</td><td>$old</td><td>$($current.Metrics[$name])</td></tr>"
+}
+$failed=0
+$testRows=foreach($name in ($current.Checks.Keys|Sort-Object)) {
+    $old=if(!$baseline){'—'}elseif($baseline.Checks[$name]){'Pass'}else{'Fail'}
+    $value=if($current.Checks[$name]){'Pass'}else{$failed++;'Fail'}
+    "<tr><td>$name</td><td class='$old'>$old</td><td class='$value'>$value</td></tr>"
+}
+$total=$current.Checks.Count
+$result=if(!$total){'No verified checkpoints'}else{"$($total-$failed) / $total checks passed"}
+$comparison=if(!$baseline){'No reference selected.'}elseif($losses.Count){
+    "<a class='Fail' href='changed-labels.txt'>$($losses.Count) previous price readings missing or changed</a>"
+}else{'All previously priced labels retained at matching timestamps.'}
+$title=Encode-Text $current.Meta.Profile
+$loot=$current.Final
+$amount=if($loot -lt 0){'Pending'}else{"$([math]::Floor($loot/10000))g $([math]::Floor(($loot%10000)/100))s $($loot%100)c"}
+$series=@(Import-Csv -LiteralPath "$Folder/frames.tsv" -Delimiter ([char]9) | Where-Object {[long]$_.loot -ge 0})
+$peak=[math]::Max(1.0,[double](($series|Measure-Object loot -Maximum).Maximum))
+$duration=[math]::Max(1.0,[double]$series[-1].ms)
+$points=foreach($frame in $series) {
+    $x=[int](900*[double]$frame.ms/$duration)
+    $y=132-[int](124*[double]$frame.loot/$peak)
+    "$x,$y"
+}
+$path=$points -join ' '
+$minutes=[TimeSpan]::FromMilliseconds($duration).ToString('hh\:mm\:ss')
+$html=@"
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>HUNGER · $title replay</title>
+<style>
+body{background:#121210;color:#eee9db;font:16px/1.5 system-ui;margin:0 auto;padding:36px 5%;max-width:920px}
+header{color:#ddb978;letter-spacing:3px;font-size:13px;border-bottom:1px solid #53442e;padding-bottom:15px}
+h1,h2{font:normal 2.4em Georgia;margin:25px 0 8px}h2{font-size:1.55em}strong{color:#efd195}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:9px 5px;text-align:right;border-bottom:1px solid #383530}
+td:first-child,th:first-child{text-align:left;width:60%}th{color:#daba7b}tr:hover{background:#25241f}
+p,small{color:#beb9ac}.Fail{color:#ff9985}.Pass{color:#95d4af}a{color:#ebc986}
+</style><header>HUNGER &nbsp; / &nbsp; LOOT TRACKER &nbsp; · &nbsp; OFFLINE REPLAY</header>
+<h1>$title &nbsp; $amount</h1><strong>$result</strong> &nbsp; · &nbsp; $($current.Meta.Fps) samples/s &nbsp; · &nbsp; $($current.Coins)c in coins
+<svg viewBox="0 0 900 166" role="img" aria-label="Loot value over time in the current replay" style="display:block;width:100%;margin-top:24px">
+<path d="M0 8H900 M0 70H900 M0 132H900" stroke="#484034" stroke-dasharray="4 5"/>
+<polyline points="$path" stroke="#dbb96c" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
+<g fill="#c7bcaa" font-size="13"><text y="156">00:00:00</text><text x="450" y="156" text-anchor="middle">Current loot · sampled panels</text><text x="900" y="156" text-anchor="end">$minutes</text></g></svg>
+<h2>Recognition and timing</h2><p>$comparison</p><table><tr><th>Observation</th><th>$before</th><th>$after</th></tr>
+$metricRows</table>
+<p>Slot counts include repeated observations. Hover estimates use recorded cursor positions, not visible popup timings. Scan times exclude capture, decoding and drawing the overlay. They do not measure game FPS.</p>
+<h2>Checkpoints</h2><table><tr><th>Source time</th><th>$before</th><th>$after</th></tr>
+$testRows</table><p><a href="frames.tsv">Frame readings</a> · <a href="summary.json">JSON summary</a></p></html>
+"@
+$html | Set-Content "$Folder/report.html" -Encoding UTF8
+$current | ConvertTo-Json -Depth 6 | Set-Content "$Folder/summary.json" -Encoding UTF8
+Write-Host "$result  /  $amount  /  $Folder/report.html"
+if($failed){throw "Failed checkpoints: $(($current.Checks.Keys|Where-Object {!$current.Checks[$_]}) -join ', ')"}
+if($baseline -and $losses.Count){throw "Review $($losses.Count) changed price readings in $Folder/changed-labels.txt"}

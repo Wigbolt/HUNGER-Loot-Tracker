@@ -6,8 +6,8 @@ See estimated prices while looting, follow the value of your inventory in gold, 
 
 **[Download for Windows x64](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases)** · [Quick start](#your-first-raid) · [Verify the download](#check-your-download) · [Build from source](#build-from-source) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
-> **Release candidate · 1.0.0-rc.30**
-> Open **Releases**, choose the matching pre-release and expand **Assets**. Download `LootTracker-1.0.0-rc.30-win-x64.zip` and `SHA256SUMS.txt`. If no release is listed, a public build is not available yet. The automatically generated source archives are for developers.
+> **Release candidate · 1.0.0-rc.31**
+> Open **Releases**, choose the matching pre-release and expand **Assets**. Download `LootTracker-1.0.0-rc.31-win-x64.zip` and `SHA256SUMS.txt`. If no release is listed, a public build is not available yet. The automatically generated source archives are for developers.
 
 ## In the game
 
@@ -32,7 +32,7 @@ See estimated prices while looting, follow the value of your inventory in gold, 
 ## Your first raid
 
 1. **Check your display.** Use Windows x64, HUNGER in English, borderless fullscreen, default game UI scale and your primary monitor. 2560 × 1440 is the reference resolution. 1920 × 1080 and 3840 × 2160 are experimental.
-2. **Verify and extract the ZIP.** Run `LootTracker-1.0.0-rc.30.exe` as a standard user. No installer is needed. Leave automatic scanning enabled and minimize the launcher.
+2. **Verify and extract the ZIP.** Run `LootTracker-1.0.0-rc.31.exe` as a standard user. No installer is needed. Leave automatic scanning enabled and minimize the launcher.
 3. **Open Tab before picking anything up.** Move the cursor off your items and wait for **Tracking active**. The first inventory becomes your starting point.
 4. **Loot normally.** Hover over a recognized inventory item to see its stack value. The counter combines net item gains and loose coins. Open Tab again after a bag swap or a fast pickup to reconcile the total.
 5. **Save your run.** Before returning to the hub, check Tab once more. Choose **End raid → Extracted** or **Died**. Use **Copy to share** to copy the report, then **New run** before the next expedition.
@@ -67,12 +67,10 @@ A gold warning icon marks uncertainty. Hover for details. Shared icons, unreadab
 
 ## Check your download
 
-**RC30 Windows EXE · 15 December 2026** — [2 of 68 VirusTotal engines flagged this file](https://www.virustotal.com/gui/file/5f0d9522e2a2926a391f0199796365e222e8234ab65e9bfd7bc771ce4193c878/detection). Microsoft reported **Undetected**. CrowdStrike Falcon and SecureAge flagged the file.
-
 This candidate is **unsigned**. Download only from the [Wigbolt release page](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). From the folder containing the download, run this in PowerShell.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.30-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.31-win-x64.zip
 ```
 
 Compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** on the same release. Stop if they differ. You can also verify the extracted EXE against its own entry. A matching hash checks file integrity. It cannot prove the identity of the publisher or that an app is safe. Keep Windows security protections enabled.
@@ -92,7 +90,7 @@ On Windows with the x64 .NET Framework 4 compiler installed, extract the matchin
 .\work\Source\build.cmd
 ```
 
-The build produces `work\Source\LootTracker-1.0.0-rc.30.exe`. No package restore or game installation is needed to compile. All compiler flags and embedded resources are listed in [build.cmd](work/Source/build.cmd). The application code is in [Loot.cs](work/Source/Loot.cs). The legacy compiler can produce different hashes on independent builds.
+The build produces `work\Source\LootTracker-1.0.0-rc.31.exe`. No package restore or game installation is needed to compile. All compiler flags and embedded resources are listed in [build.cmd](work/Source/build.cmd). The application code is in [Loot.cs](work/Source/Loot.cs). The legacy compiler can produce different hashes on independent builds.
 
 [Contributing and tests](CONTRIBUTING.md) · [Release procedure](docs/RELEASING.md) · [Security contact](SECURITY.md)
 

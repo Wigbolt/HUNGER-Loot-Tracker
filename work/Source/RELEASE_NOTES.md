@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.32
+# HUNGER Loot Tracker 1.0.0-rc.33
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.32.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.33.exe. No installation required.
 
 ## Changes
+
+- RC33 aligns container prices and totals with the vertically centered loot panel on 16:10 displays and improves border detection in scaled scrolling lists.
 
 - RC32 adds automatic detection for top-aligned 16:10 inventories at 2304 × 1440 and 1920 × 1200. Container placement and hover prices still need live testing on these displays.
 

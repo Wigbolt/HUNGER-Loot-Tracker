@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.32")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.33")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.32")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.33")]
 class Loot : Form
 {
     static int G(Bitmap b, int x, int y)
@@ -425,7 +425,7 @@ class Loot : Form
         if(original>0 && (original==a || original==c || original==d)) return original;
         return -1;
     }
-    static bool ScaledInput(Bitmap b) { return b.Tag is float; }
+    static bool ScaledInput(Bitmap b) { return b.Tag is Size; }
     static int ReadAmount(Bitmap b,int x,int y,bool coin,int threshold,byte[] pixels)
     {
         int total = -1;
@@ -607,6 +607,12 @@ class Loot : Form
         return 0;
     }
     static float scale=1;
+    // The left loot panel is vertically centered. The right inventory stays top-aligned.
+    static int ContainerOffset(Size display)
+    {
+        float ratio=DisplayScale(display);
+        return ratio>0 ? (int)Math.Round((display.Height/ratio-1440)/2) : 0;
+    }
     static Rectangle CaptureBounds(int x,int y,int width,int height,float ratio)
     {
         // Preserve the pixel phase of a full-frame resize for every cropped probe.
@@ -673,7 +679,7 @@ class Loot : Form
     {
         var result=new Bitmap(2560,1440);
         float ratio=DisplayScale(shot.Size);
-        result.Tag=ratio;
+        result.Tag=shot.Size;
         int height=ratio>0 ? (int)Math.Round(1440*ratio) : shot.Height;
         using(var crop=height==shot.Height ? null : shot.Clone(new Rectangle(0,0,shot.Width,height),shot.PixelFormat))
         using(var g=Graphics.FromImage(result)) Resample(g,crop ?? shot,new Rectangle(0,0,2560,1440));
@@ -2284,7 +2290,7 @@ class Loot : Form
             if (liveFrame == null)
                 liveFrame = new Bitmap(2560, 1440);
             var frame = liveFrame;
-            frame.Tag=scale==1?null:(object)scale;
+            frame.Tag=scale==1?null:(object)preparedDisplay;
             {
                 using (var g = Graphics.FromImage(frame))
                 {
@@ -2309,7 +2315,7 @@ class Loot : Form
                             lastLayout = 10;
                         }
                         if (showPrices.Checked)
-                            CaptureRegion(g,100,75,906,1030);
+                            CaptureRegion(g,100,75+ContainerOffset(preparedDisplay),906,1030);
                         CaptureRegion(g,1112,256,900,116);
                         CaptureRegion(g,1112,492,1012,116);
                         CaptureRegion(g,1080,655,1160,785);
@@ -2625,7 +2631,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.32 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.33 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -2917,7 +2923,7 @@ class Loot : Form
     }
     class TagPrice
     {
-        public int x, y, width, qty;
+        public int x, y, width, qty, panelOffset;
         public bool hasCounter;
         public Product product;
         public long price
@@ -2960,24 +2966,24 @@ class Loot : Form
     }
     static int hiddenCount, unknownCount, gridDepth, gridHalfWidth;
     static int scrollRow;
-    static int ScrollOrigin(Bitmap b)
+    static int ScrollOrigin(Bitmap b,int offset)
     {
         // The six-column scroll frame stays fixed while the slot grid moves continuously.
-        if(b.Width<930 || b.Height<878) return 0;
+        if(b.Width<930 || b.Height<878+offset) return 0;
         int corners=0;
         foreach(int x in new[]{195,924})
-            foreach(int y in new[]{298,873}) {
+            foreach(int y in new[]{298+offset,873+offset}) {
                 int contrast=0;
                 for(int i=1;i<=16;i+=2) {
                     int u=x+(x==195?i:-i);
-                    contrast+=G(b,u,y)-G(b,u,y+(y==298?-3:3));
+                    contrast+=G(b,u,y)-G(b,u,y+(y==298+offset?-3:3));
                 }
                 if(contrast>8*46) corners++;
             }
         if(corners<3) return 0;
         // Score both horizontal borders across all four complete rows.
         int best=0,origin=-1;
-        for(int top=319;top<431;top++) {
+        for(int top=319+offset;top<431+offset;top++) {
             int score=0;
             for(int y=top;y<=top+336;y+=112)
                 for(int x=232;x<880;x+=53)
@@ -2990,10 +2996,10 @@ class Loot : Form
     {
         return Side(b,x,y,sign) || Side(b,x+1,y,sign);
     }
-    static int FrameHalfWidth(Bitmap b)
+    static int FrameHalfWidth(Bitmap b,int offset)
     {
         // Use the outer frame even when its outer slots are empty or obscured.
-        int top = 506 - gridDepth;
+        int top = 506 + offset - gridDepth;
         for (int cols = 8; cols >= 1; cols--)
         {
             int half = cols == 1 ? 80 : cols * 56 + 19;
@@ -3042,11 +3048,13 @@ class Loot : Form
         hiddenCount = unknownCount = 0;
         var occupied = new List<Rectangle>();
         var tags = new List<TagPrice>();
-        scrollRow=ScrollOrigin(b);
+        int offset=ScaledInput(b)?ContainerOffset((Size)b.Tag):0;
+        int centerRow=533+offset;
+        scrollRow=ScrollOrigin(b,offset);
         if(scrollRow<0) { trace=" scroll moving"; return tags; }
         bool scrolling=scrollRow>0;
         if(scrolling) trace=" scroll top="+scrollRow;
-        for (int y=scrolling?scrollRow:85; y<=(scrolling?747:981); y+=scrolling?112:56)
+        for (int y=scrolling?scrollRow:85+offset; y<=(scrolling?747:981)+offset; y+=scrolling?112:56)
         {
             for (int x=scrolling?216:115; x<=(scrolling?776:899); x+=scrolling?112:56)
             {
@@ -3060,6 +3068,7 @@ class Loot : Form
                 }
                 if (w==0) continue;
                 if (Edge(b,x,y,w)<(scrolling?9:ScaledInput(b)?11:21) &&
+                    !(scrolling && ScaledInput(b) && Edge(b,x,y+1,w)>=9) &&
                     !(ScaledInput(b) && OuterRim(b,x,y,1) && OuterRim(b,x+w-1,y,-1)))
                     continue;
                 var region = new Rectangle(x, y, w, 106);
@@ -3069,7 +3078,7 @@ class Loot : Form
                 gridHalfWidth = Math.Max(gridHalfWidth, Math.Max(560 - x, x + w - 560) + 22);
                 if (observe != null)
                     observe(region, null);
-                gridDepth = Math.Max(gridDepth, Math.Abs(y - 533));
+                gridDepth = Math.Max(gridDepth, Math.Abs(y - centerRow));
                 trace += " " + x + "," + y + ":";
                 if (EmptyCorners(b, x, y, w))
                 {
@@ -3089,7 +3098,7 @@ class Loot : Form
                     trace+="hidden";
                     continue;
                 }
-                int index=(y-85)/56*16+(x-115)/56;
+                int index=(y-85-offset)/56*16+(x-115)/56;
                 bool filled=Filled(b,x,y,w);
                 Product item=filled ? CachedMatch(b,x,y,(w==218?4000:2000)+index) : null;
                 if(!filled) {
@@ -3121,24 +3130,25 @@ class Loot : Form
                     n = -1;
                 if (observe != null && n < 1)
                     observe(region, "quantity " + item.name);
-                tags.Add(new TagPrice { x = x, y = y, width = w, product = item, qty = n, hasCounter = ink >= 8 });
+                tags.Add(new TagPrice { x = x, y = y, panelOffset = offset, width = w, product = item, qty = n, hasCounter = ink >= 8 });
                 x += scrolling ? (w==218?112:0) : (w==218?168:56);
             }
         }
         if (prior != null && tags.Count > 0)
             foreach (var old in prior)
             {
-                if(scrolling && (old.y<scrollRow || old.y>747 || (old.y-scrollRow)%112!=0 || (old.x-216)%112!=0)) continue;
+                if(old.panelOffset!=offset) continue;
+                if(scrolling && (old.y<scrollRow || old.y>747+offset || (old.y-scrollRow)%112!=0 || (old.x-216)%112!=0)) continue;
                 if(!scrolling && (old.x-115)%56!=0) continue;
                 var rect = new Rectangle(old.x, old.y, old.width, 106);
                 if (occupied.Exists(r => r.IntersectsWith(rect)) || !SameStack(b, old))
                     continue;
                 tags.Add(old);
-                gridDepth = Math.Max(gridDepth, Math.Abs(old.y - 533));
+                gridDepth = Math.Max(gridDepth, Math.Abs(old.y - centerRow));
                 trace += " border verified " + old.x + "," + old.y + ":" + old.product.name;
             }
         if (tags.Count > 0)
-            gridHalfWidth = scrolling?365:FrameHalfWidth(b);
+            gridHalfWidth = scrolling?365:FrameHalfWidth(b,offset);
         return tags;
     }
     class Glass : Form
@@ -3310,10 +3320,11 @@ class Loot : Form
                 Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center
             })
             {
+                int offset = shown[0].panelOffset;
                 int extent = depth;
                 foreach (var tag in shown)
-                    extent = Math.Max(extent, Math.Abs(tag.y - 533));
-                int firstRow = 533 - extent, gridBottom = 639 + extent;
+                    extent = Math.Max(extent, Math.Abs(tag.y - (533+offset)));
+                int firstRow = 533 + offset - extent, gridBottom = 639 + offset + extent;
                 int lastRow=extent/56;
                 bool scrolling=viewportRow>0;
                 int pricesTop = gridBottom + (extent>0 ? 34 : 0);
@@ -3354,7 +3365,7 @@ class Loot : Form
                     }
                 }
                 int labelsBottom = pricesTop + lastRow * 24 + 22;
-                int y = scrolling ? 886 : Math.Max(gridBottom + 27, labelsBottom) + 12;
+                int y = scrolling ? 886 + offset : Math.Max(gridBottom + 27, labelsBottom) + 12;
                 g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
                 g.FillRectangle(panel, x, y, w, 97);
                 g.DrawRectangle(trim, x, y, w - 1, 96);
@@ -4940,7 +4951,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.32   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.33   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;

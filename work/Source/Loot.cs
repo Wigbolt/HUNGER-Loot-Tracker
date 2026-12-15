@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.36")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.37")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.36")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.37")]
 class Loot : Form
 {
     static int G(Bitmap b, int x, int y)
@@ -1342,7 +1342,8 @@ class Loot : Form
             if (!Visible) Show();
         }
     }
-    readonly RaidAction finishAction = new RaidAction(), resetAction = new RaidAction();
+    readonly RaidAction finishAction = new RaidAction { Width=94 }, resetAction = new RaidAction { Width=78 };
+    readonly RaidAction hideAction = new RaidAction { Width=54, AccessibleName="Hide overlay (Ctrl + F9 to restore)" };
     readonly RaidAction eyeAction = new RaidAction { eye=true,Size=new Size(24,22),AccessibleName="Toggle coin frame" };
     readonly RaidAction moveAction = new RaidAction { move=true,Size=new Size(24,22),AccessibleName="Drag to move HUD",Cursor=Cursors.SizeAll };
     Point? dragOffset;
@@ -1396,6 +1397,7 @@ class Loot : Form
             if (eyeAction.Visible) eyeAction.Hide();
             if (finishAction.Visible) finishAction.Hide();
             if (resetAction.Visible) resetAction.Hide();
+            if (hideAction.Visible) hideAction.Hide();
             return;
         }
         if (eyeAction.active!=hud.style.frame) { eyeAction.active=hud.style.frame; eyeAction.Invalidate(); }
@@ -1405,7 +1407,8 @@ class Loot : Form
         var pos = hud.style.Buttons(hud.Bounds,Screen.PrimaryScreen.Bounds);
         int left = pos.X, top = pos.Y;
         finishAction.Place(reported ? "View report" : "End raid",left,top);
-        resetAction.Place("New run",left+114,top);
+        resetAction.Place("New run",left+100,top);
+        hideAction.Place("Hide",left+184,top);
     }
     void RaidClick(bool finish)
     {
@@ -2240,6 +2243,15 @@ class Loot : Form
     void TickLive()
     {
         visibleSlots.Clear();
+        gameWindow=GetForegroundWindow();
+        bool focused=HungerFocused(gameWindow);
+        SyncOverlay(focused);
+        if(!focused) {
+            hoverReason="focus-lost";
+            DismissPrices();
+            candidate="";
+            return;
+        }
         if (ending) return;
         diagnosticFrame++;
         if (hud.message == "Tracking active" && DateTime.UtcNow > confirmed)
@@ -2254,21 +2266,6 @@ class Loot : Form
         }
         try
         {
-            uint pid;
-            gameWindow = GetForegroundWindow();
-            GetWindowThreadProcessId(gameWindow, out pid);
-            using (var process = System.Diagnostics.Process.GetProcessById((int)pid))
-            {
-                if (!process.ProcessName.StartsWith("Hunger", StringComparison.OrdinalIgnoreCase))
-                {
-                    hoverReason = "focus-lost";
-                    DismissPrices();
-                    if (!gain.IsDemo)
-                        gain.Stop();
-                    candidate = "";
-                    return;
-                }
-            }
             if(!PrepareDisplay()) return;
             bool grid = Probe(1098, 674);
             bool full = !grid && Probe(88, 168);
@@ -2321,7 +2318,7 @@ class Loot : Form
                             g.Clear(Color.Black);
                             lastLayout = 10;
                         }
-                        if (showPrices.Checked)
+                        if (showPrices.Checked && overlayEnabled)
                             CaptureRegion(g,100,75+ContainerOffset(preparedDisplay),906,1030);
                         CaptureRegion(g,1112,256,900,116);
                         CaptureRegion(g,1112,492,1012,116);
@@ -2336,7 +2333,7 @@ class Loot : Form
                     prices.ClearAll();
                     return;
                 }
-                if (!full && showPrices.Checked)
+                if (!full && showPrices.Checked && overlayEnabled)
                     UpdatePrices(frame);
                 if (full || grid)
                     Live(frame);
@@ -2638,7 +2635,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.36 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.37 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -2933,7 +2930,6 @@ class Loot : Form
         public int x, y, width, qty, panelOffset;
         public bool hasCounter;
         public short[] detail;
-        public int confirmedAt=Environment.TickCount;
         public bool held;
         public Product product;
         public long price
@@ -3051,7 +3047,7 @@ class Loot : Form
                 if(Ink(b,old.x+i,old.y+j)) ink++;
         return ink>=8;
     }
-    static bool SameIcon(Bitmap b, TagPrice old, Point? cursor)
+    static bool SameIcon(Bitmap b, TagPrice old)
     {
         var features = IconFeatures(b, old.x, old.y, false);
         foreach (var variant in old.product.variants)
@@ -3062,16 +3058,29 @@ class Loot : Form
             if (score > .62f)
                 return true;
         }
+        return false;
+    }
+    // Compare against the original confirmed slot, never a previously masked frame.
+    // A pointer can obscure the centre, so check the remaining contours separately.
+    static bool HoverDetail(Bitmap b, TagPrice old, Point? cursor)
+    {
         if(old.detail==null || !cursor.HasValue || !new Rectangle(old.x,old.y,106,106).Contains(cursor.Value))
             return false;
         var current=IconDetail(b,old.x,old.y);
-        double dot=0,a=0,c=0;
-        for(int i=0;i<current.Length;i++) {
-            dot+=old.detail[i]*current[i];
-            a+=old.detail[i]*old.detail[i];
-            c+=current[i]*current[i];
+        var pointer=new Rectangle(cursor.Value.X-5,cursor.Value.Y-6,32,42);
+        for(int pass=0;pass<2;pass++) {
+            double dot=0,a=0,c=0;
+            int edges=0;
+            for(int i=0;i<current.Length;i++) {
+                if(pass==1 && pointer.Contains(old.x+24+3*(i%20),old.y+30+3*(i/20))) continue;
+                if(Math.Abs(old.detail[i])>=12) edges++;
+                dot+=old.detail[i]*current[i];
+                a+=old.detail[i]*old.detail[i];
+                c+=current[i]*current[i];
+            }
+            if(edges>=10 && c>a*.2 && dot>.80*Math.Sqrt(a*c)) return true;
         }
-        return a>current.Length*64 && c>a*.25 && dot>.85*Math.Sqrt(a*c);
+        return false;
     }
     static List<TagPrice> Inspect(Bitmap b, List<TagPrice> prior = null, Action<Rectangle, string> observe = null, Point? cursor = null)
     {
@@ -3138,23 +3147,27 @@ class Loot : Form
                     trace+="empty";
                     continue;
                 }
+                if(prior!=null && cursor.HasValue && region.Contains(cursor.Value) && w==106)
+                {
+                    var anchor=prior.Find(t=>t.x==x && t.y==y && t.panelOffset==offset && t.width==w);
+                    if(anchor!=null && anchor.product!=item && SameCounter(b,anchor) && HoverDetail(b,anchor,cursor))
+                    {
+                        anchor.held=true;
+                        tags.Add(anchor);
+                        trace+="hover verified "+anchor.product.name;
+                        x+=56;
+                        continue;
+                    }
+                }
                 if (item == null)
                 {
                     var old = prior == null ? null : prior.Find(t => t.x == x && t.y == y && t.width == w);
-                    if (old != null && SameCounter(b,old))
+                    if (old != null && SameCounter(b,old) && SameIcon(b,old))
                     {
-                        bool verified=SameIcon(b,old,cursor);
-                        // Only bridge brief recognition gaps in a filled, hovered stack.
-                        // A held frame must never renew its own deadline.
-                        if(verified || (cursor.HasValue && region.Contains(cursor.Value) &&
-                            unchecked((uint)(Environment.TickCount-old.confirmedAt))<=650u))
-                        {
-                            old.held=!verified;
-                            if(verified) old.confirmedAt=Environment.TickCount;
-                            tags.Add(old);
-                            trace += (verified?"verified ":"hover hold ") + old.product.name;
-                            continue;
-                        }
+                        old.held=false;
+                        tags.Add(old);
+                        trace += "verified " + old.product.name;
+                        continue;
                     }
                     if (observe != null)
                         observe(region, "unknown");
@@ -3181,17 +3194,18 @@ class Loot : Form
                 x += scrolling ? (w==218?112:0) : (w==218?168:56);
             }
         }
-        if (prior != null && tags.Count > 0)
+        if (prior != null)
             foreach (var old in prior)
             {
                 if(old.panelOffset!=offset) continue;
                 if(scrolling && (old.y<scrollRow || old.y>747+offset || (old.y-scrollRow)%112!=0 || (old.x-216)%112!=0)) continue;
                 if(!scrolling && (old.x-115)%56!=0) continue;
                 var rect = new Rectangle(old.x, old.y, old.width, 106);
-                if (occupied.Exists(r => r.IntersectsWith(rect)) || !SameCounter(b,old) || !SameIcon(b,old,cursor))
+                if (occupied.Exists(r => r.IntersectsWith(rect)) || !SameCounter(b,old))
                     continue;
-                old.held=false;
-                old.confirmedAt=Environment.TickCount;
+                bool hovered=HoverDetail(b,old,cursor);
+                if(!hovered && (tags.Count==0 || !SameIcon(b,old))) continue;
+                old.held=hovered;
                 tags.Add(old);
                 gridDepth = Math.Max(gridDepth, Math.Abs(old.y - centerRow));
                 trace += " border verified " + old.x + "," + old.y + ":" + old.product.name;
@@ -3509,11 +3523,13 @@ class Loot : Form
         {
             int y = h.Top+(h.Height-30)/2;
             if (side=="Above" && h.Top-screen.Top>=38 && !GainsAbove(h,screen))
-                return new Point(h.Left+(h.Width-222)/2,h.Top-38);
-            bool leftFits = h.Left-screen.Left>=230;
-            bool rightFits = screen.Right-h.Right>=230;
+                return new Point(h.Left+(h.Width-238)/2,h.Top-38);
+            bool leftFits = h.Left-screen.Left>=246;
+            bool rightFits = screen.Right-h.Right>=246;
+            if(!leftFits && !rightFits)
+                return new Point(Math.Max(screen.Left,Math.Min(screen.Right-238,h.Left)),h.Top-screen.Top>=38?h.Top-38:h.Bottom+8);
             bool left = leftFits && (side!="Right" || !rightFits);
-            return new Point(left ? h.Left-230 : h.Right+8,y);
+            return new Point(left ? h.Left-246 : h.Right+8,y);
         }
     }
     static readonly HudStyle standard = new HudStyle();
@@ -3579,11 +3595,9 @@ class Loot : Form
             if (draft.side=="Above" && draft.above) x=280;
             var h=new Rectangle(x,draft.above ? 120 : 43,draft.HudWidth,54);
             var pos=draft.Buttons(h,new Rectangle(0,-200,678,600));
-            for(int i=0;i<2;i++)
-            {
-                var rect=new Rectangle(pos.X+i*114,pos.Y,108,30);
-                PaintAction(g,rect,i==0?"End raid":"New run",false);
-            }
+            PaintAction(g,new Rectangle(pos.X,pos.Y,94,30),"End raid",false);
+            PaintAction(g,new Rectangle(pos.X+100,pos.Y,78,30),"New run",false);
+            PaintAction(g,new Rectangle(pos.X+184,pos.Y,54,30),"Hide",false);
             var saved=g.Save();
             g.TranslateTransform(h.X,h.Y);
             if(draft.frame) SlotFrame(g,new Rectangle(Point.Empty,h.Size));
@@ -4582,18 +4596,30 @@ class Loot : Form
             hud.Opacity = .92;
         }
     }
-    void Toggle()
+    bool overlayEnabled=true;
+    void SyncOverlay(bool focused)
     {
-        if(raidReport!=null) raidReport.Close();
-        if (hud.Visible)
-        {
+        // Explicit launcher previews and unlocked positioning work outside the game.
+        bool visible=focused ? overlayEnabled : !hud.locked || gain.IsDemo;
+        if(visible && !hud.Visible) hud.Show();
+        if(!visible && hud.Visible) {
             gain.Stop();
             hover.Clear();
             ShowActions(false);
             hud.Hide();
         }
-        else
-            hud.Show();
+    }
+    void Toggle()
+    {
+        if(raidReport!=null) raidReport.Close();
+        overlayEnabled=!overlayEnabled;
+        if(!overlayEnabled) {
+            gain.Stop();
+            DismissPrices();
+        }
+        SyncOverlay(HungerFocused(GetForegroundWindow()));
+        WriteLog("OVERLAY "+(overlayEnabled?"enabled":"hidden"));
+        Invalidate();
     }
     bool developerMode, journalError;
     readonly Dictionary<Control,Rectangle> advancedLayout=new Dictionary<Control,Rectangle>();
@@ -4848,7 +4874,7 @@ class Loot : Form
                 case "End raid": homeLayout[c]=new Rectangle(531,120,125,38); break;
                 case "New run": homeLayout[c]=new Rectangle(666,120,106,38); break;
                 case "Reports": homeLayout[c]=new Rectangle(636,323,156,34); break;
-                case "Toggle HUD": homeLayout[c]=new Rectangle(28,548,111,36); break;
+                case "Toggle overlay": homeLayout[c]=new Rectangle(28,548,111,36); break;
                 case "Preview gains": homeLayout[c]=new Rectangle(147,548,128,36); break;
                 case "Container prices": homeLayout[c]=new Rectangle(314,548,171,36); break;
                 case "Loot gains": homeLayout[c]=new Rectangle(493,548,128,36); break;
@@ -4969,10 +4995,10 @@ class Loot : Form
             foreach(var mark in homeMarks) mark.Draw(g);
             if(homeTip!=null) homeTip.Explain(g,1200,true);
             g.DrawLine(edge,28,508,792,508);
-            JournalText(g,hud.Visible?"Overlay":"Overlay hidden",28,529,16,Gold);
+            JournalText(g,overlayEnabled?"Overlay   ·   In game":"Overlay hidden   ·   Ctrl + F9 to show",28,529,16,Gold);
             g.DrawLine(edge,28,597,792,597);
             JournalText(g,displayWarning.Length>0?displayWarning:shortcutWarning.Length>0?shortcutWarning:
-                "Tab   ·   Drag the arrows to move the HUD. Click the eye to toggle its frame.",28,620,14,Muted);
+                "Tab   ·   Drag arrows to move. Eye toggles frame. Ctrl + F9 hides or shows all.",28,620,14,Muted);
         }
         g.Restore(state);
     }
@@ -5005,13 +5031,17 @@ class Loot : Form
             if (e.Button==MouseButtons.Left && inventoryOpen && GetForegroundWindow()==gameWindow && Probe(88,168))
                 ToggleFrame();
         };
+        hideAction.MouseClick += delegate(object sender, MouseEventArgs e) {
+            if(e.Button==MouseButtons.Left && inventoryOpen && overlayEnabled && GetForegroundWindow()==gameWindow && Probe(88,168))
+                Toggle();
+        };
         finishAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(true);
         };
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.36   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.37   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -5023,7 +5053,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia",25,GraphicsUnit.Pixel);
-        Heading("L O O T   T R A C K E R    /    1.0 RC30", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC37", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate
@@ -5204,7 +5234,7 @@ class Loot : Form
             }
         });
         save.Enabled = false;
-        ActionButton("Toggle HUD", 724, 296, 132, delegate { Toggle(); });
+        ActionButton("Toggle overlay", 724, 296, 132, delegate { Toggle(); });
         ActionButton("Move HUD", 864, 296, 132, delegate(object s, EventArgs e) {
             if (!hud.Visible)
                 hud.Show();
@@ -5285,7 +5315,7 @@ class Loot : Form
         };
         Shown += delegate
         {
-            hud.Show();
+            SyncOverlay(HungerFocused(GetForegroundWindow()));
             prices.VisibleChanged += delegate
             {
                 WriteLog("PRICE OVERLAY " + (prices.Visible ? "shown via " + panelMode : "hidden"));
@@ -5321,6 +5351,7 @@ class Loot : Form
             EndMove();
             moveAction.Dispose();
             eyeAction.Dispose();
+            hideAction.Dispose();
             finishAction.Dispose();
             resetAction.Dispose();
             if (labeled != null)

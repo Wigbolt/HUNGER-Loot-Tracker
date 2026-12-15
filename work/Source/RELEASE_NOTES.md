@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.25
+# HUNGER Loot Tracker 1.0.0-rc.26
 
-Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.25.exe. No installation required.
+Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.26.exe. No installation required.
 
 ## Changes
+
+- RC26 shows the in-game raid outcome and report without taking focus. Use Escape, the top-right X or Ctrl + F11 to dismiss. The desktop report viewer retains Open folder.
 
 - RC25 places prices in the lower left of each fully visible item in scrollable player loot. Regular containers retain their prices below the grid.
 

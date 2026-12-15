@@ -1,8 +1,12 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.21** · Private Windows test build
+**1.0.0-rc.22** · Private Windows test build
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. It does not read process memory or contact a server.
+
+## Recording
+
+Use desktop capture to include the overlay in recordings. Game-only capture may omit separate overlay windows.
 
 ## Overview
 

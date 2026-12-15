@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.21
+# HUNGER Loot Tracker 1.0.0-rc.22
 
-Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.21.exe. No installation required.
+Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.22.exe. No installation required.
 
 ## Changes
+
+- RC22 allows desktop recorders to capture container prices, hover labels and gains by default.
 
 - RC21 adds local item icons to Top finds and refreshes earlier report previews when logs verify the finds.
 

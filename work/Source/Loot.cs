@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.21")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.22")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 class Loot : Form
 {
@@ -2041,6 +2041,15 @@ class Loot : Form
         hover.Follow(new List<Entry>{entry},full,point);
         hoverSample = true;
     }
+    static bool CoveredSlotChanged(Reading before,Reading after,Rectangle cover)
+    {
+        if(before==null || before.full!=after.full)
+            return after.slots.Exists(e=>e.bounds.IntersectsWith(cover));
+        Predicate<Entry> covered=e=>!e.bounds.IsEmpty && e.bounds.IntersectsWith(cover);
+        var a=before.slots.FindAll(covered);
+        var b=after.slots.FindAll(covered);
+        return a.Count!=b.Count || a.Exists(e=>!b.Exists(n=>n.bounds==e.bounds && n.item==e.item && n.count==e.count));
+    }
     void Live(Bitmap frame)
     {
         bool full = Header(frame, 88, 168);
@@ -2055,6 +2064,13 @@ class Loot : Form
             return;
         }
         Reading old = data;
+        // Desktop capture includes our hover label. Check its position before Follow moves it.
+        Rectangle cover=Rectangle.Empty;
+        if(ReferenceEquals(frame,liveFrame) && hover.Visible) {
+            var offset=new Size(gridOffset);
+            cover.Location=GridPoint(hover.Location-offset,scale);
+            cover.Size=new Size((int)Math.Ceiling(hover.Width/scale)+1,(int)Math.Ceiling(hover.Height/scale)+1);
+        }
         string label = Scan(frame, full ? 12 : 10);
         bool rejected = (data.valid && data.capacity < acceptedCapacity && data.capacity < 5) || !Accept(data);
         hoverGrid = (full ? "full" : "container") + (rejected ? " rejected="+label.Split('\n')[0] : " accepted");
@@ -2063,6 +2079,11 @@ class Loot : Form
         if (ReferenceEquals(frame,liveFrame) && hoverEnabled.Checked && hud.Visible &&
             Control.MouseButtons == MouseButtons.None)
             UpdateHover(frame,full,GridCursor,old);
+        if(!cover.IsEmpty && CoveredSlotChanged(old,data,cover)) {
+            data=old;
+            candidate="";
+            return;
+        }
         if (rejected)
             Notice("REJECTED  " + label + " | previous capacity=" + acceptedCapacity +
                    " | coins=" + String.Join(",", data.coins));
@@ -2265,7 +2286,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.21 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.22 | Backpack + pouch + lockbox + sling | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -2733,8 +2754,6 @@ class Loot : Form
             gridHalfWidth = FrameHalfWidth(b);
         return tags;
     }
-    [DllImport("user32.dll")]
-    static extern bool SetWindowDisplayAffinity(IntPtr h, uint mode);
     class Glass : Form
     {
         public Glass()
@@ -2760,11 +2779,6 @@ class Loot : Form
             get {
                 return true;
             }
-        }
-        protected override void OnHandleCreated(EventArgs e)
-        {
-            base.OnHandleCreated(e);
-            SetWindowDisplayAffinity(Handle, 17);
         }
     }
     class PriceLayer : Glass
@@ -4331,7 +4345,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.21";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.22";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -4343,7 +4357,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia",25,GraphicsUnit.Pixel);
-        Heading("L O O T   T R A C K E R    /    1.0 RC21", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC22", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate

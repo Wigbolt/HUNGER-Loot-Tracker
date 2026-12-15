@@ -10,6 +10,7 @@ The project is in pre-release testing. Review the most recent candidate first. N
 
 | Area in [Loot.cs](work/Source/Loot.cs) | Behavior |
 | --- | --- |
+| [Updates.cs](work/Source/Updates.cs) | By default the launcher requests public release metadata from api.github.com once at startup. Updates → Check now repeats the request. GitHub receives normal connection information such as your IP address and the app name. No account, game data, screenshots or logs are sent. Only an explicit click opens the project release page in your browser. |
 | `TickLive`, `CaptureRegion`, `ScanScreen` | Read on-screen pixels. Automatic scans use foreground process names and screen geometry. Ctrl + F8 can capture the primary screen manually. A matching process name does not authenticate a window. |
 | `CheckClick`, `RaidReport`, `WndProc` | Observe relevant mouse and modifier state, Escape while the overlay is open, and registered Ctrl + F8 through F11 shortcuts. |
 | `WriteLog`, `LogReading`, `Diagnose` | Save timestamps, item readings, stack counts, balances, scan timings and hover positions. Optional crops may show unrelated desktop content. |
@@ -19,6 +20,8 @@ The project is in pre-release testing. Review the most recent candidate first. N
 Automatic desktop capture and streaming software can include the overlay. A report can reveal loot and play times. Inspect screenshots before sharing them. Do not send an entire diagnostic directory.
 
 ## Local files and removal
+
+Turn off **Updates → Check GitHub at startup** for future launches. To prevent even the first check, create an empty file named `updates-off` in `%LOCALAPPDATA%\HungerLootTracker` before launch. The app does not download or install updates automatically.
 
 Open `%LOCALAPPDATA%\HungerLootTracker` in File Explorer. The app keeps settings, digit samples, Logs and Reports here. Manual exports can also be saved at locations you choose. To uninstall, close the tracker and remove its extracted application folder. Back up any reports you want to keep before removing local data. Removing the application alone leaves personal data intact.
 

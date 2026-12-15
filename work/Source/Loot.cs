@@ -7,13 +7,13 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.43")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.44")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.43")]
-class Loot : Form
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.44")]
+partial class Loot : Form
 {
     static int G(Bitmap b, int x, int y)
     {
@@ -2679,7 +2679,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.43 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.44 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -4791,6 +4791,7 @@ class Loot : Form
     }
     void BuildHelp()
     {
+        updateButton=ActionButton("Updates",317,24,130,delegate { ShowUpdates(); });
         helpButton=ActionButton("Help and support",459,24,145,delegate { Guide(false); });
         WriteLog("DISPLAY "+DisplayLabel(Screen.PrimaryScreen.Bounds.Size));
         if(DisplayScale(Screen.PrimaryScreen.Bounds.Size)==0)
@@ -5013,6 +5014,7 @@ class Loot : Form
         SuspendLayout();
         developerMode=AllowDrop=show;
         if(helpButton!=null) helpButton.Visible=!show;
+        if(updateButton!=null) updateButton.Visible=!show;
         if(!show) {
             table.EndEdit();
             if(!hud.locked) {
@@ -5151,7 +5153,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.43   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.44   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -5163,7 +5165,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia",25,GraphicsUnit.Pixel);
-        Heading("L O O T   T R A C K E R    /    1.0 RC43", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC44", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate
@@ -5436,6 +5438,7 @@ class Loot : Form
                 ScanTick();
             };
             pulse.Start();
+            if(!File.Exists(NoAutoCheck)) CheckUpdates();
             var unavailable=new List<string>();
             for(int i=1;i<=4;i++)
                 if(!RegisterHotKey(Handle,i,0x4002,(uint)(118+i))) unavailable.Add("F"+(7+i));

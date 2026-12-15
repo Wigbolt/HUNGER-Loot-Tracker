@@ -21,6 +21,24 @@ partial class Loot
         current.count=-1;
         current.item=TestItem("Basic Ampoule",5,1).item;
         if(HoverQuantity(current,old,cursor)!=current) throw new Exception("Reused quantity after swap");
+        var from=TestItem("Basic Ampoule",4,1);
+        from.bounds=new Rectangle(1452,731,106,106);
+        var next=TestItem("Cloth Armour Plate",5,5);
+        next.bounds=old.bounds;
+        if(!CanSlideHover(from,next,old,125)) throw new Exception("Adjacent verified price delayed");
+        if(CanSlideHover(from,next,null,80) || CanSlideHover(from,next,old,300) ||
+           CanSlideHover(old,next,old,80)) throw new Exception("Unverified or stale hover transition");
+        from.bounds.Offset(-112,0);
+        if(CanSlideHover(from,next,old,80)) throw new Exception("Skipped over a slot");
+        from.bounds.Offset(224,112);
+        from.slot=15;
+        if(!CanSlideHover(from,next,old,80)) throw new Exception("Vertical hover transition delayed");
+        next.count=4;
+        if(CanSlideHover(from,next,old,80)) throw new Exception("Skipped dwell after stack change");
+        next.count=old.count;
+        next.item=from.item;
+        if(CanSlideHover(from,next,old,80)) throw new Exception("Skipped dwell after item swap");
+        Console.WriteLine("PASS verified hover transitions and stale target rejection");
         Console.WriteLine("PASS hover quantity, cursor position, swap and live scan isolation");
     }
 }

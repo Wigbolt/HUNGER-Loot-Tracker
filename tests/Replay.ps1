@@ -26,7 +26,7 @@ $stage=New-Item -ItemType Directory -Path (Join-Path $env:TEMP ('loot-replay-'+[
 Push-Location "$root/work/Source"
 try {
     $exe=Join-Path $stage.FullName 'Replay.exe'
-    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /optimize+ /main:Replay "/out:$exe" /r:System.Runtime.Serialization.dll /r:System.Xml.dll /r:System.IO.Compression.dll /resource:eyes.dat,eyes /resource:catalog.dat,catalog /resource:digits.dat,digits /resource:coins.png,coins /resource:finds.dat,finds /resource:chateau.png,chateau Loot.cs Updates.cs Diagnostics.cs Installer.cs CoinPickup.cs ..\..\tests\Replay.cs ..\..\tests\ReplayPerformance.cs
+    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /optimize+ /main:Replay "/out:$exe" /r:System.Runtime.Serialization.dll /r:System.Xml.dll /r:System.IO.Compression.dll /resource:eyes.dat,eyes /resource:catalog.dat,catalog /resource:digits.dat,digits /resource:coins.png,coins /resource:finds.dat,finds /resource:chateau.png,chateau Loot.cs Updates.cs Diagnostics.cs Installer.cs CoinPickup.cs EndScreen.cs AutoReport.cs Timeline.cs ..\..\tests\Replay.cs ..\..\tests\ReplayPerformance.cs
     if ($LASTEXITCODE) { throw 'Replay build failed' }
     if ($BuildOnly) { Write-Output "PASS replay harness build"; return }
     $version=(Get-Item $exe).VersionInfo.ProductVersion

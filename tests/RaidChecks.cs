@@ -38,6 +38,58 @@ partial class Loot
         if(loot!=expected) throw new Exception(label+" expected "+expected+" got "+loot);
     }
 
+    static void CheckAutoReport()
+    {
+        using(var tile=new Bitmap(DeathArea.Width,DeathArea.Height))
+        using(var g=Graphics.FromImage(tile)) {
+            g.Clear(Color.Black);
+            g.DrawLine(Pens.Red,0,24,tile.Width,24);
+            g.DrawLine(Pens.Red,0,177,tile.Width,177);
+            if(IsDeathScreen(tile)) throw new Exception("Red lines alone triggered death");
+        }
+        using(var tile=new Bitmap(ExtractionArea.Width,ExtractionArea.Height))
+        using(var g=Graphics.FromImage(tile)) {
+            g.Clear(Color.Khaki);
+            if(IsExtractionScreen(tile)) throw new Exception("Yellow alone triggered extraction");
+        }
+        if(!PickupSize(new Size(1920,1080)) || PickupSize(new Size(1920,1200)))
+            throw new Exception("Unexpected pickup geometry");
+        var changes=Timeline(new StringReader("2026-12-15 12:34:56.123 +01:00  AUTO  Full\n"+
+            "  ADDED +2 Iron Nails (0 -> 2)\n  REMOVED -1 Bronze Key (1 -> 0)\n"+
+            "  CHANGE  pouch=29c  loot=100c\n2026-12-15 12:35:12.123 +01:00  REPORT run\n  ADDED +1 Extra (0 -> 1)"));
+        if(changes.Count!=3 || changes[0]!="12:34:56    +2 Iron Nails" || changes[1]!="12:34:56    -1 Bronze Key" ||
+           changes[2]!="12:34:56    +29c  Coin pouch") throw new Exception("Timeline events");
+        var signal=new ResultSequence();
+        var now=DateTime.UtcNow;
+        var death=System.Windows.Forms.DialogResult.No;
+        var win=System.Windows.Forms.DialogResult.Yes;
+        if(signal.Observe(win,now) || signal.Observe(win,now.AddMilliseconds(150)) ||
+           signal.Observe(death,now.AddMilliseconds(300)) || signal.Observe(death,now.AddSeconds(3)) ||
+           signal.Observe(death,now.AddMilliseconds(3150)) || !signal.Observe(death,now.AddMilliseconds(3300)) ||
+           signal.Observe(death,now.AddMilliseconds(3450))) throw new Exception("Unstable or duplicate result");
+        signal.Clear();
+        if(signal.Observe(win,now) || signal.Observe(win,now.AddMilliseconds(150)) ||
+           !signal.Observe(win,now.AddMilliseconds(300))) throw new Exception("Stable extraction missed");
+        signal.Clear();
+        for(int i=1;i<=5;i++)
+            if(signal.Observe(win,now.AddSeconds(i))) throw new Exception("Repeated prompt");
+        for(int i=0;i<3;i++) signal.Miss(win);
+        if(signal.prompted!=System.Windows.Forms.DialogResult.None ||
+           ConfirmedOutcome(death,win)!=death || ConfirmedOutcome(win,win)!=win ||
+           ConfirmedOutcome(death,death)!=System.Windows.Forms.DialogResult.Cancel ||
+           ConfirmedOutcome(win,death)!=System.Windows.Forms.DialogResult.Cancel ||
+           ConfirmedOutcome(System.Windows.Forms.DialogResult.None,death)!=death)
+            throw new Exception("Incorrect confirmation result");
+        var stats=new ExtractionStats(new[]{
+            new Expedition{result="Extracted",value=200,seconds=60},
+            new Expedition{result="Extracted",value=999,seconds=60,partial=true},
+            new Expedition{result="Died",value=100,seconds=60},
+            new Expedition{result="Extracted",value=100,seconds=120}});
+        if(stats.longest!=2 || stats.streak!=1 || stats.perMinute!=100 ||
+           new ExtractionStats(new Expedition[0]).perMinute!=null) throw new Exception("History metrics");
+        Console.WriteLine("PASS outcome stability, streaks and weighted loot per minute");
+    }
+
     static void CheckSettingsPaint()
     {
         using(var app=new Loot())
@@ -62,7 +114,7 @@ partial class Loot
                     }
                 }
             }
-            if(count!=4) throw new Exception("Missing Settings checkboxes");
+            if(count!=5) throw new Exception("Missing Settings checkboxes");
         }
         Console.WriteLine("PASS Settings checkbox repaints");
     }
@@ -255,6 +307,7 @@ partial class Loot
         CheckPickups();
         CheckBagSwap();
         CheckTransfers();
+        CheckAutoReport();
         CheckSettingsPaint();
         CheckDiagnostics();
         CheckHoverQuantity();

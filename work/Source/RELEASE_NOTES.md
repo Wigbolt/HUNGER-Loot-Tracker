@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.39
+# HUNGER Loot Tracker 1.0.0-rc.40
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.39.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.40.exe. No installation required.
 
 ## Changes
+
+- RC40 keeps the container overlay transparent until its first paint completes to reduce startup flashes.
 
 - RC39 adds Show overlay in Tab, three visibility modes and expanded counter and gain settings. Moving tooltips can now cover the inventory header without interrupting prices when the coin bar remains visible.
 

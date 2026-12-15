@@ -29,4 +29,20 @@ foreach ($name in $assets.Keys) {
         }
     } finally { $stream.Dispose() }
 }
-Write-Output "PASS $($info.ProductVersion) x64, metadata, dependencies and all six embedded resources"
+Add-Type -AssemblyName System.Drawing
+$tracker = $asm.GetType('Loot', $true)
+$flags = [Reflection.BindingFlags]'Static,NonPublic'
+foreach ($case in @(
+    @(1920,1080,0.75,0,0), @(2304,1440,0.9,0,80), @(1920,1440,0.75,0,240),
+    @(1280,1024,0.5,0,304), @(1680,1050,0.65625,0,80), @(3440,1440,1,440,0),
+    @(3840,1080,0.75,960,0), @(5120,1440,1,1280,0), @(3840,2160,1.5,0,0)
+)) {
+    $size = [Drawing.Size]::new($case[0], $case[1])
+    $scale = $tracker.GetMethod('DisplayScale',$flags).Invoke($null,@($size))
+    $left = $tracker.GetMethod('ViewLeft',$flags).Invoke($null,@($size,$scale))
+    $offset = $tracker.GetMethod('ContainerOffset',$flags).Invoke($null,@($size))
+    if ([Math]::Abs($scale-$case[2]) -gt 0.00001 -or $left -ne $case[3] -or $offset -ne $case[4]) {
+        throw "Unexpected layout for $size"
+    }
+}
+Write-Output "PASS $($info.ProductVersion) x64, metadata, dependencies, all six embedded resources and display geometry"

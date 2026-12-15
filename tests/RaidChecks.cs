@@ -24,13 +24,14 @@ partial class Loot
         return new Entry { item=product,slot=slot,count=count,bounds=new Rectangle(0,0,106,106) };
     }
 
+    Bitmap testOpening;
     void CheckReading(string label,bool full,int balance,long expected,Entry[] bag,params Entry[] gear)
     {
         data=new Reading { valid=true, full=full, capacity=21, slingVisible=full, lockboxVisible=full,
             coins=new[]{balance/10000,balance/100%100,balance%100} };
         data.slots.AddRange(bag);
         data.equipped.AddRange(gear);
-        Sections(data);
+        Sections(data,testOpening);
         origin="AUTO";
         Display(label);
         if(start==null) SetBase();
@@ -131,6 +132,32 @@ partial class Loot
         var tongs=TestItem("Machinist Tongs",3,1);
         var heal=TestItem("Basic Ampoule",2,5);
         var empty=new Entry[0];
+        var key=TestItem("Bronze Key",1,1);
+        var extra=TestItem("Journeyman Tongs",2,1);
+        using(var heading=new Bitmap(2560,1440)) {
+            for(int y=0;y<ledgerHeading.Length;y++)
+                for(int x=0;x<ledgerHeading[y].Length;x++)
+                    if(ledgerHeading[y][x]=='#')
+                        for(int i=0;i<4;i++) heading.SetPixel(460+2*x+i%2,466+2*y+i/2,Color.White);
+            using(var app=new Loot()) {
+                app.CheckReading("empty",true,0,0,empty);
+                app.CheckReading("picked up key",false,0,460,new[]{key});
+                app.testOpening=heading;
+                app.CheckReading("ledger plus tongs",false,0,477,new[]{extra});
+                app.testOpening=null;
+                app.CheckReading("repeat after unlock",false,0,477,new[]{extra});
+                app.CheckReading("confirmed",true,0,477,new[]{extra});
+            }
+            using(var app=new Loot()) {
+                app.CheckReading("start",true,0,0,empty);
+                app.CheckReading("picked up key",false,0,460,new[]{key});
+                using(var g=Graphics.FromImage(heading)) g.Clear(Color.Black);
+                app.testOpening=heading;
+                app.CheckReading("other container",false,0,460,empty);
+                if(!data.provisional) throw new Exception("Lost possible key transfer");
+                app.CheckReading("confirmed lockbox",true,0,460,new[]{TestItem("Bronze Key",100,1)});
+            }
+        }
         using(var app=new Loot()) {
             app.CheckReading("start",true,99,0,new[]{plates},tongs,heal);
             for(int i=0;i<3;i++) {

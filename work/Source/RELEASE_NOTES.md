@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.47
+# HUNGER Loot Tracker 1.0.0-rc.48
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.47.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.48.exe. No installation required.
 
 ## Changes
+
+- RC48 infers Bronze Key use when the last single key disappears on opening a recognized English Ledger Desk. Other unconfirmed transfers keep the existing lockbox check. Confirm with Tab if unsure.
 
 - RC47 adds Update & Restart in Settings → Updates for future releases. The tracker verifies the Windows ZIP, keeps a backup and checks the new launcher starts. Finish your current raid first. Earlier builds need a manual upgrade to RC47.
 

@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.47")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.48")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.47")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.48")]
 partial class Loot : Form
 {
     // Reuse a single pixel buffer on the scan thread. Never keep a GDI lock
@@ -902,7 +902,35 @@ partial class Loot : Form
     Entry possibleBox;
     List<Entry> previousBag;
     bool sawEmptyBox;
-    void ReconcileBox(Reading r)
+    // Two-pixel cells sampled from the English LEDGER DESK heading in the
+    // 1440p raid recording. Check both strokes and gaps, never the loot icons.
+    static readonly string[] ledgerHeading={
+        "..........##.....#####...####.....####...#####...####.........####....#####....###...##.##..........",
+        "..........#......##.#....##..#...##.......#.......#.##........##..#....#......##.....##.#...........",
+        "..........#......####....##..##..#........###.....###.........##..##...###....###....###............",
+        "..........#......##.#....##..##..#..###...#.#.....###.........##..##...#.#......##...####...........",
+        "..........#......##..#...##..#...##..#....#...#...#.##........##..#....#...#....##...##.##..........",
+        ".........#####...#####...#####....####...#####...###.##.......#####...#####...###....##.###........."
+    };
+    static bool LedgerDesk(Bitmap frame)
+    {
+        int top=466+(ScaledInput(frame)?ContainerOffset((Size)frame.Tag):0);
+        for(int dy=-2;dy<=2;dy++)
+            for(int dx=-1;dx<=1;dx++) {
+                int errors=0;
+                for(int row=0;row<ledgerHeading.Length && errors<=70;row++) {
+                    int y=top+dy+row*2;
+                    for(int i=0;i<ledgerHeading[row].Length;i++) {
+                        int x=460+dx+i*2;
+                        bool lit=G(frame,x,y)+G(frame,x+1,y)+G(frame,x,y+1)+G(frame,x+1,y+1)>440;
+                        if(lit!=(ledgerHeading[row][i]=='#')) errors++;
+                    }
+                }
+                if(errors<=70) return true;
+            }
+        return false;
+    }
+    void ReconcileBox(Reading r,Bitmap opening)
     {
         var bag = r.slots.FindAll(e => e.slot < 100);
         bool reliable = !bag.Exists(e => e.item == null || e.count <= 0);
@@ -926,8 +954,12 @@ partial class Loot : Form
                 if (missing.Count == 1 && missing[0].count == 1)
                 {
                     var e = missing[0];
-                    possibleBox = new Entry { slot = 100, item = e.item, count = 1 };
-                    WriteLog("LOCKBOX unconfirmed transfer or drop: " + e.item.name);
+                    if(opening!=null && e.item.name=="Bronze Key" && LedgerDesk(opening))
+                        WriteLog("KEY inferred use: Bronze Key on opening Ledger Desk");
+                    else {
+                        possibleBox = new Entry { slot = 100, item = e.item, count = 1 };
+                        WriteLog("LOCKBOX unconfirmed transfer or drop: " + e.item.name);
+                    }
                 }
             }
         }
@@ -993,11 +1025,11 @@ partial class Loot : Form
             if(remaining>0) r.equipped.Add(new Entry{slot=old.slot,item=old.item,count=Math.Min(old.count,remaining)});
         }
     }
-    void Sections(Reading r)
+    void Sections(Reading r,Bitmap opening=null)
     {
         if (!r.valid)
             return;
-        ReconcileBox(r);
+        ReconcileBox(r,opening);
         if (r.lockboxVisible)
         {
             savedBox = r.slots.Find(e => e.slot == 100);
@@ -2399,6 +2431,8 @@ partial class Loot : Form
                         }
                         if (captureIssues.Checked || (showPrices.Checked && hud.Visible))
                             CaptureRegion(g,100,75+ContainerOffset(preparedDisplay),906,1030);
+                        else if(!containerRead && previousBag!=null && previousBag.Exists(e=>e.item.name=="Bronze Key"))
+                            CaptureRegion(g,456,460+ContainerOffset(preparedDisplay),208,26);
                         CaptureRegion(g,1112,256,900,116);
                         CaptureRegion(g,1112,492,1012,116);
                         CaptureRegion(g,1080,655,1160,785);
@@ -2571,7 +2605,7 @@ partial class Loot : Form
         suspect = "";
         lastAcceptedRaw = beforeSections;
         ReadGear(frame,data,start==null?null:old);
-        Sections(data);
+        Sections(data,!full && !containerRead && ReferenceEquals(frame,liveFrame)?frame:null);
         string signature = label + ":" + String.Join(",", data.coins);
         foreach (var e in data.slots)
             signature += "|" + e.slot + ":" + (e.item == null ? "?" : e.item.name) + ":" + e.count;
@@ -2762,7 +2796,7 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.47 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.48 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -5370,7 +5404,7 @@ partial class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.47   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.48   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;

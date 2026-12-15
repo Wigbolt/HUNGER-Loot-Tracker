@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.41
+# HUNGER Loot Tracker 1.0.0-rc.42
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.41.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.42.exe. No installation required.
 
 ## Changes
+
+- RC42 centers each price in a frame spanning the full slot below the item. On scrollable bodies, fixed-width labels leave room for the item counter.
 
 - RC41 uses the hover frame for item prices and a single-line container total. Reveal progress disappears once all slots are revealed. Partial indicates a price or quantity is still unconfirmed.
 

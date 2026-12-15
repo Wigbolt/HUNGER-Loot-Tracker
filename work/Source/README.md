@@ -1,20 +1,20 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.40** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.41** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. It does not read process memory or contact a server.
 
 ## Download and verify
 
-Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.40-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
+Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.41-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
 
 This candidate is unsigned. Use PowerShell from the download folder to check the archive.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.40-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.41-win-x64.zip
 ```
 
-Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.40.exe as a standard user.
+Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.41.exe as a standard user.
 
 ## Recording
 
@@ -99,4 +99,4 @@ New PNG reports rank the three most valuable item groups above your starting qua
 View report refreshes older report previews from local history. Copy to share uses this refreshed image. The original PNG stays unchanged. Item details from old logs are included only when their net value matches the saved amount.
 
 The tracker uses the inventory header to correct offsets of up to two physical pixels on supported beta displays. Gain lines start at the left edge of the counter. Amounts and names use shared columns.
-Multi-row loot grids use matching row numbers next to the game slots and the price rows below the frame. Unrevealed slots do not contribute to the total.
+Multi-row loot grids use matching row numbers next to the game slots and the price rows below the frame. Unrevealed slots do not contribute to the total. The progress count disappears when all slots are revealed. Partial indicates a price or quantity is still unconfirmed.

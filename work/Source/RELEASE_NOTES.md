@@ -5,6 +5,9 @@ Unsigned release candidate for Windows x64. Close previous versions and run Loot
 ## Changes
 
 - RC44 checks public GitHub releases in the background. Open Updates to check now or disable startup checks. The launcher never installs files or uploads tracking data.
+- Improved scrolling loot detection on scaled screens and reduced time spent reading pixels during scans.
+- Moving items between your bag and equipment while the lockbox is hidden is less likely to inflate loot value. Unreadable starting stacks are reconciled together when their counts become readable.
+- Ctrl + F10 records more details about the slot under your pointer. Saving diagnostic images still requires opt-in.
 
 - RC43 adds a second check for the Club in wide container slots. In the reported 2304 × 1440 screenshot it restores the missing stack price of 2 silver and 48 copper.
 

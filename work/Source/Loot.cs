@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.41")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.42")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.41")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.42")]
 class Loot : Form
 {
     static int G(Bitmap b, int x, int y)
@@ -2653,7 +2653,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.41 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.42 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -3334,7 +3334,7 @@ class Loot : Form
             e.Graphics.ScaleTransform(scale,scale);
             PaintPrices(e.Graphics);
         }
-        public static void Money(Graphics g, Rectangle bounds, long value, bool large, string prefix, string suffix, bool onItem=false, int itemSize=14)
+        public static void Money(Graphics g, Rectangle bounds, long value, bool large, string prefix, string suffix, int itemSize=14)
         {
             long[] part = { value / 10000, value / 100 % 100, value % 100 };
             bool compact=!large && itemSize>14;
@@ -3355,9 +3355,6 @@ class Loot : Form
                 width -= gap;
                 var state = g.Save();
                 if(compact) {
-                    int frameWidth=Math.Min(bounds.Width,Math.Max(76,(int)Math.Ceiling(width)+18));
-                    if(!onItem) bounds.X+=(bounds.Width-frameWidth)/2;
-                    bounds.Width=frameWidth;
                     SlotFrame(g,bounds);
                     bounds.Inflate(-5,0);
                 }
@@ -3431,7 +3428,7 @@ class Loot : Form
                         int row=(t.y-firstRow)/112;
                         bar=new Rectangle(t.x,pricesTop+row*pitch,t.width,barHeight);
                     }
-                    Money(g,bar,t.price,false,t.product.name==KeyLabel?"~":"",t.qty<0?"/ea":"",scrolling,itemSize);
+                    Money(g,bar,t.price,false,t.product.name==KeyLabel?"~":"",t.qty<0?"/ea":"",itemSize);
                     left = Math.Min(left, t.x);
                     right = Math.Max(right, t.x + t.width);
                     if (t.qty > 0)
@@ -5128,7 +5125,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.41   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.42   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -5140,7 +5137,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia",25,GraphicsUnit.Pixel);
-        Heading("L O O T   T R A C K E R    /    1.0 RC41", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC42", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate

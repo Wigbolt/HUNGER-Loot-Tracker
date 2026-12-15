@@ -143,6 +143,22 @@ function Read-Replay([string]$path) {
     }
     $checks=[ordered]@{}
     $metrics=Get-ReplayMetrics $rows
+    if($meta.Profile -eq 'Tooltip') {
+        $pair='Sprouting Tuber*2=10;Mouldy Baguette*1=38;'
+        $barrel=$pair+'Lime Slag*3=216;'
+        foreach($window in @(@(65400,66800,'Lye Crumble*5=335;Fresh Gunpowder*12=24;'),
+                              @(91900,94500,$barrel),@(95700,96300,$barrel),@(98500,99100,$barrel))) {
+            $sample=@($rows|Where-Object {[int]$_.ms -ge $window[0] -and [int]$_.ms -lt $window[1]})
+            $checks["Tooltip at $($window[0]) ms retains confirmed prices"]=$sample.Count -ge [Math]::Floor(($window[1]-$window[0])/125) -and
+                @($sample|Where-Object {$_.tags -ne $window[2]}).Count -eq 0
+        }
+        $sweep=@($rows|Where-Object {[int]$_.ms -ge 89562 -and [int]$_.ms -le 106312})
+        $checks['Oak Barrel stable throughout cursor sweep']=$sweep.Count -eq 135 -and
+            @($sweep|Where-Object {$_.tags -ne $barrel}).Count -eq 0
+        $checks['Lime Slag removed after looting']=@($rows|Where-Object {
+            [int]$_.ms -ge 106500 -and [int]$_.ms -lt 106900 -and $_.loot -eq 594 -and $_.tags -eq $pair
+        }).Count -ge 2
+    }
     if($meta.Profile -eq 'Bag transfer') { $checks=Test-BagRecording $rows }
     if($meta.Profile -eq 'Death') { $checks=Test-DeathRecording $rows $path }
     if($meta.VideoHash -eq 'E1F747E0C43934ED469EB916E04A727B61B20498F904D84EC91D857FF003F9A3' -and $meta.Fps -eq 8) {

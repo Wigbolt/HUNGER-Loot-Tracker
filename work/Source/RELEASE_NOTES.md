@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.59
+# HUNGER Loot Tracker 1.0.0-rc.60
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.59.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.60.exe. No installation required.
 
 ## Changes
+
+- RC60 remembers confirmed prices behind a game tooltip on the same row. The price strip moves above the container when space allows and stays there until the panel closes.
 
 - RC59 keeps verified container labels visible when the pointer masks a count, improves large cursor handling, rejects uncertain covered icons and fixes narrow stacks of 11.
 

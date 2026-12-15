@@ -17,6 +17,42 @@ partial class Loot
         g.DrawPolygon(Pens.Black,path);
     }
 
+    static int CheckTooltipMemory()
+    {
+        using(var frame=new Bitmap(1100,1200)) {
+            var a=new TagPrice {x=395,y=533,width=106,qty=2,product=TestItem("Flour",1,2).item};
+            var b=new TagPrice {x=507,y=533,width=106,qty=3,product=TestItem("Bronze Key",1,3).item};
+            var c=new TagPrice {x=619,y=533,width=106,qty=1,product=TestItem("Basic Ampoule",1,1).item};
+            var prior=new List<TagPrice>{a,b,c};
+            var occupied=new List<Rectangle>{new Rectangle(a.x,a.y,106,106)};
+            var visible=new List<TagPrice>{a};
+            using(var g=Graphics.FromImage(frame)) {
+                g.Clear(Color.Black);
+                g.DrawLine(Pens.Gold,396,533,396,638);
+                RestoreTooltipSlots(frame,prior,visible,occupied);
+                if(visible.Count!=1) throw new Exception("Invented tooltip from rim alone");
+                g.DrawLine(Pens.Gray,507,521,900,521);
+            }
+            RestoreTooltipSlots(frame,null,visible,occupied);
+            if(visible.Count!=1) throw new Exception("Recovered prices after reset");
+            RestoreTooltipSlots(frame,prior,visible,occupied);
+            if(visible.Count!=3 || !b.behindTooltip || !c.held) throw new Exception("Missing covered prices");
+            visible=new List<TagPrice>{a};
+            occupied.Add(new Rectangle(b.x,b.y,106,106));
+            c.panelOffset=80;
+            RestoreTooltipSlots(frame,prior,visible,occupied);
+            if(visible.Count!=1) throw new Exception("Resurrected cleared slot or changed layout");
+            using(var g=Graphics.FromImage(frame)) g.Clear(Color.Black);
+            c.panelOffset=0;
+            RestoreTooltipSlots(frame,prior,visible,occupied);
+            if(visible.Count!=2 || c.behindTooltip) throw new Exception("Missing fade transition");
+            visible=new List<TagPrice>{a};
+            RestoreTooltipSlots(frame,prior,visible,occupied);
+            if(visible.Count!=1) throw new Exception("Tooltip survived fade");
+            return 6;
+        }
+    }
+
     static int CheckContainerContinuity()
     {
         int cases=0;
@@ -64,7 +100,7 @@ partial class Loot
 
     static int CheckHoverPixels()
     {
-        int cases=CheckContainerContinuity(),covered=0;
+        int cases=CheckTooltipMemory()+CheckContainerContinuity(),covered=0;
         using(var reference=new Bitmap(106,106))
         using(var frame=new Bitmap(160,160)) {
             // Different contour patterns model a real swap at the same stack count.

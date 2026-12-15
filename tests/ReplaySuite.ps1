@@ -9,7 +9,8 @@ param(
     [string]$OutputRoot="$PSScriptRoot/../outputs/replay-suites",
     [switch]$CheckInputsOnly,
     [string]$Death=$env:HUNGER_DEATH,
-    [string]$Bag=$env:HUNGER_BAG
+    [string]$Bag=$env:HUNGER_BAG,
+    [string]$Tooltip=$env:HUNGER_TOOLTIP
 )
 $ErrorActionPreference='Stop'
 $ff=(Get-Command $FFmpegPath -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
@@ -25,6 +26,10 @@ if($Death) {
 if($Bag) {
     $videos.Bag=$Bag
     $hashes.Bag='D7DC9FAD64BEE57681B8CFB662E00AC23EF073F68B823AF0D8ABF6B68A86F299'
+}
+if($Tooltip) {
+    $videos.Tooltip=$Tooltip
+    $hashes.Tooltip='EF56E4B2663EB555667092FBF61F61F7845D31F3B79A9C3D7B6D77C7B430C10F'
 }
 function Get-RecordingRun($suite,$name) {
     $dirs=@(Get-ChildItem -LiteralPath (Join-Path $suite $name) -Directory)

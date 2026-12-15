@@ -49,6 +49,7 @@ partial class Loot
             using(var outcomes=cursorFile=="--death"?new StreamWriter(Path.Combine(Path.GetDirectoryName(output),"results.tsv")):null) {
                 if(outcomes!=null) outcomes.WriteLine("ms\tdeath\tfailed\textracted\tminutes");
                 else if(cursorFile=="--bag") app.SeedBagRecording();
+                else if(cursorFile=="--tooltip") app.replayTooltip=true;
                 else if(cursorFile.Length>0) app.replayCursor=File.ReadAllLines(cursorFile);
                 app.showGain.Checked=false;
                 app.hoverEnabled.Checked=false;
@@ -112,6 +113,7 @@ partial class Loot
     HashSet<string> replayIds=new HashSet<string>();
     List<TagPrice> replayTags=new List<TagPrice>();
     Entry lastHighlighted;
+    bool replayTooltip;
     int previousPanelMs=-1000;
     // Older builds don't have the counter-occlusion fallback. Keep one
     // replay implementation for comparing those builds to current source.
@@ -150,7 +152,9 @@ partial class Loot
     bool ReplayPanel(Bitmap frame,int ms,StreamWriter rows)
     {
         bool full=Header(frame,88,168);
-        if(!full && !Header(frame,1098,674)) {
+        bool grid=Header(frame,1098,674);
+        // A wide tooltip can cover the inventory header. Mirror the live pouch fallback.
+        if(!full && !grid && !(replayTooltip && PouchAnchor(frame,1314,139))) {
             if(ms-previousPanelMs>250) {
                 containerRead=false; candidate=""; replayIds.Clear(); replayTags.Clear(); lastHighlighted=null;
             }
@@ -176,7 +180,7 @@ partial class Loot
                     tags+=t.product.name+"*"+t.qty+"="+(t.qty>0?t.price.ToString():"?")+";";
             }
             string hoverValue=ReplayHover(frame,full,ms);
-            Live(frame);
+            if(full || grid) Live(frame);
             timer.Stop();
             string items="";
             if(data!=null) foreach(var e in data.AllItems())

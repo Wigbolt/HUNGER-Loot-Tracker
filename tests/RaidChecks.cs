@@ -7,7 +7,12 @@ using System.IO;
 class RaidChecks
 {
     [STAThread]
-    static void Main() { Loot.CheckRaid(); }
+    static int Main(string[] args)
+    {
+        if(args.Length==2) return Loot.Stress(int.Parse(args[0]),int.Parse(args[1]));
+        Loot.CheckRaid();
+        return 0;
+    }
 }
 
 partial class Loot

@@ -20,9 +20,9 @@ Compare all 64 characters with the ZIP entry in SHA256SUMS.txt. Stop if they dif
 
 ### RC30 scan results
 
-Microsoft Security Intelligence closed its review after both Defender cloud and client scans reported **No malware detected** for the submitted EXE. Microsoft could not reproduce the earlier detection. The EXE's final determination still read **Pending** at closure.
+**RC30 Windows EXE · 15 December 2026** — [2 of 68 VirusTotal engines flagged this file](https://www.virustotal.com/gui/file/5f0d9522e2a2926a391f0199796365e222e8234ab65e9bfd7bc771ce4193c878/detection). Microsoft reported **Undetected**. CrowdStrike Falcon and SecureAge flagged the file.
 
-In the original [VirusTotal EXE scan](https://www.virustotal.com/gui/file/5f0d9522e2a2926a391f0199796365e222e8234ab65e9bfd7bc771ce4193c878), 3 of 69 engines flagged the file. The [ZIP scan](https://www.virustotal.com/gui/file/c492e9409e8fc02de4da0c690576414ab92b7b53f6dda4f795bfe9c363cfbd8e) returned 0 of 66 detections, but VirusTotal said the archive exceeded its limits for scanning the enclosed file.
+Microsoft Security Intelligence also closed its review after both Defender cloud and client scans reported no malware in the submitted EXE.
 
 ## First run
 

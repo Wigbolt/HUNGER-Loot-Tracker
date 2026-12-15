@@ -67,7 +67,7 @@ A gold warning icon marks uncertainty. Hover for details. Shared icons, unreadab
 
 ## Check your download
 
-**RC30 scan results.** Microsoft Security Intelligence closed its review after both Defender cloud and client scans reported no malware in the submitted EXE. Microsoft could not reproduce the earlier detection. [Review the original VirusTotal results and the scope of Microsoft's findings](SECURITY.md#rc30-scan-results).
+**RC30 Windows EXE · 15 December 2026** — [2 of 68 VirusTotal engines flagged this file](https://www.virustotal.com/gui/file/5f0d9522e2a2926a391f0199796365e222e8234ab65e9bfd7bc771ce4193c878/detection). Microsoft reported **Undetected**. CrowdStrike Falcon and SecureAge flagged the file. [Scan history](SECURITY.md#rc30-scan-results)
 
 This candidate is **unsigned**. Download only from the [Wigbolt release page](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). From the folder containing the download, run this in PowerShell.
 

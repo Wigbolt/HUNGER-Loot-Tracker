@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.49")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.50")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.49")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.50")]
 partial class Loot : Form
 {
     // Reuse a single pixel buffer on the scan thread. Never keep a GDI lock
@@ -208,6 +208,16 @@ partial class Loot : Form
     {
         public string name;
         public int price, max;
+        public int CoinValue {
+            get {
+                switch(name) {
+                    case "Gold Coin": return 10000;
+                    case "Silver Coin": return 100;
+                    case "Copper Coin": return 1;
+                    default: return 0;
+                }
+            }
+        }
         public List<float[]> variants = new List<float[]>();
         public override string ToString()
         {
@@ -362,6 +372,9 @@ partial class Loot : Form
         Product found = null;
         foreach (var p in products)
         {
+            // The catalog contains two identical Gold Coin entries. Compare
+            // against the next distinct item, not the same denomination twice.
+            if(container && found!=null && p.name=="Gold Coin" && found.name==p.name) continue;
             if (p.name == "Bottle of Laudanum" && rim.R - rim.B < 30)
                 continue;
             float score = 0;
@@ -384,6 +397,17 @@ partial class Loot : Form
 
         if (report != null && found != null)
             report(String.Format("candidate={0} similarity={1:F3} margin={2:F3}", found.name, best, best - next));
+        if(container && found!=null && found.name=="Gold Coin") {
+            if(wide || best<.88f || best-next<=.035f) return null;
+            // Reject grey loading animation frames and similarly round icons.
+            int gold=0;
+            for(int j=33;j<=73;j+=10)
+                for(int i=33;i<=73;i+=10) {
+                    var c=Color.FromArgb(Pixel(b,x+i,y+j));
+                    if(c.R>150 && c.G>110 && c.R-c.B>50) gold++;
+                }
+            return gold>=8 ? found : null;
+        }
         // Nearly identical silhouettes can be separated by the in-game rarity rim.
         if(found!=null && best>.91f && (found.name=="Leather Armour Plate" || (wide && found.name=="Longsword")) &&
             GreenRim(b,x,y)) return found;
@@ -1112,7 +1136,8 @@ partial class Loot : Form
     }
     void WatchLast(TagPrice tag)
     {
-        if (tag == null || start == null || preview != null || tag.qty <= 0 || tag.price <= 0)
+        // The pouch delta is the only receipt for loose coins.
+        if (tag == null || tag.product.CoinValue!=0 || start == null || preview != null || tag.qty <= 0 || tag.price <= 0)
         {
             watched = null;
             clickProbe.Stop();
@@ -2826,7 +2851,7 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.49 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.50 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -3148,10 +3173,11 @@ partial class Loot : Form
         public short[] detail;
         public bool held;
         public Product product;
+        public int UnitPrice { get { return product.CoinValue!=0 ? product.CoinValue : product.price; } }
         public long price
         {
             get {
-                return (long)Math.Max(1, qty) * product.price;
+                return (long)Math.Max(1, qty) * UnitPrice;
             }
         }
         public string id
@@ -4148,7 +4174,7 @@ partial class Loot : Form
             possibleFinal = true;
         string view = trace + " | labels:";
         foreach (var t in prices.shown)
-            view += " " + t.x + "," + t.y + " " + t.product.name + " x" + t.qty + " @" + t.product.price + "c;";
+            view += " " + t.x + "," + t.y + " " + t.product.name + " x" + t.qty + " @" + t.UnitPrice + "c;";
         if (view == lastContainer)
             return;
         lastContainer = view;
@@ -5458,7 +5484,7 @@ partial class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.49   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.50   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;

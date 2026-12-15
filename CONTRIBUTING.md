@@ -14,7 +14,7 @@ Use Windows x64, Git, PowerShell and the .NET Framework 4 compiler. From the rep
 
 ```powershell
 .\work\Source\build.cmd
-.\tests\Smoke.ps1 -Exe .\work\Source\LootTracker-1.0.0-rc.51.exe
+.\tests\Smoke.ps1 -Exe .\work\Source\LootTracker-1.0.0-rc.52.exe
 .\tests\RaidChecks.ps1
 ```
 

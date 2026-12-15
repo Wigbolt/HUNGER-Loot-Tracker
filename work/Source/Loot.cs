@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.51")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.52")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.51")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.52")]
 partial class Loot : Form
 {
     // Reuse a single pixel buffer on the scan thread. Never keep a GDI lock
@@ -1595,6 +1595,7 @@ partial class Loot : Form
     string valueNote="";
     string EndNote()
     {
+        if(unreadableFrames>0) return "A backpack icon was awaiting verification.";
         if(hud.pending || preview!=null || hud.pickup>0) return "A pickup was still unconfirmed when the raid ended.";
         return uncertain ? valueNote : "";
     }
@@ -2570,6 +2571,32 @@ partial class Loot : Form
         var b=after.slots.FindAll(covered);
         return a.Count!=b.Count || a.Exists(e=>!b.Exists(n=>n.bounds==e.bounds && n.item==e.item && n.count==e.count));
     }
+    int unreadableFrames;
+    bool RetryBagIcon(Reading before, Reading after)
+    {
+        // One occupied slot lost its identity while everything else in the
+        // bag stayed put. Bound retries even when the quantity flickers.
+        if(before!=null && before.full==after.full && before.capacity==after.capacity &&
+           before.coins[0]==after.coins[0] && before.coins[1]==after.coins[1] &&
+           before.coins[2]==after.coins[2]) {
+            int missingIcons=0, remaining=0;
+            foreach(var e in before.slots) if(e.slot<100) remaining++;
+            foreach(var e in after.slots) {
+                if(e.slot>=100) continue;
+                var prior=before.slots.Find(p=>p.slot==e.slot);
+                if(prior==null) { missingIcons=-1; break; }
+                remaining--;
+                if(e.item==null && prior.item!=null) missingIcons++;
+                else if(e.item!=prior.item || e.count!=prior.count) { missingIcons=-1; break; }
+            }
+            if(remaining==0 && missingIcons==1 && unreadableFrames<6) {
+                unreadableFrames++;
+                return true;
+            }
+        }
+        unreadableFrames=0;
+        return false;
+    }
     static bool SuspiciousStackDrop(Reading old,Reading current)
     {
         // Opening/fading panels can lose several leading digits for one scan.
@@ -2652,6 +2679,7 @@ partial class Loot : Form
             }
             for(int i=0;i<15;i++) visibleSlots.Add(GearBounds(full,i));
         }
+        bool retryIcon=start!=null && RetryBagIcon(old,data);
         string beforeSections = label;
         foreach (var slot in data.slots)
             beforeSections += "|" + slot.slot + ":" + (slot.item == null ? "?" : slot.item.name) + ":" + slot.count;
@@ -2659,7 +2687,7 @@ partial class Loot : Form
             (data.slots.Exists(q => q.item == null || q.count < 1) ||
              data.slots.Count < old.slots.FindAll(q => q.slot < 100).Count ||
              SuspiciousStackDrop(old,data)) &&
-            suspect != beforeSections && lastAcceptedRaw != beforeSections)
+            (retryIcon || (suspect != beforeSections && lastAcceptedRaw != beforeSections)))
         {
             suspect = beforeSections;
             data = old;
@@ -2861,7 +2889,7 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.51 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.52 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -2969,13 +2997,14 @@ partial class Loot : Form
         outsideSling.Clear();
         acceptedCapacity = 0;
         pendingCapacity = "";
-        hud.pending = false;
+        hud.pending = hud.pendingBox = false;
         inContainer = false;
         possibleFinal = false;
         changedInContainer = false;
         containerRead = false;
         pickups=new PickupPreview();
         hud.pickup=0;
+        unreadableFrames=0;
         initialCash = savedCash = 0;
         waitingPouch = partialStart = uncertain = false;
         valueNote="";
@@ -4319,6 +4348,7 @@ partial class Loot : Form
         public bool locked = true;
         public bool pending;
         public long estimate, pickup;
+        public bool pendingBox;
         protected override bool ShowWithoutActivation
         {
             get {
@@ -4402,7 +4432,7 @@ partial class Loot : Form
             }
             if (style.frame) SlotFrame(e.Graphics,ClientRectangle);
             DrawMoney(e.Graphics, value + estimate + pickup, false, Width, Height,style);
-            if (estimate + pickup > 0)
+            if (estimate + pickup > 0 || pendingBox)
                 using (var f = GameFace(17))
                     OverlayText(e.Graphics, "~", f, new Rectangle(6, Height-28, 23, 22));
         }
@@ -4833,6 +4863,7 @@ partial class Loot : Form
             // A new reading replaces the estimate immediately. Keep its popup receipt until stable.
             hud.estimate = 0;
             runState.Text = start == null ? "No baseline" : "Run value";
+            hud.pendingBox = data.provisional;
             hud.value = start == null ? total : loot;
             Invalidate(developerMode ? new Rectangle(696, 90, 310, 110) : new Rectangle(20,88,780,116));
             hud.caption =
@@ -4853,6 +4884,7 @@ partial class Loot : Form
         start = new Dictionary<string, int>(counts);
         pickups=new PickupPreview();
         hud.pickup=0;
+        unreadableFrames=0;
         initialCash = cash;
         waitingPouch = !pouchKnown;
         partialStart = missing > 0 || data.gearPartial;
@@ -5506,7 +5538,7 @@ partial class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.51   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.52   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;

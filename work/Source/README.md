@@ -53,7 +53,7 @@ By [Wigbolt](https://github.com/Wigbolt). New users see a three-step guide. Help
 | Ctrl + F11 | End the raid or view its report |
 | Ctrl + F8 | Scan the primary display manually |
 | Ctrl + F9 | Hide or restore the entire overlay while tracking continues |
-| Ctrl + F10 | Mark an issue and save the detected slot under the pointer if diagnostic crops are enabled |
+| Ctrl + F10 | Log the current scan mode, scale and hover state. Point at a detected slot to include recognition scores or a coin reading. Slot images are saved only if diagnostic crops are enabled. |
 
 ## Read the overlay
 

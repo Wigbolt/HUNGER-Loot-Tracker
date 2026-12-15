@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Compiled only by RaidChecks.ps1. Do not start the live scan loop or contact GitHub.
+using System;
+using System.Drawing;
+using System.IO;
+
+class RaidChecks
+{
+    [STAThread]
+    static void Main() { Loot.CheckRaid(); }
+}
+
+partial class Loot
+{
+    static Loot()
+    {
+        positionFile=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"position.txt");
+    }
+
+    static Entry TestItem(string name,int slot,int count)
+    {
+        var product=products.Find(p=>p.name==name);
+        if(product==null) throw new Exception("Missing fixture "+name);
+        return new Entry { item=product,slot=slot,count=count,bounds=new Rectangle(0,0,106,106) };
+    }
+
+    void CheckReading(string label,bool full,int balance,long expected,Entry[] bag,params Entry[] gear)
+    {
+        data=new Reading { valid=true, full=full, capacity=21, slingVisible=full, lockboxVisible=full,
+            coins=new[]{balance/10000,balance/100%100,balance%100} };
+        data.slots.AddRange(bag);
+        data.equipped.AddRange(gear);
+        Sections(data);
+        origin="AUTO";
+        Display(label);
+        if(start==null) SetBase();
+        if(loot!=expected) throw new Exception(label+" expected "+expected+" got "+loot);
+    }
+
+    public static void CheckRaid()
+    {
+        Init();
+        using(var app=new Loot())
+        using(var frame=new Bitmap(2560,1440)) {
+            frame.SetPixel(2559,1439,Color.Coral);
+            CachePixels(frame);
+            if(cachedFrame!=frame || Pixel(frame,2559,1439)!=Color.Coral.ToArgb())
+                throw new Exception("Frame cache mismatch");
+            cachedFrame=null;
+            app.liveFrame=frame;
+            var region=new Rectangle(216,398,106,106);
+            app.Diagnose(region,"marked","manual",true);
+            if(app.savedIssues.Count!=0) throw new Exception("Unexpected diagnostic");
+            app.captureIssues.Checked=true;
+            app.Diagnose(region,"marked","manual",true);
+            if(app.savedIssues.Count!=1 || Directory.GetFiles(app.IssueFolder,"*.png").Length!=1)
+                throw new Exception("Missing crop");
+            app.liveFrame=null;
+        }
+        var plates=TestItem("Ceramic Armour Plate",1,3);
+        var tongs=TestItem("Machinist Tongs",3,1);
+        var heal=TestItem("Basic Ampoule",2,5);
+        var empty=new Entry[0];
+        using(var app=new Loot()) {
+            app.CheckReading("start",true,99,0,new[]{plates},tongs,heal);
+            for(int i=0;i<3;i++) {
+                app.CheckReading("swap",false,99,0,new[]{TestItem(tongs.item.name,1,1)},TestItem(plates.item.name,3,3),heal);
+                app.CheckReading("swap back",false,99,0,new[]{plates},tongs,heal);
+            }
+            app.CheckReading("consumed and moved",false,99,0,empty,TestItem(plates.item.name,3,2),TestItem(heal.item.name,2,4));
+            app.CheckReading("rollover",true,125,26,new[]{plates},tongs,heal);
+            app.CheckReading("split stack",true,125,26+plates.item.price,new[]{plates},TestItem(plates.item.name,3,1),heal);
+            app.CheckReading("repeat",true,125,26+plates.item.price,new[]{plates},TestItem(plates.item.name,3,1),heal);
+        }
+        using(var app=new Loot()) {
+            app.CheckReading("one item",true,0,0,new[]{TestItem(tongs.item.name,1,1)});
+            app.CheckReading("move to belt",false,0,0,empty,tongs);
+            if(data.provisional) throw new Exception("Equipped item also reserved for lockbox");
+        }
+        using(var app=new Loot()) {
+            var stored=TestItem("Dagger",101,1);
+            var equipped=TestItem("Dagger",0,1);
+            app.CheckReading("stowed",true,0,0,new[]{stored});
+            app.CheckReading("equip",false,0,0,empty,equipped);
+            app.CheckReading("confirmed second copy",true,0,stored.item.price,new[]{stored},equipped);
+        }
+        using(var app=new Loot()) {
+            app.CheckReading("partial start",true,0,0,new[]{plates,TestItem(plates.item.name,2,-1)});
+            app.CheckReading("recovered",true,0,0,new[]{plates,TestItem(plates.item.name,2,2)});
+            app.CheckReading("new unit",true,0,plates.item.price,new[]{plates,TestItem(plates.item.name,2,3)});
+        }
+        Console.WriteLine("PASS gear, swaps, consumption, split stacks, rollovers and partial starts");
+    }
+}

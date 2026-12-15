@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.33")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.34")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.33")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.34")]
 class Loot : Form
 {
     static int G(Bitmap b, int x, int y)
@@ -599,14 +599,16 @@ class Loot : Form
     // All recognition and slot coordinates use the original 1440p grid.
     static float DisplayScale(Size size)
     {
-        // On 16:10 the inventory is anchored to the top, with extra space below.
-        if(size==new Size(1920,1080) || size==new Size(1920,1200)) return .75f;
-        if(size==new Size(2304,1440)) return .9f;
-        if(size==new Size(2560,1440)) return 1f;
-        if(size==new Size(3840,2160)) return 1.5f;
-        return 0;
+        // Below 5:4 the centered loot grid can extend past the normalized frame.
+        if(size.Width<640 || size.Height<480 || size.Width*4<size.Height*5) return 0;
+        return Math.Min(size.Width/2560f,size.Height/1440f);
     }
     static float scale=1;
+    static int ViewLeft(Size display,float ratio)
+    {
+        return Math.Max(0,(display.Width-(int)Math.Round(2560*ratio))/2);
+    }
+    static int viewLeft;
     // The left loot panel is vertically centered. The right inventory stays top-aligned.
     static int ContainerOffset(Size display)
     {
@@ -625,7 +627,8 @@ class Loot : Form
         return new Point((int)Math.Floor(p.X/ratio),(int)Math.Floor(p.Y/ratio));
     }
     static Point gridOffset;
-    static Point GridCursor { get { return GridPoint(Cursor.Position-new Size(gridOffset),scale); } }
+    static Size ScreenOffset { get { return new Size(viewLeft+gridOffset.X,gridOffset.Y); } }
+    static Point GridCursor { get { return GridPoint(Cursor.Position-ScreenOffset,scale); } }
 
     // The small inventory header contains two dark seams on each axis.
     // Only compensate when both valleys beat the unshifted sample together.
@@ -666,13 +669,13 @@ class Loot : Form
         prices.Invalidate();
         WriteLog("GRID offset="+next+" scale="+scale);
     }
-    static void Resample(Graphics g,Bitmap source,Rectangle dest)
+    static void Resample(Graphics g,Bitmap source,RectangleF dest)
     {
         var state=g.Save();
         g.CompositingMode=System.Drawing.Drawing2D.CompositingMode.SourceCopy;
         g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.Bilinear;
         g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
-        g.DrawImage(source,dest,0,0,source.Width,source.Height,GraphicsUnit.Pixel);
+        g.DrawImage(source,dest,new RectangleF(0,0,source.Width,source.Height),GraphicsUnit.Pixel);
         g.Restore(state);
     }
     static Bitmap NormalizeShot(Bitmap shot)
@@ -681,7 +684,8 @@ class Loot : Form
         float ratio=DisplayScale(shot.Size);
         result.Tag=shot.Size;
         int height=ratio>0 ? (int)Math.Round(1440*ratio) : shot.Height;
-        using(var crop=height==shot.Height ? null : shot.Clone(new Rectangle(0,0,shot.Width,height),shot.PixelFormat))
+        int width=ratio>0 ? (int)Math.Round(2560*ratio) : shot.Width;
+        using(var crop=height==shot.Height && width==shot.Width ? null : shot.Clone(new Rectangle(ViewLeft(shot.Size,ratio),0,width,height),shot.PixelFormat))
         using(var g=Graphics.FromImage(result)) Resample(g,crop ?? shot,new Rectangle(0,0,2560,1440));
         return result;
     }
@@ -694,23 +698,24 @@ class Loot : Form
     void CaptureRegion(Graphics target,int x,int y,int width,int height,bool local=false)
     {
         if(scale==1) {
-            target.CopyFromScreen(x,y,local?0:x,local?0:y,new Size(width,height));
+            target.CopyFromScreen(x+viewLeft,y,local?0:x,local?0:y,new Size(width,height));
             return;
         }
         var rect=CaptureBounds(x,y,width,height,scale);
-        int left=rect.Left,top=rect.Top,w=rect.Width,h=rect.Height;
-        var size=new Size((int)(w*scale),(int)(h*scale));
+        int left=rect.Left,top=rect.Top;
+        int sx=(int)Math.Round(left*scale),sy=(int)Math.Round(top*scale);
+        var size=new Size((int)Math.Round(rect.Right*scale)-sx,(int)Math.Round(rect.Bottom*scale)-sy);
         Bitmap tile;
         if(!captureTiles.TryGetValue(size,out tile))
             captureTiles[size]=tile=new Bitmap(size.Width,size.Height,System.Drawing.Imaging.PixelFormat.Format32bppRgb);
         Point delta=local ? Point.Empty : gridOffset;
-        Size visible=new Size(Math.Min(size.Width,(int)((2560-left)*scale)-delta.X),
-                              Math.Min(size.Height,(int)((1440-top)*scale)-delta.Y));
+        Size visible=new Size(Math.Min(size.Width,(int)Math.Round(2560*scale)-sx-delta.X),
+                              Math.Min(size.Height,(int)Math.Round(1440*scale)-sy-delta.Y));
         using(var g=Graphics.FromImage(tile)) {
             if(visible!=size) g.Clear(Color.Black);
-            g.CopyFromScreen((int)(left*scale)+delta.X,(int)(top*scale)+delta.Y,0,0,visible);
+            g.CopyFromScreen(viewLeft+sx+delta.X,sy+delta.Y,0,0,visible);
         }
-        Resample(target,tile,new Rectangle(local?left-x:left,local?top-y:top,w,h));
+        Resample(target,tile,new RectangleF(sx/scale-(local?x:0),sy/scale-(local?y:0),size.Width/scale,size.Height/scale));
     }
     [DllImport("user32.dll")]
     static extern bool GetClientRect(IntPtr window,out NativeRect bounds);
@@ -734,6 +739,7 @@ class Loot : Form
         Invalidate();
     }
     Size preparedDisplay;
+    const string SupportedDisplays="Use a landscape display at least 640 × 480 and 5:4 or wider.";
     bool PrepareDisplay()
     {
         var area=Screen.PrimaryScreen.Bounds;
@@ -742,7 +748,7 @@ class Loot : Form
             DismissPrices();
             candidate="";
             pulse.Interval=400;
-            DisplayWarning(next==0?"Use 1080p, 1440p, 4K UHD, 1920 × 1200 or 2304 × 1440.":
+            DisplayWarning(next==0?SupportedDisplays:
                 "Use borderless fullscreen on the primary screen.");
             return false;
         }
@@ -756,10 +762,11 @@ class Loot : Form
             candidate="";
             gridOffset=Point.Empty;
             scale=next;
-            prices.Size=new Size((int)Math.Ceiling(1006*scale),area.Height);
+            viewLeft=ViewLeft(area.Size,scale);
+            prices.Bounds=new Rectangle(viewLeft,0,(int)Math.Ceiling(1006*scale),area.Height);
             hud.Location=new Point(Math.Max(0,Math.Min(area.Width-hud.Width,hud.Left)),
                 Math.Max(0,Math.Min(area.Height-hud.Height,hud.Top)));
-            WriteLog("DISPLAY "+area.Size+" scale="+scale);
+            WriteLog("DISPLAY "+area.Size+" scale="+scale+" left="+viewLeft+" containerOffset="+ContainerOffset(area.Size));
         }
         return true;
     }
@@ -1155,7 +1162,7 @@ class Loot : Form
                     stackWidth = MoneyWidth((long)item.price * quantity);
                     Size = new Size(stackWidth + 26, 34);
                     Left = Math.Max(0, Math.Min(Screen.PrimaryScreen.Bounds.Right - Width,
-                        gridOffset.X+(int)Math.Round((target.Left+target.Width/2)*scale)-Width/2));
+                        ScreenOffset.Width+(int)Math.Round((target.Left+target.Width/2)*scale)-Width/2));
                     Top = Math.Max(0,gridOffset.Y+(int)Math.Round(target.Top*scale) - Height - 3);
                     Show();
                     Refresh();
@@ -2290,7 +2297,7 @@ class Loot : Form
             if (liveFrame == null)
                 liveFrame = new Bitmap(2560, 1440);
             var frame = liveFrame;
-            frame.Tag=scale==1?null:(object)preparedDisplay;
+            frame.Tag=scale==1 && ContainerOffset(preparedDisplay)==0?null:(object)preparedDisplay;
             {
                 using (var g = Graphics.FromImage(frame))
                 {
@@ -2406,7 +2413,7 @@ class Loot : Form
         // Desktop capture includes our hover label. Check its position before Follow moves it.
         Rectangle cover=Rectangle.Empty;
         if(ReferenceEquals(frame,liveFrame) && hover.Visible) {
-            var offset=new Size(gridOffset);
+            var offset=ScreenOffset;
             cover.Location=GridPoint(hover.Location-offset,scale);
             cover.Size=new Size((int)Math.Ceiling(hover.Width/scale)+1,(int)Math.Ceiling(hover.Height/scale)+1);
         }
@@ -2631,7 +2638,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.33 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.34 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -4420,7 +4427,7 @@ class Loot : Form
         candidate = previous = "";
         float ratio=DisplayScale(shot.Size);
         // Preserve the original manual grid search for cropped screenshots.
-        using(var normalized=ratio==0 || ratio==1 ? null : NormalizeShot(shot)) {
+        using(var normalized=ratio==0 || shot.Size==new Size(2560,1440) ? null : NormalizeShot(shot)) {
             var input=normalized ?? shot;
             int preset=normalized==null ? 0 : Header(input,88,168) ? 12 : Header(input,1098,674) ? 10 : 0;
             string label=Scan(input,preset);
@@ -4595,14 +4602,16 @@ class Loot : Form
     static string DisplayLabel(Size size)
     {
         float s=DisplayScale(size);
-        return size.Width+" × "+size.Height+"   /   "+(s==0?"Unsupported":s==1?"Native":"Beta");
+        string status=s==0?"Unsupported":size==new Size(2560,1440)?"Native":
+            size==new Size(1920,1080)||size==new Size(3840,2160)?"Beta":"Experimental";
+        return size.Width+" × "+size.Height+"   /   "+status;
     }
     void BuildHelp()
     {
         helpButton=ActionButton("Help and support",459,24,145,delegate { Guide(false); });
         WriteLog("DISPLAY "+DisplayLabel(Screen.PrimaryScreen.Bounds.Size));
         if(DisplayScale(Screen.PrimaryScreen.Bounds.Size)==0)
-            DisplayWarning("Use 1080p, 1440p, 4K UHD, 1920 × 1200 or 2304 × 1440.");
+            DisplayWarning(SupportedDisplays);
         Shown+=delegate {
             if(!File.Exists(GuideFile) && journal.Count==0)
                 BeginInvoke(new Action(delegate { if(!IsDisposed) Guide(true); }));
@@ -4951,7 +4960,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.33   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.34   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;

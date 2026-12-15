@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.29
+# HUNGER Loot Tracker 1.0.0-rc.30
 
-Private release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.29.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.30.exe. No installation required.
 
 ## Changes
+
+- RC30 credits Wigbolt in the launcher and EXE metadata. Windows helper programs use explicit system paths. The distribution includes source, documentation and verification instructions.
 
 - RC29 adds a confirmation before deleting an expedition and its PNG, with immediate statistics updates. Hover over a gold warning for details on estimated values. Bold text now works with Friz Quadrata Medium.
 
@@ -68,7 +70,7 @@ Private release candidate for Windows x64. Close previous versions and run LootT
 4. Move loot to the lockbox and reopen full inventory. Confirm that the value returns correctly.
 5. Check single and multi-row prices, bright scenery and tooltips. Mark issues with Ctrl + F10.
 
-Supported test setup: 2560 × 1440 primary screen, English game UI, borderless mode. The executable is unsigned. No automatic extraction or death detection. This build has not been published.
+Supported test setup: 2560 × 1440 primary screen, English game UI, borderless mode. The executable is unsigned. No automatic extraction or death detection.
 RC9 adds hover diagnostics and a short grace period for weak matches on the same slot.
 RC10 adds HUD customization, bold gain labels and fixed side buttons. Hovering a shared epic key icon uses the group average when the highlighted key markings match.
 Known limitation: a slightly cropped 1440p sample upscaled to 4K missed one item. Native 1080p and 4K gameplay and frame rates still need testing.

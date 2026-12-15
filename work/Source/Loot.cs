@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Wigbolt
 using System;
 using System.Drawing;
 using System.Windows.Forms;
@@ -5,8 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.29")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.30")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
+[assembly: System.Reflection.AssemblyCompany("Wigbolt")]
+[assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
+[assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.30")]
 class Loot : Form
 {
     static int G(Bitmap b, int x, int y)
@@ -1866,7 +1872,7 @@ class Loot : Form
             catch { note.Text = "Clipboard busy. Try again."; }
         };
         ReportButton(window,"Open folder",w-294,h+19,140).Click += delegate {
-            try { System.Diagnostics.Process.Start("explorer.exe", "\"" + reportFolder + "\""); }
+            try { System.Diagnostics.Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"), "\"" + reportFolder + "\""); }
             catch { note.Text = "Could not open folder."; }
         };
         var close = ReportButton(window,"Close",w-142,h+19,118);
@@ -2588,7 +2594,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.29 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.30 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -4817,6 +4823,7 @@ class Loot : Form
             g.DrawIcon(Icon,new Rectangle(29,19,49,49));
             JournalText(g,"H U N G E R",92,34,23,Paper);
             JournalText(g,"Loot Tracker",93,59,15,Muted);
+            JournalText(g,"by Wigbolt",210,59,15,Gold);
             SlotFrame(g,new Rectangle(28,88,764,104));
             string heading=reported ? runState.Text : start==null ? "Ready for an expedition" : "Current expedition";
             JournalText(g,heading,49,119,21,Paper);
@@ -4902,7 +4909,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.29";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.30   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -4914,7 +4921,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia",25,GraphicsUnit.Pixel);
-        Heading("L O O T   T R A C K E R    /    1.0 RC29", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC30", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate
@@ -4930,7 +4937,7 @@ class Loot : Form
             try
             {
                 Directory.CreateDirectory(reportFolder);
-                System.Diagnostics.Process.Start("explorer.exe", "\"" + reportFolder + "\"");
+                System.Diagnostics.Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"), "\"" + reportFolder + "\"");
             }
             catch { status.Text = "Could not open reports."; }
         });
@@ -5111,7 +5118,7 @@ class Loot : Form
         ActionButton("Open log", 724, 597, 112, delegate {
             try
             {
-                System.Diagnostics.Process.Start("notepad.exe", Convert.ToChar(34) + logFile + Convert.ToChar(34));
+                System.Diagnostics.Process.Start(Path.Combine(Environment.SystemDirectory,"notepad.exe"), Convert.ToChar(34) + logFile + Convert.ToChar(34));
             }
             catch
             {
@@ -5138,7 +5145,7 @@ class Loot : Form
             try
             {
                 Directory.CreateDirectory(IssueFolder);
-                System.Diagnostics.Process.Start("explorer.exe", "\"" + IssueFolder + "\"");
+                System.Diagnostics.Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"), "\"" + IssueFolder + "\"");
             }
             catch { status.Text = "Could not open diagnostics."; }
         });

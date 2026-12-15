@@ -1,8 +1,20 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.29** · Private Windows test build
+**1.0.0-rc.30** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. It does not read process memory or contact a server.
+
+## Download and verify
+
+Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.30-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
+
+This candidate is unsigned. Use PowerShell from the download folder to check the archive.
+
+```powershell
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.30-win-x64.zip
+```
+
+Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.30.exe as a standard user.
 
 ## Recording
 
@@ -61,9 +73,9 @@ SCAN TIME log entries show median and 95th percentile processing time by scanner
 
 Run logs and optional diagnostic crops are stored under %LOCALAPPDATA%/HungerLootTracker/Logs. Open diagnostics opens the current run folder. Repeated recognition failures can save up to 90 automatic crops per run, 100 including manual markers. Similar samples are filtered. A candidate in the log is a hint, not a confirmed match. Files remain on disk until deleted. Diagnostic crops are off by default. To enable them for this session, select Save diagnostic crops locally in Developer options. Saved images can include overlapping windows or desktop content.
 
-## Build and release status
+## Build and limitations
 
-Run build.cmd in this folder on Windows with the .NET Framework 4.x compiler installed. No package restore is needed. Tracker.ico, coins.png and the three data files are build inputs. The executable runs without them alongside it.
+In the source archive, run work/Source/build.cmd on Windows with the .NET Framework 4.x compiler installed. No package restore is needed. The compiler embeds Tracker.ico, coins.png, chateau.png, catalog.dat, digits.dat, eyes.dat and finds.dat. The executable runs without them alongside it.
 
 This candidate still needs live testing. OCR, fast transfers, tooltips, scroll position and hidden slots can cause incomplete or delayed readings. No compatibility or endorsement by the game developer is implied. Before public distribution, review game rules and redistribution rights for HUNGER coin artwork, catalog and recognition data. Base prices and low-resolution matching descriptors derive from [MetaForge](https://metaforge.app/hunger/database/all), dated 2026-12-14. Digit and search-state templates are derived from supplied screenshots.
 HOVER entries in the local run log record visibility transitions, cursor coordinates over slots, match source, fallback scores and scan state. Stable states repeat every two seconds. A weak match can retain a visible price for up to 360 ms since the last positive reading.
@@ -82,5 +94,5 @@ New PNG reports rank the three most valuable item groups above your starting qua
 
 View report refreshes older report previews from local history. Copy to share uses this refreshed image. The original PNG stays unchanged. Item details from old logs are included only when their net value matches the saved amount.
 
-RC18 uses the inventory header to correct offsets of up to two physical pixels on supported beta displays. Gain lines start at the left edge of the counter. Amounts and names use shared columns.
+The tracker uses the inventory header to correct offsets of up to two physical pixels on supported beta displays. Gain lines start at the left edge of the counter. Amounts and names use shared columns.
 Multi-row loot grids use matching row numbers next to the game slots and the price rows below the frame. Unrevealed slots do not contribute to the total.

@@ -6,8 +6,8 @@ See estimated prices while looting, follow the value of your inventory in gold, 
 
 **[Download for Windows x64](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases)** · [Quick start](#your-first-raid) · [Verify the download](#check-your-download) · [Build from source](#build-from-source) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
-> **Release candidate · 1.0.0-rc.42**
-> [Download the RC42 Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.42/LootTracker-1.0.0-rc.42-win-x64.zip) · [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.42/SHA256SUMS.txt) · [Release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.42)
+> **Release candidate · 1.0.0-rc.43**
+> [Download the RC43 Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.43/LootTracker-1.0.0-rc.43-win-x64.zip) · [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.43/SHA256SUMS.txt) · [Release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.43)
 >
 > Close the old tracker first. Extract the Windows ZIP into a fresh folder. Your settings and history stay in your Windows profile.
 
@@ -53,7 +53,7 @@ These are checks across development builds. A tested resolution can still miss a
 ## Your first raid
 
 1. **Check your display.** Use Windows x64, HUNGER in English, borderless fullscreen, default game UI scale and your primary monitor.
-2. **Verify and extract the ZIP.** Run `LootTracker-1.0.0-rc.42.exe` as a standard user. No installer is needed. Leave automatic scanning enabled and minimize the launcher.
+2. **Verify and extract the ZIP.** Run `LootTracker-1.0.0-rc.43.exe` as a standard user. No installer is needed. Leave automatic scanning enabled and minimize the launcher.
 3. **Open Tab before picking anything up.** Move the cursor off your items and wait for **Tracking active**. The first inventory becomes your starting point.
 4. **Loot normally.** Hover over a recognized inventory item to see its stack value. The counter combines net item gains and loose coins. Open Tab again after a bag swap or a fast pickup to reconcile the total.
 5. **Save your run.** Before returning to the hub, check Tab once more. Choose **End raid → Extracted** or **Died**. Use **Copy to share** to copy the report, then **New run** before the next expedition.
@@ -90,7 +90,7 @@ Prices come from a bundled snapshot and can become outdated. A container shows p
 
 A gold warning icon marks uncertainty. Hover for details. Shared icons, unreadable quantities, covered slots and rapidly closing containers can affect the result. Unrecognized items can be missing from the total. The tracker records the outcome you choose manually.
 
-**Known RC42 issue.** A Club in a two-slot chest can go unpriced. This was observed at 2304 × 1440. A missing label means the tracker could not confirm a value, so the container total may be incomplete.
+**RC43 recognition fix.** A second icon check restores the missing Club price in a 2304 × 1440 chest capture. If the checks disagree, the tracker can still leave the price blank.
 
 [Full guide and troubleshooting](work/Source/README.md) · [Release notes](work/Source/RELEASE_NOTES.md)
 
@@ -99,7 +99,7 @@ A gold warning icon marks uncertainty. Hover for details. Shared icons, unreadab
 This candidate is **unsigned**. Download only from the [Wigbolt release page](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). From the folder containing the download, run this in PowerShell.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.42-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.43-win-x64.zip
 ```
 
 Compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** on the same release. Stop if they differ. You can also verify the extracted EXE against its own entry. A matching hash checks file integrity. It cannot prove the identity of the publisher or that an app is safe. Keep Windows security protections enabled.
@@ -119,7 +119,7 @@ On Windows with the x64 .NET Framework 4 compiler installed, extract the matchin
 .\work\Source\build.cmd
 ```
 
-The build produces `work\Source\LootTracker-1.0.0-rc.42.exe`. No package restore or game installation is needed to compile. All compiler flags and embedded resources are listed in [build.cmd](work/Source/build.cmd). The application code is in [Loot.cs](work/Source/Loot.cs). The legacy compiler can produce different hashes on independent builds.
+The build produces `work\Source\LootTracker-1.0.0-rc.43.exe`. No package restore or game installation is needed to compile. All compiler flags and embedded resources are listed in [build.cmd](work/Source/build.cmd). The application code is in [Loot.cs](work/Source/Loot.cs). The legacy compiler can produce different hashes on independent builds.
 
 [Contributing and tests](CONTRIBUTING.md) · [Release procedure](docs/RELEASING.md) · [Security contact](SECURITY.md)
 

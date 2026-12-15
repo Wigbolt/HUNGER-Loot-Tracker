@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.42")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.43")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.42")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.43")]
 class Loot : Form
 {
     static int G(Bitmap b, int x, int y)
@@ -266,10 +266,10 @@ class Loot : Form
                    ? new Product { name = KeyLabel, price = (int)Math.Round((double)sum / count), max = 1 }
                    : null;
     }
-    static Product Match(Bitmap b, int x, int y, bool wide = false)
+    static Product Match(Bitmap b, int x, int y, bool wide = false, bool container = false)
     {
         var a = IconFeatures(b, x, y, wide);
-        return Identify(b, x, y, a,wide:wide);
+        return Identify(b, x, y, a,wide:wide,container:container);
     }
     static float[] IconFeatures(Bitmap b, int x, int y, bool wide)
     {
@@ -310,7 +310,31 @@ class Loot : Form
         }
         return hits>=5;
     }
-    static Product Identify(Bitmap b, int x, int y, float[] a, Action<string> report = null, bool highlighted = false, bool wide = false, Product priorIcon = null)
+    // Wide slots can have similar silhouettes. Require a second, independent
+    // ranking by horizontal contrast inside the icon, away from badges and counts.
+    static bool ConfirmWideDetail(float[] sample, Product expected)
+    {
+        float best=0, runner=0;
+        Product winner=null;
+        foreach(var p in products) {
+            float score=0;
+            foreach(var v in p.variants) {
+                double dot=0,aa=0,bb=0;
+                for(int row=6;row<=13;row++)
+                    for(int i=row*20+2;i<row*20+16;i++) {
+                        double a=sample[i+2]-sample[i], b=v[i+2]-v[i];
+                        dot+=a*b;
+                        aa+=a*a;
+                        bb+=b*b;
+                    }
+                if(aa*bb>0) score=Math.Max(score,(float)(dot/Math.Sqrt(aa*bb)));
+            }
+            if(score>best) { runner=best; best=score; winner=p; }
+            else runner=Math.Max(runner,score);
+        }
+        return winner==expected && best>=.80f && best-runner>=.12f;
+    }
+    static Product Identify(Bitmap b, int x, int y, float[] a, Action<string> report = null, bool highlighted = false, bool wide = false, Product priorIcon = null, bool container = false)
     {
         float best = 0, next = 0;
         Color rim = b.GetPixel(x + 32, y + 1);
@@ -364,6 +388,8 @@ class Loot : Form
         if (highlighted && priorIcon != null && found == priorIcon && best >= .53f && best - next >= .15f)
             return found;
         if (highlighted && best > .63 && best - next > .12) return found;
+        if (container && wide && found != null && found.name == "Club" && best > .91f &&
+            best > next && best - next <= .035 && ConfirmWideDetail(a,found)) return found;
         return best > .67 && best - next > .035 ? found : null;
     }
     static bool Ink(Bitmap b, int x, int y)
@@ -571,7 +597,7 @@ class Loot : Form
     static extern uint GetWindowThreadProcessId(IntPtr handle, out uint pid);
     static int matchCalls;
     static Dictionary<int, Tuple<ulong, Product>> matches = new Dictionary<int, Tuple<ulong, Product>>();
-    static Product CachedMatch(Bitmap b, int x, int y, int key)
+    static Product CachedMatch(Bitmap b, int x, int y, int key, bool container = false)
     {
         ulong hash = 1469598103934665603UL;
         for (int j = 1; j < 106; j += 4)
@@ -581,7 +607,7 @@ class Loot : Form
         if (matches.TryGetValue(key, out pair) && hash == pair.Item1)
             return pair.Item2;
         matchCalls++;
-        var result = Match(b, x, y, key >= 3100);
+        var result = Match(b, x, y, key >= 3100, container);
         matches[key] = Tuple.Create(hash, result);
         return result;
     }
@@ -2653,7 +2679,7 @@ class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.42 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.43 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
     }
     void Notice(string reason)
@@ -3160,7 +3186,7 @@ class Loot : Form
                 }
                 int index=(y-85-offset)/56*16+(x-115)/56;
                 bool filled=Filled(b,x,y,w);
-                Product item=filled ? CachedMatch(b,x,y,(w==218?4000:2000)+index) : null;
+                Product item=filled ? CachedMatch(b,x,y,(w==218?4000:2000)+index,container:true) : null;
                 if(!filled) {
                     trace+="empty";
                     continue;
@@ -5125,7 +5151,7 @@ class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.42   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.43   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -5137,7 +5163,7 @@ class Loot : Form
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia",25,GraphicsUnit.Pixel);
-        Heading("L O O T   T R A C K E R    /    1.0 RC42", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC43", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate

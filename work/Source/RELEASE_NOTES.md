@@ -1,8 +1,10 @@
-# HUNGER Loot Tracker 1.0.0-rc.56
+# HUNGER Loot Tracker 1.0.0-rc.57
 
-Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.56.exe. No installation required.
+Unsigned release candidate for Windows x64. Close previous versions and run LootTracker-1.0.0-rc.57.exe. No installation required.
 
 ## Changes
+
+- RC57 counts verified bag expansions while the container stays open. Re-equipping a stored bag no longer counts a hidden copy in the lockbox. Death reports label cached lockbox amounts and recognize Waif.
 
 - RC56 waits for the Sarlat Farm spawn on 16:9 screens. Open Tab after spawning to establish your starting gear. Use New run on other maps or if you miss the title. Disable Auto start (Farm) in Settings for the previous behavior.
 - Unfinished runs pause on detected return to the Château or matchmaking. You still confirm the outcome.

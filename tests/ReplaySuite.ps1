@@ -8,7 +8,8 @@ param(
     [string]$Reference,
     [string]$OutputRoot="$PSScriptRoot/../outputs/replay-suites",
     [switch]$CheckInputsOnly,
-    [string]$Death=$env:HUNGER_DEATH
+    [string]$Death=$env:HUNGER_DEATH,
+    [string]$Bag=$env:HUNGER_BAG
 )
 $ErrorActionPreference='Stop'
 $ff=(Get-Command $FFmpegPath -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
@@ -20,6 +21,10 @@ $hashes=@{
 if($Death) {
     $videos.Death=$Death
     $hashes.Death='FBCEAE695A9E3B4B53FE6146FEE3979A1F04D34027E374977C6762AF91D365A5'
+}
+if($Bag) {
+    $videos.Bag=$Bag
+    $hashes.Bag='D7DC9FAD64BEE57681B8CFB662E00AC23EF073F68B823AF0D8ABF6B68A86F299'
 }
 function Get-RecordingRun($suite,$name) {
     $dirs=@(Get-ChildItem -LiteralPath (Join-Path $suite $name) -Directory)

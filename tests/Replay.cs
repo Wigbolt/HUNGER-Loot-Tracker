@@ -48,6 +48,7 @@ partial class Loot
             using(var rows=new StreamWriter(output))
             using(var outcomes=cursorFile=="--death"?new StreamWriter(Path.Combine(Path.GetDirectoryName(output),"results.tsv")):null) {
                 if(outcomes!=null) outcomes.WriteLine("ms\tdeath\tfailed\textracted\tminutes");
+                else if(cursorFile=="--bag") app.SeedBagRecording();
                 else if(cursorFile.Length>0) app.replayCursor=File.ReadAllLines(cursorFile);
                 app.showGain.Checked=false;
                 app.hoverEnabled.Checked=false;
@@ -80,6 +81,19 @@ partial class Loot
                 app.liveFrame=null;
             }
         } finally { pin.Free(); }
+    }
+
+    // This clip begins in the field. Its matching pre-clip baseline log lists
+    // an empty five-slot bag, no cash, and only the Silver Pocket equipped.
+    void SeedBagRecording()
+    {
+        data=new Reading { valid=true,full=true,capacity=5,lockboxVisible=true,slingVisible=true,coins=new int[3] };
+        data.equipped.Add(new Entry { slot=9,item=products.Find(p=>p.name=="Silver Pocket"),count=1,bounds=GearBounds(true,9) });
+        if(data.equipped[0].item==null || !Accept(data)) throw new InvalidDataException("Missing bag replay baseline");
+        Sections(data);
+        origin="AUTO";
+        Display("Pre-clip inventory");
+        SetBase();
     }
 
     // Keep result frames separate, so they cannot affect panel timings or counts.

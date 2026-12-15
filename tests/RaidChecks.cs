@@ -302,6 +302,38 @@ partial class Loot
         Console.WriteLine("PASS single lockbox transfer, withdrawal, ambiguous loss and toolbelt exchange");
     }
 
+    static void CheckPurse()
+    {
+        using(var app=new Loot())
+        using(var frame=new Bitmap(2560,1440)) {
+            var empty=new Entry[0];
+            app.CheckReading("empty",true,0,0,empty);
+            var prior=new Reading { valid=true,capacity=5,full=true };
+            var bag=TestItem("Grubber's Purse",7,1);
+            bag.bounds=GearBounds(false,7);
+            var current=new Reading { valid=true,capacity=12,coins=new[]{0,0,0},equipped={bag} };
+            app.acceptedCapacity=5;
+            if(BagExpansion(prior,current,frame)!=null) throw new Exception("Missing capacity badge accepted");
+            foreach(var p in glyphs[7]) frame.SetPixel(bag.bounds.X+86+p.X,bag.bounds.Y+81+p.Y,Color.White);
+            string proof=BagExpansion(prior,current,frame);
+            if(proof==null || app.Accept(current,proof)) throw new Exception("First capacity check");
+            current.capacity=11;
+            if(app.Accept(current,BagExpansion(prior,current,frame))) throw new Exception("Partial row accepted");
+            current.capacity=12;
+            if(app.Accept(current,proof) || !app.Accept(current,proof) || app.acceptedCapacity!=12)
+                throw new Exception("Repeated expansion not verified");
+            if(app.Accept(new Reading {valid=true,capacity=5},null)) throw new Exception("Container shrink accepted");
+            app.CheckReading("equipped during loot",false,0,938,empty,bag);
+            app.CheckReading("still equipped",true,0,938,empty,bag);
+            var box=TestItem(bag.item.name,100,1);
+            app.CheckReading("stored",true,0,938,new[]{box});
+            app.CheckReading("stored plus coins",false,12,950,empty);
+            app.CheckReading("re-equipped with hidden lockbox",false,12,950,empty,bag);
+            if(!data.ambiguous) throw new Exception("Hidden box transfer not flagged");
+        }
+        Console.WriteLine("PASS verified bag expansion, lockbox and re-equip without duplicate credit");
+    }
+
     static void CheckBagSwap()
     {
         using(var app=new Loot()) {
@@ -385,6 +417,7 @@ partial class Loot
         CheckCoinStacks();
         CheckPickups();
         CheckBagSwap();
+        CheckPurse();
         CheckTransfers();
         CheckAutoReport();
         CheckMinuteReading();

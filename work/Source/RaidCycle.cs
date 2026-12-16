@@ -118,6 +118,7 @@ partial class Loot
         } else if(hud.message!=cycle.status) {
             hud.message=cycle.status;
             hud.Invalidate();
+            if(!developerMode && page==0)Invalidate(new Rectangle(0,69,ClientSize.Width,78));
             WriteLog("RAID WAIT  "+cycle.status);
             Invalidate();
         }

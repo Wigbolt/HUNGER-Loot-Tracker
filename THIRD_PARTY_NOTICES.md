@@ -8,7 +8,8 @@ The GPL-3.0-only grant covers Wigbolt's original program code and build scripts.
 | `work/Source/finds.dat` | Item thumbnails packed for report previews from the local game icon collection. The archive maps names to PNG data. |
 | `work/Source/coins.png`, `digits.dat`, `eyes.dat` | Coin sprites and recognition samples derived from game screenshots. |
 | `work/Source/chateau.png`, `Tracker.ico` | Project report illustration and application emblem. The château background is generated artwork. |
-| `docs/launcher.png`, `docs/report.png`, `docs/customize.png` | Demonstration renders of the tracker. They include embedded artwork. |
+| `work/Source/maps.dat` | Generated landscape illustrations for the three map thumbnails. |
+| `docs/session.png`, `docs/launcher.png`, `docs/report.png`, `docs/customize.png` | Demonstration renders of the tracker. They include embedded artwork. |
 | `docs/container.png`, `docs/hover.png`, `docs/player-loot.png`, `docs/gains.gif` | Tracker overlays rendered over supplied HUNGER gameplay screenshots. The animation uses sample gains. |
 | Friz Quadrata Std Medium | Optional user-provided desktop font. Neither the font nor an installer is included. System fonts use the user's Windows installation. |
 

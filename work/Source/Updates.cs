@@ -92,12 +92,30 @@ partial class Loot
     void RefreshUpdate()
     {
         updateButton.Visible=!developerMode && available!=null;
-        updateButton.Text=available!=null?"Update available":checking?"Checking…":"Updates";
+        updateButton.Text=available!=null?(ClientSize.Width<935?"Update":"Update available"):checking?"Checking…":"Updates";
         if(UpdateChanged!=null) UpdateChanged();
     }
-    void CheckUpdates()
+    // A check can finish behind the first-run guide or while the game has focus.
+    // Defer the offer until the launcher itself is foreground again.
+    void OfferStartupUpdate()
     {
-        if(checking) return;
+        if(!pendingOffer || IsDisposed || Disposing || !IsHandleCreated)return;
+        if(GetForegroundWindow()!=Handle || !Enabled || !Visible || WindowState==FormWindowState.Minimized)return;
+        pendingOffer=false;
+        Activated-=ResumeOffer;
+        if(available==null || checking || UpdateChanged!=null || File.Exists(NoAutoCheck) ||
+           ending || (start!=null && !reported))return;
+        ShowUpdates(true);
+    }
+    void ResumeOffer(object sender,EventArgs args)
+    {
+        // Let activation and modal close processing complete before showing a dialog.
+        BeginInvoke(new Action(OfferStartupUpdate));
+    }
+    bool pendingOffer;
+    void CheckUpdates(bool startup=false)
+    {
+        if(checking || (startup && File.Exists(NoAutoCheck))) return;
         checking=true;
         string installed=Application.ProductVersion;
         checkMessage="Checking GitHub…";
@@ -116,13 +134,24 @@ partial class Loot
                         tag==null?"No newer Windows release found.":"New version available   /   "+tag;
                     WriteLog("UPDATES "+(error??tag??"current"));
                     RefreshUpdate();
+                    if(startup && tag!=null && UpdateChanged==null) {
+                        pendingOffer=true;
+                        Activated+=ResumeOffer;
+                        OfferStartupUpdate();
+                    }
                 }));
             } catch(InvalidOperationException) { /* Launcher already closed. */ }
         });
     }
-    void ShowUpdates()
+    void ShowUpdates(bool offer=false)
     {
-        using(var dialog=ReportWindow("HUNGER  /  Updates",612,300)) {
+        pendingOffer=false;
+        Activated-=ResumeOffer;
+        using(var dialog=ReportWindow(offer?"HUNGER  /  Update available":"HUNGER  /  Updates",612,offer?224:300)) {
+            if(offer) {
+                dialog.TopMost=false;
+                dialog.StartPosition=FormStartPosition.CenterParent;
+            }
             var automaticCheck=new PanelCheck { Text="Check GitHub at startup",Checked=!File.Exists(NoAutoCheck),
                 Bounds=new System.Drawing.Rectangle(26,121,490,30) };
             dialog.Controls.Add(automaticCheck);
@@ -130,6 +159,14 @@ partial class Loot
             var open=ReportButton(dialog,"Open GitHub",148,236,130);
             var install=ReportButton(dialog,"Update & Restart",288,236,182,true);
             var close=ReportButton(dialog,"Close",480,236,106);
+            if(offer) {
+                automaticCheck.Visible=check.Visible=false;
+                open.SetBounds(26,160,154,38);
+                open.Text="Release notes";
+                install.SetBounds(262,160,196,38);
+                close.Top=160;
+                dialog.ActiveControl=close;
+            }
             close.DialogResult=DialogResult.Cancel;
             dialog.CancelButton=close;
             string notice="",progress="";
@@ -146,6 +183,16 @@ partial class Loot
                 if(busyUpdate && e.CloseReason==CloseReason.UserClosing) e.Cancel=true;
             };
             dialog.Paint+=delegate(object sender,PaintEventArgs e) {
+                if(offer) {
+                    JournalText(e.Graphics,"A new version is available",26,34,25,Paper);
+                    JournalText(e.Graphics,"Installed   "+Application.ProductVersion+"      /      New   "+available,26,70,17,Gold);
+                    string message=busyUpdate?progress:notice!=""?notice:
+                        !ValidDigest(zipDigest)?"No checksum available. Open the release notes to download manually.":
+                        "The tracker will restart. Your settings and expedition history will stay here.";
+                    JournalText(e.Graphics,message,26,110,15,notice==""?Muted:Gold);
+                    e.Graphics.DrawLine(System.Drawing.Pens.DimGray,26,137,586,137);
+                    return;
+                }
                 JournalText(e.Graphics,"Tracker updates",26,33,23,Paper);
                 JournalText(e.Graphics,"Installed   /   "+Application.ProductVersion,26,65,15,Muted);
                 JournalText(e.Graphics,busyUpdate?progress:checkMessage,26,97,17,Gold);
@@ -204,7 +251,7 @@ partial class Loot
                 });
             };
             open.Click+=delegate {
-                try { Process.Start(Releases+(available==null?"":"/tag/"+available)); }
+                try { Process.Start(new ProcessStartInfo(Releases+(available==null?"":"/tag/"+available)) { UseShellExecute=true }); }
                 catch(Exception) { notice="Could not open your browser."; dialog.Invalidate(); }
             };
             UpdateChanged+=refresh;

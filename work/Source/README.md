@@ -1,12 +1,12 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.66** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.70** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. Loot tracking runs locally and works offline.
 
 ## Updates
 
-**Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC66 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
+**Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC70 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
 
 The launcher checks GitHub once at startup for a newer Windows ZIP, including pre-releases. **Settings → Updates** shows your installed version and lets you check manually or turn startup checks off. **Update available** opens the same dialog. Select **Open GitHub** to review the release. Once your raid is finished, select **Update & Restart** to download the Windows ZIP, verify its SHA-256 against GitHub release metadata and start the new version. This requires a writable folder and a published ZIP digest. Without a digest, use Open GitHub for a manual download.
 
@@ -16,15 +16,28 @@ GitHub receives a standard request with the app name and your IP address. No gam
 
 ## Download and verify
 
-Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.66-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
+Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.70-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
 
 This candidate is unsigned. Use PowerShell from the download folder to check the archive.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.66-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.70-win-x64.zip
 ```
 
-Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.66.exe as a standard user.
+Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.70.exe as a standard user.
+
+## What changed since RC66
+
+- **Resizable dashboard.** Filter recent expeditions by outcome, open a report by clicking its row and hover over an estimated value for the reason. Illustrated map thumbnails distinguish Sarlat Farm, Jacques Bridge and Sombre Forest.
+- **Session recaps.** Browse earlier sessions and copy or save a PNG to share. A new session starts at local midnight or after a break of more than 90 minutes.
+- **Personal records.** Compare results by map and party size, check your fastest extraction and longest streak, and review the loot chart. The chart shows the last observed value. Average earnings per raid count deaths as zero.
+- **HUD editor.** Open Settings → Customize HUD, try Compact, Classic or Large, and preview changes to text, coins, opacity, spacing and gain notifications. Choose Save HUD to apply them.
+- **Overlay controls.** Use the launcher’s Overlay menu to choose Always, Inventory only, Inventory + loot or Off. Your choice persists across restarts. Gold, silver and copper icons show amounts throughout the dashboard.
+- **Status transitions.** When a status changes, the next line slides up over 410 ms. The timer stops after the transition. Coin changes alone do not trigger it.
+- **Update prompt.** Starting with RC70, startup checks can show Release notes, Update & Restart and Close when a newer build is available. The prompt waits for the launcher to have focus. Installing an update still requires a click.
+- **Diagnostics.** With issue screenshots enabled, the tracker creates a local replay index alongside saved crops for offline recognition tests.
+
+**Known limitation.** An occupied sling slot can remain unidentified. Its value may be missing from an estimated total. Open the full inventory briefly with the cursor away from the items to give the tracker another reading.
 
 ## Recording
 
@@ -62,7 +75,7 @@ By [Wigbolt](https://github.com/Wigbolt). New users see a three-step guide. Help
 
 ## Read the overlay
 
-The overlay hides automatically when you leave HUNGER. In Tab, click **Hide** beside **New run**. To bring it back, open Tab and click **Show overlay** at the counter position. You can also use **Ctrl + F9** or **Hide overlay** or **Show overlay** in the launcher. The eye controls only the coin frame.
+The overlay hides automatically when you leave HUNGER. In Tab, click **Hide** beside **New run**. To bring it back, open Tab and click **Show overlay** at the counter position. You can also use **Ctrl + F9** or the launcher’s **Overlay** menu. The eye controls only the coin frame.
 
 When a bag auto-equips while looting, two matching scans must confirm both the larger grid and the capacity badges of the equipped bags. If a badge is obscured or the grid shrinks, open Tab to verify. The HUD shows positive changes since the starting inventory. It combines matching item quantities across the backpack, sling, lockbox, toolbelt and equipped gear, plus positive coin pouch growth. Gear capacity and loaded ammo indicators do not count as extra items. For a reliable starting count, leave the full inventory open briefly with the cursor away from items. Covered starting slots can defer the baseline until they become readable. Before the baseline, the panel can display gross inventory value. Coin stacks in containers use 10,000 copper per gold, 100 per silver and 1 per copper. Container prices describe available loot and do not count as acquired items. Prices appear below regular containers and may move above when a tooltip opens. Two matching views of both stowed slots can confirm their value during looting. Open Tab if the slots are clipped or covered. On scrollable six-column bodies each price appears on the item, and Visible value covers fully visible rows only. Pause scrolling briefly to update the prices.
 
@@ -109,11 +122,11 @@ HOVER entries in the local run log record visibility transitions, cursor coordin
 
 ## Settings → Customize HUD
 
-Under **Show overlay**, choose **Always** (default), **Inventory + loot** for Tab and open containers, or **Inventory only** for Tab alone. Inventory only also hides container prices. Automatic inventory tracking continues while hidden.
+Use **Overlay** on the dashboard for **Always**, **Inventory + loot**, **Inventory only** or **Off**. Inventory only also hides container prices. Ctrl + F9 toggles visibility. Automatic inventory tracking continues while hidden.
 
-Preview the counter (10–48 px), coin size and spacing, opacity, font, frame and bold weight. Adjust gain text (10–40 px), duration (1–6 seconds), item names and placement. Defaults resets the preview. Save writes preferences to hud-style.txt next to position.txt.
+Preview the counter (10–48 px), coin size and spacing, opacity, font, frame and bold weight. Adjust gain text (10–40 px), duration (1–6 seconds), item names and placement. Reset defaults restores the preview. Save HUD writes preferences to hud-style.txt next to position.txt.
 
-The coin frame is off by default. During a tracked run, open the full inventory with Tab and click the eye at the upper right of the locked counter to toggle the frame immediately. The eye hides when you leave inventory. In Customize HUD, click the preview eye or select Coin frame, then Save.
+The coin frame is off by default. During a tracked run, open the full inventory with Tab and click the eye at the upper right of the locked counter to toggle the frame immediately. The eye hides when you leave inventory. In Customize HUD, click the preview eye or select Framed, then Save HUD.
 
 With the full inventory open during tracking, hold the four arrows at the top left of the counter and drag. The HUD snaps within 10 pixels of the screen edges or center. Release to save. Move HUD is available in Developer options. Customize HUD offers 13 font choices for the counter and gains.
 

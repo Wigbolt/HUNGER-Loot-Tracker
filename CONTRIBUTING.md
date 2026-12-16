@@ -14,7 +14,7 @@ Use Windows x64, Git, PowerShell and the .NET 10 SDK. From the repository root r
 
 ```powershell
 .\work\Source\build.cmd
-.\tests\Smoke.ps1 -Exe .\work\Source\LootTracker-1.0.0-rc.66.exe
+.\tests\Smoke.ps1 -Exe .\work\Source\LootTracker-1.0.0-rc.70.exe
 .\tests\RaidChecks.ps1
 ```
 

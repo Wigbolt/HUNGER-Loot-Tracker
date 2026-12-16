@@ -2,12 +2,27 @@
 
 See what a chest is worth before you take it, check prices in your inventory and share a report after each expedition. This Windows overlay by [Wigbolt](https://github.com/Wigbolt) reads the visible game interface locally. Loot tracking works offline.
 
-**[Download RC66 for Windows x64](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.66/LootTracker-1.0.0-rc.66-win-x64.zip)** · [Checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.66/SHA256SUMS.txt) · [Release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.66) · [Quick start](#your-first-raid) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
+**[Download RC70 for Windows x64](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.70/LootTracker-1.0.0-rc.70-win-x64.zip)** · [Checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.70/SHA256SUMS.txt) · [Release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.70) · [Quick start](#your-first-raid) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
 > [!IMPORTANT]
-> **Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC66 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
+> **Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC70 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
 
-If you already use RC61, finish your raid, install the runtime and choose **Settings → Updates → Update & Restart**. Your shortcut may keep its old filename. Check the version in Settings. For a first install or an older build, close the tracker, verify the ZIP and extract it to a new writable folder. Settings and history stay in your Windows profile.
+If you already use RC61 or RC66, finish your raid, install the runtime and choose **Settings → Updates → Update & Restart**. Your shortcut may keep its old filename. Check the version in Settings. For a first install or an older build, close the tracker, verify the ZIP and extract it to a new writable folder. Settings and history stay in your Windows profile.
+
+## What changed since RC66
+
+- **Resizable dashboard.** Filter recent expeditions by outcome, open a report by clicking its row and hover over an estimated value for the reason. Illustrated map thumbnails distinguish Sarlat Farm, Jacques Bridge and Sombre Forest.
+- **Session recaps.** Browse earlier sessions and copy or save a PNG to share. A new session starts at local midnight or after a break of more than 90 minutes.
+- **Personal records.** Compare results by map and party size, check your fastest extraction and longest streak, and review the loot chart. The chart shows the last observed value. Average earnings per raid count deaths as zero.
+- **HUD editor.** Open Settings → Customize HUD, try Compact, Classic or Large, and preview changes to text, coins, opacity, spacing and gain notifications. Choose Save HUD to apply them.
+- **Overlay controls.** Use the launcher’s Overlay menu to choose Always, Inventory only, Inventory + loot or Off. Your choice persists across restarts. Gold, silver and copper icons show amounts throughout the dashboard.
+- **Status transitions.** When a status changes, the next line slides up over 410 ms. The timer stops after the transition. Coin changes alone do not trigger it.
+- **Update prompt.** Starting with RC70, startup checks can show Release notes, Update & Restart and Close when a newer build is available. The prompt waits for the launcher to have focus. Installing an update still requires a click.
+- **Diagnostics.** With issue screenshots enabled, the tracker creates a local replay index alongside saved crops for offline recognition tests.
+
+**Known limitation.** An occupied sling slot can remain unidentified. Its value may be missing from an estimated total. Open the full inventory briefly with the cursor away from the items to give the tracker another reading.
+
+![RC70 dashboard with sample expeditions, map illustrations and loot chart](docs/launcher.png)
 
 ## In the game
 
@@ -21,7 +36,7 @@ If you already use RC61, finish your raid, install the runtime and choose **Sett
 
 *Both examples use RC66’s price display rendered over earlier gameplay recordings. The Gold Coin example was rescanned with RC66.*
 
-## What changed since RC61
+## Earlier improvements in RC66
 
 - **Automatic raid start** now recognizes the spawn titles for Jacques Bridge and Sombre Forest alongside Sarlat Farm. On 16:9 screens the tracker can follow matchmaking, wait for a confirmed spawn and then use the first stable inventory as your starting gear.
 - **Automatic raid end** saves a recognized extraction or death without the old Yes/No prompt. After a death the tracker leaves the cause card visible and waits for the XP screen before opening the report. If you skip that screen, reopen the saved report with **Ctrl + F11**.
@@ -92,7 +107,7 @@ These are checks across development builds. A tested resolution can still miss a
 ## Your first raid
 
 1. **Check your display.** Use Windows x64, HUNGER in English, borderless fullscreen, default game UI scale and your primary monitor.
-2. **Verify and extract the ZIP.** Run `LootTracker-1.0.0-rc.66.exe` as a standard user. Install the desktop runtime first. Leave automatic scanning enabled and minimize the launcher.
+2. **Verify and extract the ZIP.** Run `LootTracker-1.0.0-rc.70.exe` as a standard user. Install the desktop runtime first. Leave automatic scanning enabled and minimize the launcher.
 3. **Open Tab after spawning, before picking anything up.** Move the cursor off your items and wait for **Tracking active**. The first inventory becomes your starting point.
 4. **Loot normally.** Hover over a recognized inventory item to see its stack value. The counter combines net item gains and loose coins. Open Tab again after a bag swap or a fast pickup to reconcile the total.
 5. **Leave the XP screen visible briefly.** With Auto raid end enabled, the tracker saves a recognized result. Use **Ctrl + F11** for a missed ending or to reopen a saved report. Choose **Copy to share** to copy the report image.
@@ -108,14 +123,14 @@ These are checks across development builds. A tested resolution can still miss a
 
 ### Choose when the HUD appears
 
-In **Customize HUD**, choose **Always** for the in-game counter, **Inventory + loot** for Tab and containers, or **Inventory only** for Tab alone. Inventory only also hides container prices. Automatic inventory tracking continues while hidden.
+Use **Overlay** on the dashboard for **Always**, **Inventory + loot**, **Inventory only** or **Off**. Inventory only also hides container prices. Ctrl + F9 toggles visibility. Automatic inventory tracking continues while hidden.
 
-![Customize HUD with visibility, coin and gain settings and live preview](docs/customize.png)
+![HUD editor with presets, coin controls and live preview](docs/customize.png)
 
 <details>
-<summary>Preview the launcher and expedition history</summary>
+<summary>Example session card</summary>
 
-![HUNGER Loot Tracker by Wigbolt showing example extraction stats, recent expeditions and HUD settings](docs/launcher.png)
+![Sample session recap with four expeditions and three extractions](docs/session.png)
 
 </details>
 
@@ -144,7 +159,7 @@ A gold warning icon marks uncertainty. Hover for details. Shared icons, unreadab
 This candidate is **unsigned**. Download only from the [Wigbolt release page](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). From the folder containing the download, run this in PowerShell.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.66-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.70-win-x64.zip
 ```
 
 Compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** on the same release. Stop if they differ. You can also verify the extracted EXE against its own entry. A matching hash checks file integrity. It cannot prove the identity of the publisher or that an app is safe. Keep Windows security protections enabled.

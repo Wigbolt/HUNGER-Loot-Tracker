@@ -154,6 +154,8 @@ partial class Loot
     static void CheckCycle()
     {
         CheckHubHover();
+        CheckDashboardStats();
+        CheckStatusSlide();
         CheckBridge();
         CheckDecemberClips();
         CheckTransferClips();
@@ -476,6 +478,7 @@ partial class Loot
         CheckPartyHistory();
         CheckSettingsPaint();
         CheckDiagnostics();
+        CheckDiagnosticReplay();
         CheckHoverQuantity();
         var ring=new int[256];
         if(LoadingIris(ring)) throw new Exception("Flat tile matched loading eye");

@@ -181,6 +181,7 @@ partial class Loot
             if(row!=null && (row.party!=run.party || row.map!=run.map || row.cause!=run.cause)) {
                 row.map=run.map; row.cause=run.cause;
                 row.party=run.party;
+                RefreshStats();
                 Invalidate();
             }
         } catch(IOException) { WriteLog("Could not save report details"); }

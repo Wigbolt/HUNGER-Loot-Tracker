@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.66")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.70")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.66")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.70")]
 partial class Loot : Form
 {
     // Reuse a single pixel buffer on the scan thread. Never keep a GDI lock
@@ -1831,7 +1831,7 @@ partial class Loot : Form
         using (var align = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
             FaceText(g,text,f,ink,new RectangleF(x,y,0,0),align);
     }
-    static void CardMoney(Graphics g, long amount, int center, int y, int size, int limit)
+    static void CardMoney(Graphics g, long amount, int center, int y, int size, int limit, StringAlignment align=StringAlignment.Center)
     {
         long[] parts = { amount/10000, amount/100%100, amount%100 };
         var tones = new[] { Color.FromArgb(255,222,141), Color.FromArgb(233,239,247), Color.FromArgb(255,180,123) };
@@ -1849,7 +1849,8 @@ partial class Loot : Form
             }
             float scale = Math.Min(1,limit/(float)width);
             var saved = g.Save();
-            g.TranslateTransform(center-width*scale/2,y);
+            float offset=align==StringAlignment.Near?0:align==StringAlignment.Far?1:.5f;
+            g.TranslateTransform(center-width*scale*offset,y);
             g.ScaleTransform(scale,scale);
             g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
             int x = 0;
@@ -2215,10 +2216,12 @@ partial class Loot : Form
     bool ending;
     Form ReportWindow(string title, int w, int h)
     {
-        return new Form { Text = title, ClientSize = new Size(w,h), BackColor = BackColor,
+        var dialog=new Form { Text = title, ClientSize = new Size(w,h), BackColor = BackColor,
             ForeColor = Paper, Icon = Icon, Font = Font, FormBorderStyle = FormBorderStyle.FixedDialog,
             StartPosition = FormStartPosition.CenterScreen, MaximizeBox = false, MinimizeBox = false,
             TopMost = true, AutoScaleMode = AutoScaleMode.None };
+        ThemeFrame(dialog);
+        return dialog;
     }
     static Button ReportButton(Form window, string name, int left, int top, int width, bool primary = false)
     {
@@ -3261,7 +3264,7 @@ partial class Loot : Form
             using (var crop = liveFrame.Clone(region, liveFrame.PixelFormat))
                 crop.Save(Path.Combine(IssueFolder, file), System.Drawing.Imaging.ImageFormat.Png);
             savedIssues.Add(key);
-            IndexUnknown(detail,file);
+            IndexUnknown(detail,file,timingMode==10 && region.X<1006);
             if (!manual)
                 autoCrops++;
             WriteLog("DIAGNOSTIC " + file + " " + reason + detail);
@@ -3324,7 +3327,7 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.66 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.70 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
         WriteLog($"SCAN CONFIG dxgi={useDxgi} adaptive={useAdaptive} prepare={usePrepare}");
     }
@@ -4470,158 +4473,13 @@ partial class Loot : Form
     {
         gain.Stop();
         hud.style = gain.style = style;
+        if(overlayButton!=null)UpdateOverview();
         hud.Size = new Size(style.HudWidth,style.HudHeight);
         hud.Opacity=style.opacity/100.0;
         var area = Screen.PrimaryScreen.Bounds;
         hud.Location = new Point(Math.Max(area.Left,Math.Min(area.Right-hud.Width,hud.Left)),
             Math.Max(area.Top,Math.Min(area.Bottom-hud.Height,hud.Top)));
         hud.Invalidate();
-    }
-    static ComboBox Option(Form dialog,string title,int x,int y,string[] values,string current)
-    {
-        dialog.Controls.Add(new Label { Text=title,ForeColor=Muted,Bounds=new Rectangle(x,y,202,23) });
-        var field = new ComboBox { DropDownStyle=ComboBoxStyle.DropDownList,FlatStyle=FlatStyle.Flat,
-            BackColor=Rail,ForeColor=Paper,Bounds=new Rectangle(x,y+26,202,30) };
-        field.Items.AddRange(values);
-        field.SelectedItem=current;
-        dialog.Controls.Add(field);
-        return field;
-    }
-    static string[] Sizes(int first,int last)
-    {
-        var list=new List<string>();
-        for(int i=first;i<=last;i++) list.Add(i+" px");
-        return list.ToArray();
-    }
-    Form StyleDialog()
-    {
-        var area=Screen.PrimaryScreen.WorkingArea;
-        var form = ReportWindow("HUNGER  /  Customize HUD",Math.Min(748,area.Width-24),Math.Min(624,area.Height-54));
-        form.AutoScroll=true;
-        form.AutoScrollMinSize=new Size(724,608);
-        var draft = HudStyle.Parse(hud.style.Encode());
-        var mode=Option(form,"Show overlay",30,16,HudStyle.Modes,HudStyle.Modes[draft.mode]);
-        var family=Option(form,"Font",268,16,HudStyle.Families,draft.family);
-        var buttons=Option(form,"Raid buttons",506,16,HudStyle.Sides,draft.side);
-        var counter=Option(form,"Counter text",30,86,Sizes(10,48),draft.counter+" px");
-        var icons=Option(form,"Coin size",268,86,Percentages(70,140),draft.iconPercent+"%");
-        var spacing=Option(form,"Coin spacing",506,86,Sizes(4,28),draft.spacing+" px");
-        var amount=Option(form,"Gain text",30,156,Sizes(10,40),draft.gains+" px");
-        var placement=Option(form,"Gain position",268,156,new[]{"Below","Above"},draft.above?"Above":"Below");
-        var durations=new List<string>();
-        for(int ms=1000;ms<=6000;ms+=100) durations.Add((ms/1000.0).ToString("0.0")+" s");
-        var duration=Option(form,"Gain duration",506,156,durations.ToArray(),durations[(draft.duration-1000)/100]);
-        var opacity=Option(form,"Counter opacity",30,226,Percentages(40,100),draft.opacity+"%");
-        var bold=new PanelCheck { Text="Bold text",Checked=draft.bold,Bounds=new Rectangle(268,226,202,26) };
-        var frame=new PanelCheck { Text="Coin frame",Checked=draft.frame,Bounds=new Rectangle(268,256,202,26) };
-        var names=new PanelCheck { Text="Item names in gains",Checked=draft.names,Bounds=new Rectangle(506,256,212,26) };
-        form.Controls.Add(names);
-        form.Controls.Add(frame);
-        form.Controls.Add(bold);
-        var sample = new PictureBox { BackColor=Rail,Bounds=new Rectangle(30,300,678,194) };
-        form.Controls.Add(sample);
-        var preview = new Gain();
-        preview.lines.Add(new KeyValuePair<string,long>("Coins",23));
-        preview.lines.Add(new KeyValuePair<string,long>("Shambler Hand",50));
-        form.Disposed += delegate { preview.Dispose(); };
-        Rectangle eyePreview=Rectangle.Empty;
-        sample.MouseClick+=delegate(object sender,MouseEventArgs e) {
-            if(e.Button==MouseButtons.Left && eyePreview.Contains(e.Location)) frame.Checked=!frame.Checked;
-        };
-        sample.Paint += delegate(object sender,PaintEventArgs e) {
-            var g=e.Graphics;
-            int width=Math.Max(draft.HudWidth,draft.PopupWidth);
-            int height=draft.HudHeight+2*draft.Row+64;
-            bool above=draft.side=="Above" && !draft.above;
-            int layoutWidth=width+(above?0:246);
-            float zoom=Math.Min(1f,Math.Min(650f/layoutWidth,182f/height));
-            float dx=(sample.Width-layoutWidth*zoom)/2,dy=(sample.Height-height*zoom)/2;
-            g.TranslateTransform(dx,dy);
-            g.ScaleTransform(zoom,zoom);
-            int x=above?0:draft.side=="Right"?0:246;
-            var h=new Rectangle(x,draft.above?2*draft.Row+20:43,draft.HudWidth,draft.HudHeight);
-            var pos=draft.Buttons(h,new Rectangle(0,-400,layoutWidth+246,1000));
-            PaintAction(g,new Rectangle(pos.X,pos.Y,94,30),"End raid",false);
-            PaintAction(g,new Rectangle(pos.X+100,pos.Y,78,30),"New run",false);
-            PaintAction(g,new Rectangle(pos.X+184,pos.Y,54,30),"Hide",false);
-            var saved=g.Save();
-            g.TranslateTransform(h.X,h.Y);
-            if(draft.frame) SlotFrame(g,new Rectangle(Point.Empty,h.Size));
-            DrawMoney(g,34218,false,h.Width,h.Height,draft);
-            using(var tint=new SolidBrush(Color.FromArgb(255*(100-draft.opacity)/100,Rail)))
-                g.FillRectangle(tint,0,0,h.Width,h.Height);
-            PaintHudControl(g,new Rectangle(14,3,24,22),draft.frame,false,true);
-            eyePreview=new Rectangle(h.Width-38,3,24,22);
-            PaintHudControl(g,eyePreview,draft.frame,false);
-            eyePreview=Rectangle.Round(new RectangleF(dx+(h.Left+eyePreview.X)*zoom,dy+(h.Top+3)*zoom,24*zoom,22*zoom));
-            g.Restore(saved);
-            saved=g.Save();
-            preview.style=draft;
-            preview.Width=width;
-            g.TranslateTransform(h.X,draft.above?h.Top-2*draft.Row-12:h.Bottom+2);
-            preview.PaintLines(g);
-            g.Restore(saved);
-        };
-        EventHandler update=delegate {
-            draft.family=family.Text;
-            draft.mode=mode.SelectedIndex;
-            draft.counter=10+counter.SelectedIndex;
-            draft.gains=10+amount.SelectedIndex;
-            draft.spacing=4+spacing.SelectedIndex;
-            draft.opacity=40+opacity.SelectedIndex;
-            draft.iconPercent=70+icons.SelectedIndex;
-            draft.duration=1000+duration.SelectedIndex*100;
-            draft.names=names.Checked;
-            draft.side=buttons.Text;
-            draft.above=placement.SelectedIndex==1;
-            draft.bold=bold.Checked;
-            draft.frame=frame.Checked;
-            sample.Invalidate();
-        };
-        foreach(var field in new[]{family,counter,amount,buttons,placement,mode,spacing,icons,duration,opacity}) field.SelectedIndexChanged+=update;
-        names.CheckedChanged+=update;
-        bold.CheckedChanged+=update;
-        frame.CheckedChanged+=update;
-        var note=new Label { Text="Tab   ·   Drag to move, click the eye for the frame, or use Hide / Show overlay.",
-            Bounds=new Rectangle(30,510,680,38),ForeColor=Muted };
-        if(frizFace==null) note.Text="Friz Quadrata Std Medium is unavailable. Using Palatino Linotype instead.";
-        form.Controls.Add(note);
-        ReportButton(form,"Defaults",30,558,124).Click+=delegate {
-            mode.SelectedIndex=0;
-            icons.SelectedItem="100%";
-            opacity.SelectedItem="92%";
-            spacing.SelectedItem="12 px";
-            duration.SelectedIndex=11;
-            names.Checked=true;
-            family.SelectedItem=Friz;
-            buttons.SelectedIndex=placement.SelectedIndex=0;
-            counter.SelectedItem="19 px";
-            amount.SelectedItem="17 px";
-            bold.Checked=false;
-            frame.Checked=false;
-        };
-        var cancel=ReportButton(form,"Cancel",444,558,120);
-        cancel.DialogResult=DialogResult.Cancel;
-        form.CancelButton=cancel;
-        var saveStyle=ReportButton(form,"Save",578,558,130,true);
-        saveStyle.Click+=delegate {
-            try {
-                SaveStyle(draft);
-                ApplyStyle(draft);
-                Invalidate();
-                form.DialogResult=DialogResult.OK;
-            }
-            catch(Exception ex) { note.Text="Could not save settings. "+ex.Message; }
-        };
-        form.AcceptButton=saveStyle;
-        return form;
-    }
-
-    static string[] Percentages(int first,int last)
-    {
-        var list=new List<string>();
-        for(int i=first;i<=last;i++) list.Add(i+"%");
-        return list.ToArray();
     }
     static int GainWidth(long value, int size)
     {
@@ -5021,6 +4879,7 @@ partial class Loot : Form
         }
         public Hud()
         {
+            slide=new StatusSlide(this);
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             TopMost = true;
@@ -5046,19 +4905,36 @@ partial class Loot : Form
             };
         }
         public string message = "Open inventory to start tracking";
+        readonly StatusSlide slide;
+        long displayedValue;
+        bool displayedEstimate;
         protected override void OnPaint(PaintEventArgs e)
         {
-            if (!locked || message.Length > 0)
-            {
-                using (var f = GameFace(15)) OverlayText(
-                    e.Graphics, locked ? message : "Drag to move  •  Lock HUD to finish", f, ClientRectangle);
+            string text=locked?message:"Drag to move  •  Lock HUD to finish";
+            if(locked && message.Length==0){
+                displayedValue=value+estimate+pickup;
+                displayedEstimate=estimate+pickup>0 || pendingBox;
+                if(style.frame)SlotFrame(e.Graphics,ClientRectangle);
+            }
+            if(!slide.Observe(text,ClientRectangle)){
+                PaintLine(e.Graphics,text);
                 return;
             }
-            if (style.frame) SlotFrame(e.Graphics,ClientRectangle);
-            DrawMoney(e.Graphics, value + estimate + pickup, false, Width, Height,style);
-            if (estimate + pickup > 0 || pendingBox)
+            int height=slide.Previous=="" || text==""?Height:32;
+            slide.Draw(e.Graphics,new Rectangle(0,(Height-height)/2,Width,height),PaintLine);
+        }
+        void PaintLine(Graphics g,string text)
+        {
+            if(text.Length>0)
+            {
+                using var f=GameFace(15);
+                OverlayText(g,text,f,ClientRectangle);
+                return;
+            }
+            DrawMoney(g,displayedValue,false,Width,Height,style);
+            if (displayedEstimate)
                 using (var f = GameFace(17))
-                    OverlayText(e.Graphics, "~", f, new Rectangle(6, Height-28, 23, 22));
+                    OverlayText(g, "~", f, new Rectangle(6, Height-28, 23, 22));
         }
     }
     Hud hud = new Hud();
@@ -5102,6 +4978,7 @@ partial class Loot : Form
         protected override void OnPaint(PaintEventArgs e)
         {
             var g=e.Graphics;
+            if(Parent?.Name=="TrackerSettings") { PaintSettingSwitch(this,e.Graphics); return; }
             // Owner-drawn checkboxes may receive a buffer last painted by another control.
             g.Clear(Parent==null ? Surface : Parent.BackColor);
             var box=new Rectangle(2,(Height-15)/2,15,15);
@@ -5122,26 +4999,12 @@ partial class Loot : Form
     }
     sealed class PanelButton : Button
     {
-        public bool quiet;
+        public PanelButton(){DoubleBuffered=true;}
         protected override void OnPaint(PaintEventArgs e)
         {
-            if (Enabled)
-            {
-                bool hot=Focused || ClientRectangle.Contains(PointToClient(Cursor.Position));
-                if(quiet) {
-                    e.Graphics.Clear(Parent.BackColor);
-                    JournalText(e.Graphics,Text,24,Height/2,15,hot?Paper:Gold);
-                    if(hot) e.Graphics.DrawLine(Pens.Wheat,25,30,110,30);
-                    using(var pen=new Pen(Gold,1.4f))
-                        e.Graphics.DrawLines(pen,new[]{new Point(116,14),new Point(120,18),new Point(116,22)});
-                } else PaintAction(e.Graphics,ClientRectangle,Text,hot);
-                return;
-            }
-            e.Graphics.Clear(Surface);
-            using (var border = new Pen(Color.FromArgb(54, 68, 68)))
-                e.Graphics.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
-            TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, Color.FromArgb(132, 147, 147),
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            bool hot=Enabled && (Focused || ClientRectangle.Contains(PointToClient(Cursor.Position)));
+            PaintLauncherButton(e.Graphics,ClientRectangle,Text,hot,Enabled,
+                BackColor==Gold || (Parent is Loot owner && this==owner.newRun && !owner.developerMode));
         }
     }
     Button ActionButton(string text, int x, int y, int w, EventHandler click)
@@ -5490,7 +5353,7 @@ partial class Loot : Form
             runState.Text = start == null ? "No baseline" : "Run value";
             hud.pendingBox = data.provisional;
             hud.value = start == null ? total : loot;
-            Invalidate(developerMode ? new Rectangle(696, 90, 310, 110) : new Rectangle(20,88,780,116));
+            Invalidate(developerMode ? new Rectangle(696, 90, 310, 110) : new Rectangle(0,65,ClientSize.Width,86));
             hud.caption =
                 (start == null ? "BAG + COIN" : "LOOT") + (uncertain ? " ~" : "") + (issues > 0 && !held ? " !" : "");
             hud.Invalidate();
@@ -5646,7 +5509,7 @@ partial class Loot : Form
             hud.Opacity = hud.style.opacity/100.0;
         }
     }
-    bool overlayEnabled=true;
+    bool overlayEnabled=!File.Exists(HiddenOverlayPath);
     void SyncOverlay(bool focused,bool inventory=false,bool container=false)
     {
         // Explicit launcher previews and unlocked positioning work outside the game.
@@ -5664,6 +5527,7 @@ partial class Loot : Form
     {
         if(raidReport!=null) raidReport.Close();
         overlayEnabled=!overlayEnabled;
+        RememberVisibility();
         if(!overlayEnabled) {
             gain.Stop();
             DismissPrices();
@@ -5679,7 +5543,7 @@ partial class Loot : Form
     readonly Dictionary<Control,Rectangle> advancedLayout=new Dictionary<Control,Rectangle>();
     readonly Dictionary<Control,Rectangle> homeLayout=new Dictionary<Control,Rectangle>();
     readonly List<Expedition> journal=new List<Expedition>();
-    readonly Button[] reports=new Button[3];
+    readonly Button[] reports=new Button[18];
     Button preferences, newRun, overlayButton;
     Button historyButton;
     Button modeButton;
@@ -5716,19 +5580,9 @@ partial class Loot : Form
         lifetime=new ExtractionStats(journal);
         journal.Reverse();
         foreach(var run in journal) ReadDetails(run);
-        homeMarks.Clear();
-        homeTip=null;
         ReadNote(lifetime.best);
-        if(lifetime.best!=null && lifetime.best.partial)
-            homeMarks.Add(new ValueMark(747,235,ValueReason(lifetime.best)));
-        for(int i=0;i<Math.Min(3,journal.Count);i++) {
-            ReadNote(journal[i]);
-            if(journal[i].partial) homeMarks.Add(new ValueMark(562,385+i*47,ValueReason(journal[i])));
-        }
-        historyButton.Visible=!developerMode && journal.Count>0;
-        for(int i=0;i<reports.Length;i++)
-            reports[i].Visible=!developerMode && i<journal.Count;
-        Invalidate();
+        for(int i=0;i<Math.Min(reports.Length,journal.Count);i++)ReadNote(journal[i]);
+        RefreshStats();
     }
     Button helpButton;
     static string GuideFile { get { return Path.Combine(Path.GetDirectoryName(positionFile),"guide-seen.txt"); } }
@@ -5968,52 +5822,13 @@ partial class Loot : Form
             if(dialog.ShowDialog(this)==DialogResult.Retry) SetDeveloper(true);
         }
     }
-    Form SettingsWindow()
-    {
-        var dialog=ReportWindow("HUNGER   /   Settings",610,466);
-        dialog.Paint+=delegate(object sender,PaintEventArgs e) {
-            var g=e.Graphics;
-            JournalText(g,"Overlay",26,33,22,Paper);
-            JournalText(g,"Diagnostics",26,194,22,Paper);
-            JournalText(g,"Press Ctrl + F10 within 60 seconds of closing a chest or inventory",26,268,15,Muted);
-            JournalText(g,"to save recent views. Repeated scan errors save images automatically.",26,291,15,Muted);
-            JournalText(g,"Local only. Images may include overlapping windows.",26,318,15,Gold);
-            using(var border=new Pen(Color.FromArgb(70,65,57)))
-                foreach(int y in new[]{162,351}) g.DrawLine(border,26,y,584,y);
-        };
-        int x=26;
-        foreach(var source in new[]{showPrices,hoverEnabled,showGain,captureIssues}) {
-            bool diagnostic=source==captureIssues;
-            var target=source;
-            var toggle=new PanelCheck { Text=diagnostic?"Save issue screenshots this session":source.Text,
-                Checked=source.Checked,Bounds=diagnostic?new Rectangle(26,214,348,34):new Rectangle(x,55,180,32),
-                ForeColor=Paper,UseCompatibleTextRendering=true,Font=Font };
-            toggle.CheckedChanged+=delegate { target.Checked=toggle.Checked; };
-            dialog.Controls.Add(toggle);
-            x+=192;
-        }
-        ReportButton(dialog,"Customize HUD",26,100,172).Click+=delegate {
-            using(var style=StyleDialog()) style.ShowDialog(dialog);
-            Invalidate();
-        };
-        AddAutoReportSetting(dialog);
-        AddStartSetting(dialog);
-        ReportButton(dialog,"Preview gains",212,100,158).Click+=delegate { PreviewGains(); };
-        ReportButton(dialog,"Open diagnostics",398,212,186).Click+=delegate { OpenDiagnostics(); };
-        ReportButton(dialog,"Updates",26,387,130).Click+=delegate { ShowUpdates(); };
-        ReportButton(dialog,"Developer options",170,387,192).DialogResult=DialogResult.Retry;
-        var close=ReportButton(dialog,"Done",448,387,136,true);
-        close.DialogResult=DialogResult.OK;
-        dialog.CancelButton=close;
-        return dialog;
-    }
     void UpdateOverview()
     {
         if(overlayButton==null) return;
         overlayButton.Visible=!developerMode;
-        overlayButton.Text=overlayEnabled?"Hide overlay":"Show overlay";
-        endRaid.Visible=developerMode || reported || start!=null;
-        newRun.Visible=developerMode || reported || start!=null || AwaitingSpawn;
+        overlayButton.Text=overlayEnabled?"Overlay   ▾":"Overlay off   ▾";
+        endRaid.Visible=developerMode || (page==0 && (reported || start!=null));
+        newRun.Visible=developerMode || (page==0 && (reported || start!=null || AwaitingSpawn));
     }
     void BuildHome()
     {
@@ -6026,29 +5841,35 @@ partial class Loot : Form
             }
         }
         for(int i=0;i<reports.Length;i++) {
-            int row=i;
-            reports[i]=ActionButton("View report",650,367+row*47,142,delegate {
-                if(row>=journal.Count) return;
-                try { OpenReport(Path.Combine(reportFolder,journal[row].id+".png")); }
-                catch(Exception ex) { MessageBox.Show(this,ex.Message,"Could not open report"); }
-            });
-            ((PanelButton)reports[i]).quiet=true;
+            var button=new RunButton();
+            reports[i]=button;
+            button.Click+=delegate {OpenRun(button.run);};
+            Controls.Add(button);
         }
         historyButton=ActionButton("All expeditions",650,323,142,delegate { ShowHistory(); });
         historyButton.Height=34;
-        overlayButton=ActionButton("Hide overlay",650,530,142,delegate { Toggle(); });
+        overlayButton=ActionButton("Overlay",650,530,142,delegate { OverlayMenu(); });
         modeButton=ActionButton("Developer options",618,603,174,delegate { SetDeveloper(!developerMode); });
+        CreateNavigation();
         RefreshJournal();
         SetDeveloper(false);
         automatic.CheckedChanged+=delegate { Invalidate(); };
         hud.VisibleChanged+=delegate { if(!IsDisposed) Invalidate(); };
         runState.TextChanged+=delegate { UpdateOverview(); Invalidate(); };
-        status.TextChanged+=delegate { if(!developerMode) Invalidate(new Rectangle(20,515,595,68)); };
+        status.TextChanged+=delegate { if(!developerMode) Invalidate(new Rectangle(0,ClientSize.Height-63,ClientSize.Width,63)); };
     }
     void SetDeveloper(bool show)
     {
         SuspendLayout();
+        if(show && !developerMode) normalHome=WindowState==FormWindowState.Normal?ClientSize:Size.Empty;
         developerMode=AllowDrop=show;
+        if(show) WindowState=FormWindowState.Normal;
+        MinimumSize=SizeFromClientSize(show?new Size(1024,754):new Size(826,572));
+        if(show) {
+            foreach(var tab in nav)tab.Visible=false;
+            shareRecap.Visible=older.Visible=newer.Visible=false;
+            shortcuts.Visible=filterButton.Visible=bestLink.Visible=false;
+        }
         if(helpButton!=null) helpButton.Visible=!show;
         if(preferences!=null) preferences.Visible=!show;
         if(updateButton!=null) updateButton.Visible=!show && available!=null;
@@ -6059,7 +5880,9 @@ partial class Loot : Form
                 foreach(Control c in Controls) if(c.Text=="Lock HUD") c.Text="Move HUD";
             }
         }
-        ClientSize=show ? new Size(1024,754) : new Size(820,592);
+        var screen=Screen.FromControl(this).WorkingArea;
+        ClientSize=show?new Size(1024,754):normalHome.IsEmpty?
+            new Size(Math.Min(1250,screen.Width-65),Math.Min(856,screen.Height-75)):normalHome;
         foreach(var pair in advancedLayout) {
             var c=pair.Key;
             c.Visible=show || homeLayout.ContainsKey(c);
@@ -6080,6 +5903,7 @@ partial class Loot : Form
             Location=new Point(Math.Max(area.Left,Math.Min(Left,area.Right-Width)),Math.Max(area.Top,Math.Min(Top,area.Bottom-Height)));
         }
         ResumeLayout();
+        if(!show) SelectPage(page);
         Invalidate();
     }
     static void JournalText(Graphics g,string value,int x,int y,int px,Color color)
@@ -6088,66 +5912,6 @@ partial class Loot : Form
         using(var ink=new SolidBrush(color))
         using(var fmt=new StringFormat{LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap})
             FaceText(g,value,face,ink,new RectangleF(x,y,0,0),fmt);
-    }
-    void PaintHome(Graphics g)
-    {
-        var state=g.Save();
-        g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-        using(var edge=new Pen(Color.FromArgb(70,65,57)))
-        using(var fill=new SolidBrush(Rail)) {
-            g.DrawIcon(Icon,new Rectangle(29,19,49,49));
-            JournalText(g,"H U N G E R",92,34,23,Paper);
-            JournalText(g,"Loot Tracker",93,59,15,Muted);
-            JournalText(g,"by Wigbolt",210,59,15,Gold);
-            SlotFrame(g,new Rectangle(28,88,764,104));
-            string heading=reported ? runState.Text : hubPaused?"Awaiting outcome":start==null ? "Ready for an expedition" : "Current expedition";
-            JournalText(g,heading,49,119,21,Paper);
-            string hint=displayWarning.Length>0?"Check display settings below.":AwaitingSpawn?"Auto start on spawn, or click New run.":hubPaused && !reported?"Choose End raid to save the outcome.":reported?"Select New run to begin again." : !automatic.Checked?"Auto scan is off in Developer options." :
-                start==null?"Open your inventory in HUNGER to start." :
-                uncertain || hud.estimate+hud.pickup>0?"Estimated value. Open inventory to verify.":"Tracking automatically";
-            JournalText(g,hint,49,157,14,Muted);
-            if(start!=null || reported) CardMoney(g,hud.value+hud.estimate+hud.pickup,412,140,21,194);
-            else if(!AwaitingSpawn) JournalText(g,captureIssues.Checked?"Diagnostics on":"Auto scan "+(automatic.Checked?"on":"off"),624,140,16,Gold);
-            g.FillRectangle(fill,28,210,764,94);
-            for(int i=0;i<3;i++) {
-                int x=48+250*i;
-                if(i>0) g.DrawLine(edge,x-20,228,x-20,286);
-                JournalText(g,new[]{"Expeditions","Extraction rate","Best extraction"}[i],x,235,15,Muted);
-            }
-            if(journal.Count==0) {
-                JournalText(g,journalError?"History unavailable":"No expeditions played",48,272,17,Paper);
-                JournalText(g,"No info yet",298,272,17,Paper);
-            } else {
-                JournalText(g,journal.Count.ToString(),48,272,25,Paper);
-                JournalText(g,Math.Round(100.0*lifetime.wins/journal.Count)+"%",298,272,25,Paper);
-            }
-            if(lifetime.best==null) JournalText(g,"No info yet",548,272,17,Paper);
-            else CardMoney(g,lifetime.best.value,639,272,20,190);
-            JournalText(g,"Recent expeditions",27,341,21,Paper);
-            if(journal.Count==0) {
-                JournalText(g,journalError?"Could not read the local history.":"Your first report will appear here.",29,412,18,Paper);
-                JournalText(g,"Finish a run with End raid and choose Extracted or Died.",29,448,15,Muted);
-            }
-            for(int i=0;i<Math.Min(3,journal.Count);i++) {
-                var run=journal[i];
-                int y=385+i*47;
-                string stamp=RunStamp(run);
-                g.DrawLine(edge,28,y-23,792,y-23);
-                JournalText(g,stamp,28,y,15,Muted);
-                JournalText(g,run.result,158,y,16,run.result=="Extracted"?Gold:Color.LightSalmon);
-                JournalText(g,PartyLabel(run.party),256,y,15,Paper);
-                JournalText(g,run.Duration,323,y,15,Muted);
-                CardMoney(g,run.value,466,y,17,154);
-
-            }
-            foreach(var mark in homeMarks) mark.Draw(g);
-            if(homeTip!=null) homeTip.Explain(g,1200,true);
-            g.DrawLine(edge,28,508,792,508);
-            JournalText(g,overlayEnabled?"Overlay   ·   "+HudStyle.Modes[hud.style.mode]:"Overlay hidden",28,534,16,Gold);
-            JournalText(g,displayWarning.Length>0?displayWarning:shortcutWarning.Length>0?shortcutWarning:
-                captureIssues.Checked?"Ctrl + F10   Save recent panels    ·    Ctrl + F9   Toggle overlay":"Ctrl + F9   Toggle overlay    ·    Ctrl + F10   Mark an issue",28,562,14,Muted);
-        }
-        g.Restore(state);
     }
     Loot()
     {
@@ -6192,19 +5956,19 @@ partial class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.66   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.70   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
-        FormBorderStyle = FormBorderStyle.FixedSingle;
-        MaximizeBox = false;
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MaximizeBox = true;
         DoubleBuffered = true;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
-        BackColor = Color.FromArgb(22,21,20);
+        BackColor = Color.FromArgb(19,16,15);
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia",25,GraphicsUnit.Pixel);
-        Heading("L O O T   T R A C K E R    /    1.0 RC44", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC70", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate
@@ -6437,6 +6201,7 @@ partial class Loot : Form
         ActionButton("Preview gains", 864, 340, 132, delegate { PreviewGains(); });
         BuildHome();
         BuildHelp();
+        LayoutHome();
         DragEnter += delegate(object o, DragEventArgs e)
         {
             if (e.Data.GetDataPresent(DataFormats.FileDrop))
@@ -6460,7 +6225,7 @@ partial class Loot : Form
             };
             WarmScanner();
             pulse.Start();
-            if(!File.Exists(NoAutoCheck)) CheckUpdates();
+            if(!File.Exists(NoAutoCheck)) CheckUpdates(true);
             var unavailable=new List<string>();
             for(int i=1;i<=4;i++)
                 if(!RegisterHotKey(Handle,i,0x4002,(uint)(118+i))) unavailable.Add("F"+(7+i));

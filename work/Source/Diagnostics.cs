@@ -11,9 +11,21 @@ partial class Loot
     // These are investigation hints only and never train or price an item.
     readonly System.Collections.Generic.SortedDictionary<string,int> misses =
         new System.Collections.Generic.SortedDictionary<string,int>();
-    void IndexUnknown(string detail,string file)
+    void IndexUnknown(string detail,string file,bool container=false)
     {
-        if(!captureIssues.Checked || !detail.Contains(" accepted=unknown")) return;
+        if(!captureIssues.Checked) return;
+        // Diagnose has already saved this crop. Record the original single-frame
+        // decision so a future recognizer can be compared without another raid.
+        // This manifest is only read by the offline test harness.
+        if(liveFrame!=null && detail.StartsWith(" frame=",StringComparison.Ordinal)) {
+            try {
+                File.AppendAllText(Path.Combine(IssueFolder,"replay.tsv"),
+                    string.Join("\t",file,container,ScaledInput(liveFrame),detail.Trim(),"-","-")+Environment.NewLine);
+            } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {
+                WriteLog("Could not index diagnostic crop "+file);
+            }
+        }
+        if(!detail.Contains(" accepted=unknown")) return;
         int first=detail.IndexOf("candidate=",StringComparison.Ordinal);
         int end=detail.IndexOf(" similarity=",StringComparison.Ordinal);
         string name=first>=0 && end>first+10 ? detail.Substring(first+10,end-first-10) : "Unmatched";

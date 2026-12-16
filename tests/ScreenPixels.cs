@@ -33,28 +33,45 @@ partial class Loot
                     // cannot resurrect a looted slot or hide a real replacement.
                     foreach(var tag in tags) {
                         var point=new Point(tag.x+85,tag.y+80);
+                        var memory=new ContainerMemory();
+                        void Prime() {
+                            memory.Clear();
+                            memory.Confirm(b,tags,scrollRow,0);
+                            memory.Confirm(b,tags,scrollRow,80);
+                        }
+                        void CheckChange() {
+                            var current=Inspect(b,tags,null,point);
+                            if(memory.Confirm(b,current,scrollRow,160).Exists(t=>t.x==tag.x && t.y==tag.y))
+                                throw new Exception(label+" remembered changed slot "+tag.id);
+                        }
                         var other=tags.Find(t=>t.width==tag.width && t.product!=tag.product);
                         if(other!=null) {
+                            Prime();
                             for(int row=0;row<106;row++) Array.Copy(scanPixels,(other.y+row)*2560+other.x,
                                 scanPixels,(tag.y+row)*2560+tag.x,tag.width);
                             if(!Inspect(b,tags,null,point).Exists(t=>t.x==tag.x && t.y==tag.y && t.product==other.product && t.qty==other.qty))
                                 throw new Exception(label+" stale replacement "+tag.id);
+                            CheckChange();
                             swaps++;
                             CachePixels(b);
                         }
                         if(tag.qty>1) {
+                            Prime();
                             for(int row=77;row<100;row++) for(int col=74;col<100;col++)
                                 scanPixels[(tag.y+row)*2560+tag.x+col]=Color.Black.ToArgb();
                             foreach(var p in glyphs[1]) scanPixels[(tag.y+81+p.Y)*2560+tag.x+86+p.X]=Color.White.ToArgb();
                             if(!Inspect(b,tags,null,point).Exists(t=>t.x==tag.x && t.y==tag.y && t.product==tag.product && t.qty==1))
                                 throw new Exception(label+" stale split stack "+tag.id);
+                            CheckChange();
                             split++;
                             CachePixels(b);
                         }
+                        Prime();
                         for(int row=3;row<103;row++) for(int col=3;col<tag.width-3;col++)
                             scanPixels[(tag.y+row)*2560+tag.x+col]=Color.Black.ToArgb();
                         if(Inspect(b,tags,null,point).Exists(t=>t.x==tag.x && t.y==tag.y))
                             throw new Exception(label+" stale empty slot "+tag.id);
+                        CheckChange();
                         removed++;
                         CachePixels(b);
                     }

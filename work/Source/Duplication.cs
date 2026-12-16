@@ -5,7 +5,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 
 // Owned by one dedicated capture thread. Create again after a display or session change.
-internal sealed unsafe class Duplication : IDisposable
+internal sealed unsafe partial class Duplication : IDisposable
 {
     [DllImport("dxgi.dll")] static extern int CreateDXGIFactory1(Guid* iid, nint* factory);
     [DllImport("d3d11.dll")] static extern int D3D11CreateDevice(nint adapter, uint type, nint software,

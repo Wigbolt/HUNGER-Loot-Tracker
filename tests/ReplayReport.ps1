@@ -37,8 +37,15 @@ function Test-Recording($rows) {
     $checks['03:03   No transient stack collapse']=@((Get-Window 183100 183700)|Where-Object {$_.loot -eq 1112}).Count -ge 3 -and @((Get-Window 183100 183700)|Where-Object {$_.loot -ne 1112}).Count -eq 0
     $checks['03:18   Journeyman Tongs (477c)']=@((Get-Window 197000 201000)|Where-Object {$_.tags.Contains('Journeyman Tongs*1=477;')}).Count -ge 2
     $checks['04:06   Bronze Key price (460c)']=@((Get-Window 245000 248000)|Where-Object {$_.tags.Contains('Bronze Key*1=460;')}).Count -ge 2
-    $checks['04:19   Key in bag (2459c)']=@((Get-Window 259000 265000)|Where-Object {$_.key -eq 1 -and $_.loot -eq 2459}).Count -ge 2
-    $checks['04:57   Key used and tongs added (2476c)']=@((Get-Window 296600 298000)|Where-Object {$_.key -eq 0 -and $_.loot -eq 2476}).Count -ge 4
+    # The clip starts with an empty sling. Both panels show an additional 920c
+    # item in slot 101, separate from the starting copy in the toolbelt.
+    $checks['04:19   Key in bag and sling occupied (3379c)']=@((Get-Window 259000 265000)|Where-Object {
+        $_.key -eq 1 -and $_.loot -eq 3379 -and $_.items.Contains('101=Spear*1;') -and $_.items.Contains('T1=Spear*1;')
+    }).Count -ge 2
+    $checks['04:57   Key used and tongs added (3396c)']=@((Get-Window 296600 298000)|Where-Object {
+        $_.key -eq 0 -and $_.loot -eq 3396 -and $_.items.Contains('101=Spear*1;') -and
+        [regex]::Matches($_.items,'=Journeyman Tongs\*1;').Count -eq 3
+    }).Count -ge 4
     $checks['05:01   Ledger Desk (301c)']=@((Get-Window 300000 303000)|Where-Object {$_.tags -eq 'Dank Tobacco*3=54;Red Ochre*2=220;Coat Toggle*1=27;'}).Count -ge 2
     $checks['06:04   Keep both leading digits']=@((Get-Window 364200 365000)|Where-Object {$_.items.Contains('9=Crude Ammunition*17;') -and $_.items.Contains('11=Iron Nails*12;')}).Count -ge 3 -and @((Get-Window 364200 365000)|Where-Object {[int]$_.loot -lt 2476}).Count -eq 0
     $checks['09:07   One gold (10066c in pouch)']=@((Get-Window 546000 549000)|Where-Object {$_.coins -eq 10066 -and $_.loot -eq 14106}).Count -ge 3
@@ -143,6 +150,23 @@ function Read-Replay([string]$path) {
     }
     $checks=[ordered]@{}
     $metrics=Get-ReplayMetrics $rows
+    if($meta.VideoHash -eq '2110D08D187A6390CD3623A45D4715E981851DA8A08FFA1AAED7AFD58DF97B11' -and $meta.Fps -eq 4) {
+        $meta.Profile='Player loot and bag swap'
+        $checks['01:57   Scrolled prices stay visible']=@($rows|Where-Object {
+            [int]$_.ms -ge 117000 -and [int]$_.ms -lt 118200 -and $_.tags.Split(';').Count -ge 10
+        }).Count -eq 5
+        $checks['02:16   New bag capacity accepted during loot']=@($rows|Where-Object {
+            [int]$_.ms -ge 136000 -and [int]$_.ms -lt 138000 -and $_.panel -eq 'container' -and
+            $_.valid -eq 1 -and $_.items.Contains('18=') -and !$_.items.Contains('E2=Old Satchel')
+        }).Count -ge 4
+        $late=@($rows|Where-Object {[int]$_.ms -ge 218000 -and [int]$_.ms -lt 220000})
+        $tab=@($rows|Where-Object {[int]$_.ms -ge 309000 -and $_.panel -eq 'inventory'})
+        $checks['03:38   Filled 26th slot and swapped equipment']=$late.Count -ge 6 -and @($late|Where-Object {
+            $_.valid -ne 1 -or !$_.items.Contains('26=Fresh Gunpowder*14;') -or !$_.items.Contains('T4=Leather Armour Plate*5;')
+        }).Count -eq 0
+        $checks['05:09   No catch-up gain on Tab']=$tab.Count -ge 4 -and $late.Count -ge 6 -and
+            [int]$tab[-1].loot -gt 0 -and $tab[-1].loot -eq $late[-1].loot -and $tab[-1].coins -eq $late[-1].coins
+    }
     if($meta.Profile -eq 'Duo') {
         $checks['Epic Key counts once at start']=@($rows|Where-Object {
             [int]$_.ms -lt 16000 -and $_.items.Contains('2=Epic Key (average)*1;')
@@ -272,6 +296,9 @@ $loot=$current.Final
 $amount=if($loot -lt 0){'Pending'}else{"$([math]::Floor($loot/10000))g $([math]::Floor(($loot%10000)/100))s $($loot%100)c"}
 $series=@(Import-Csv -LiteralPath "$Folder/frames.tsv" -Delimiter ([char]9) | Where-Object {[long]$_.loot -ge 0})
 $clipNote=''
+if($current.Meta.Profile -eq 'Player loot and bag swap') {
+    $clipNote='<p>This recording begins mid-raid. Values are relative to the first readable inventory in the clip. Compare the last loot panel with the full inventory at extraction. The original live report uses an earlier starting inventory.</p>'
+}
 if($current.Meta.Profile -eq 'Bag transfer') {
     $series=@($series|Where-Object {[int]$_.ms -lt 57000})
     $clipNote='<p>The clip starts after the baseline. The matching log provides five empty slots, one equipped Silver Pocket and zero coins. Loot, coins and the chart end at the last panel before death (00:57). Raw frames and performance data include the later Château visit.</p>'

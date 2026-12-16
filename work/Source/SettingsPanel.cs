@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
+using System.IO;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -90,8 +91,7 @@ partial class Loot
             Heading("Settings",26,12,25);
             Heading("Loot display",26,196);
             Heading("Raid detection",380,196);
-            SettingText(g,"For 16:9 displays with English game menus.",
-                new Rectangle(380,310,320,29),14,Muted);
+            SettingText(g,"English · 16:9",new Rectangle(595,196,110,32),14,Muted);
             Heading("Diagnostics",26,372);
             using var rule=new Pen(Color.FromArgb(65,57,47));
             g.DrawLine(rule,353,202,353,344);
@@ -114,6 +114,22 @@ partial class Loot
         dialog.Controls[dialog.Controls.Count-1].SetBounds(367,230,340,37);
         AddAutoReportSetting(dialog);
         dialog.Controls[dialog.Controls.Count-1].SetBounds(367,268,340,37);
+        var alerts=new PanelCheck { Text="Match alerts after Alt+Tab",Checked=matchAlerts,
+            Bounds=new Rectangle(367,306,340,37),
+            AccessibleDescription="Checks the HUNGER window while queued with Auto raid start." };
+        dialog.Controls.Add(alerts);
+        dialog.FormClosing+=delegate {
+            if(alerts.Checked==matchAlerts)return;
+            try {
+                if(alerts.Checked)File.Delete(AlertsOff);
+                else {
+                    System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(AlertsOff));
+                    File.WriteAllText(AlertsOff,"off");
+                }
+                matchAlerts=alerts.Checked;
+                if(!matchAlerts)watch?.Cancel();
+            } catch(Exception ex) { MessageBox.Show(dialog,ex.Message,"Could not save match alerts"); }
+        };
         var preview=ReportButton(dialog,"Preview gains",197,194,129);
         preview.Height=31;
         preview.Click+=delegate { PreviewGains(); };

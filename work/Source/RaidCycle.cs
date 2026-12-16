@@ -15,13 +15,20 @@ partial class Loot
         string candidateMap;
         int hits,turn;
         public void Interrupt() { hits=0; }
+        public bool Searching=>status=="Searching for a raid";
+        DateTime matchUntil;
+        public void Found(DateTime now)
+        {
+            status="Match found";
+            matchUntil=now.AddMinutes(2);
+        }
         public EntrySignal Next(DateTime now)
         {
             if(hits>0 && (now-seen).TotalSeconds<1) return candidate;
             if((now-loading).TotalSeconds<90) return EntrySignal.Spawn;
-            if((now-queued).TotalMinutes<10)
+            if(now<matchUntil || (now-queued).TotalMinutes<10)
                 return ++turn%2==0?EntrySignal.Loading:EntrySignal.Spawn;
-            if(status!="Waiting for spawn") status="Waiting for spawn";
+            status="Waiting for spawn";
             // Check spawn twice per rotation so a missed queue is harmless.
             switch(++turn%4) {
                 case 0: return EntrySignal.Queue;
@@ -99,6 +106,7 @@ partial class Loot
 
     void ProbeEntry()
     {
+        CheckBanner();
         DateTime now=DateTime.UtcNow;
         if(now<nextEntryCheck) return;
         EntrySignal signal=cycle.Next(now);
@@ -110,7 +118,10 @@ partial class Loot
         bool match=signal==EntrySignal.Queue?IsQueue(tile):map!=null;
         nextEntryCheck=now.AddMilliseconds(match?120:290);
         if(GetForegroundWindow()!=gameWindow) { cycle.Interrupt(); return; }
-        if(cycle.Observe(signal,match,now,map)) {
+        bool spawn=cycle.Observe(signal,match,now,map);
+        if(cycle.Searching && signal==EntrySignal.Queue && match && queueWindow==0)ArmSearch();
+        if(!cycle.Searching && queueWindow!=0)ClearSearch();
+        if(spawn) {
             if(!AwaitingSpawn || ending) return;
             ResetRun();
             raidLocation=map;
@@ -138,6 +149,7 @@ partial class Loot
                     File.WriteAllText(ManualStartFile,"manual");
                 }
                 autoStart=toggle.Checked;
+                ClearSearch();
                 cycle=new RaidCycle();
                 if(start==null) {
                     readyForBag=false;

@@ -28,3 +28,4 @@
 *.otf
 *.ttf
 .env*
+!/work/Source/Tracker.csproj

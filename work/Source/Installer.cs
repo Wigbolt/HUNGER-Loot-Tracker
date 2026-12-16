@@ -100,9 +100,28 @@ partial class Loot
             var info=FileVersionInfo.GetVersionInfo(staged);
             if(info.ProductVersion!=number || info.CompanyName!="Wigbolt" || info.ProductName!="HUNGER Loot Tracker")
                 throw new InvalidDataException();
+            progress("Checking desktop runtime…");
+            CheckRuntime(staged);
             progress("Starting "+tag+"…");
             ReplaceAndStart(exe,staged,StartUpdated);
         } finally { if(File.Exists(staged)) File.Delete(staged); }
+    }
+    // Invoke only on a verified, staged candidate before swapping either file.
+    static void CheckRuntime(string path)
+    {
+        var info=new ProcessStartInfo(path,"--runtime-probe") {
+            UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=Path.GetDirectoryName(path)
+        };
+        info.EnvironmentVariables["DOTNET_DISABLE_GUI_ERRORS"]="1";
+        using(var probe=Process.Start(info)) {
+            if(probe==null) throw new NotSupportedException();
+            if(!probe.WaitForExit(15000)) {
+                if(!probe.HasExited)probe.Kill();
+                probe.WaitForExit(2000);
+                throw new TimeoutException();
+            }
+            if(probe.ExitCode!=62)throw new NotSupportedException("Startup check failed");
+        }
     }
     static void ReplaceAndStart(string exe,string staged,Action<string> launch)
     {
@@ -110,7 +129,11 @@ partial class Loot
         File.Replace(staged,exe,backup);
         try { launch(exe); }
         catch {
-            File.Replace(backup,exe,null);
+            // The backup can still be mapped by this process. Restore from a copy.
+            string restore=exe+"."+Guid.NewGuid().ToString("N")+".restore";
+            File.Copy(backup,restore,false);
+            try { File.Replace(restore,exe,null); }
+            finally { if(File.Exists(restore)) File.Delete(restore); }
             throw;
         }
     }

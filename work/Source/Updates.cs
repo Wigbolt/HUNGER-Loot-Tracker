@@ -186,7 +186,8 @@ partial class Loot
                             dialog.BeginInvoke(new Action(delegate { progress=message; dialog.Invalidate(); }));
                         });
                     } catch(Exception ex) {
-                        error=ex is InvalidDataException?"Verification failed. Check the release on GitHub.":
+                        error=ex is NotSupportedException?"Startup check failed. Check .NET 10 Desktop x64.":
+                              ex is InvalidDataException?"Verification failed. Check the release on GitHub.":
                             ex is WebException?"Download failed. Check your connection and retry.":
                             ex is UnauthorizedAccessException?"Use a writable folder or update manually from GitHub.":
                             "Update failed. Check the local log or use Open GitHub.";

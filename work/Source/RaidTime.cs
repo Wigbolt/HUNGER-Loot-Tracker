@@ -24,6 +24,13 @@ partial class Loot
     static int MinuteDigit(List<Point> ink,int x,int y,int w,int h)
     {
         if(w<4 || w>15 || h<9 || h>22) return -1;
+        // The short footer 2 has a diagonal and a full baseline, unlike inventory 1.
+        if(w==8 && h==9){
+            ReadOnlySpan<byte> two=[60,126,98,96,48,48,8,140,255];
+            int hits=0;
+            foreach(var p in ink)if((two[p.Y-y] & (1<<(p.X-x)))!=0)hits++;
+            if(2*hits>=.87*(ink.Count+31))return 2;
+        }
         double best=0,next=0;
         int digit=-1;
         for(int d=0;d<10;d++) {
@@ -155,7 +162,11 @@ partial class Loot
         if(extractionTile==null) extractionTile=new Bitmap(a.Width,a.Height);
         using(var g=Graphics.FromImage(extractionTile)) CaptureRegion(g,a.X,a.Y,a.Width,a.Height,true);
         bool death=timedRun.result=="Died";
-        if(death?FailedBanner(extractionTile):IsExtractionScreen(extractionTile)) ReadClock(death);
+        if(death?FailedBanner(extractionTile):IsExtractionScreen(extractionTile)) {
+            if(GetForegroundWindow()!=gameWindow)return;
+            if(death && pendingPreview==timedRun)deathXp=true;
+            ReadClock(death);
+        }
         else pendingMinutes=-1;
     }
 

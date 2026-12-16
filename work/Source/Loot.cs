@@ -7,23 +7,24 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.61")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.66")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.61")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.66")]
 partial class Loot : Form
 {
     // Reuse a single pixel buffer on the scan thread. Never keep a GDI lock
     // during recognition, painting, diagnostics or clipboard operations.
-    static int[] scanPixels;
-    static Bitmap cachedFrame;
+    [ThreadStatic] static int[] scanPixels;
+    [ThreadStatic] static Bitmap cachedFrame;
     static void CachePixels(Bitmap frame)
     {
         cachedFrame=null;
+        if(ReferenceEquals(frame,boundFrame) && boundPixels!=null){scanPixels=boundPixels; cachedFrame=frame; return;}
         if(frame.Width!=2560 || frame.Height!=1440 || frame.PixelFormat!=System.Drawing.Imaging.PixelFormat.Format32bppArgb) return;
-        if(scanPixels==null) scanPixels=new int[2560*1440];
+        if(scanPixels==null || ReferenceEquals(scanPixels,boundPixels)) scanPixels=new int[2560*1440];
         var bits=frame.LockBits(new Rectangle(0,0,2560,1440),System.Drawing.Imaging.ImageLockMode.ReadOnly,frame.PixelFormat);
         try {
             if(bits.Stride!=2560*4) return;
@@ -51,6 +52,7 @@ partial class Loot : Form
     }
     static int Pixel(Bitmap b,int x,int y)
     {
+        if(ReferenceEquals(b,boundFrame) && b!=null && (uint)x<2560 && (uint)y<1440)return boundPixels[y*2560+x];
         return ReferenceEquals(b,cachedFrame) && (uint)x<2560 && (uint)y<1440 ?
             scanPixels[y*2560+x] : b.GetPixel(x,y).ToArgb();
     }
@@ -83,7 +85,7 @@ partial class Loot : Form
     }
     static int Edge(Bitmap b, int x, int y, int w)
     {
-        if (x < 0 || y < 0 || x + w >= b.Width || y + 105 >= b.Height)
+        if (x < 0 || y < 0 || (ReferenceEquals(b,boundFrame) ? x+w>=2560 || y+105>=1440 : x+w>=b.Width || y+105>=b.Height))
             return -999;
         int s = 0;
         for (int i = 14; i < 94; i += 8)
@@ -93,27 +95,26 @@ partial class Loot : Form
         }
         return s / 40;
     }
-    static string Row(Bitmap b, int x, int y, int cols, int width, out int count, out int total)
+    static void Row(Bitmap b, int x, int y, int cols, int width, out int count, out int total, Span<bool> occupied=default)
     {
         count = total = 0;
-        string row = "";
         for (int i = 0; i < cols; i++, x += width + 6)
         {
-            int e = 0;
-            for (int k = -1; k <= 1; k++)
-                for (int l = -1; l <= 1; l++)
-                    e = Math.Max(e, Edge(b, x + k, y + l, width));
-            if (e < 18)
+            int e=Edge(b,x,y,width);
+            for(int k=-1;k<=1 && e<18;k++)
+                for(int l=-1;l<=1 && e<18;l++)
+                    if(k!=0 || l!=0)e=Edge(b,x+k,y+l,width);
+            if(e<18)
                 break;
             bool f = Filled(b, x, y, width);
             if (f)
                 count++;
             total++;
-            row += f ? "● " : "· ";
+            if(!occupied.IsEmpty)occupied[i]=f;
         }
-        return row;
     }
-    static string Scan(Bitmap b, int preset = 0)
+    static string Scan(Bitmap b, int preset = 0) => ReadPanel(b,preset,out data);
+    static string ReadPanel(Bitmap b,int preset,out Reading data)
     {
         data = new Reading();
         int best = 0, x = 0, y = 0, c = 0;
@@ -150,14 +151,13 @@ partial class Loot : Form
         if (preset == 0 && best < 22)
             return "Inventory not detected";
         int used = 0, cap = 0, r = 0;
-        string rows = "";
+        Span<bool> occupied=stackalloc bool[12*7];
         for (; r < 7; r++)
         {
             int n, t;
-            string line = Row(b, x, y + r * 112, c, 106, out n, out t);
+            Row(b, x, y + r * 112, c, 106, out n, out t,occupied.Slice(cap,c));
             if (t == 0)
                 break;
-            rows += line + "\n";
             used += n;
             cap += t;
             if (t < c)
@@ -173,15 +173,17 @@ partial class Loot : Form
         Row(b, x, sy, 5, 218, out sn, out st);
         string sling = st > 0 ? sn + " / " + st + (c == 10 ? "?" : "") : "?";
         string box = "unknown";
+        int boxWidth=106;
         if (c == 12)
         {
             int bn, bt;
-            Row(b, x, sy + 224, 1, 106, out bn, out bt);
+            if(WideSlot(b,x,sy+224))boxWidth=218;
+            Row(b, x, sy + 224, 1, boxWidth, out bn, out bt);
             if (bt == 1)
                 box = bn + " / 1";
         }
         data.lockboxVisible = box != "unknown";
-        ReadItems(b, x, y, c, cap);
+        ReadItems(b, x, y, c, cap,data,occupied);
         data.capacity = cap;
         // A tooltip can obscure part of a row while later slots remain visible.
         if (c == 12 && cap % 12 != 0)
@@ -202,11 +204,11 @@ partial class Loot : Form
         if (box == "1 / 1")
         {
             int by = sy + 224;
-            Product item = CachedMatch(b, x, by, 3000);
-            int n = item != null && item.max == 1 && !item.name.EndsWith("Armour Plate")
+            Product item = CachedMatch(b, x, by, boxWidth==218?3200:3000);
+            int n = boxWidth==218 || (item != null && item.max == 1 && !item.name.EndsWith("Armour Plate"))
                         ? 1
                         : Amount(b, x + 74, by + 77, false);
-            data.slots.Add(new Entry { slot = 100, bounds = new Rectangle(x, by, 106, 106), item = item, count = n });
+            data.slots.Add(new Entry { slot = 100, bounds = new Rectangle(x, by, boxWidth, 106), item = item, count = n });
         }
         for (int i = 0; i < st; i++)
         {
@@ -322,13 +324,19 @@ partial class Loot : Form
     }
     static float[] IconFeatures(Bitmap b, int x, int y, bool wide)
     {
-        byte[] pix = new byte[400];
-        for (int i = 0; i < 400; i++)
+        var pix=new float[400];
+        float sum=0;
+        foreach(int i in Batch.Active)
         {
             int u = x + (i % 20) * (wide ? 218 : 106) / 20 + (wide ? 4 : 2), v = y + (i / 20) * 106 / 20 + 2;
             pix[i] = (byte)((G(b, u, v) + G(b, u + 2, v) + G(b, u, v + 2) + G(b, u + 2, v + 2)) / 4);
+            sum+=pix[i];
         }
-        return Features(pix);
+        float mean=sum/Batch.Active.Length,norm=0;
+        foreach(int i in Batch.Active){pix[i]-=mean;norm+=pix[i]*pix[i];}
+        norm=(float)Math.Sqrt(norm+1);
+        foreach(int i in Batch.Active)pix[i]/=norm;
+        return pix;
     }
     static bool EpicKeyMarks(Bitmap b, int x, int y)
     {
@@ -339,7 +347,7 @@ partial class Loot : Form
             for (int u=-3;u<=3;u++)
             for (int v=-3;v<=3;v++)
             {
-                var c = b.GetPixel(x+point.X+u,y+point.Y+v);
+                var c = Color.FromArgb(Pixel(b,x+point.X+u,y+point.Y+v));
                 if (c.R>130 && c.B>155 && c.B>c.G+8) purple++;
             }
             if (purple < 9) return false;
@@ -354,7 +362,7 @@ partial class Loot : Form
     {
         int hits=0;
         for(int i=14;i<94;i+=10) {
-            var c=b.GetPixel(x+i,y);
+            var c=Color.FromArgb(Pixel(b,x+i,y));
             if(c.G>c.R+22 && c.G>c.B+18) hits++;
         }
         return hits>=5;
@@ -384,26 +392,22 @@ partial class Loot : Form
         if(expected.name=="Longboy") return winner==expected && best>=.90f && best-runner>=.06f;
         return winner==expected && best>=.80f && best-runner>=.12f;
     }
-    static Product Identify(Bitmap b, int x, int y, float[] a, Action<string> report = null, bool highlighted = false, bool wide = false, Product priorIcon = null, bool container = false)
+    static Product Identify(Bitmap b, int x, int y, float[] a, Action<string> report = null, bool highlighted = false, bool wide = false, Product priorIcon = null, bool container = false, bool lockbox=false)
     {
         float best = 0, next = 0;
-        Color rim = b.GetPixel(x + 32, y + 1);
+        Color rim = Color.FromArgb(Pixel(b,x + 32, y + 1));
         Product found = null;
+        var all=Batch.Evaluate(a);
+        int offset=-3;
         foreach (var p in products)
         {
+            offset+=3;
             // The catalog contains two identical Gold Coin entries. Compare
             // against the next distinct item, not the same denomination twice.
             if(container && found!=null && p.name=="Gold Coin" && found.name==p.name) continue;
             if (p.name == "Bottle of Laudanum" && rim.R - rim.B < 30)
                 continue;
-            float score = 0;
-            foreach (var f in p.variants)
-            {
-                float s = 0;
-                for (int i = 0; i < 400; i++)
-                    s += a[i] * f[i];
-                score = Math.Max(score, s);
-            }
+            float score=Math.Max(0, Math.Max(all[offset], Math.Max(all[offset+1],all[offset+2])));
             if (score > best)
             {
                 next = best;
@@ -427,6 +431,13 @@ partial class Loot : Form
                 }
             return gold>=8 ? found : null;
         }
+        // The lock badge covers the bottom centre of the icon. Check the unobstructed
+        // area separately and require the neutral rarity border of cloth.
+        if(lockbox && found?.name=="Cloth Armour Plate" && best-next>.018f) {
+            if(highlighted && priorIcon==found && best>.80f)return found;
+            int spread=Math.Max(rim.R,Math.Max(rim.G,rim.B))-Math.Min(rim.R,Math.Min(rim.G,rim.B));
+            if(spread<16 && best>.85f && UpperPlate(a,found))return found;
+        }
         // Nearly identical silhouettes can be separated by the in-game rarity rim.
         if(found!=null && best>.91f && (found.name=="Leather Armour Plate" || (wide && found.name=="Longsword")) &&
             GreenRim(b,x,y)) return found;
@@ -434,7 +445,7 @@ partial class Loot : Form
             Math.Abs(rim.R-rim.G)<18 && Math.Abs(rim.G-rim.B)<16) return found;
         if (found != null && best > .91 && found.name == "Ceramic Armour Plate")
         {
-            Color border = b.GetPixel(x + 32, y + 1);
+            Color border = Color.FromArgb(Pixel(b,x + 32, y + 1));
             if (border.B > border.R + 30 && border.G > border.R + 20)
                 return found;
         }
@@ -443,7 +454,7 @@ partial class Loot : Form
             return AverageKey();
         if (found != null && best > .62 && best == next && EpicKeys.Contains(found.name))
         {
-            Color border = b.GetPixel(x + 32, y + 1);
+            Color border = Color.FromArgb(Pixel(b,x + 32, y + 1));
             if (border.R > border.G + 15 && border.B > border.G + 15)
                 return AverageKey();
         }
@@ -460,6 +471,21 @@ partial class Loot : Form
         // calls on square container icons and leave an uncertain price blank.
         if(container && !wide && best<.85f && best-next<.075f && DarkIconBand(b,x,y)) return null;
         return found;
+    }
+    static bool UpperPlate(float[] a,Product plate)
+    {
+        foreach(var v in plate.variants){
+            double aa=0,bb=0,ab=0,sa=0,sb=0;
+            int n=0;
+            foreach(int k in Batch.Active){
+                if(k>=280)break;
+                double x=a[k],y=v[k];
+                aa+=x*x;bb+=y*y;ab+=x*y;sa+=x;sb+=y;n++;
+            }
+            double norm=(aa-sa*sa/n)*(bb-sb*sb/n);
+            if(norm>0 && ab-sa*sb/n>.94*Math.Sqrt(norm))return true;
+        }
+        return false;
     }
     static bool DarkIconBand(Bitmap b,int x,int y)
     {
@@ -481,7 +507,7 @@ partial class Loot : Form
         int rgb=Pixel(b,x,y);
         return (rgb&255)>158 && ((rgb>>8)&255)>158 && ((rgb>>16)&255)>158;
     }
-    static int Recognize(List<Point> pts, bool money, bool single = false)
+    static int SlowDigits(List<Point> pts, bool money, bool single = false)
     {
         if (pts.Count == 0)
             return -1;
@@ -651,7 +677,7 @@ partial class Loot : Form
         }
     }
     static Reading data;
-    static void ReadItems(Bitmap b, int x, int y, int c, int cap)
+    static void ReadItems(Bitmap b, int x, int y, int c, int cap,Reading data,ReadOnlySpan<bool> occupied)
     {
         data.full = c == 12;
         data.valid = true;
@@ -659,12 +685,13 @@ partial class Loot : Form
         for (int i = 0; i < cap; i++)
         {
             int u = x + i % c * 112, v = y + i / c * 112;
-            if (!Filled(b, u, v, 106))
+            if (!occupied[i])
                 continue;
             Product p = CachedMatch(b, u, v, c * 100 + i);
-            int n = Amount(b, u + 74, v + 77, false);
+            int n;
             if (p != null && p.max == 1 && !p.name.EndsWith("Armour Plate") && !p.name.EndsWith("Ampoule"))
                 n = 1;
+            else n=CachedAmount(b,u+74,v+77,false);
             if (p != null && p.max > 1 && n > p.max)
                 n = -1;
             data.slots.Add(new Entry { item = p, count = n, slot = i + 1, bounds = new Rectangle(u, v, 106, 106) });
@@ -674,7 +701,7 @@ partial class Loot : Form
         data.cy = cy;
         if (cx > 0 && cy > 0 && cx + 261 < b.Width && cy + 29 < b.Height)
             for (int i = 0; i < 3; i++)
-                data.coins[i] = Amount(b, cx + 107 * i, cy, true);
+                data.coins[i] = CachedAmount(b, cx + 107 * i, cy, true);
     }
 
     [DllImport("user32.dll")]
@@ -696,11 +723,12 @@ partial class Loot : Form
             for (int i = 1; i < (key >= 3100 ? 218 : 106); i += 4)
                 hash = unchecked((hash ^ (uint)Pixel(b,x+i,y+j)) * 1099511628211UL);
         Tuple<ulong, Product> pair;
-        if (matches.TryGetValue(key, out pair) && hash == pair.Item1)
+        var memo=localMatches??matches;
+        if (memo.TryGetValue(key, out pair) && hash == pair.Item1)
             return pair.Item2;
         matchCalls++;
-        var result = Match(b, x, y, key >= 3100, container);
-        matches[key] = Tuple.Create(hash, result);
+        var result = key==3000 ? Identify(b,x,y,IconFeatures(b,x,y,false),lockbox:true) : Match(b, x, y, key >= 3100, container);
+        memo[key] = Tuple.Create(hash, result);
         return result;
     }
     Timer pulse = new Timer { Interval = 145 };
@@ -818,7 +846,7 @@ partial class Loot : Form
         foreach(var tile in captureTiles.Values) tile.Dispose();
         captureTiles.Clear();
     }
-    void CaptureRegion(Graphics target,int x,int y,int width,int height,bool local=false)
+    void CaptureRegion(Graphics target,int x,int y,int width,int height,bool local=false,bool alignGrid=false)
     {
         if(scale==1) {
             target.CopyFromScreen(x+viewLeft,y,local?0:x,local?0:y,new Size(width,height));
@@ -831,7 +859,7 @@ partial class Loot : Form
         Bitmap tile;
         if(!captureTiles.TryGetValue(size,out tile))
             captureTiles[size]=tile=new Bitmap(size.Width,size.Height,System.Drawing.Imaging.PixelFormat.Format32bppRgb);
-        Point delta=local ? Point.Empty : gridOffset;
+        Point delta=local && !alignGrid ? Point.Empty : gridOffset;
         Size visible=new Size(Math.Min(size.Width,(int)Math.Round(2560*scale)-sx-delta.X),
                               Math.Min(size.Height,(int)Math.Round(1440*scale)-sy-delta.Y));
         using(var g=Graphics.FromImage(tile)) {
@@ -937,7 +965,7 @@ partial class Loot : Form
             for (int j = -12; j <= 12; j += 6)
                 for (int k = -12; k <= 12; k += 6)
                 {
-                    Color pixel = b.GetPixel(x + 107 * i + k, y + j);
+                    Color pixel = Color.FromArgb(Pixel(b,x + 107 * i + k, y + j));
                     r += pixel.R;
                     g += pixel.G;
                     blue += pixel.B;
@@ -1711,39 +1739,48 @@ partial class Loot : Form
         else ResetRun();
     }
 
-    void ScanTick()
+    async void ScanTick()
     {
-        inventoryOpen = false;
-        hoverSample = false;
-        hoverReason = "inactive";
-        hoverGrid = hoverInfo = "";
-        ExpireShots(DateTime.UtcNow);
-        int previousMode = timingMode;
-        timingMode = 0;
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        try { TickLive(); }
-        finally
-        {
+        if(scanning)return;
+        scanning=true;
+        try {
+            inventoryOpen = false;
+            hoverSample = false;
+            hoverReason = "inactive";
+            hoverGrid = hoverInfo = "";
+            ExpireShots(DateTime.UtcNow);
+            int previousMode = timingMode;
+            timingMode = 0;
+            sample=new ScanSample{Begin=System.Diagnostics.Stopwatch.GetTimestamp()};
+            await TickLive();
+            if(IsDisposed || Disposing)return;
+            if(timingMode==0)scanner?.Invalidate();
+            if(timingMode!=12 || hoverGrid!="full accepted")cadence.Reset();
             if(!currentPanel) problemTicks=0;
             ShowActions(inventoryOpen);
-            if (!hoverSample) hover.Clear();
+            if (!hoverSample) { hover.Clear(); lastHubItem=null; }
             LogHover();
-            double elapsed = clock.Elapsed.TotalMilliseconds;
+            double elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(sample.Begin).TotalMilliseconds;
             if (previousMode != timingMode) FlushTimings(previousMode);
+            scanWindow.Add(sample,elapsed);
             timings.Add(elapsed);
             if (timings.Count >= 100) FlushTimings(timingMode);
+        } finally {
+            scanning=false;
+            if(deferredMark && !IsDisposed && !Disposing){deferredMark=false;MarkIssue();}
         }
     }
     void FlushTimings(int mode)
     {
-        if (timings.Count >= 5)
+        if (timings.Count >= 5 || (mode>0 && timings.Count>0))
         {
             timings.Sort();
             WriteLog(String.Format("SCAN TIME mode={0} samples={1} median={2:F2}ms p95={3:F2}ms",
                 mode == 12 ? "full" : mode == 10 ? "container" : "idle", timings.Count,
-                timings[timings.Count/2], timings[(int)Math.Ceiling(timings.Count*.95)-1]));
+                timings[timings.Count/2], timings[(int)Math.Ceiling(timings.Count*.95)-1])+scanWindow.Summary());
         }
         timings.Clear();
+        scanWindow=default;
     }
 
     DateTime runStarted;
@@ -1764,7 +1801,8 @@ partial class Loot : Form
         public int minutes=-1;
         public string map;
         public int party;
-        public bool brute,waif,cachedSplit;
+        public bool cachedSplit;
+        public string cause;
         public long? protectedLoot;
         public int TimedSeconds { get { return minutes>=0?minutes*60:seconds; } }
         public string Duration { get { return minutes>=0?minutes+"m":"~"+(seconds/60)+":"+(seconds%60).ToString("00"); } }
@@ -2071,8 +2109,7 @@ partial class Loot : Form
             }
             if(!success && finds.Count>0 && run.value>0)
                 badge="TOP FIND    /    "+Math.Round(100m*finds[0].value/run.value)+"% OF LOOT VALUE";
-            if(run.waif) badge="CAUSE OF DEATH    /    WAIF";
-            if(run.brute) badge="CAUSE OF DEATH    /    BRUTE";
+            if(run.cause!=null) badge="CAUSE OF DEATH    /    "+run.cause.ToUpperInvariant();
             g.DrawLine(border,53,335,344,335);
             g.DrawLine(border,856,335,1147,335);
             SlotFrame(g,new Rectangle(351,309,498,52));
@@ -2133,7 +2170,7 @@ partial class Loot : Form
         int edges = 0;
         for (int j = 14; j <= 92; j += 13)
         {
-            Color rim = frame.GetPixel(x + 104, y + j);
+            Color rim = Color.FromArgb(Pixel(frame,x + 104, y + j));
             if (G(frame,x,y+j) > 180 && G(frame,x+105,y+j) > 175 &&
                 rim.R > 160 && rim.G > 145 && rim.R - rim.B > 35) edges++;
         }
@@ -2327,7 +2364,7 @@ partial class Loot : Form
             using(var g=Graphics.FromImage(card)) {
                 var rows=new Rectangle(50,414,508,152);
                 g.DrawImage(saved,rows,rows,GraphicsUnit.Pixel);
-                if(run.result=="Died" && !run.brute && !run.waif) {
+                if(run.result=="Died" && run.cause==null) {
                     var badge=new Rectangle(351,309,498,52);
                     g.DrawImage(saved,badge,badge,GraphicsUnit.Pixel);
                 }
@@ -2375,7 +2412,6 @@ partial class Loot : Form
         bool escapeDown;
         ValueMark tip;
         public Action<DialogResult> choose;
-        public DialogResult detected;
         public RaidReport(IntPtr foreground)
         {
             game=foreground;
@@ -2427,8 +2463,8 @@ partial class Loot : Form
             Refresh();
             primary.Size=new Size(160,38);
             secondary.Size=new Size(130,38);
-            primary.Place(report?"Copy to share":detected==DialogResult.None?"Extracted":"Yes",report?Right-318:Left+101,Bottom-52);
-            secondary.Place(report?"Close":detected==DialogResult.None?"Died":"No",report?Right-146:Left+273,Bottom-52);
+            primary.Place(report?"Copy to share":"Extracted",report?Right-318:Left+101,Bottom-52);
+            secondary.Place(report?"Close":"Died",report?Right-146:Left+273,Bottom-52);
             dismiss.Place("Close",Right+6,Top);
             watch.Start();
         }
@@ -2438,8 +2474,8 @@ partial class Loot : Form
             g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             if(image==null) {
                 SlotFrame(g,ClientRectangle,false);
-                CardText(g,detected==DialogResult.No?"Did you die?":detected==DialogResult.Yes?"Did you extract?":"How did your raid end?",25,Width/2,42,Gold);
-                CardText(g,detected==DialogResult.None?"Save your last scan and pause tracking.":"Yes saves the report. No keeps tracking.",16,Width/2,80,Paper);
+                CardText(g,"How did your raid end?",25,Width/2,42,Gold);
+                CardText(g,"Save your last scan and pause tracking.",16,Width/2,80,Paper);
                 CardText(g,hint,14,Width/2,112,Muted);
             } else {
                 g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
@@ -2489,7 +2525,23 @@ partial class Loot : Form
             return;
         }
         var ended=DateTime.UtcNow;
-        var panel=new RaidReport(foreground) { detected=detected };
+        pendingPreview=null;
+        if(!reported && detected==DialogResult.No){
+            // Save now, but keep the death card unobstructed until the cause is readable.
+            try {
+                FinishRun(detected,ended);
+                pendingPreview=detailRun;
+                deathXp=false;
+                previewUntil=detailsUntil;
+                nextDetails=DateTime.MinValue;
+            } catch(Exception ex) {
+                WriteLog("AUTO REPORT ERROR "+ex.Message);
+                hud.message=reported?"Report saved":"Could not save report";
+                hud.Invalidate();
+            }
+            return;
+        }
+        var panel=new RaidReport(foreground);
         raidReport=panel;
         ending=true;
         ShowActions(false);
@@ -2507,13 +2559,16 @@ partial class Loot : Form
         };
         panel.choose=delegate(DialogResult result) {
             if(reported || panel!=raidReport) return;
-            result=ConfirmedOutcome(detected,result);
-            if(result==DialogResult.Cancel) { panel.Close(); return; }
+            if(result!=DialogResult.Yes && result!=DialogResult.No) { panel.Close(); return; }
             try {
                 FinishRun(result,ended);
                 panel.Present(LastOverlayCard());
             } catch(Exception ex) { OverlayFailure(panel,ex); }
         };
+        if(!reported && (detected==DialogResult.Yes || detected==DialogResult.No)) {
+            panel.choose(detected);
+            return;
+        }
         try { panel.Present(reported?LastOverlayCard():null); }
         catch(Exception ex) { OverlayFailure(panel,ex); }
     }
@@ -2527,6 +2582,7 @@ partial class Loot : Form
     }
     void SaveReport()
     {
+        pendingPreview=null;
         if(raidReport!=null) { raidReport.Close(); return; }
         if (ending) return;
         var foreground=GetForegroundWindow();
@@ -2568,8 +2624,7 @@ partial class Loot : Form
             seconds = (int)Math.Max(0,(ended-runStarted).TotalSeconds),
             partial = EndNote().Length>0 };
         run.finds.AddRange(netFinds.Values);
-        run.map=raidLocation; run.party=party; run.brute=brute && run.result=="Died";
-        run.waif=waif && run.result=="Died";
+        run.map=raidLocation; run.party=party; run.cause=run.result=="Died"?cause:null;
         run.protectedLoot=ProtectedValue(data,start,run);
         run.cachedSplit=run.protectedLoot.HasValue && data.cachedBox;
         string file = Path.Combine(reportFolder,run.id+".png");
@@ -2586,7 +2641,7 @@ partial class Loot : Form
         BeginClock(run,choice);
     }
 
-    void TickLive()
+    async System.Threading.Tasks.Task TickLive()
     {
         frameProblem=null;
         currentPanel=false;
@@ -2597,6 +2652,7 @@ partial class Loot : Form
             SyncOverlay(focused);
         if(!focused || !hud.locked || !automatic.Checked || !Enabled || busy || ending) resultSequence.Clear();
         if(!focused) {
+            scanner?.Invalidate(true);
             pendingCapacity="";
             cycle.Interrupt();
             returnSeen=DateTime.MinValue;
@@ -2606,7 +2662,7 @@ partial class Loot : Form
             candidate="";
             return;
         }
-        if(((reported && detailRun!=null && DateTime.UtcNow<=detailsUntil) || (ending && raidReport!=null)) && automatic.Checked && !busy && Enabled && hud.locked && !preparedDisplay.IsEmpty) {
+        if(reported && detailRun!=null && DateTime.UtcNow<=detailsUntil && automatic.Checked && !busy && Enabled && hud.locked && !preparedDisplay.IsEmpty) {
             try { if(PrepareDisplay()) ProbeDetails(); }
             catch(Exception ex) { Notice("REPORT DETAILS "+ex.Message); }
         }
@@ -2614,6 +2670,8 @@ partial class Loot : Form
             try { CheckLateClock(); }
             catch(Exception ex) { WriteLog("GAME TIME CHECK  "+ex.Message); }
         }
+        if(Enabled && !busy && hud.locked && automatic.Checked && GetForegroundWindow()==gameWindow && PreviewDue(DateTime.UtcNow))
+            ShowRaidOverlay(gameWindow);
         if (ending) return;
         diagnosticFrame++;
         if (hud.message == "Tracking active" && DateTime.UtcNow > confirmed)
@@ -2629,26 +2687,21 @@ partial class Loot : Form
         try
         {
             if(!PrepareDisplay()) { SyncOverlay(true); return; }
-            if(hubPaused && !reported) {
-                pulse.Interval=250;
-                inventoryOpen=Probe(88,168);
-                SyncOverlay(true,inventoryOpen,false);
-                return;
-            }
-            // Once a result is saved the hub can never alter its contents.
-            // Avoid all pouch and inventory reads while waiting for the spawn.
-            if(AwaitingSpawn) {
+            if(HubOnly) {
                 pulse.Interval=145;
                 inventoryOpen=Probe(88,168);
                 SyncOverlay(true,inventoryOpen,false);
-                if(!inventoryOpen) ProbeEntry();
-                else {
-                    cycle.Interrupt();
-                    if(hud.message!="In raid? Click New run") {
-                        hud.message="In raid? Click New run";
-                        hud.Invalidate();
+                if(AwaitingSpawn && !(hubPaused && !reported)) {
+                    if(!inventoryOpen)ProbeEntry();
+                    else {
+                        cycle.Interrupt();
+                        if(hud.message!="In raid? Click New run") {
+                            hud.message="In raid? Click New run";
+                            hud.Invalidate();
+                        }
                     }
                 }
+                ProbeHubHover(inventoryOpen);
                 return;
             }
             bool grid = Probe(1098, 674);
@@ -2673,48 +2726,82 @@ partial class Loot : Form
             if (!full && !grid && !pouch)
                 return;
             timingMode = full ? 12 : 10;
-            pulse.Interval = full ? 118 : 65;
+            if(!full) pulse.Interval=65;
             if (full)
                 EndContainer();
             else
                 inContainer = true;
+            sample.BeforeCapture=System.Diagnostics.Stopwatch.GetTimestamp();
             if (liveFrame == null)
-                liveFrame = new Bitmap(2560, 1440);
+                liveFrame = CreateCapture();
             var frame = liveFrame;
             frame.Tag=scale==1 && ContainerOffset(preparedDisplay)==0?null:(object)preparedDisplay;
             {
-                using (var g = Graphics.FromImage(frame))
-                {
-                    if (full)
+                bool left=captureIssues.Checked || (showPrices.Checked && hud.Visible);
+                bool key=!containerRead && previousBag!=null && previousBag.Exists(e=>e.item.name=="Bronze Key");
+                var version=generation;
+                var before=data;
+                var pointer=GridCursor;
+                void Capture() {
+                    using (var g = Graphics.FromImage(frame))
                     {
-                        if (lastLayout != 12)
+                        if (full)
                         {
-                            g.Clear(Color.Black);
-                            lastLayout = 12;
+                            if (lastLayout != 12)
+                            {
+                                g.Clear(Color.Black);
+                                lastLayout = 12;
+                            }
+                            CaptureRegion(g,78,155,1380,1040);
+                            CaptureRegion(g,1768,220,116,500);
+                            CaptureRegion(g,2344,220,116,628);
+                            CaptureRegion(g,1888,972,452,228);
+                            CaptureRegion(g,1970,1230,285,55);
                         }
-                        CaptureRegion(g,78,155,1380,1040);
-                        CaptureRegion(g,1768,220,116,500);
-                        CaptureRegion(g,2344,220,116,628);
-                        CaptureRegion(g,1888,972,452,228);
-                        CaptureRegion(g,1970,1230,285,55);
-                    }
-                    else
-                    {
-                        if (lastLayout != 10)
+                        else
                         {
-                            g.Clear(Color.Black);
-                            lastLayout = 10;
+                            if (lastLayout != 10)
+                            {
+                                g.Clear(Color.Black);
+                                lastLayout = 10;
+                            }
+                            if (left)
+                                CaptureRegion(g,100,75+ContainerOffset(preparedDisplay),906,1030);
+                            else if(key)
+                                CaptureRegion(g,456,460+ContainerOffset(preparedDisplay),208,26);
+                            CaptureRegion(g,1112,256,900,116);
+                            CaptureRegion(g,1112,492,1012,116);
+                            CaptureRegion(g,1080,655,1160,785);
+                            // Include all three coin icons for the same-frame panel check.
+                            CaptureRegion(g,1302,108,328,62);
                         }
-                        if (captureIssues.Checked || (showPrices.Checked && hud.Visible))
-                            CaptureRegion(g,100,75+ContainerOffset(preparedDisplay),906,1030);
-                        else if(!containerRead && previousBag!=null && previousBag.Exists(e=>e.item.name=="Bronze Key"))
-                            CaptureRegion(g,456,460+ContainerOffset(preparedDisplay),208,26);
-                        CaptureRegion(g,1112,256,900,116);
-                        CaptureRegion(g,1112,492,1012,116);
-                        CaptureRegion(g,1080,655,1160,785);
-                        // Include all three coin icons for the same-frame panel check.
-                        CaptureRegion(g,1302,108,328,62);
                     }
+                }
+                scanner??=new Scanner();
+                // Only native frames can bypass the calibrated resampler.
+                bool native=preparedDisplay==new Size(2560,1440) && scale==1 && gridOffset.IsEmpty && viewLeft==0;
+                bool diagnostic=captureIssues.Checked;
+                if(!native){
+                    long begin=System.Diagnostics.Stopwatch.GetTimestamp();
+                    Capture();
+                    sample.Capture=System.Diagnostics.Stopwatch.GetElapsedTime(begin).TotalMilliseconds;
+                }
+                var ready=await scanner.Read(frame,full,version,native?Capture:null,native && !diagnostic);
+                sample.AfterRead=System.Diagnostics.Stopwatch.GetTimestamp();
+                sample.Capture+=scanner.CaptureMs;
+                sample.Read=scanner.ReadMs;
+                sample.Opened=scanner.Opened;
+                sample.Path=!native?"scaled":diagnostic?"diagnostic":scanner.Copied?"dxgi":scanner.Reused?"reuse":"gdi";
+                if(IsDisposed || Disposing)return;
+                if(scanner.Copied || scanner.Reused)lastLayout=0;
+                if(scanner.Error!=null){WriteLog("DXGI fallback "+scanner.Error);scanner.Error=null;}
+                if(generation!=version || before!=data || busy || ending || reported || !automatic.Checked ||
+                    !hud.locked || !Enabled || GetForegroundWindow()!=gameWindow || Screen.PrimaryScreen.Bounds.Size!=preparedDisplay){
+                    scanner.Invalidate(true);
+                    lastLayout=0;
+                    candidate="";
+                    DismissPrices();
+                    return;
                 }
                 // A moving tooltip can cover the grid between probe and capture.
                 // Keep pricing the current loot pixels, but never scan a covered inventory.
@@ -2735,7 +2822,15 @@ partial class Loot : Form
                 if (!full && showPrices.Checked && hud.Visible)
                     UpdatePrices(frame);
                 if (full || grid)
-                    Live(frame);
+                {
+                    var prev=previous;
+                    Live(frame,ready);
+                    bool settled=full && start!=null && prev==previous && !awaitingGain &&
+                        hoverGrid=="full accepted" && !retryingTransfer && pendingCapacity=="" &&
+                        Control.MouseButtons==MouseButtons.None && pointer==GridCursor;
+                    pulse.Interval=cadence.Delay(full,settled,pointer);
+                    sample.Slowed=full && pulse.Interval==145;
+                }
                 else if(hoverEnabled.Checked && hud.Visible && Control.MouseButtons==MouseButtons.None) {
                     var point=GridCursor;
                     var sling=ScrolledSlingHover(frame,point);
@@ -2751,6 +2846,7 @@ partial class Loot : Form
         }
         catch (Exception ex)
         {
+            if(IsDisposed || Disposing)return;
             candidate = "";
             DismissPrices();
             hoverReason = "scan-error";
@@ -2860,6 +2956,21 @@ partial class Loot : Form
         return a.Count!=b.Count || a.Exists(e=>!b.Exists(n=>n.bounds==e.bounds && n.item==e.item && n.count==e.count));
     }
     int unreadableFrames;
+    static void RestoreCoveredPlate(Bitmap frame,Reading before,Reading after)
+    {
+        var box=after.slots.Find(e=>e.slot==100);
+        if(box==null || !after.lockboxVisible || box.bounds.Width!=106)return;
+        var prior=before.slots.Find(e=>e.slot==100 && e.item?.name=="Cloth Armour Plate" && e.count>0);
+        if(prior==null || (box.item!=null && box.item!=prior.item))return;
+        int x=box.bounds.X,y=box.bounds.Y;
+        if(!HighlightRim(frame,x,y) || EmptyCorners(frame,x,y,106))return;
+        if(box.count>0 && (box.item!=null || box.count!=prior.count))return;
+        var features=IconFeatures(frame,x,y,false);
+        var match=Identify(frame,x,y,features,highlighted:true,priorIcon:prior.item,lockbox:true);
+        if(match!=prior.item)return;
+        box.item=match;
+        if(box.count<1)box.count=prior.count;
+    }
     bool retryingTransfer;
     bool RetryTransfer(Reading before,Reading after)
     {
@@ -2869,6 +2980,9 @@ partial class Loot : Form
         if(before==null || before.full!=after.full) return false;
         foreach(var old in before.equipped) {
             if(after.equipped.Exists(e=>e.slot==old.slot)) continue;
+            if(old.slot>=2 && old.slot<6 && before.lockboxVisible && after.lockboxVisible &&
+               !after.slots.Exists(e=>e.slot==100) && OutsideCount(after,old.item)<OutsideCount(before,old.item))
+                return retryingTransfer=true;
             bool swapped=CountBag(after,old.item)>CountBag(before,old.item);
             if((after.unreadGear & (1<<old.slot))!=0 || (swapped &&
                 before.slots.Exists(e=>e.slot<100 && e.item!=null && CountBag(after,e.item)<CountBag(before,e.item))))
@@ -2919,7 +3033,7 @@ partial class Loot : Form
         }
         return false;
     }
-    void Live(Bitmap frame)
+    void Live(Bitmap frame,PanelResult ready=null)
     {
         bool full = Header(frame, 88, 168);
         if (!full && !Header(frame, 1098, 674))
@@ -2940,7 +3054,10 @@ partial class Loot : Form
             cover.Location=GridPoint(hover.Location-offset,scale);
             cover.Size=new Size((int)Math.Ceiling(hover.Width/scale)+1,(int)Math.Ceiling(hover.Height/scale)+1);
         }
-        string label = Scan(frame, full ? 12 : 10);
+        string label;
+        if(ready!=null && ready.Full==full){data=ready.Reading;label=ready.Label;}
+        else label=Scan(frame,full?12:10);
+        if(full && old!=null && start!=null)RestoreCoveredPlate(frame,old,data);
         bool gearRead=!full && data.valid && acceptedCapacity>0 && data.capacity>acceptedCapacity;
         if(gearRead) ReadGear(frame,data,old);
         string expansion=gearRead ? BagExpansion(old,data,frame) : null;
@@ -3015,17 +3132,15 @@ partial class Loot : Form
         }
         ObserveContainerSling(frame,data);
         Sections(data,!full && !containerRead && ReferenceEquals(frame,liveFrame)?frame:null);
-        string signature = label + ":" + String.Join(",", data.coins);
-        foreach (var e in data.slots)
-            signature += "|" + e.slot + ":" + (e.item == null ? "?" : e.item.name) + ":" + e.count;
-        string baseSignature = label;
-        foreach (var e in data.slots)
-            baseSignature += "|" + e.slot + ":" + (e.item == null ? "?" : e.item.name) + ":" + e.count;
-        string gear="|gear:"+data.unreadGear;
+        var parts=new System.Text.StringBuilder(384);
+        foreach(var e in data.slots)
+            parts.Append('|').Append(e.slot).Append(':').Append(e.item?.name??"?").Append(':').Append(e.count);
+        parts.Append("|gear:").Append(data.unreadGear);
         foreach(var e in data.equipped)
-            gear+="|"+GearLabel(e.slot)+(e.bounds.IsEmpty?"*":"")+":"+e.item.name+":"+e.count;
-        signature+=gear+"|provisional="+data.provisional+"|ambiguous="+data.ambiguous+"|cached="+data.cachedSling+","+data.cachedBox;
-        baseSignature+=gear;
+            parts.Append('|').Append(GearLabel(e.slot)).Append(e.bounds.IsEmpty?"*":"").Append(':').Append(e.item.name).Append(':').Append(e.count);
+        string tail=parts.ToString();
+        string signature=label+":"+String.Join(",",data.coins)+tail+"|provisional="+data.provisional+"|ambiguous="+data.ambiguous+"|cached="+data.cachedSling+","+data.cachedBox;
+        string baseSignature=start==null ? label+tail : null;
         if (start == null && candidate != baseSignature)
         {
             WriteLog("CANDIDATE  " + signature);
@@ -3093,8 +3208,10 @@ partial class Loot : Form
         return info+" accepted="+(match==null?"unknown":match.name)+" edge="+Edge(liveFrame,x,y,region.Width)+
             (wide?"":" counterRead="+Amount(liveFrame,x+74,y+77,false));
     }
+    bool deferredMark;
     void MarkIssue()
     {
+        if(scanning){deferredMark=true;return;}
         var cursor=GridCursor;
         bool active=timingMode>0 && gameWindow!=IntPtr.Zero && GetForegroundWindow()==gameWindow;
         var region=active?visibleSlots.Find(r=>r.Contains(cursor)):Rectangle.Empty;
@@ -3192,6 +3309,7 @@ partial class Loot : Form
         autoCrops = 0;
         reported = false;
         timings.Clear();
+        scanWindow=default;
         lastIssue.Clear();
         visibleSlots.Clear();
         captureFailed = false;
@@ -3206,8 +3324,9 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.61 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.66 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
+        WriteLog($"SCAN CONFIG dxgi={useDxgi} adaptive={useAdaptive} prepare={usePrepare}");
     }
     void Notice(string reason)
     {
@@ -3292,6 +3411,7 @@ partial class Loot : Form
             }
             finally { ending = false; }
         }
+        hover.Clear();
         ClearPreview();
         ResetDetails();
         cycle=new RaidCycle();
@@ -3339,6 +3459,7 @@ partial class Loot : Form
         valueNote="";
         deferred.Clear();
         previous = candidate = "";
+        generation++;
         matches.Clear();
         data = null;
         baseline.Enabled = valid = false;
@@ -3442,7 +3563,7 @@ partial class Loot : Form
         int color = 0;
         for (int k = 0; k < 256; k++)
         {
-            Color p = b.GetPixel(x - 32 + k % 16 * 4, y - 32 + k / 16 * 4);
+            Color p = Color.FromArgb(Pixel(b,x - 32 + k % 16 * 4, y - 32 + k / 16 * 4));
             samples[k] = (p.R + p.G + p.B) / 3;
             if (Math.Abs(p.R - p.B) > 19)
                 color++;
@@ -4003,6 +4124,7 @@ partial class Loot : Form
         }
         public void ClearAll()
         {
+            lastComplete=0;
             depth = halfWidth = viewportRow = 0;
             pricesAbove=false;
             lastTags.Clear();
@@ -4011,6 +4133,39 @@ partial class Loot : Form
             if (Visible)
                 Hide();
         }
+        long lastComplete;
+        // Hold only a complete, recently verified display. Never infer a pickup from it.
+        public bool KeepView(Bitmap b,List<TagPrice> tags,Point cursor,bool pressed,long now)
+        {
+            if(pressed || scrollRow!=0 || shown.Count==0 || hiddenCount!=0 || shown.Exists(t=>t.qty<1)){
+                lastComplete=0;
+                return false;
+            }
+            foreach(var t in tags){
+                if(!shown.Exists(p=>p.x==t.x && p.y==t.y && p.width==t.width && p.product==t.product &&
+                    p.panelOffset==t.panelOffset && (p.qty==t.qty || t.qty<1))){
+                    lastComplete=0;
+                    return false;
+                }
+            }
+            if(tags.Count==shown.Count && unknownCount==0 && !tags.Exists(t=>t.qty<1)){
+                lastComplete=now;
+                return false;
+            }
+            // A covered count on an otherwise unchanged row has stronger evidence than a missing slot.
+            bool hover=shown.Exists(old=>new Rectangle(old.x,old.y,old.width,106).Contains(cursor) ||
+                HighlightRim(b,old.x,old.y));
+            int limit=tags.Count==shown.Count && unknownCount==0 ? 400 : 300;
+            if(!hover || lastComplete==0 || now-lastComplete>limit)return false;
+            foreach(var old in shown)
+                if(!tags.Exists(t=>t.x==old.x && t.y==old.y) &&
+                    (EmptyCorners(b,old.x,old.y,old.width) || ConfirmedEye(b,old.x+old.width/2,old.y+53))){
+                    lastComplete=0;
+                    return false;
+                }
+            return true;
+        }
+
         public void RefreshTags(List<TagPrice> tags)
         {
             var next = new HashSet<string>();
@@ -4673,6 +4828,10 @@ partial class Loot : Form
             if (tags.RemoveAll(t => new Rectangle(t.x, t.y, t.width, 106).Contains(cursor)) > 0)
                 possibleFinal = true;
         }
+        if(prices.KeepView(b,tags,GridCursor,Control.MouseButtons!=MouseButtons.None,Environment.TickCount64)){
+            WatchLast(null);
+            return;
+        }
         bool hiddenBefore = !prices.Visible && prices.shown.Count > 0;
         prices.RefreshTags(tags);
         WatchLast(scrollRow==0 && prices.allItems == 1 && prices.shown.Count == 1 && !prices.shown[0].held ? prices.shown[0] : null);
@@ -5116,7 +5275,8 @@ partial class Loot : Form
             Directory.CreateDirectory(CoinFolder);
             foreach (var pair in pending)
                 File.WriteAllBytes(Path.Combine(CoinFolder, pair.Key + ".bin"), pair.Value);
-            LoadDigits();
+            lock(glyphs) LoadDigits();
+            generation++;
             previous = "";
             WriteLog("LEARN  Coin digits: " + String.Join(",", pending.Keys));
             status.Text = "Saved " + pending.Count + " coin digit(s) locally. Reopen inventory to verify.";
@@ -5626,8 +5786,8 @@ partial class Loot : Form
             JournalText(g,"Use borderless fullscreen on the primary display with the English UI.",42,135,15,Paper);
             string[] headings={"Start before looting","Check your loot","Finish the run"};
             string[] notes={"Open Tab after spawning. Click New run if the map was not detected.",
-                "Hover for prices. Drag the arrows to move the HUD. Ctrl + F9 toggles it.",
-                "Choose End raid in Tab or press Ctrl + F11. Pick the outcome, then New run."};
+                "Hover for prices in raids and at the Chateau. Ctrl + F9 toggles it.",
+                "Raid results save automatically. Use Ctrl + F11 if detection misses."};
             for(int i=0;i<3;i++) {
                 int y=182+i*60;
                 JournalText(g,"0"+(i+1),32,y,19,Gold);
@@ -6032,7 +6192,7 @@ partial class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.61   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.66   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -6298,6 +6458,7 @@ partial class Loot : Form
             {
                 ScanTick();
             };
+            WarmScanner();
             pulse.Start();
             if(!File.Exists(NoAutoCheck)) CheckUpdates();
             var unavailable=new List<string>();
@@ -6311,6 +6472,7 @@ partial class Loot : Form
         };
         FormClosed += delegate
         {
+            scanner?.Dispose();
             if(raidReport!=null) raidReport.Dispose();
             ClearShots();
             FlushTimings(timingMode);
@@ -6322,6 +6484,7 @@ partial class Loot : Form
             clickProbe.Dispose();
             pulse.Dispose();
             FreeTiles();
+            hubTile?.Dispose();
             hover.Dispose();
             EndMove();
             moveAction.Dispose();
@@ -6366,6 +6529,11 @@ partial class Loot : Form
     [STAThread]
     static void Main(string[] args)
     {
+        if(args.Length==1 && args[0]=="--runtime-probe") {
+            Init();
+            Environment.ExitCode=products.Count>0 && Environment.Is64BitProcess && typeof(Form).Assembly.GetName().Version.Major>=10 ? 62 : 1;
+            return;
+        }
         SetProcessDPIAware();
         Init();
         LoadDigits();

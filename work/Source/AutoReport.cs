@@ -13,12 +13,6 @@ partial class Loot
     Bitmap deathTile, extractionTile;
     bool checkDeath=true;
 
-    static DialogResult ConfirmedOutcome(DialogResult detected, DialogResult answer)
-    {
-        if(detected==DialogResult.None) return answer;
-        return answer==DialogResult.Yes ? detected : DialogResult.Cancel;
-    }
-
     sealed class ResultSequence
     {
         public DialogResult candidate;
@@ -48,7 +42,7 @@ partial class Loot
 
     void AddAutoReportSetting(Form dialog)
     {
-        var toggle=new PanelCheck { Text="Raid end prompts",Checked=autoReport,
+        var toggle=new PanelCheck { Text="Auto raid end",Checked=autoReport,
             Bounds=new Rectangle(410,89,174,32),ForeColor=Paper,Font=Font,UseCompatibleTextRendering=true };
         dialog.Controls.Add(toggle);
         dialog.FormClosing+=delegate {
@@ -61,7 +55,7 @@ partial class Loot
                 autoReport=toggle.Checked;
                 resultSequence.Clear();
             } catch(Exception ex) {
-                MessageBox.Show(dialog,ex.Message,"Could not save raid end prompts");
+                MessageBox.Show(dialog,ex.Message,"Could not save auto raid end");
             }
         };
     }
@@ -96,7 +90,7 @@ partial class Loot
             return;
         }
         resultSequence.Clear();
-        WriteLog("RESULT PROMPT  "+(checkDeath?"death":"extraction"));
+        WriteLog("AUTO RESULT  "+(checkDeath?"death":"extraction"));
         ShowRaidOverlay(gameWindow,outcome);
     }
 }

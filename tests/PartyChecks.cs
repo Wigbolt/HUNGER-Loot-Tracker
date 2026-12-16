@@ -20,7 +20,7 @@ partial class Loot
             var records=new string[8];
             int[] sizes={2,0,0,0,0,1,2,3};
             for(int i=0;i<records.Length;i++) {
-                var run=new Expedition { id="Run-20261215-143000-000-a10"+i,party=sizes[i],
+                var run=new Expedition { map=i==5?Bridge:i==6?Forest:null,id="Run-20261215-143000-000-a10"+i,party=sizes[i],
                     result=i==6?"Died":"Extracted",value=100*(i+1),seconds=60 };
                 records[i]=run.Record();
                 string details=Path.Combine(app.reportFolder,run.id+".details");
@@ -30,6 +30,8 @@ partial class Loot
                 else if(i!=3) app.SaveDetails(run); // Entry 3 predates metadata.
                 var copy=Expedition.Parse(records[i]);
                 app.ReadDetails(copy);
+                if(i==6 && copy.map!=Forest)throw new Exception("Lost Sombre Forest");
+                if(i==5 && copy.map!=Bridge) throw new Exception("Lost Jacques Bridge");
                 if(copy.party!=sizes[i] || PartyLabel(copy.party)!=labels[sizes[i]] || copy.Record()!=records[i])
                     throw new Exception("Unexpected saved party for "+run.id);
             }

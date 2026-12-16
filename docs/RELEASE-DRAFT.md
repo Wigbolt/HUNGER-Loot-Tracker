@@ -1,47 +1,36 @@
-# HUNGER Loot Tracker v1.0.0-rc.43
+# HUNGER Loot Tracker RC66
 
-**Windows x64 pre-release by [Wigbolt](https://github.com/Wigbolt)**
+Unsigned release candidate for Windows x64 · 1.0.0-rc.66
 
-Track loot in gold, silver and copper as you play. Inspect stack prices, check visible rows on scrollable bodies and save a shareable expedition report. The tracker estimates values from screen pixels and stores history on your PC.
+**Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC66 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
 
-[Preview container prices, inventory hover, animated gains and scrollable player loot](https://github.com/Wigbolt/HUNGER-Loot-Tracker/tree/v1.0.0-rc.43#in-the-game)
+If you already use RC61, finish your raid, install the runtime and choose **Settings → Updates → Update & Restart**. Your shortcut may keep its old filename. Check the version in Settings. For a first install or an older build, close the tracker, verify the ZIP and extract it to a new writable folder. Settings and history stay in your Windows profile.
 
-## What's new since RC31
+## What changed since RC61
 
-- RC43 adds a second check for the Club in wide chest slots. It recovered a missing price of 2 silver and 48 copper in a 2304 × 1440 screenshot. Other items keep their existing recognition thresholds.
-- Automatic scaling now handles more resolutions, including experimental 16:10 and 4:3 stretched layouts.
-- Choose **Always**, **Inventory + loot** or **Inventory only** in **Customize HUD**. Use **Hide** and **Show overlay** in Tab or Ctrl + F9. Switching away from HUNGER hides the overlay.
-- Change coin size, spacing, counter opacity, gain text, item names and notification duration in the live preview.
-- Framed prices line up with item slots. The total fits on one line and the reveal count clears when all slots are visible.
-- Improved stack recognition on small screens and hover checks when a tooltip covers the inventory header. The price panel stays transparent until the first frame is drawn.
+- **Automatic raid start** now recognizes the spawn titles for Jacques Bridge and Sombre Forest alongside Sarlat Farm. On 16:9 screens the tracker can follow matchmaking, wait for a confirmed spawn and then use the first stable inventory as your starting gear.
+- **Automatic raid end** saves a recognized extraction or death without the old Yes/No prompt. After a death the tracker leaves the cause card visible and waits for the XP screen before opening the report. If you skip that screen, reopen the saved report with **Ctrl + F11**.
+- **Château hover prices** let you check gear and stacks while waiting for spawn or after a saved run. The tracker reads the slot under your cursor separately, so checking a price leaves the raid total and history alone. A brief hold covers an unreadable quantity only while the same highlighted item stays in place.
+- **Inventory transfers** now handle wide lockbox slots and stacked armour plates moved from the toolbelt more reliably. An item moved between tracked slots should keep its value and count once.
+- **Expedition reports** can identify Shambler alongside Brute and Waif. The tracker checks for the game’s duration and party information on the XP screen. Short minute digits are easier to distinguish. Unknown causes stay blank.
+- **Faster scanning** uses .NET 10, parallel CPU vector operations, reusable pixel buffers and a background inventory reader. Scanner warm-up, adaptive timing and DXGI capture are enabled by default. Windows screen copying remains available as a fallback.
+- **Updates after RC66** check that the staged executable can start before replacing the running copy. Recovery after a failed restart has also been improved.
 
-## Download
+Automatic start and end detection target **16:9, English UI, default scale**. Keep the game focused. Sombre Forest is recognized at spawn. The loading title is recognized for Sarlat Farm and Jacques Bridge. If you join late or miss the title, use **New run** before looting. Other aspect ratios use inventory-based starts and manual endings. Château prices are experimental on the standard inventory layouts. Vendor screens and custom layouts are unverified.
 
-Under **Assets**, choose **LootTracker-1.0.0-rc.43-win-x64.zip** and **SHA256SUMS.txt**. Developers can download **Source-1.0.0-rc.43.zip** for the matching source and build inputs.
+## Performance measured on recorded gameplay
 
-This build is unsigned. Check the ZIP in PowerShell before running it.
+We replayed the same **1,144 inventory panels** five times per configuration on one Windows machine. The table compares RC61 with the RC62 development build that introduced the background reader used in RC66. These are replay measurements. They exclude live capture and HUD drawing, and cannot predict your in-game FPS.
 
-```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.43-win-x64.zip
-```
+| Measurement | RC61 | New background reader |
+| --- | ---: | ---: |
+| Median processing time per panel | 13.263 ms | 0.705 ms |
+| 95th percentile per panel | 16.313 ms | 1.403 ms |
+| Time for all panels, including report rows | 13.80 s | 0.887 s |
+| Peak working set | 110 MiB | 145 MiB |
 
-Compare all 64 characters with the ZIP entry in SHA256SUMS.txt. Stop if they differ. Keep Windows security protections enabled.
+Median panel time fell by about **95%**. Peak memory rose by **35 MiB**. The compared replay rows agreed after excluding timing. RC66’s separate recognition checks matched all **9,896,250 scores** for each of three calculation paths. Matching the reference still allows both versions to miss the same covered icon.
 
-## First run
+## Download and verify
 
-1. Close any previous version and extract the ZIP into a fresh folder.
-2. Launch **LootTracker-1.0.0-rc.43.exe** as a standard user. Use the English HUNGER UI on your primary display in borderless fullscreen.
-3. Open Tab before looting. Wait for **Tracking active**. The first reading sets your baseline.
-4. Finish through **End raid** or Ctrl + F11. Pick the outcome manually. Use **New run** before the next expedition.
-
-Local history and preferences are stored under `%LOCALAPPDATA%\HungerLootTracker`. Back up this folder before upgrading if you need your records.
-
-## Known limits
-
-- Low-confidence matches can still be left blank. Open Tab before ending a run to confirm the final pickup.
-- 2560 × 1440 is the reference. In-game checks across development builds include 1920 × 1080, 1920 × 1200, 2304 × 1440, 1680 × 1050 and 1920 × 1440. Small text and thin icons can still be missed. 4K and ultrawide layouts have only been simulated.
-- Missives with shared icons may remain unpriced. Bag swaps can delay updates until you reopen Tab.
-- Recording, other overlays and tooltips can affect recognition. A gold warning marks estimated values.
-- This project is unofficial. No independent audit or anti-cheat compatibility guarantee is provided.
-
-[User guide](https://github.com/Wigbolt/HUNGER-Loot-Tracker/blob/v1.0.0-rc.43/work/Source/README.md) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose) · [Security](https://github.com/Wigbolt/HUNGER-Loot-Tracker/blob/v1.0.0-rc.43/SECURITY.md)
+Choose **LootTracker-1.0.0-rc.66-win-x64.zip** under Assets. Check the ZIP against **SHA256SUMS.txt** before extracting. Run **LootTracker-1.0.0-rc.66.exe** as a standard user. **Source-1.0.0-rc.66.zip** contains the matching source and build scripts.

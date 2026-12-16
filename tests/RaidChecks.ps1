@@ -7,7 +7,7 @@ $stage = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ('raid-check-' 
 Push-Location "$PSScriptRoot/../work/Source"
 try {
     $exe = Join-Path $stage.FullName 'RaidChecks.exe'
-    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /optimize+ /main:RaidChecks "/out:$exe" /r:System.Runtime.Serialization.dll /r:System.Xml.dll /r:System.IO.Compression.dll /resource:eyes.dat,eyes /resource:catalog.dat,catalog /resource:digits.dat,digits /resource:coins.png,coins /resource:finds.dat,finds /resource:chateau.png,chateau Loot.cs Updates.cs Diagnostics.cs Installer.cs CoinPickup.cs EndScreen.cs AutoReport.cs Timeline.cs RaidTime.cs RaidCycle.cs StartScreen.cs ReportDetails.cs ..\..\tests\RaidChecks.cs ..\..\tests\DiagnosticChecks.cs ..\..\tests\HoverChecks.cs ..\..\tests\RaidTimeChecks.cs ..\..\tests\ReportDetailChecks.cs ..\..\tests\PartyChecks.cs ..\..\tests\InventoryStress.cs ..\..\tests\DropStress.cs ..\..\tests\CoinStress.cs ..\..\tests\BagStress.cs ..\..\tests\ScreenPixels.cs ..\..\tests\IconPixels.cs ..\..\tests\HoverPixels.cs ..\..\tests\ScalePixels.cs
+    & dotnet build Tracker.csproj -c Release -p:Harness=RaidChecks -o $stage.FullName -v:q
     if ($LASTEXITCODE) { throw 'Test build failed' }
     if ($Screens) { & $exe $Screens }
     elseif ($Stress) { & $exe $Seed $Raids } else { & $exe }

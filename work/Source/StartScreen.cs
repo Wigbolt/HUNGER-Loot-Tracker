@@ -48,16 +48,27 @@ partial class Loot
             StartTitle(tile,plottingTitle,16,17,89,5,3,118);
     }
 
-    static bool IsLoadingFarm(Bitmap tile)
+    const string Farm="Sarlat Farm",Bridge="Jacques Bridge",Forest="Sombre Forest";
+    static bool KnownMap(string name)=>name==Farm || name==Bridge || name==Forest;
+    static readonly byte[] spawnForestTitle=Convert.FromBase64String(
+        "AAAAAAAAAAAAAAAAAAAAAAAQbIDBADbgA7ABALgANsAHMAMkxgDDADJABhABABABMYAEIAIkwgDjADJABJAAAFCAYYAMIAEMwwDnAB5ABvAAAHCAYYAE4AEYwwDVADLAA5AAABCAYYAHIAAwRgDdACJABhAAABgAIYAEIAAgbIDLADJADDADABgAM4AMcAY2GADAAADgDAAAADgADMAZAAAI");
+    // Reuse the same two capture regions across maps. Masks sampled from the 1440p recording.
+    static readonly byte[] loadingBridgeTitle=Convert.FromBase64String(
+        "AADgAAbMAwAAAAAAAIADA2YwA0MwwQLggQ0MTMCAEIRBEAgwANBAAgMRUCAAYRAAChwANFDAQAQQCGAYBIACDAAFHDAQgQRCEAYDIAACQAINDEQggxGMgAmIkACQQAIDE9yBAz7AAR8cAB644+EEAAAAPAAAAAAAAAAAAA==");
+    static readonly byte[] spawnBridgeTitle=Convert.FromBase64String(
+        "AAAAAwAGAAAIAAAAABAcAACAADyADGAGsAEQAIAN+AAcYAfwAGbACGAEEAECAIAMsAEMYAwQAAJAGGAEkAAGAIAMMAEMYAgYAANAGGAE8AAcAIAHsAEMYAiYAANAGCAEkAAQAIAM8AAMYAwYASbACGAGEAAyAIAIoAEMYAwQATSADOAPMAMSAIANMAMeYAfwAAAAPgAAAAAMAAAAeAMeAAAA");
+    static string LoadingMap(Bitmap tile)
     {
-        return tile!=null && tile.Size==LoadingArea.Size &&
-            StartTitle(tile,enteringTitle,17,10,66,5,3,90) &&
-            StartTitle(tile,loadingFarmTitle,17,44,108,8,4,125);
+        if(tile==null || tile.Size!=LoadingArea.Size || !StartTitle(tile,enteringTitle,17,10,66,5,3,90))return null;
+        if(StartTitle(tile,loadingFarmTitle,17,44,108,8,4,125))return Farm;
+        return StartTitle(tile,loadingBridgeTitle,17,44,110,9,4,125)?Bridge:null;
     }
 
-    static bool IsSpawnFarm(Bitmap tile)
+    static string SpawnMap(Bitmap tile)
     {
-        return tile!=null && tile.Size==SpawnArea.Size &&
-            StartTitle(tile,spawnFarmTitle,16,13,140,9,5,190);
+        if(tile==null || tile.Size!=SpawnArea.Size)return null;
+        if(StartTitle(tile,spawnFarmTitle,16,13,140,9,5,190))return Farm;
+        if(StartTitle(tile,spawnBridgeTitle,4,13,144,9,5,190))return Bridge;
+        return StartTitle(tile,spawnForestTitle,4,13,144,9,5,190)?Forest:null;
     }
 }

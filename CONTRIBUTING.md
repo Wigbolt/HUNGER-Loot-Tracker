@@ -10,11 +10,11 @@ Review anything you attach. Crop out names, chats, paths and other windows. A sh
 
 ## Build and test
 
-Use Windows x64, Git, PowerShell and the .NET Framework 4 compiler. From the repository root run
+Use Windows x64, Git, PowerShell and the .NET 10 SDK. From the repository root run
 
 ```powershell
 .\work\Source\build.cmd
-.\tests\Smoke.ps1 -Exe .\work\Source\LootTracker-1.0.0-rc.61.exe
+.\tests\Smoke.ps1 -Exe .\work\Source\LootTracker-1.0.0-rc.66.exe
 .\tests\RaidChecks.ps1
 ```
 

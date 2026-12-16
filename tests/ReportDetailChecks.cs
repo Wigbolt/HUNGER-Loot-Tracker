@@ -31,12 +31,12 @@ partial class Loot
         if(ProtectedValue(reading,baseline,run)!=null) throw new Exception("Extraction split");
         using(var app=new Loot()) {
             var saved=new Expedition { id="Run-20261215-230751-018-9aed",result="Died",value=950,pouch=12,
-                protectedLoot=938,cachedSplit=true,waif=true,party=1,map="Sarlat Farm" };
+                protectedLoot=938,cachedSplit=true,cause="Waif",party=1,map="Sarlat Farm" };
             System.IO.Directory.CreateDirectory(app.reportFolder);
             app.SaveDetails(saved);
             var restored=Expedition.Parse(saved.Record());
             app.ReadDetails(restored);
-            if(!restored.cachedSplit || restored.protectedLoot!=938 || !restored.waif || restored.brute)
+            if(!restored.cachedSplit || restored.protectedLoot!=938 || restored.cause!="Waif")
                 throw new Exception("Estimated split or Waif missing from report");
         }
         using(var tile=new Bitmap(318,24))
@@ -53,8 +53,8 @@ partial class Loot
             paint(partyIcon,260,15,2);
             if(ReadParty(panel)!=2) throw new Exception("Duo reference not recognized");
         }
-        using(var tile=new Bitmap(220,64))
-            if(ReadBrute(tile)) throw new Exception("Invented cause");
+        using(var tile=new Bitmap(240,64))
+            if(ReadDeathCause(tile)!=null) throw new Exception("Invented cause");
         Console.WriteLine("PASS observed lockbox split, ambiguous transfer and absent metadata");
     }
 }

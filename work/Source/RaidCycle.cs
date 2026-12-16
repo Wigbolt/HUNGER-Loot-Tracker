@@ -12,6 +12,7 @@ partial class Loot
         public string status="Waiting for spawn";
         DateTime queued,loading,seen;
         EntrySignal candidate;
+        string candidateMap;
         int hits,turn;
         public void Interrupt() { hits=0; }
         public EntrySignal Next(DateTime now)
@@ -28,13 +29,14 @@ partial class Loot
                 default: return EntrySignal.Spawn;
             }
         }
-        public bool Observe(EntrySignal signal,bool match,DateTime now)
+        public bool Observe(EntrySignal signal,bool match,DateTime now,string map=null)
         {
-            if(!match) { Interrupt(); return false; }
-            if(signal!=candidate || now<seen || (now-seen).TotalSeconds>1) hits=0;
+            if(!match || (signal!=EntrySignal.Queue && !KnownMap(map))) { Interrupt(); return false; }
+            if(signal!=candidate || map!=candidateMap || now<seen || (now-seen).TotalSeconds>1) hits=0;
             if(hits>0 && (now-seen).TotalMilliseconds<90) return false;
             seen=now;
             candidate=signal;
+            candidateMap=map;
             if(++hits<2) return false;
             Interrupt();
             if(signal==EntrySignal.Queue) {
@@ -42,7 +44,7 @@ partial class Loot
                 status="Searching for a raid";
             } else if(signal==EntrySignal.Loading) {
                 loading=now;
-                status="Loading Sarlat Farm";
+                status="Loading "+map;
             } else return true;
             return false;
         }
@@ -104,14 +106,15 @@ partial class Loot
         int index=(int)signal;
         var tile=entryTiles[index] ?? (entryTiles[index]=new Bitmap(area.Width,area.Height));
         using(var g=Graphics.FromImage(tile)) CaptureRegion(g,area.X,area.Y,area.Width,area.Height,true);
-        bool match=signal==EntrySignal.Queue?IsQueue(tile):signal==EntrySignal.Loading?IsLoadingFarm(tile):IsSpawnFarm(tile);
+        string map=signal==EntrySignal.Loading?LoadingMap(tile):signal==EntrySignal.Spawn?SpawnMap(tile):null;
+        bool match=signal==EntrySignal.Queue?IsQueue(tile):map!=null;
         nextEntryCheck=now.AddMilliseconds(match?120:290);
         if(GetForegroundWindow()!=gameWindow) { cycle.Interrupt(); return; }
-        if(cycle.Observe(signal,match,now)) {
+        if(cycle.Observe(signal,match,now,map)) {
             if(!AwaitingSpawn || ending) return;
             ResetRun();
-            raidLocation="Sarlat Farm";
-            WriteLog("AUTO START  Sarlat Farm spawn confirmed. Awaiting starting gear.");
+            raidLocation=map;
+            WriteLog("AUTO START  "+map+" spawn confirmed. Awaiting starting gear.");
         } else if(hud.message!=cycle.status) {
             hud.message=cycle.status;
             hud.Invalidate();
@@ -122,7 +125,7 @@ partial class Loot
 
     void AddStartSetting(Form dialog)
     {
-        var toggle=new PanelCheck { Text="Auto start (Farm)",Checked=autoStart,
+        var toggle=new PanelCheck { Text="Auto raid start",Checked=autoStart,
             Bounds=new Rectangle(410,123,174,32),ForeColor=Paper,Font=Font,UseCompatibleTextRendering=true };
         dialog.Controls.Add(toggle);
         dialog.FormClosing+=delegate {

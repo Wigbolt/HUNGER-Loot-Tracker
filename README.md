@@ -1,26 +1,61 @@
 # HUNGER Loot Tracker
 
-**A Windows overlay for tracking what you bring home from a raid.** Built by [Wigbolt](https://github.com/Wigbolt).
+See what a chest is worth before you take it, check prices in your inventory and share a report after each expedition. This Windows overlay by [Wigbolt](https://github.com/Wigbolt) reads the visible game interface locally. Loot tracking works offline.
 
-See estimated prices while looting, follow the value of your inventory in gold, silver and copper, and save a shareable expedition report. Loot tracking runs locally and works offline.
+**[Download RC66 for Windows x64](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.66/LootTracker-1.0.0-rc.66-win-x64.zip)** · [Checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.66/SHA256SUMS.txt) · [Release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.66) · [Quick start](#your-first-raid) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
-**Upgrading from RC43?** Install RC61 manually once. The launcher checks GitHub at startup by default. Choose **Update & Restart** to install a newer version when available. Manage checks in **Settings → Updates** or [disable them before first launch](SECURITY.md#local-files-and-removal).
+> [!IMPORTANT]
+> **Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC66 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
 
-**[Download for Windows x64](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases)** · [Quick start](#your-first-raid) · [Verify the download](#check-your-download) · [Build from source](#build-from-source) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
-
-> **Release candidate · 1.0.0-rc.61**
-> [Download the RC61 Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.61/LootTracker-1.0.0-rc.61-win-x64.zip) · [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.61/SHA256SUMS.txt) · [Release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.61)
->
-> Close the old tracker first. Extract the Windows ZIP into a fresh folder. Your settings and history stay in your Windows profile.
-
-## What's new since RC43
-
-- **In-app updates.** Check for updates and install a verified download with your approval.
-- **Loot tracking.** More stable prices when game tooltips cover adjacent slots, earlier credit for stowed loot, and improved bag and lockbox handling.
-- **Raid reports.** Review your loot timeline, game-reported duration and group size when available. Trio detection is experimental.
-- **Optional diagnostics.** Enable local screenshots in Settings and press Ctrl + F10 to mark a problem.
+If you already use RC61, finish your raid, install the runtime and choose **Settings → Updates → Update & Restart**. Your shortcut may keep its old filename. Check the version in Settings. For a first install or an older build, close the tracker, verify the ZIP and extract it to a new writable folder. Settings and history stay in your Windows profile.
 
 ## In the game
+
+**Hover over an epic key.** The Undercroft Key has two uses left. It still counts as one key. Several epic keys share the same icon, so the tracker shows their average value with a **~** when it cannot tell them apart.
+
+![Undercroft Key with two uses left and an estimated price of 82 silver and 33 copper above the slot](docs/epic-key.png)
+
+**Spot the Gold Coin.** The coin contributes its face value. The two Wooden Forks add 22 copper. The total below the slots shows what you could take, while your personal counter tracks what you actually pick up.
+
+![Gold Coin and two Wooden Forks with a combined value of one gold and 22 copper](docs/gold-coin.png)
+
+*Both examples use RC66’s price display rendered over earlier gameplay recordings. The Gold Coin example was rescanned with RC66.*
+
+## What changed since RC61
+
+- **Automatic raid start** now recognizes the spawn titles for Jacques Bridge and Sombre Forest alongside Sarlat Farm. On 16:9 screens the tracker can follow matchmaking, wait for a confirmed spawn and then use the first stable inventory as your starting gear.
+- **Automatic raid end** saves a recognized extraction or death without the old Yes/No prompt. After a death the tracker leaves the cause card visible and waits for the XP screen before opening the report. If you skip that screen, reopen the saved report with **Ctrl + F11**.
+- **Château hover prices** let you check gear and stacks while waiting for spawn or after a saved run. The tracker reads the slot under your cursor separately, so checking a price leaves the raid total and history alone. A brief hold covers an unreadable quantity only while the same highlighted item stays in place.
+- **Inventory transfers** now handle wide lockbox slots and stacked armour plates moved from the toolbelt more reliably. An item moved between tracked slots should keep its value and count once.
+- **Expedition reports** can identify Shambler alongside Brute and Waif. The tracker checks for the game’s duration and party information on the XP screen. Short minute digits are easier to distinguish. Unknown causes stay blank.
+- **Faster scanning** uses .NET 10, parallel CPU vector operations, reusable pixel buffers and a background inventory reader. Scanner warm-up, adaptive timing and DXGI capture are enabled by default. Windows screen copying remains available as a fallback.
+- **Updates after RC66** check that the staged executable can start before replacing the running copy. Recovery after a failed restart has also been improved.
+
+Automatic start and end detection target **16:9, English UI, default scale**. Keep the game focused. Sombre Forest is recognized at spawn. The loading title is recognized for Sarlat Farm and Jacques Bridge. If you join late or miss the title, use **New run** before looting. Other aspect ratios use inventory-based starts and manual endings. Château prices are experimental on the standard inventory layouts. Vendor screens and custom layouts are unverified.
+
+## Performance measured on recorded gameplay
+
+We replayed the same **1,144 inventory panels** five times per configuration on one Windows machine. The table compares RC61 with the RC62 development build that introduced the background reader used in RC66. These are replay measurements. They exclude live capture and HUD drawing, and cannot predict your in-game FPS.
+
+| Measurement | RC61 | New background reader |
+| --- | ---: | ---: |
+| Median processing time per panel | 13.263 ms | 0.705 ms |
+| 95th percentile per panel | 16.313 ms | 1.403 ms |
+| Time for all panels, including report rows | 13.80 s | 0.887 s |
+| Peak working set | 110 MiB | 145 MiB |
+
+Median panel time fell by about **95%**. Peak memory rose by **35 MiB**. The compared replay rows agreed after excluding timing. RC66’s separate recognition checks matched all **9,896,250 scores** for each of three calculation paths. Matching the reference still allows both versions to miss the same covered icon.
+
+<details>
+<summary>More examples of the overlay</summary>
+
+**Compare a whole container.** The four slots in this Oak Barrel are worth 42, 45, 15 and 38 copper. Together they add up to **1 silver and 40 copper**.
+
+![Oak Barrel with four individual price bars and a total of one silver and forty copper](docs/loot-prices.png)
+
+**Check a stack.** The bar above the slot shows the combined value of all 20 Woodchips.
+
+![Highlighted Woodchips with a 40 copper stack price](docs/hover-stack.png)
 
 **Check the loot before you take it.** This chest holds an Iron Jug worth 4 copper and Tavern Wine worth 18 copper. The total is **22 copper**.
 
@@ -38,7 +73,9 @@ See estimated prices while looting, follow the value of your inventory in gold, 
 
 ![Scrollable player loot with individual prices and a visible subtotal of 59 silver 57 copper](docs/player-loot.png)
 
-*Container examples use RC42 over gameplay captures. The inventory hover and gain examples are from an earlier build. The animation, launcher history and report use example data.*
+*These examples come from earlier builds. The animation and launcher history use example data.*
+
+</details>
 
 ## Display testing
 
@@ -55,10 +92,10 @@ These are checks across development builds. A tested resolution can still miss a
 ## Your first raid
 
 1. **Check your display.** Use Windows x64, HUNGER in English, borderless fullscreen, default game UI scale and your primary monitor.
-2. **Verify and extract the ZIP.** Run `LootTracker-1.0.0-rc.61.exe` as a standard user. No installer is needed. Leave automatic scanning enabled and minimize the launcher.
+2. **Verify and extract the ZIP.** Run `LootTracker-1.0.0-rc.66.exe` as a standard user. Install the desktop runtime first. Leave automatic scanning enabled and minimize the launcher.
 3. **Open Tab after spawning, before picking anything up.** Move the cursor off your items and wait for **Tracking active**. The first inventory becomes your starting point.
 4. **Loot normally.** Hover over a recognized inventory item to see its stack value. The counter combines net item gains and loose coins. Open Tab again after a bag swap or a fast pickup to reconcile the total.
-5. **Save your run.** Before returning to the hub, check Tab once more. Confirm the detected outcome or choose **End raid → Extracted** or **Died**. Use **Copy to share** to copy the report, then **New run** before the next expedition.
+5. **Leave the XP screen visible briefly.** With Auto raid end enabled, the tracker saves a recognized result. Use **Ctrl + F11** for a missed ending or to reopen a saved report. Choose **Copy to share** to copy the report image.
 
 | While playing | What to use |
 | --- | --- |
@@ -84,15 +121,21 @@ In **Customize HUD**, choose **Always** for the in-game counter, **Inventory + l
 
 ### Share your expedition
 
+**Copy to share** puts the report image on your clipboard. An extraction shows what you brought home. A death report shows the last observed value before you fell.
+
 ![Example expedition report with loot value, top finds and run breakdown](docs/report.png)
+
+This solo run on Jacques Bridge ended after one minute. The warning icon flags an uncertain reading in the recorded build.
+
+![Fallen report for Jacques Bridge showing Waif as the cause of death and one silver and four copper in finds](docs/raid-result.png)
 
 ## How to read an estimate
 
 Prices come from a bundled snapshot and can become outdated. A container shows potential loot. A scrollable body shows a subtotal for fully visible rows. Your personal counter includes matching items across bags, the lockbox, sling, equipment and toolbelt. Moving an item between recognized slots should leave the total unchanged.
 
-A gold warning icon marks uncertainty. Hover for details. Shared icons, unreadable quantities, covered slots and rapidly closing containers can affect the result. Unrecognized items can be missing from the total. Confirm the outcome before saving.
+A gold warning icon marks uncertainty. Hover for details. Shared icons, unreadable quantities, covered slots and rapidly closing containers can affect the result. Unrecognized items can be missing from the total. Check the saved outcome in **All expeditions**.
 
-**Automatic raid start** currently targets Sarlat Farm on 16:9 displays. Use **New run** if you miss the spawn screen or play another map.
+**Settings → Auto raid start** and **Auto raid end** can be switched independently. Keep automatic scanning on and the overlay visible for end detection.
 
 [Full guide and troubleshooting](work/Source/README.md) · [Release notes](work/Source/RELEASE_NOTES.md)
 
@@ -101,27 +144,27 @@ A gold warning icon marks uncertainty. Hover for details. Shared icons, unreadab
 This candidate is **unsigned**. Download only from the [Wigbolt release page](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). From the folder containing the download, run this in PowerShell.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.61-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.66-win-x64.zip
 ```
 
 Compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** on the same release. Stop if they differ. You can also verify the extracted EXE against its own entry. A matching hash checks file integrity. It cannot prove the identity of the publisher or that an app is safe. Keep Windows security protections enabled.
 
 ## What the tracker can see
 
-- Automatic scans read regions of the primary display when a matching HUNGER window is in front. A manual scan can read the entire primary screen. Overlapping windows can appear in captures.
+- Automatic scans sample the primary display, including full frames with DXGI, when a matching HUNGER window is in front. A manual scan can read the entire primary screen. Overlapping windows can appear in captures.
 - The tracker checks the foreground process name, cursor position, mouse buttons and shortcut keys. It uses standard Windows overlay windows. It does not inject code into the game, read game memory or automate gameplay.
-- Settings, run logs, reports and optional diagnostic crops are stored in `%LOCALAPPDATA%\HungerLootTracker`. RC45 can also save recent scan panels on repeated failures or Ctrl + F10. Image capture for diagnostics is off by default. Sharing copies a PNG to the clipboard. The app has no built-in telemetry or uploader.
+- Settings, run logs, reports and optional diagnostic crops are stored in `%LOCALAPPDATA%\HungerLootTracker`. The tracker can also save recent scan panels on repeated failures or Ctrl + F10. Image capture for diagnostics is off by default. Sharing copies a PNG to the clipboard. The app has no built-in telemetry or uploader.
 - Review [security, privacy and removal](SECURITY.md) before sharing logs. This is an independent fan project. Game compatibility and anti-cheat approval are unverified. Check the current game rules before using an overlay.
 
 ## Build from source
 
-On Windows with the x64 .NET Framework 4 compiler installed, extract the matching source archive and run from its root.
+On Windows x64 with the [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) installed, extract the matching source archive and run from its root.
 
 ```powershell
 .\work\Source\build.cmd
 ```
 
-The build produces a versioned EXE in `work\Source`. No package restore or game installation is needed to compile. All compiler flags and embedded resources are listed in [build.cmd](work/Source/build.cmd). See [Loot.cs](work/Source/Loot.cs), [Updates.cs](work/Source/Updates.cs), [Installer.cs](work/Source/Installer.cs) and [Diagnostics.cs](work/Source/Diagnostics.cs). The legacy compiler can produce different hashes on independent builds.
+The build produces a versioned EXE in `work\Source`. The first build may restore SDK components. No game installation is needed to compile. See [build.cmd](work/Source/build.cmd), [recognition](work/Source/Batch.cs), [capture](work/Source/Duplication.cs) and [raid detection](work/Source/RaidCycle.cs).
 
 [Contributing and tests](CONTRIBUTING.md) · [Release procedure](docs/RELEASING.md) · [Security contact](SECURITY.md)
 

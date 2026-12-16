@@ -1,10 +1,12 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.61** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.66** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. Loot tracking runs locally and works offline.
 
 ## Updates
+
+**Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC66 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
 
 The launcher checks GitHub once at startup for a newer Windows ZIP, including pre-releases. **Settings → Updates** shows your installed version and lets you check manually or turn startup checks off. **Update available** opens the same dialog. Select **Open GitHub** to review the release. Once your raid is finished, select **Update & Restart** to download the Windows ZIP, verify its SHA-256 against GitHub release metadata and start the new version. This requires a writable folder and a published ZIP digest. Without a digest, use Open GitHub for a manual download.
 
@@ -14,15 +16,15 @@ GitHub receives a standard request with the app name and your IP address. No gam
 
 ## Download and verify
 
-Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.61-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
+Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.66-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
 
 This candidate is unsigned. Use PowerShell from the download folder to check the archive.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.61-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.66-win-x64.zip
 ```
 
-Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.61.exe as a standard user.
+Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.66.exe as a standard user.
 
 ## Recording
 
@@ -47,9 +49,9 @@ By [Wigbolt](https://github.com/Wigbolt). New users see a three-step guide. Help
 ## Start a run
 
 1. Close any previous tracker. Use Windows x64 and borderless fullscreen HUNGER with the English UI on your primary display. Check the display notes above for experimental layouts.
-2. Launch the tracker. On 16:9 screens **Settings → Auto start (Farm)** waits for the Sarlat Farm spawn title. Queue and loading screens show progress. Inventory changes in the Château are ignored while waiting.
+2. On 16:9 displays **Settings → Auto raid start** waits for Sarlat Farm, Jacques Bridge or Sombre Forest at spawn. While waiting, use **Hover prices** in the Château to check your inventory without changing raid totals.
 3. After spawning, open Tab before picking anything up. Wait for **Tracking active**. The first stable inventory sets your starting gear. If the title was missed, you joined mid-raid or you play a different map, click **New run** in Tab or on the launcher before looting. Other aspect ratios keep the inventory-based start.
-4. Check your inventory before leaving. Confirm the result when prompted. If the tracker sees a return to the Château or another queue with an unfinished run, it pauses and asks for the outcome. Use **Ctrl + F11** if needed. After saving, the next recognized spawn starts a fresh run. Keep HUNGER focused during transitions. A missed return can leave the tracker active until you end the raid manually.
+4. Check your inventory before leaving. Let Auto raid end read the result or use End raid manually. If the tracker sees a return to the Château or another queue with an unfinished run, it pauses and asks for the outcome. Use **Ctrl + F11** if needed. After saving, the next recognized spawn starts a fresh run. Keep HUNGER focused during transitions. A missed return can leave the tracker active until you end the raid manually.
 
 | Shortcut | Action |
 | --- | --- |
@@ -74,15 +76,15 @@ Coins and named items get separate gain lines. Repeated gains from the same sour
 
 ## Hover prices and reports
 
-With Auto scan, HUD and Hover prices enabled, pause over a recognized player slot for about a quarter second. The tag shows only the total stack value with coins. Unreadable quantities are skipped. It uses existing scans. Hidden or unrecognized items do not show prices.
+With Auto scan, HUD and Hover prices enabled, pause over a recognized player slot for about a quarter second. The tag shows the total stack value. While waiting for spawn or after saving a run, the tracker checks a small area around the hovered slot independently. A recently read quantity can be used briefly if the same item stays highlighted. Hidden or unrecognized items do not show prices.
 
 At 1280×720, 1600×900, 1920×1080, 2560×1440 and 3840×2160 with the HUD visible during gameplay, the tracker samples a lower-left area (440×52 at 1440p) for English coin notifications. A ~ marks a provisional total. Rapid or repeated pickups can be missed. Open inventory to reconcile with the pouch before ending a run.
 
-**Raid end prompts** are on by default for 16:9 screens. With an active baseline, automatic scanning and the overlay enabled, the tracker checks small areas near the center and bottom left for the death banner or English extraction message while HUNGER is in focus. After three matches it asks **Did you die?** or **Did you extract?**. Yes saves the last scan and opens the report. No, Escape or the X keeps tracking. Disable these prompts in Settings. Detection is experimental, especially on different builds, languages and UI scales. Use End raid if no prompt appears.
+**Auto raid end** is on by default for 16:9 screens. Keep HUNGER focused, automatic scanning enabled and the overlay visible after setting a baseline. A confirmed death or extraction saves the run. After death, the report opens when the XP screen is detected. If you skip it, press Ctrl + F11 to view the saved report.
 
 **Time in raid** uses the whole minutes beside the hourglass on the yellow Extraction Complete or red Extraction Failed screen. Keep that screen visible for a moment. The tracker checks for up to two minutes after confirmation, including after closing the report. If the time arrives late, the current report and its PNG update. Copy the report again to share the updated time. A leading ~ means the time is an estimate from the initial inventory scan and may include time in the Chateau. A new run ends the previous check. Game minutes are saved next to the PNG in a .minutes file. Keep this file when backing up history.
 
-Death reports separate the last observed lockbox loot from other loot when the transfer and starting counts are known. This is an estimate based on the last inventory, not proof of what was kept. Map and group details may appear after confirmation. Keep the results screen visible briefly and close the overlay to expose the cause of death. Sarlat Farm, Brute, Waif, Solo and Duo have reference images. When a later container hides the lockbox, the report marks the last observed split as estimated. Trio is experimental. Unknown details are omitted. Back up .details files alongside the report PNGs.
+Death reports separate the last observed lockbox loot from other loot when the transfer and starting counts are known. This is an estimate based on the last inventory, not proof of what was kept. Map and group details may appear after confirmation. Leave the death card visible briefly for cause detection. Brute, Shambler and Waif have reference images. When a later container hides the lockbox, the report marks the last observed split as estimated. Trio is experimental. Unknown details are omitted. Back up .details files alongside the report PNGs.
 
 In **All expeditions**, select a run and choose **Timeline** to see observed item and coin changes from the local log. An item leaving your inventory may have been used or dropped. Gaps and delayed changes can occur with incomplete scans. Streaks include all extractions. Loot per minute divides loot from non-partial, timed extractions by their combined minutes.
 
@@ -100,7 +102,7 @@ Each run allows 24 automatic panel images and 40 total, plus up to 90 automatic 
 
 ## Build and limitations
 
-In the source archive, run work/Source/build.cmd on Windows with the .NET Framework 4.x compiler installed. No package restore is needed. The compiler embeds Tracker.ico, coins.png, chateau.png, catalog.dat, digits.dat, eyes.dat and finds.dat. The executable runs without them alongside it.
+In the source archive, run work/Source/build.cmd on Windows with the .NET 10 SDK installed. The first build may restore SDK components. The compiler embeds Tracker.ico, coins.png, chateau.png, catalog.dat, digits.dat, eyes.dat and finds.dat. The executable runs without them alongside it.
 
 This candidate still needs live testing. OCR, fast transfers, tooltips, scroll position and hidden slots can cause incomplete or delayed readings. No compatibility or endorsement by the game developer is implied. Before public distribution, review game rules and redistribution rights for HUNGER coin artwork, catalog and recognition data. Base prices and low-resolution matching descriptors derive from [MetaForge](https://metaforge.app/hunger/database/all), dated 2026-12-14. Digit and search-state templates are derived from supplied screenshots.
 HOVER entries in the local run log record visibility transitions, cursor coordinates over slots, match source, fallback scores and scan state. Stable states repeat every two seconds. A weak match can retain a visible price for up to 360 ms since the last positive reading.

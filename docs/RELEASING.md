@@ -1,6 +1,6 @@
 # Maintainer release checklist
 
-The candidate tag is `v1.0.0-rc.43`. Packaging is local. The workflow does not create tags, publish releases or change visibility.
+The candidate tag is `v1.0.0-rc.66`. Packaging is local. The workflow does not create tags, publish releases or change visibility.
 
 ## Before making anything public
 
@@ -12,7 +12,7 @@ The candidate tag is `v1.0.0-rc.43`. Packaging is local. The workflow does not c
 ## Package and verify
 
 1. Match the version in the assembly metadata, launcher labels, log header, compiler command, guides and release notes. Commit the reviewed files.
-2. From a clean Windows checkout run `.\scripts\Package.ps1`. It exports the committed revision, compiles the export and checks the resources and ZIP contents.
+2. From a clean Windows checkout with the .NET 10 SDK run `.\scripts\Package.ps1`. It exports the committed revision, compiles the export and checks the resources and ZIP contents.
 3. Find the Windows ZIP, source ZIP and SHA256SUMS.txt in `outputs/github-<version>-<short commit>/`. Existing builds are protected from replacement.
 4. Extract the source archive into a new directory and run `.\work\Source\build.cmd` and the [smoke check](../tests/Smoke.ps1). Verify both archives and the distributed EXE with Get-FileHash. Independent builds can have different hashes.
 5. The [Windows workflow](../.github/workflows/windows.yml) runs with read-only repository permissions. Review artifacts are kept for manual runs on a private repository only.

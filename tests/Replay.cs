@@ -191,6 +191,10 @@ partial class Loot
                 var stowed=ScrolledSlingHover(frame,new Point(1250,990));
                 if(stowed!=null) hoverValue=stowed.item.name;
             }
+#if OPTIMIZED
+            if((full || grid) && scanner!=null) Live(frame,scanner.Read(frame,full,generation).GetAwaiter().GetResult());
+            else
+#endif
             if(full || grid) Live(frame);
             timer.Stop();
             string items="";

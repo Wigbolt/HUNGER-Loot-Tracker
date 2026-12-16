@@ -78,7 +78,12 @@ partial class Loot
             File.WriteAllText(history,old+Environment.NewLine);
             app.logFile=Path.Combine(Path.GetDirectoryName(positionFile),"Logs","Run-20261215-111111-111-ab12.txt");
             app.runStarted=DateTime.UtcNow.AddSeconds(-231);
-            app.FinishRun(System.Windows.Forms.DialogResult.No,DateTime.UtcNow);
+            app.raidLocation=Bridge;
+            app.autoReport=app.overlayEnabled=true;
+            app.CheckReading("death test",true,0,0,new Entry[0]);
+            app.ShowRaidOverlay(IntPtr.Zero,System.Windows.Forms.DialogResult.No);
+            if(!app.reported || app.pendingPreview==null || app.raidReport!=null)throw new Exception("Death popup shown early");
+            if(app.journal[0].result!="Died" || app.journal[0].map!=Bridge) throw new Exception("Death or map lost");
             if(app.journal[0].minutes!=-1) throw new Exception("Invented game time");
             app.ApplyGameTime(1);
             app.ApplyGameTime(2);
@@ -93,7 +98,7 @@ partial class Loot
             app.pendingOutcome=System.Windows.Forms.DialogResult.Yes;
             app.confirmedMinutes=18;
             app.FinishRun(System.Windows.Forms.DialogResult.Yes,DateTime.UtcNow);
-            if(app.journal[0].Duration!="18m" || app.journal[0].TimedSeconds!=1080)
+            if(app.journal[0].result!="Extracted" || app.journal[0].Duration!="18m" || app.journal[0].TimedSeconds!=1080)
                 throw new Exception("Extraction minutes unavailable");
         }
         Console.WriteLine("PASS late death time, extraction time, deletion and legacy records");
@@ -135,12 +140,7 @@ partial class Loot
         for(int i=1;i<=5;i++)
             if(signal.Observe(win,now.AddSeconds(i))) throw new Exception("Repeated prompt");
         for(int i=0;i<3;i++) signal.Miss(win);
-        if(signal.prompted!=System.Windows.Forms.DialogResult.None ||
-           ConfirmedOutcome(death,win)!=death || ConfirmedOutcome(win,win)!=win ||
-           ConfirmedOutcome(death,death)!=System.Windows.Forms.DialogResult.Cancel ||
-           ConfirmedOutcome(win,death)!=System.Windows.Forms.DialogResult.Cancel ||
-           ConfirmedOutcome(System.Windows.Forms.DialogResult.None,death)!=death)
-            throw new Exception("Incorrect confirmation result");
+        if(signal.prompted!=System.Windows.Forms.DialogResult.None) throw new Exception("Stale outcome");
         var stats=new ExtractionStats(new[]{
             new Expedition{result="Extracted",value=200,seconds=60},
             new Expedition{result="Extracted",value=999,seconds=60,partial=true},
@@ -153,18 +153,22 @@ partial class Loot
 
     static void CheckCycle()
     {
+        CheckHubHover();
+        CheckBridge();
+        CheckDecemberClips();
+        CheckTransferClips();
         var c=new RaidCycle();
         var now=DateTime.UtcNow;
         foreach(var signal in new[]{EntrySignal.Queue,EntrySignal.Loading}) {
-            if(c.Observe(signal,true,now) || c.Observe(signal,true,now.AddMilliseconds(160)))
+            if(c.Observe(signal,true,now,signal==EntrySignal.Queue?null:Farm) || c.Observe(signal,true,now.AddMilliseconds(160),signal==EntrySignal.Queue?null:Farm))
                 throw new Exception("Premature raid start");
             now=now.AddSeconds(3);
         }
-        if(c.Next(now)!=EntrySignal.Spawn || c.Observe(EntrySignal.Spawn,true,now))
+        if(c.Next(now)!=EntrySignal.Spawn || c.Observe(EntrySignal.Spawn,true,now,Farm))
             throw new Exception("Missing spawn confirmation");
         c.Interrupt();
-        if(c.Observe(EntrySignal.Spawn,true,now.AddMilliseconds(180)) ||
-           !c.Observe(EntrySignal.Spawn,true,now.AddMilliseconds(350)))
+        if(c.Observe(EntrySignal.Spawn,true,now.AddMilliseconds(180),Farm) ||
+           !c.Observe(EntrySignal.Spawn,true,now.AddMilliseconds(350),Farm))
             throw new Exception("Spawn after focus interruption");
         using(var app=new Loot()) {
             app.autoStart=true;

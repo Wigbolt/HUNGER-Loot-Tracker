@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
+    <DebugType>embedded</DebugType>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <NoWarn>SYSLIB0014;SYSLIB0054;CA1416</NoWarn>
+    <OutputType>Exe</OutputType>
+    <StartupObject>$(Harness)</StartupObject>
+    <AssemblyName>$(Harness)</AssemblyName>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Harness)'==''">
+    <PublishSingleFile>true</PublishSingleFile>
+    <OutputType>WinExe</OutputType>
+    <ApplicationIcon>Tracker.ico</ApplicationIcon>
+    <StartupObject>Loot</StartupObject>
+    <AssemblyName>LootTracker</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Harness)'!='Smoke'">
+    <Compile Include="*.cs"/>
+    <EmbeddedResource Include="eyes.dat;catalog.dat;digits.dat;coins.png;finds.dat;chateau.png">
+      <LogicalName>%(Filename)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../tests/*Checks.cs;../../tests/*Stress.cs;../../tests/*Pixels.cs" Condition="'$(Harness)'=='RaidChecks'"/>
+    <Compile Include="../../tests/Replay.cs;../../tests/ReplayPerformance.cs" Condition="'$(Harness)'=='Replay'"/>
+    <Compile Include="../../tests/Smoke.cs" Condition="'$(Harness)'=='Smoke'"/>
+  </ItemGroup>
+</Project>

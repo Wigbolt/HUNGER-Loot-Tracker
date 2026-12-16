@@ -14,7 +14,7 @@ Use Windows x64, Git, PowerShell and the .NET 10 SDK. From the repository root r
 
 ```powershell
 .\work\Source\build.cmd
-.\tests\Smoke.ps1 -Exe .\work\Source\LootTracker-1.0.0-rc.70.exe
+.\tests\Smoke.ps1 -Exe .\work\Source\LootTracker-1.0.0-rc.76.exe
 .\tests\RaidChecks.ps1
 ```
 
@@ -59,7 +59,7 @@ Replace the last path with the folder printed by the earlier run. Reports go int
 
 The original Raid 009 is identified by its SHA-256 digest and sampled at 8 fps. Its checks include ledger prices, key consumption, stack counts and the last unobstructed inventory before the report. The cursor fixture gives start and end times in milliseconds with x and y coordinates for six known hover intervals. The Gold Coin recording at 8 fps checks belt swaps, plate consumption, container prices and the distinction between seeing gold and receiving it. The optional death recording checks the Apple Pie pickup and lockbox transfer, the death banner and the one-minute result. It writes result samples to `results.tsv`. The optional bag transfer recording checks the purse pickup, equipment swap, lockbox and coin balance. It begins after the initial inventory. Only this SHA-256 profile at 8 fps uses a test baseline from its matching log (five empty slots, Silver Pocket equipped, zero coins). The report ends at the last panel before the death at 00:57. Raw frames and performance measurements retain the later Château visit. Other recordings produce exploratory measurements only. The video is private and is not distributed with the source. CI compiles the replay harness and runs the synthetic raid tests without the recording.
 
-The replay uses the inventory and container recognizers, with a two-sample filter for price labels. It does not simulate clicks, mouse movement, popup drawing, foreground handling or real-time scheduling. A brief event can fall between samples. The per-panel scan timer excludes decoding and desktop capture. Run builds separately on an idle machine for comparable timing.
+The replay uses the inventory and container recognizers, with the same short-lived label memory and scroll confirmation as the overlay. It does not simulate clicks, mouse movement, popup drawing, foreground handling or real-time scheduling. A brief event can fall between samples. The per-panel scan timer excludes decoding and desktop capture. Run builds separately on an idle machine for comparable timing.
 
 ### Build and replay the regression suite
 

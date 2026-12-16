@@ -42,10 +42,13 @@ partial class Loot
             StartTitle(tile,returningTitle,210,125,84,9,3,118);
     }
 
+    static readonly byte[] smallPlottingTitle=Convert.FromBase64String(
+        "SgDCSVIQZQoQJQGUSASRASBKlSRAAAiRCCIkgYQYiYACECoQRJJCCVFCKa0FAAAAAAAAAAAAAAA=");
     static bool IsQueue(Bitmap tile)
     {
         return tile!=null && tile.Size==QueueArea.Size &&
-            StartTitle(tile,plottingTitle,16,17,89,5,3,118);
+            (StartTitle(tile,plottingTitle,16,17,89,5,3,118) ||
+             StartTitle(tile,smallPlottingTitle,16,17,89,5,3,98));
     }
 
     const string Farm="Sarlat Farm",Bridge="Jacques Bridge",Forest="Sombre Forest";

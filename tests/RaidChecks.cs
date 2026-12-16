@@ -9,6 +9,9 @@ class RaidChecks
     [STAThread]
     static int Main(string[] args)
     {
+        if(args.Length>=1 && args[0]=="--window-test")return Loot.CheckCapture();
+        if(args.Length==2 && args[0]=="--wide-clip")return Loot.CheckWideClip(args[1]);
+        if(args.Length==2 && args[0]=="--scroll-clip")return Loot.CheckScrollClip(args[1]);
         if(args.Length==1) return Loot.ScreenChecks(args[0]);
         if(args.Length==2) return Loot.Stress(int.Parse(args[0]),int.Parse(args[1]));
         Loot.CheckRaid();
@@ -44,6 +47,62 @@ partial class Loot
         if(loot!=expected) throw new Exception(label+" expected "+expected+" got "+loot);
     }
 
+    static void CheckLossFeedback()
+    {
+        using var app=new Loot();
+        var empty=Array.Empty<Entry>();
+        app.CheckReading("empty",true,0,0,empty);
+        var food=TestItem("Thin Gruel",1,1);
+        int cost=food.item.price;
+        app.CheckReading("pickup",true,0,cost,new[]{food});
+        app.ConfirmGain();
+        app.CheckReading("move",true,0,cost,empty,TestItem("Thin Gruel",4,1));
+        if(app.LossSource(0)!=null)throw new Exception("Move shown as loss");
+        app.CheckReading("eat",true,0,0,empty);
+        if(app.LossSource(cost)!="Thin Gruel" || app.LossSource(cost+1)!=null)
+            throw new Exception("Incorrect consumption feedback");
+        data.provisional=true;
+        if(app.LossSource(cost)!=null)throw new Exception("Unconfirmed transfer shown as loss");
+        data.provisional=false;
+        app.ConfirmGain();
+        // RC72 log, 20:47:51 and 20:48:03. E2 stayed unreadable through both drops.
+        app.showGain.Checked=true;
+        app.hud.StartPosition=System.Windows.Forms.FormStartPosition.Manual;
+        app.hud.Location=new Point(-20000,-20000);
+        app.hud.Show();
+        try {
+            var wood=TestItem("Hornbeam",1,2);
+            var crude=TestItem("Crude Ammunition",2,11);
+            var ammo=TestItem("Medium Ammunition",3,6);
+            void Read(params Entry[] items) {
+                app.CheckReading("drop replay",true,0,items.Length==3?257:209,items);
+                data.unreadGear=1<<7;
+                app.origin="AUTO";
+                app.Calculate();
+                if(!app.uncertain)throw new Exception("Expected partial equipment");
+                app.ConfirmGain();
+            }
+            Read(wood,crude);
+            app.gain.Stop();
+            for(int i=0;i<2;i++) {
+                Read(wood,crude,ammo);
+                if(app.gain.lines.Count!=1 || app.gain.lines[0].Value!=48)throw new Exception("Pickup missing");
+                Read(wood,crude);
+                Read(wood,crude);
+                if(!app.gain.Visible || app.gain.lines.Count!=1 || app.gain.lines[0].Value!=-48 ||
+                    app.gain.lines[0].Key!="Medium Ammunition")throw new Exception("Expected one -48c drop despite E2");
+            }
+        } finally { app.gain.Stop(); app.hud.Hide(); }
+        if(GainWidth(-cost,20)!=GainWidth(cost,20))throw new Exception("Loss width");
+        using var bitmap=new Bitmap(300,60);
+        using var g=Graphics.FromImage(bitmap);
+        DrawMoney(g,-cost,true,GainWidth(-cost,standard.gains),60);
+        int red=0;
+        for(int x=0;x<standard.gains;x++)for(int y=0;y<60;y++)
+            if(bitmap.GetPixel(x,y).ToArgb()==Color.LightSalmon.ToArgb())red++;
+        if(red==0)throw new Exception("Missing minus sign");
+        Console.WriteLine("PASS consumption, transfers, uncertain losses and signed HUD");
+    }
     static void CheckStowedValue()
     {
         using(var app=new Loot())
@@ -156,6 +215,9 @@ partial class Loot
         CheckHubHover();
         CheckDashboardStats();
         CheckStatusSlide();
+        CheckMatchEvidence();
+        CheckMatchToast();
+        CheckLossFeedback();
         CheckBridge();
         CheckDecemberClips();
         CheckTransferClips();
@@ -230,7 +292,7 @@ partial class Loot
                     }
                 }
             }
-            if(count!=6) throw new Exception("Missing Settings checkboxes");
+            if(count!=7) throw new Exception("Missing Settings checkboxes");
         }
         Console.WriteLine("PASS Settings checkbox repaints");
     }
@@ -466,6 +528,8 @@ partial class Loot
         CheckInstaller();
         CheckCoinStacks();
         CheckPickups();
+        CheckWidePairs();
+        CheckContainerMemory();
         CheckBagSwap();
         CheckPurse();
         CheckStowedValue();

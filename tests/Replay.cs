@@ -116,7 +116,7 @@ partial class Loot
         }
     }
 
-    HashSet<string> replayIds=new HashSet<string>();
+    readonly ContainerMemory replayMemory=new();
     List<TagPrice> replayTags=new List<TagPrice>();
     Entry lastHighlighted;
     bool replayTooltip,replayDuo;
@@ -162,7 +162,7 @@ partial class Loot
         // A wide tooltip can cover the inventory header. Mirror the live pouch fallback.
         if(!full && !grid && !(replayTooltip && PouchAnchor(frame,1314,139))) {
             if(ms-previousPanelMs>250) {
-                containerRead=false; candidate=""; replayIds.Clear(); replayTags.Clear(); lastHighlighted=null;
+                containerRead=false; candidate=""; replayMemory.Clear(); replayTags.Clear(); lastHighlighted=null;
             }
             return false;
         }
@@ -173,14 +173,12 @@ partial class Loot
             string tags="";
             int stacks=0;
             if(full) {
-                replayIds.Clear(); replayTags.Clear(); containerRead=false;
+                replayMemory.Clear(); replayTags.Clear(); containerRead=false;
             } else {
                 Point? tip=replayDuo && ms>=424000 && ms<432000 ? new Point(446,589) : (Point?)null;
                 var raw=Inspect(frame,replayTags,null,tip);
-                replayTags=raw.FindAll(t=>replayIds.Contains(t.id));
-                replayIds.Clear();
+                replayTags=replayMemory.Confirm(frame,raw,scrollRow,ms);
                 foreach(var t in raw) {
-                    replayIds.Add(t.id);
                     if(t.qty<1) stacks++;
                 }
                 foreach(var t in replayTags)

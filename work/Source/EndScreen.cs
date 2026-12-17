@@ -53,6 +53,7 @@ partial class Loot
                 var c=tile.GetPixel(x,y);
                 if(c.R>180 && c.G>165 && c.R>c.B+30 && c.G>c.B+18) hits++;
             }
-        return hits>=21 && MatchesEndText(tile,extractionLetters,21,37,151,5,3,true);
+        return hits>=21 && (MatchesEndText(tile,extractionLetters,21,37,151,5,3,true) ||
+            MatchesEndText(tile,tallExtract,21,37,151,5,3,true));
     }
 }

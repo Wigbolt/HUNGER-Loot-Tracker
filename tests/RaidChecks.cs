@@ -3,6 +3,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 
 class RaidChecks
 {
@@ -249,7 +250,11 @@ partial class Loot
                 throw new Exception("Previous run leaked through reset");
             app.preparedDisplay=new Size(2304,1440);
             app.readyForBag=false;
-            if(app.AwaitingSpawn) throw new Exception("Legacy layout blocked");
+            if(!app.AwaitingSpawn) throw new Exception("16:10 did not wait for spawn");
+            if(!RaidOrigins(app.preparedDisplay,QueueArea).SequenceEqual(new[]{Point.Empty,new Point(0,72),new Point(0,144)}))
+                throw new Exception("16:10 queue offsets");
+            app.preparedDisplay=new Size(1280,1024);
+            if(app.AwaitingSpawn) throw new Exception("Untested layout blocked");
             if(app.Returning(true,now) || !app.Returning(true,now.AddMilliseconds(145)) ||
                app.Returning(false,now.AddMilliseconds(300)) || app.Returning(true,now.AddSeconds(3)))
                 throw new Exception("Hub confirmation");

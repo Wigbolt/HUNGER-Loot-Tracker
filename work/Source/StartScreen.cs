@@ -36,16 +36,58 @@ partial class Loot
         return 2*overlap>=.73*total;
     }
 
+    // At 16:10 an element can be positioned proportionally between the old anchors.
+    // Scan the full vertical gap in one capture, keeping the original text threshold.
+    const int ExtraRows=160;
+    static bool TallHud(Size size)=>size.Width*10==size.Height*16 && RaidDisplay(size);
+    static Rectangle EntryArea(Size size,Rectangle r)
+    {
+        if(TallHud(size) && (r==QueueArea || r==SpawnArea || r==LaunchArea))
+            r.Height+=ExtraRows;
+        return r;
+    }
+
+    static unsafe bool BandTitle(Bitmap tile,byte[] letters,int x,int y,int cols,int rows,int step,int threshold)
+    {
+        if(x<0 || y<0 || cols<1 || rows<1 || step<1 || x+(cols-1)*step>=tile.Width ||
+           y+ExtraRows+(rows-1)*step>=tile.Height)return false;
+        var bits=tile.LockBits(new Rectangle(Point.Empty,tile.Size),System.Drawing.Imaging.ImageLockMode.ReadOnly,
+            System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        try {
+            for(int offset=0;offset<=ExtraRows;offset++){
+                int overlap=0,total=0;
+                for(int row=0,i=0;row<rows;row++){
+                    byte* p=(byte*)bits.Scan0+(y+offset+row*step)*bits.Stride+4*x+1;
+                    for(int col=0;col<cols;col++,i++,p+=4*step){
+                        bool expected=(letters[i>>3] & (1<<(i%8)))!=0;
+                        bool actual=*p>=threshold;
+                        if(expected)total++;
+                        if(actual)total++;
+                        if(expected && actual)overlap++;
+                    }
+                }
+                if(total>0 && 2*overlap>=.73*total)return true;
+            }
+            return false;
+        } finally { tile.UnlockBits(bits); }
+    }
+
     static bool IsReturning(Bitmap tile)
     {
         return tile!=null && tile.Size==ReturnArea.Size &&
-            StartTitle(tile,returningTitle,210,125,84,9,3,118);
+            (StartTitle(tile,returningTitle,210,125,84,9,3,118) ||
+             StartTitle(tile,tallReturn,210,125,84,9,3,118));
     }
 
     static readonly byte[] smallPlottingTitle=Convert.FromBase64String(
         "SgDCSVIQZQoQJQGUSASRASBKlSRAAAiRCCIkgYQYiYACECoQRJJCCVFCKa0FAAAAAAAAAAAAAAA=");
     static bool IsQueue(Bitmap tile)
     {
+        if(tile!=null && tile.Width==QueueArea.Width && tile.Height==QueueArea.Height+ExtraRows)
+            return StartTitle(tile,tallQueue,16,96,89,5,3,118) ||
+                   BandTitle(tile,plottingTitle,16,17,89,5,3,118) ||
+                   BandTitle(tile,tallQueue,16,17,89,5,3,118) ||
+                   BandTitle(tile,smallPlottingTitle,16,17,89,5,3,98);
         return tile!=null && tile.Size==QueueArea.Size &&
             (StartTitle(tile,plottingTitle,16,17,89,5,3,118) ||
              StartTitle(tile,smallPlottingTitle,16,17,89,5,3,98));
@@ -62,13 +104,20 @@ partial class Loot
         "AAAAAwAGAAAIAAAAABAcAACAADyADGAGsAEQAIAN+AAcYAfwAGbACGAEEAECAIAMsAEMYAwQAAJAGGAEkAAGAIAMMAEMYAgYAANAGGAE8AAcAIAHsAEMYAiYAANAGCAEkAAQAIAM8AAMYAwYASbACGAGEAAyAIAIoAEMYAwQATSADOAPMAMSAIANMAMeYAfwAAAAPgAAAAAMAAAAeAMeAAAA");
     static string LoadingMap(Bitmap tile)
     {
-        if(tile==null || tile.Size!=LoadingArea.Size || !StartTitle(tile,enteringTitle,17,10,66,5,3,90))return null;
+        if(tile==null || tile.Size!=LoadingArea.Size || !EnteringTitle(tile) || LoadingChateau(tile))return null;
         if(StartTitle(tile,loadingFarmTitle,17,44,108,8,4,125))return Farm;
-        return StartTitle(tile,loadingBridgeTitle,17,44,110,9,4,125)?Bridge:null;
+        if(StartTitle(tile,tallForestLoad,17,44,110,8,4,125))return Forest;
+        return StartTitle(tile,loadingBridgeTitle,17,44,110,9,4,125) ||
+            StartTitle(tile,tallBridgeLoad,17,44,110,9,4,125)?Bridge:null;
     }
 
     static string SpawnMap(Bitmap tile)
     {
+        if(tile!=null && tile.Width==SpawnArea.Width && tile.Height==SpawnArea.Height+ExtraRows){
+            if(BandTitle(tile,spawnFarmTitle,16,13,140,9,5,190))return Farm;
+            if(BandTitle(tile,spawnBridgeTitle,4,13,144,9,5,190))return Bridge;
+            return BandTitle(tile,spawnForestTitle,4,13,144,9,5,190)?Forest:null;
+        }
         if(tile==null || tile.Size!=SpawnArea.Size)return null;
         if(StartTitle(tile,spawnFarmTitle,16,13,140,9,5,190))return Farm;
         if(StartTitle(tile,spawnBridgeTitle,4,13,144,9,5,190))return Bridge;

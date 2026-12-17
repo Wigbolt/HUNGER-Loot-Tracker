@@ -29,12 +29,8 @@ partial class Loot
             if(now<matchUntil || (now-queued).TotalMinutes<10)
                 return ++turn%2==0?EntrySignal.Loading:EntrySignal.Spawn;
             status="Waiting for spawn";
-            // Check spawn twice per rotation so a missed queue is harmless.
-            switch(++turn%4) {
-                case 0: return EntrySignal.Queue;
-                case 2: return EntrySignal.Loading;
-                default: return EntrySignal.Spawn;
-            }
+            // Check the queue first, then alternate it with spawn and loading.
+            return (++turn%4) switch { 2=>EntrySignal.Spawn,0=>EntrySignal.Loading,_=>EntrySignal.Queue };
         }
         public bool Observe(EntrySignal signal,bool match,DateTime now,string map=null)
         {
@@ -62,10 +58,24 @@ partial class Loot
     RaidCycle cycle=new RaidCycle();
     DateTime nextEntryCheck;
     readonly Bitmap[] entryTiles=new Bitmap[3];
+    Bitmap EntryTile(int index,Rectangle area)
+    {
+        var old=entryTiles[index];
+        if(old!=null && old.Size==area.Size)return old;
+        old?.Dispose();
+        return entryTiles[index]=new Bitmap(area.Width,area.Height);
+    }
+
+    T ReadEntry<T>(Rectangle area,Bitmap tile,Func<Bitmap,T> read)
+    {
+        if(!TallHud(preparedDisplay) || area==LoadingArea)return ReadRaidTile(area,tile,read);
+        using(var g=Graphics.FromImage(tile))CaptureRegion(g,area.X,area.Y,area.Width,area.Height,true);
+        return read(tile);
+    }
     bool AwaitingSpawn {
         get {
             var size=preparedDisplay.IsEmpty?Screen.PrimaryScreen.Bounds.Size:preparedDisplay;
-            return autoStart && size.Width*9==size.Height*16 && (reported || (start==null && !readyForBag));
+            return autoStart && RaidDisplay(size) && (reported || (start==null && !readyForBag));
         }
     }
 
@@ -80,17 +90,30 @@ partial class Loot
 
     DateTime nextQueueCheck;
     int queueHits;
-    bool BackInQueue(DateTime now)
+    string lastHubSignal;
+    string HubSignal(DateTime now)
     {
-        if(now<nextQueueCheck) return false;
+        if(now<nextQueueCheck) return null;
         int i=(int)EntrySignal.Queue;
-        var a=QueueArea;
-        var tile=entryTiles[i] ?? (entryTiles[i]=new Bitmap(a.Width,a.Height));
-        using(var g=Graphics.FromImage(tile)) CaptureRegion(g,a.X,a.Y,a.Width,a.Height,true);
-        if((now-nextQueueCheck).TotalSeconds>1) queueHits=0;
-        queueHits=IsQueue(tile) && GetForegroundWindow()==gameWindow ? queueHits+1 : 0;
+        var a=EntryArea(preparedDisplay,QueueArea);
+        string signal=ReadEntry(a,EntryTile(i,a),IsQueue)?"Plotting Approach":null;
+        if(signal==null && TallHud(preparedDisplay)){
+            // The Château titles are anchored to the bottom left and top center.
+            bool Check(Rectangle r,Point origin,Func<Bitmap,bool> match,int index){
+                var b=EntryTile(index,r);
+                using(var g=Graphics.FromImage(b))CaptureRegion(g,r.X,r.Y,r.Width,r.Height,true,origin:origin);
+                return match(b);
+            }
+            if(Check(LoadingArea,RaidOrigin(preparedDisplay,LoadingArea,2),
+                     b=>EnteringTitle(b) && LoadingChateau(b),(int)EntrySignal.Loading) ||
+               Check(SpawnArea,Point.Empty,ArrivingChateau,(int)EntrySignal.Spawn))
+                signal="The Chateau";
+        }
+        if((now-nextQueueCheck).TotalSeconds>1 || signal!=lastHubSignal)queueHits=0;
+        lastHubSignal=signal;
+        queueHits=signal!=null && GetForegroundWindow()==gameWindow ? queueHits+1 : 0;
         nextQueueCheck=now.AddMilliseconds(queueHits>0?135:2400);
-        return queueHits>=2;
+        return queueHits>=2?signal:null;
     }
 
     void PauseAtHub(string signal)
@@ -110,21 +133,23 @@ partial class Loot
         DateTime now=DateTime.UtcNow;
         if(now<nextEntryCheck) return;
         EntrySignal signal=cycle.Next(now);
-        var area=signal==EntrySignal.Queue?QueueArea:signal==EntrySignal.Loading?LoadingArea:SpawnArea;
+        var area=EntryArea(preparedDisplay,signal==EntrySignal.Queue?QueueArea:signal==EntrySignal.Loading?LoadingArea:SpawnArea);
         int index=(int)signal;
-        var tile=entryTiles[index] ?? (entryTiles[index]=new Bitmap(area.Width,area.Height));
-        using(var g=Graphics.FromImage(tile)) CaptureRegion(g,area.X,area.Y,area.Width,area.Height,true);
-        string map=signal==EntrySignal.Loading?LoadingMap(tile):signal==EntrySignal.Spawn?SpawnMap(tile):null;
-        bool match=signal==EntrySignal.Queue?IsQueue(tile):map!=null;
-        nextEntryCheck=now.AddMilliseconds(match?120:290);
+        var tile=EntryTile(index,area);
+        string map=signal==EntrySignal.Loading?ReadEntry(area,tile,LoadingMap):
+            signal==EntrySignal.Spawn?ReadEntry(area,tile,SpawnMap):null;
+        bool match=signal==EntrySignal.Queue?ReadEntry(area,tile,IsQueue):map!=null;
+        nextEntryCheck=now.AddMilliseconds(match || signal==EntrySignal.Queue?120:290);
         if(GetForegroundWindow()!=gameWindow) { cycle.Interrupt(); return; }
         bool spawn=cycle.Observe(signal,match,now,map);
+        if(match && signal==EntrySignal.Queue && !cycle.Searching)WriteLog("MATCH  Queue seen, awaiting confirmation");
         if(cycle.Searching && signal==EntrySignal.Queue && match && queueWindow==0)ArmSearch();
         if(!cycle.Searching && queueWindow!=0)ClearSearch();
         if(spawn) {
             if(!AwaitingSpawn || ending) return;
             ResetRun();
             raidLocation=map;
+            hud.PromptAtSpawn();
             WriteLog("AUTO START  "+map+" spawn confirmed. Awaiting starting gear.");
         } else if(hud.message!=cycle.status) {
             hud.message=cycle.status;

@@ -1,12 +1,12 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.76** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.84** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. Loot tracking runs locally and works offline.
 
 ## Updates
 
-**Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC76 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
+**Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC84 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
 
 The launcher checks GitHub once at startup for a newer Windows ZIP, including pre-releases. **Settings → Updates** shows your installed version and lets you check manually or turn startup checks off. **Update available** opens the same dialog. Select **Open GitHub** to review the release. Once your raid is finished, select **Update & Restart** to download the Windows ZIP, verify its SHA-256 against GitHub release metadata and start the new version. This requires a writable folder and a published ZIP digest. Without a digest, use Open GitHub for a manual download.
 
@@ -16,15 +16,15 @@ GitHub receives a standard request with the app name and your IP address. No gam
 
 ## Download and verify
 
-Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.76-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
+Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.84-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
 
 This candidate is unsigned. Use PowerShell from the download folder to check the archive.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.76-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.84-win-x64.zip
 ```
 
-Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.76.exe as a standard user.
+Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.84.exe as a standard user.
 
 ## What changed since RC70
 
@@ -34,7 +34,7 @@ Check the full hash against the ZIP entry on the release page before extracting.
 - **Bag swaps.** The tracker can confirm a larger inventory from the capacity badges even when one bag is unidentified. Other loot can keep updating while the bag itself remains unpriced.
 - **Price feedback.** Verified losses from drops or consumption appear in soft red. Improved recognition for Club and Longboy reduces flicker when the overlay covers part of the icon.
 
-**Background capture.** Match alerts are on by default with automatic scanning and Auto raid start. After a confirmed queue, Windows Graphics Capture checks the game window locally while you are away. These frames are neither saved nor uploaded. Disable **Settings → Match alerts after Alt+Tab** to opt out. Minimized games may stop sending frames. Return before spawn for automatic raid tracking. Alerts target the English 16:9 interface.
+**Background capture.** Match alerts are on by default with automatic scanning and Auto raid start. After a confirmed queue, Windows Graphics Capture checks the game window locally while you are away. These frames are neither saved nor uploaded. Disable **Settings → Match alerts after Alt+Tab** to opt out. Minimized games may stop sending frames. Return before spawn for automatic raid tracking. Use the English interface at default scale.
 
 ## Earlier improvements in RC70
 
@@ -72,8 +72,8 @@ By [Wigbolt](https://github.com/Wigbolt). New users see a three-step guide. Help
 ## Start a run
 
 1. Close any previous tracker. Use Windows x64 and borderless fullscreen HUNGER with the English UI on your primary display. Check the display notes above for experimental layouts.
-2. On 16:9 displays **Settings → Auto raid start** waits for Sarlat Farm, Jacques Bridge or Sombre Forest at spawn. While waiting, use **Hover prices** in the Château to check your inventory without changing raid totals.
-3. After spawning, open Tab before picking anything up. Wait for **Tracking active**. The first stable inventory sets your starting gear. If the title was missed, you joined mid-raid or you play a different map, click **New run** in Tab or on the launcher before looting. Other aspect ratios keep the inventory-based start.
+2. On supported displays **Settings → Auto raid start** waits for Sarlat Farm, Jacques Bridge or Sombre Forest at spawn. While waiting, use **Hover prices** in the Château to check your inventory without changing raid totals.
+3. After spawning, open Tab before picking anything up. Wait for the coin counter. The first stable inventory sets your starting gear. If the title was missed, you joined mid-raid or you play a different map, click **New run** in Tab or on the launcher before looting. Other resolutions without automatic raid detection keep the inventory-based start.
 4. Check your inventory before leaving. Let Auto raid end read the result or use End raid manually. If the tracker sees a return to the Château or another queue with an unfinished run, it pauses and asks for the outcome. Use **Ctrl + F11** if needed. After saving, the next recognized spawn starts a fresh run. Keep HUNGER focused during transitions. A missed return can leave the tracker active until you end the raid manually.
 
 | Shortcut | Action |
@@ -103,7 +103,7 @@ With Auto scan, HUD and Hover prices enabled, pause over a recognized player slo
 
 At 1280×720, 1600×900, 1920×1080, 2560×1440 and 3840×2160 with the HUD visible during gameplay, the tracker samples a lower-left area (440×52 at 1440p) for English coin notifications. A ~ marks a provisional total. Rapid or repeated pickups can be missed. Open inventory to reconcile with the pouch before ending a run.
 
-**Auto raid end** is on by default for 16:9 screens. Keep HUNGER focused, automatic scanning enabled and the overlay visible after setting a baseline. A confirmed death or extraction saves the run. After death, the report opens when the XP screen is detected. If you skip it, press Ctrl + F11 to view the saved report.
+**Auto raid end** is on by default for supported raid layouts. Keep HUNGER focused, automatic scanning enabled and the overlay visible after setting a baseline. A confirmed death or extraction saves the run. After death, the report opens when the XP screen is detected. If you skip it, press Ctrl + F11 to view the saved report.
 
 **Time in raid** uses the whole minutes beside the hourglass on the yellow Extraction Complete or red Extraction Failed screen. Keep that screen visible for a moment. The tracker checks for up to two minutes after confirmation, including after closing the report. If the time arrives late, the current report and its PNG update. Copy the report again to share the updated time. A leading ~ means the time is an estimate from the initial inventory scan and may include time in the Chateau. A new run ends the previous check. Game minutes are saved next to the PNG in a .minutes file. Keep this file when backing up history.
 

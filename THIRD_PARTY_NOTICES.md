@@ -11,6 +11,7 @@ The GPL-3.0-only grant covers Wigbolt's original program code and build scripts.
 | `work/Source/maps.dat` | Generated landscape illustrations for the three map thumbnails. |
 | `docs/match-found.png`, `docs/session.png`, `docs/launcher.png`, `docs/report.png`, `docs/customize.png` | Demonstration renders of the tracker. They include embedded artwork. |
 | `docs/container.png`, `docs/hover.png`, `docs/player-loot.png`, `docs/gains.gif` | Tracker overlays rendered over supplied HUNGER gameplay screenshots. The animation uses sample gains. |
+| `work/Source/notification.wav` | [UI Sound 24 by juniorsoundays](https://pixabay.com/sound-effects/ui-sound-24-527861/) from Pixabay, converted to PCM for in-app alerts. The [Pixabay Content License](https://pixabay.com/service/license-summary/) applies separately. Do not redistribute the sound on a standalone basis. |
 | Friz Quadrata Std Medium | Optional user-provided desktop font. Neither the font nor an installer is included. System fonts use the user's Windows installation. |
 
 [HUNGER](https://playhunger.com/) and its imagery belong to their respective rights holders. This project has no official affiliation. Permission to distribute the game-derived resources and external database material has not been verified. This applies to public source archives, repository history and binaries with embedded data.

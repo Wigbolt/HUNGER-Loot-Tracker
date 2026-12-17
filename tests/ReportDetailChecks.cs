@@ -38,6 +38,10 @@ partial class Loot
             app.ReadDetails(restored);
             if(!restored.cachedSplit || restored.protectedLoot!=938 || restored.cause!="Waif")
                 throw new Exception("Estimated split or Waif missing from report");
+            saved.cause="Suicide";
+            app.SaveDetails(saved);
+            app.ReadDetails(restored);
+            if(restored.cause!="Suicide")throw new Exception("Suicide missing after reopening report");
         }
         using(var tile=new Bitmap(318,24))
             if(ReadParty(tile)!=0) throw new Exception("Invented party size");

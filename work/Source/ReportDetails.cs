@@ -21,6 +21,8 @@ partial class Loot
     static readonly byte[] bridgeFooter=Convert.FromBase64String(
         "CAAAAAANCAIAAgAAAEACgACAGOcWM5CcOJ4hRSXlARwlSfIICUkJA0lIkgRSQlKCQBKSGIE8t7Q70Mx8zyEAIAAAAABABggACAAAAACQwQEAAgAAAAA8AA==");
     static string FooterMap(Bitmap tile,bool death){
+        if(MatchesEndText(tile,tallForestFooter,38,0,70,10,2,!death))return Forest;
+        if(MatchesEndText(tile,tallFarm,60,0,58,10,2,!death))return Farm;
         foreach(int x in new[]{50,64})
             if(MatchesEndText(tile,farmMask,x,0,52,10,2,!death))return Farm;
         foreach(int x in new[]{22,36})
@@ -48,8 +50,11 @@ partial class Loot
     static readonly byte[] duoMask=Convert.FromBase64String("AAAAAAAAAAAAAAAAAAAeAAD8AACQAwAADgAAOAAAcAAA4AAAwAAAgDkAAH8AAPwBAAAAAAAAAAAAAAA=");
     static int ReadParty(Bitmap b)
     {
-        if(!MatchesEndText(b,partyIcon,260,0,15,12,2,false) ||
-           !MatchesEndText(b,partyMask,0,0,106,7,2,false)) return 0;
+        bool tall=MatchesEndText(b,tallPartyIcon,268,0,15,12,2,false) &&
+            MatchesEndText(b,tallParty,0,0,106,7,2,false);
+        if(!tall && (!MatchesEndText(b,partyIcon,260,0,15,12,2,false) ||
+           !MatchesEndText(b,partyMask,0,0,106,7,2,false)))return 0;
+        if(tall && MatchesEndText(b,tallSolo,292,0,26,18,1,false))return 1;
         var points=new List<Point>();
         for(int y=0;y<18;y++) for(int x=292;x<318;x++)
             if(Ink(b,x,y)) points.Add(new Point(x,y));
@@ -61,6 +66,10 @@ partial class Loot
     static string ReadDeathCause(Bitmap tile)
     {
         if(tile.Size!=new Size(240,64))return null;
+        if(MatchesEndText(tile,bridgeCauseHeading,18,0,106,8,2,false) &&
+            MatchesEndText(tile,tallDreg,18,40,30,12,2,false))return "Dreg";
+        if(MatchesEndText(tile,tallCauseHeading,20,0,106,8,2,false) &&
+            ReadCause(tile,20,tallSuicide,40,80))return "Suicide";
         // Longer map names shift the entire result card. Align the heading first.
         for(int x=0;x<=20;x++) {
             if(!MatchesEndText(tile,causeMask,x,0,110,8,2,false))continue;
@@ -95,20 +104,11 @@ partial class Loot
         return true;
     }
 
-    Bitmap DetailTile(int x,int y,int width,int height)
-    {
-        var bitmap=new Bitmap(width,height);
-        try {
-            using(var g=Graphics.FromImage(bitmap)) CaptureRegion(g,x,y,width,height,true);
-            return bitmap;
-        } catch { bitmap.Dispose(); throw; }
-    }
-
     void ProbeDetails()
     {
         var now=DateTime.UtcNow;
         if(!automatic.Checked || !hud.locked || !Enabled || now<nextDetails ||
-           preparedDisplay.Width<=0 || preparedDisplay.Width*9!=preparedDisplay.Height*16 ||
+           !RaidDisplay(preparedDisplay) ||
            GetForegroundWindow()!=gameWindow) return;
         var run=detailRun;
         if(!reported || run==null || now>detailsUntil || Path.GetFileNameWithoutExtension(lastReport)!=run.id) return;
@@ -117,27 +117,22 @@ partial class Loot
         try {
             if(death && cause==null && party==0 && raidReport==null) {
                 if(raidLocation==null){
-                    using var location=DetailTile(1152,870,200,24);
-                    string match=IsForestLocation(location)?Forest:null;
+                    string match=ReadDetail(LocationArea,IsForestLocation)?Forest:null;
                     if(match!=null && lastMap==match)raidLocation=match;
                     lastMap=match;
                 }
-                using(var b=DetailTile(1152,700,240,64))
-                    ObserveCause(GetForegroundWindow()==gameWindow?ReadDeathCause(b):null,now);
+                var detected=ReadDetail(CauseArea,ReadDeathCause);
+                ObserveCause(GetForegroundWindow()==gameWindow?detected:null,now);
             }
             if(party==0) {
-                using(var b=DetailTile(2058,220,318,24)) {
-                    int hit=ReadParty(b);
-                    if(hit>0 && hit==lastParty) party=hit;
-                    lastParty=hit;
-                }
+                int hit=ReadDetail(PartyArea,ReadParty);
+                if(hit>0 && hit==lastParty) party=hit;
+                lastParty=hit;
             }
             if(raidLocation==null && lastParty>0) {
-                using(var b=DetailTile(1680,1378,200,20)) {
-                    var hit=FooterMap(b,death);
-                    if(hit!=null && hit==lastMap) raidLocation=hit;
-                    lastMap=hit;
-                }
+                var hit=ReadDetail(FooterArea,b=>FooterMap(b,death));
+                if(hit!=null && hit==lastMap) raidLocation=hit;
+                lastMap=hit;
             }
             if(run==null || !reported || GetForegroundWindow()!=gameWindow) return;
             if(run.party==party && run.map==raidLocation && run.cause==cause) return;
@@ -199,7 +194,7 @@ partial class Loot
             int n;
             if(int.TryParse(a[1],out n) && n>=1 && n<=3) run.party=n;
             run.cause=run.result!="Died"?null:a[2]=="True"?"Brute":
-                a[2]=="Waif" || a[2]=="Shambler"?a[2]:null;
+                a[2] is "Waif" or "Shambler" or "Suicide" or "Dreg"?a[2]:null;
             long v;
             if(run.result=="Died" && long.TryParse(a[3],out v) && v>=0 && v<=run.value-run.pouch) run.protectedLoot=v;
             run.cachedSplit=run.protectedLoot.HasValue && a.Length==5 && a[4]=="True";

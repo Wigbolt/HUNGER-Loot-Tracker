@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.76")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.84")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.76")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.84")]
 partial class Loot : Form
 {
     // Reuse a single pixel buffer on the scan thread. Never keep a GDI lock
@@ -886,10 +886,11 @@ partial class Loot : Form
         foreach(var tile in captureTiles.Values) tile.Dispose();
         captureTiles.Clear();
     }
-    void CaptureRegion(Graphics target,int x,int y,int width,int height,bool local=false,bool alignGrid=false)
+    void CaptureRegion(Graphics target,int x,int y,int width,int height,bool local=false,bool alignGrid=false,Point? origin=null)
     {
+        var offset=origin??new Point(viewLeft,0);
         if(scale==1) {
-            target.CopyFromScreen(x+viewLeft,y,local?0:x,local?0:y,new Size(width,height));
+            target.CopyFromScreen(x+offset.X,y+offset.Y,local?0:x,local?0:y,new Size(width,height));
             return;
         }
         var rect=CaptureBounds(x,y,width,height,scale);
@@ -904,7 +905,7 @@ partial class Loot : Form
                               Math.Min(size.Height,(int)Math.Round(1440*scale)-sy-delta.Y));
         using(var g=Graphics.FromImage(tile)) {
             if(visible!=size) g.Clear(Color.Black);
-            g.CopyFromScreen(viewLeft+sx+delta.X,sy+delta.Y,0,0,visible);
+            g.CopyFromScreen(offset.X+sx+delta.X,offset.Y+sy+delta.Y,0,0,visible);
         }
         Resample(target,tile,new RectangleF(sx/scale-(local?x:0),sy/scale-(local?y:0),size.Width/scale,size.Height/scale));
     }
@@ -3395,7 +3396,7 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.76 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.84 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
         WriteLog($"SCAN CONFIG dxgi={useDxgi} adaptive={useAdaptive} prepare={usePrepare}");
     }
@@ -4927,6 +4928,21 @@ partial class Loot : Form
             }
         }
     }
+    static System.Media.SoundPlayer alertSound;
+    static void PlayAlert()
+    {
+        try {
+            if(alertSound==null) {
+                var stream=Resource("notification");
+                if(stream==null) return;
+                alertSound=new System.Media.SoundPlayer(stream);
+            }
+            alertSound.Play();
+        }
+        catch(Exception ex) when(ex is IOException or InvalidOperationException or TimeoutException) {
+            System.Diagnostics.Debug.WriteLine(ex.Message);
+        }
+    }
     class Hud : Form
     {
         public string caption = "Ctrl + F8";
@@ -4984,6 +5000,12 @@ partial class Loot : Form
         public Hud()
         {
             slide=new StatusSlide(this);
+            beacon.Tick+=delegate {
+                if(Environment.TickCount64-beaconStart>=2*Beat) beacon.Stop();
+                Invalidate();
+            };
+            VisibleChanged+=delegate { if(!Visible) beacon.Stop(); };
+            Disposed+=delegate { beacon.Dispose(); };
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             TopMost = true;
@@ -5008,13 +5030,63 @@ partial class Loot : Form
                 }
             };
         }
-        public string message = "Open inventory to start tracking";
+        const string SpawnPrompt="Open your inventory to start tracking";
+        const int Beat=810;
+        readonly Timer beacon=new(){Interval=25};
+        long beaconStart;
+        string line="Open inventory to start tracking";
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public string message {
+            get=>line;
+            set {
+                if(line==SpawnPrompt && value!=line) {
+                    beacon.Stop();
+                    slide.Reset();
+                }
+                line=value;
+            }
+        }
+        public bool Prompting=>message==SpawnPrompt;
+        public bool Pulsing=>beacon.Enabled;
+        public void PromptAtSpawn(Action chime=null)
+        {
+            if(Prompting) return;
+            slide.Reset();
+            message=SpawnPrompt;
+            Invalidate();
+            if(!Visible || !locked) return;
+            beaconStart=Environment.TickCount64;
+            beacon.Start();
+            (chime ?? PlayAlert)();
+        }
+        void PaintPrompt(Graphics g)
+        {
+            double t=Math.Clamp((Environment.TickCount64-beaconStart)/(double)Beat,0,2);
+            double glow=Pulsing?Math.Pow(Math.Sin(Math.PI*t),2):0;
+            int x=Width/2-86,y=Height/2;
+            using var halo=new SolidBrush(Color.FromArgb(95+(int)(124*glow),64+(int)(91*glow),22));
+            int r=7+(int)Math.Round(8*glow);
+            g.FillEllipse(halo,x-r,y-r,2*r,2*r);
+            g.FillEllipse(Brushes.Gold,x-5,y-5,10,10);
+            g.FillEllipse(Brushes.LightYellow,x-3,y-3,6,6);
+            using var title=GameFace(16);
+            using var detail=GameFace(14);
+            var top=new Rectangle(16,y-22,Width-8,23);
+            var bottom=new Rectangle(16,y,Width-8,21);
+            OverlayText(g,"Open your inventory",title,top,true,Brushes.Black);
+            OverlayText(g,"to start tracking",detail,bottom,false,Brushes.Black);
+            top.Offset(-1,-1);
+            bottom.Offset(-1,-1);
+            OverlayText(g,"Open your inventory",title,top,true);
+            OverlayText(g,"to start tracking",detail,bottom,false,Brushes.Wheat);
+        }
         readonly StatusSlide slide;
         long displayedValue;
         bool displayedEstimate;
         protected override void OnPaint(PaintEventArgs e)
         {
             string text=locked?message:"Drag to move  •  Lock HUD to finish";
+            if(locked && Prompting) { PaintPrompt(e.Graphics); return; }
             if(locked && message.Length==0){
                 displayedValue=value+estimate+pickup;
                 displayedEstimate=estimate+pickup>0 || pendingBox;
@@ -5499,7 +5571,7 @@ partial class Loot : Form
         Calculate();
         if (!partialStart)
             status.Text = "Tracking active. Open inventory to update.";
-        hud.message = "Tracking active";
+        hud.message = hud.Prompting ? "" : "Tracking active";
         confirmed = DateTime.UtcNow.AddSeconds(1.6);
         hud.Invalidate();
     }
@@ -5535,7 +5607,7 @@ partial class Loot : Form
     }
     void Display(string text)
     {
-        hud.message = "";
+        if(!hud.Prompting) hud.message = "";
         valid = false;
         baseline.Enabled = false;
         if (!data.valid)
@@ -6060,7 +6132,7 @@ partial class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.76   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.84   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;

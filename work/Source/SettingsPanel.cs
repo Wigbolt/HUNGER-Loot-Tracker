@@ -91,7 +91,7 @@ partial class Loot
             Heading("Settings",26,12,25);
             Heading("Loot display",26,196);
             Heading("Raid detection",380,196);
-            SettingText(g,"English · 16:9",new Rectangle(595,196,110,32),14,Muted);
+            SettingText(g,"English UI",new Rectangle(595,196,110,32),14,Muted);
             Heading("Diagnostics",26,372);
             using var rule=new Pen(Color.FromArgb(65,57,47));
             g.DrawLine(rule,353,202,353,344);

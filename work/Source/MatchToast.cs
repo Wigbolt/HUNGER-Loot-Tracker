@@ -131,6 +131,7 @@ partial class Loot
         toast?.Close();
         toast=new MatchToast(title,detail,Icon,()=>ReturnToGame(target,pid));
         toast.Show();
-        System.Media.SystemSounds.Asterisk.Play();
+        WriteLog("MATCH  Popup opened: "+title);
+        PlayAlert();
     }
 }

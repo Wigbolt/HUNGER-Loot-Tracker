@@ -103,7 +103,8 @@ partial class Loot
             var c=tile.GetPixel(x,18);
             if(c.R>75 && c.R>c.G+35 && c.R>c.B+35) hits++;
         }
-        return hits>=10 && MatchesEndText(tile,failedLetters,21,37,125,5,3,false);
+        return hits>=10 && (MatchesEndText(tile,failedLetters,21,37,125,5,3,false) ||
+            MatchesEndText(tile,tallFailed,21,37,132,5,3,false));
     }
 
     // Preserve the original tracker record for older versions and log recovery.
@@ -127,10 +128,11 @@ partial class Loot
 
     void ReadClock(bool death)
     {
+        // Smaller experimental layouts can turn 24 into 14. Keep the local timer there.
+        if(preparedDisplay.Width*9!=preparedDisplay.Height*16 && DisplayScale(preparedDisplay)<.9f)return;
         var a=TimeArea;
         using(var tile=new Bitmap(a.Width,a.Height)) {
-            using(var g=Graphics.FromImage(tile)) CaptureRegion(g,a.X,a.Y,a.Width,a.Height,true);
-            int minutes=ReadMinutes(tile,death);
+            int minutes=ReadRaidTile(a,tile,b=>ReadMinutes(b,death),-1);
             if(GetForegroundWindow()!=gameWindow) minutes=-1;
             var outcome=death?DialogResult.No:DialogResult.Yes;
             if(minutes>=0 && pendingMinutes==minutes && pendingOutcome==outcome) {
@@ -157,12 +159,11 @@ partial class Loot
         if(timedRun==null || now<nextTimeCheck || !automatic.Checked || !hud.locked || !Enabled) return;
         nextTimeCheck=now.AddMilliseconds(350);
         if(now>timeDeadline) { timedRun=null; return; }
-        if(!PrepareDisplay() || preparedDisplay.Width*9!=preparedDisplay.Height*16) return;
+        if(!PrepareDisplay() || !RaidDisplay(preparedDisplay)) return;
         var a=ExtractionArea;
         if(extractionTile==null) extractionTile=new Bitmap(a.Width,a.Height);
-        using(var g=Graphics.FromImage(extractionTile)) CaptureRegion(g,a.X,a.Y,a.Width,a.Height,true);
         bool death=timedRun.result=="Died";
-        if(death?FailedBanner(extractionTile):IsExtractionScreen(extractionTile)) {
+        if(ReadRaidTile(a,extractionTile,b=>death?FailedBanner(b):IsExtractionScreen(b))) {
             if(GetForegroundWindow()!=gameWindow)return;
             if(death && pendingPreview==timedRun)deathXp=true;
             ReadClock(death);

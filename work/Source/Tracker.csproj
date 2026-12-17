@@ -23,7 +23,7 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(Harness)'!='Smoke'">
     <Compile Include="*.cs"/>
-    <EmbeddedResource Include="eyes.dat;catalog.dat;digits.dat;coins.png;finds.dat;chateau.png;maps.dat">
+    <EmbeddedResource Include="eyes.dat;catalog.dat;digits.dat;coins.png;finds.dat;chateau.png;maps.dat;notification.wav">
       <LogicalName>%(Filename)</LogicalName>
     </EmbeddedResource>
   </ItemGroup>

@@ -8,17 +8,37 @@ using System.Windows.Forms;
 
 partial class Loot
 {
-    enum QueueView { Unknown, Searching, Chateau, Match, Launch }
+    enum QueueView { Unknown, Searching, Chateau, Match, Launch, One, Two, Three, Four }
+    static readonly Rectangle CountdownArea=new(1260,400,60,58);
+    static readonly byte[][] countdownDigits={
+        Convert.FromBase64String("AMABDkAAAhCAAAQhOAEIYAAO8IEAJCAAEQgAAA=="),
+        Convert.FromBase64String("AIADPhjDGMIQBjDAAAYQwAACGEAAAxjgD38AAA=="),
+        Convert.FromBase64String("AIADPhjDGMAABhDwgAMwAAMYwACGMIzgBx4AAA=="),
+        Convert.FromBase64String("AAAGMMABDnhAAxvIQAYziOEf/wADGMAABjAAAA=="),
+    };
+
+    static QueueView Countdown(Bitmap tile)
+    {
+        var result=QueueView.Unknown;
+        for(int i=0;i<countdownDigits.Length;i++){
+            if(!StartTitle(tile,countdownDigits[i],21,16,11,20,2,200))continue;
+            if(result!=QueueView.Unknown)return QueueView.Unknown;
+            result=QueueView.One+i;
+        }
+        return result;
+    }
     static readonly byte[] launchTitle=Convert.FromBase64String(
         "AAAAAAAAAEAAAOAAAAAAAAAYCCMDEhNiQAISCUUiIUrERiQwABgMRAiDACgYFIWIQBARk0ABwBDwIRAy4GBwHCKCQURUAoQEhESEgIiAgEEQiAgGEZF5Ng4SHhtHwgMejcPzcRiOQgQ=");
     static readonly Rectangle LaunchArea=new(1064,264,432,40), BarArea=new(918,1348,724,54);
     static QueueView QueueScene(Func<Rectangle,Bitmap> crop)
     {
         using var launch=crop(LaunchArea);
-        if(StartTitle(launch,launchTitle,10,9,138,6,3,140))return QueueView.Launch;
+        if(launch.Height==LaunchArea.Height+ExtraRows?BandTitle(launch,launchTitle,10,9,138,6,3,140):
+            StartTitle(launch,launchTitle,10,9,138,6,3,140))return QueueView.Launch;
         using var loading=crop(LoadingArea);
-        if(StartTitle(loading,enteringTitle,17,10,66,5,3,90))return QueueView.Match;
+        if(EnteringTitle(loading))return LoadingChateau(loading)?QueueView.Chateau:QueueView.Match;
         using var spawn=crop(SpawnArea);
+        if(ArrivingChateau(spawn))return QueueView.Chateau;
         if(SpawnMap(spawn)!=null)return QueueView.Match;
         using var queue=crop(QueueArea);
         if(IsQueue(queue))return QueueView.Searching;
@@ -48,20 +68,53 @@ partial class Loot
         return QueueView.Chateau;
     }
 
-    static QueueView BackgroundScene(Bitmap frame)=>QueueScene(r=>{
+    static QueueView SearchLayouts(Size size,Func<Rectangle,Point,Bitmap> crop)
+    {
+        QueueView result=QueueView.Unknown;
+        int layouts=size.Width*9==size.Height*16?1:size.Width*9>size.Height*16?2:3;
+        for(int i=0;i<layouts;i++){
+            int layout=i==1 && layouts==2?2:i;
+            var scene=QueueScene(r=>{
+                var area=EntryArea(size,r);
+                return crop(area,area==r?RaidOrigin(size,r,layout):Point.Empty);
+            });
+            // A visible queue or launch takes precedence over the shared health bar.
+            if(scene==QueueView.Launch)return scene;
+            if(scene==QueueView.Match || (scene==QueueView.Searching && result!=QueueView.Match)
+                || result==QueueView.Unknown)result=scene;
+        }
+        if(size==new Size(2304,1440) && result is QueueView.Unknown or QueueView.Chateau){
+            using var tile=crop(CountdownArea,Point.Empty);
+            var digit=Countdown(tile);
+            if(digit!=QueueView.Unknown)return digit;
+        }
+        return result;
+    }
+
+    static QueueView BackgroundScene(Bitmap frame)=>SearchLayouts(frame.Size,(r,origin)=>{
         var tile=new Bitmap(r.Width,r.Height);
         using var g=Graphics.FromImage(tile);
-        float s=frame.Width/2560f;
-        g.DrawImage(frame,new Rectangle(0,0,r.Width,r.Height),r.X*s,r.Y*s,r.Width*s,r.Height*s,GraphicsUnit.Pixel);
+        float s=DisplayScale(frame.Size);
+        g.DrawImage(frame,new Rectangle(0,0,r.Width,r.Height),r.X*s+origin.X,r.Y*s+origin.Y,r.Width*s,r.Height*s,GraphicsUnit.Pixel);
         return tile;
     });
 
     sealed class QueueEvidence
     {
         QueueView last;
+        QueueView lastDigit;
+        long digitAt;
         long first,previous;
         public bool Confirm(QueueView view,long ms)
         {
+            if(view>=QueueView.One){
+                bool descending=lastDigit==view+1 && ms-digitAt is >=250 and <=1350;
+                lastDigit=view;
+                digitAt=ms;
+                last=view;
+                return descending;
+            }
+            if(view==QueueView.Searching)lastDigit=QueueView.Unknown;
             if(view!=last || ms-previous>1600 || ms<previous)first=ms;
             last=view;
             previous=ms;
@@ -86,6 +139,7 @@ partial class Loot
         queuedAt=Environment.TickCount64;
         nextBanner=queuedAt+900;
         foregroundEvidence=new();
+        WriteLog("MATCH  Queue confirmed "+preparedDisplay+" alerts="+matchAlerts);
     }
 
     void ClearSearch()
@@ -115,14 +169,16 @@ partial class Loot
         long now=Environment.TickCount64;
         if(queueWindow==0 || now<nextBanner)return;
         nextBanner=now+800;
-        var scene=QueueScene(r=>{
+        var scene=SearchLayouts(preparedDisplay,(r,origin)=>{
             var tile=new Bitmap(r.Width,r.Height);
             using var g=Graphics.FromImage(tile);
-            CaptureRegion(g,r.X,r.Y,r.Width,r.Height,true);
+            CaptureRegion(g,r.X,r.Y,r.Width,r.Height,true,origin:origin);
             return tile;
         });
-        if(GetForegroundWindow()==queueWindow && foregroundEvidence.Confirm(scene,now))
+        if(GetForegroundWindow()==queueWindow && foregroundEvidence.Confirm(scene,now)){
+            WriteLog("MATCH  Foreground signal="+scene+" toast=off");
             SearchResult(scene!=QueueView.Chateau,false);
+        }
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -145,6 +201,7 @@ partial class Loot
         }
         if(!focused && matchAlerts && watch==null && HungerFocused(queueWindow)) {
             watch=new();
+            WriteLog("MATCH  Background check started minimized="+IsIconic(queueWindow));
             WatchSearch(watch,queueWindow,pid,preparedDisplay,queuedAt);
         }
     }
@@ -180,6 +237,7 @@ partial class Loot
             });
             if(token.IsCancellationRequested)return;
             bool away=GetForegroundWindow()!=hwnd;
+            WriteLog("MATCH  Background result="+result+" away="+away);
             if(result!=QueueView.Unknown)SearchResult(result!=QueueView.Chateau,away);
             else if(away && Environment.TickCount64-since>=300000)CheckReminder();
         } catch(Exception ex) {

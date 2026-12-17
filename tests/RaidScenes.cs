@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System;
+using System.IO;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+
+class Scenes {
+    [STAThread] static int Main(string[] args)=>Loot.RunScenes(args[0]);
+}
+
+partial class Loot {
+    static Loot(){positionFile=Path.Combine(AppContext.BaseDirectory,"position.txt");}
+    static Bitmap scene;
+    static DateTime sceneTime=new(2026,12,17);
+    static nint sceneFocus=1;
+    int sceneStarts,manualPrompts,results;
+    DialogResult detectedOutcome;
+    static void SceneCopy(Graphics g,int x,int y,int tx,int ty,Size size){
+        if(!new Rectangle(Point.Empty,scene.Size).Contains(new Rectangle(x,y,size.Width,size.Height)))
+            throw new Exception("Capture outside game window");
+        g.DrawImage(scene,new Rectangle(tx,ty,size.Width,size.Height),x,y,size.Width,size.Height,GraphicsUnit.Pixel);
+    }
+    void SceneResult(DialogResult outcome){
+        results++;
+        detectedOutcome=outcome;
+        reported=true;
+    }
+    public static int RunScenes(string root){
+        Init();LoadDigits();
+        int failed=0;
+        void Verify(bool ok,string label){
+            Console.WriteLine((ok?"PASS ":"FAIL ")+label);
+            if(!ok)failed++;
+        }
+        Bitmap Open(string id){
+            var file=Path.Combine(root,id+".png");
+            if(!File.Exists(file))throw new FileNotFoundException("Missing required scene "+id);
+            return new Bitmap(file);
+        }
+        void Frame(Bitmap b){
+            scene=b;scale=DisplayScale(b.Size);viewLeft=ViewLeft(b.Size,scale);
+        }
+        Loot Session(){
+            var app=new Loot{preparedDisplay=scene.Size,gameWindow=sceneFocus,autoStart=true,
+                autoReport=true,overlayEnabled=true};
+            return app;
+        }
+        using(var q=Open("queue")){
+            if(q.Size!=new Size(2304,1440))throw new Exception("Wrong queue fixture dimensions");
+            Frame(q);
+            using var app=Session();
+            for(int i=0;i<5;i++){sceneTime=sceneTime.AddMilliseconds(155);app.ProbeEntry();}
+            Verify(app.queueWindow!=0 && app.cycle.Searching && BackgroundScene(q)==QueueView.Searching,
+                "Native queue confirmed and armed before Alt+Tab");
+        }
+        foreach(var name in new[]{"return","loadingHub","spawnHub"}){
+            using var b=Open(name);Frame(b);
+            if(b.Size!=new Size(2304,1440))throw new Exception("Wrong fixture dimensions "+name);
+            using var app=Session();app.start=new();
+            for(int j=0;j<20&&!app.hubPaused;j++){sceneTime=sceneTime.AddMilliseconds(200);app.ProbeResult();}
+            bool hub=BackgroundScene(b) is not (QueueView.Launch or QueueView.Match);
+            Verify(hub && app.hubPaused && app.manualPrompts==1 && app.results==0,name+" pauses without assuming a win");
+        }
+        foreach(string name in new[]{"first","inventory","gameplay","xp1","xp2","xp3"}){
+            using var b=Open(name);Frame(b);
+            if(b.Size!=new Size(2304,1440))throw new Exception("Wrong fixture dimensions "+name);
+            using var app=Session();app.start=new();
+            for(int j=0;j<16&&!app.reported;j++){sceneTime=sceneTime.AddMilliseconds(200);app.ProbeResult();}
+            bool xp=name.StartsWith("xp");
+            Verify(xp?app.results==1 && app.detectedOutcome==DialogResult.Yes && app.confirmedMinutes==8 &&
+                app.ReadDetail(PartyArea,ReadParty)==1 && app.ReadDetail(FooterArea,x=>FooterMap(x,false))==Farm:
+                app.results==0 && !app.hubPaused,name+" native outcome / details");
+        }
+        foreach(var (id,map,anchor) in new[]{("farmSpawn",Farm,0),("bridgeSpawn",Bridge,0),
+            ("forestSpawn",Forest,0),("farmLoad",Farm,144),("bridgeLoad",Bridge,144),
+            ("launch","",0),("death","",72),("failed","",144)}){
+            using var original=Open(id);
+            if(original.Size!=new Size(2560,1440))throw new Exception(id+" is not a 16:9 reference");
+            using var sim=new Bitmap(2304,1440);
+            using(var g=Graphics.FromImage(sim)){
+                g.InterpolationMode=InterpolationMode.HighQualityBicubic;g.PixelOffsetMode=PixelOffsetMode.Half;
+                g.DrawImage(original,new Rectangle(0,anchor,2304,1296));
+            }
+            string nativeId=id+"-2304x1440";
+            using var native=File.Exists(Path.Combine(root,nativeId+".png"))?Open(nativeId):null;
+            if(native==null)Console.WriteLine("UNTESTED native 16:10 "+id);
+            else if(native.Size!=new Size(2304,1440))throw new Exception("Wrong dimensions "+nativeId);
+            foreach(var b in new[]{original,sim,native}){
+                if(b==null)continue;
+                Frame(b);
+                using var app=Session();
+                string label=(b==sim?"Simulated 16:10 ":b==native?"Native 16:10 ":"Native 16:9 ")+id;
+                if(id=="death" || id=="failed"){
+                    app.start=new();
+                    for(int j=0;j<16&&!app.reported;j++){sceneTime=sceneTime.AddMilliseconds(200);app.ProbeResult();}
+                    Verify(app.results==1 && app.detectedOutcome==DialogResult.No,label);
+                    continue;
+                }
+                var view=BackgroundScene(b);
+                var evidence=new QueueEvidence();
+                bool alert=evidence.Confirm(view,0)||evidence.Confirm(view,480);
+                bool ok=alert && view==(id=="launch"?QueueView.Launch:QueueView.Match);
+                if(id.EndsWith("Spawn")){
+                    for(int j=0;j<15&&app.sceneStarts==0;j++){sceneTime=sceneTime.AddMilliseconds(155);app.ProbeEntry();}
+                    ok&=app.sceneStarts==1 && app.raidLocation==map;
+                }else if(id.EndsWith("Load"))ok&=app.ReadDetail(LoadingArea,LoadingMap)==map;
+                Verify(ok,label+" / match evidence");
+            }
+        }
+        foreach(string name in new[]{"forestLoadTest","causeTest","failedTest","failed2"}){
+            var id=name+"-2304x1440";
+            if(!File.Exists(Path.Combine(root,id+".png"))){
+                Console.WriteLine("UNTESTED native 16:10 "+name);
+                continue;
+            }
+            using var b=Open(id);Frame(b);
+            if(b.Size!=new Size(2304,1440))throw new Exception("Wrong fixture dimensions "+name);
+            using var app=Session();
+            if(name=="forestLoadTest"){
+                Verify(app.ReadDetail(LoadingArea,LoadingMap)==Forest && BackgroundScene(b)==QueueView.Match,
+                    "Native Sombre Forest loading and background match signal");
+            }else if(name=="causeTest"){
+                for(int j=0;j<2;j++){
+                    sceneTime=sceneTime.AddMilliseconds(450);
+                    app.ObserveCause(app.ReadDetail(new(1152,700,240,64),ReadDeathCause),sceneTime);
+                }
+                Verify(app.cause=="Suicide","Native Sombre Forest cause");
+            }else{
+                app.start=new();
+                for(int j=0;j<16&&!app.reported;j++){sceneTime=sceneTime.AddMilliseconds(200);app.ProbeResult();}
+                Verify(app.results==1 && app.detectedOutcome==DialogResult.No && app.confirmedMinutes==1 &&
+                    app.ReadDetail(PartyArea,ReadParty)==1 && app.ReadDetail(FooterArea,x=>FooterMap(x,true))==Forest,
+                    "Native death fallback, solo, map and duration "+name);
+            }
+        }
+        if(File.Exists(Path.Combine(root,"dregCheck-2304x1440.png"))){
+            using var card=Open("dregCheck-2304x1440");Frame(card);
+            using var app=Session();
+            Verify(app.ReadDetail(new(1152,700,240,64),ReadDeathCause)=="Dreg","Native Jacques Bridge cause");
+        }else Console.WriteLine("UNTESTED native Dreg");
+        // 4 seconds at 25 fps, 80x80 BGRA crop at 1120,350 from the 2304x1440 capture.
+        var digits=Path.Combine(root,"countdown-2304x1440.raw");
+        if(File.Exists(digits)){
+            var raw=File.ReadAllBytes(digits);
+            const int stride=80*80*4;
+            if(raw.Length!=100*stride)throw new Exception("Incomplete countdown capture");
+            using var crop=new Bitmap(80,80);
+            using var normalized=new Bitmap(60,58);
+            var views=new QueueView[100];
+            for(int i=0;i<100;i++){
+                var bits=crop.LockBits(new Rectangle(0,0,80,80),System.Drawing.Imaging.ImageLockMode.WriteOnly,
+                    System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+                try{System.Runtime.InteropServices.Marshal.Copy(raw,i*stride,bits.Scan0,stride);}
+                finally{crop.UnlockBits(bits);}
+                using(var g=Graphics.FromImage(normalized))
+                    g.DrawImage(crop,new Rectangle(0,0,60,58),14f,10f,54f,52.2f,GraphicsUnit.Pixel);
+                views[i]=Countdown(normalized);
+            }
+            int hits=0,latest=0;
+            for(int phase=0;phase<12;phase++){
+                var evidence=new QueueEvidence();
+                for(int n=phase;n<100;n+=12)if(evidence.Confirm(views[n],n*40)){
+                    hits++;latest=Math.Max(latest,n*40);break;
+                }
+            }
+            Verify(hits==12,$"Countdown at 480 ms, {hits}/12 phases, latest {latest} ms");
+        }else Console.WriteLine("UNTESTED native 16:10 countdown");
+        Console.WriteLine("UNTESTED Windows notification delivery");
+        return failed==0?0:1;
+    }
+}

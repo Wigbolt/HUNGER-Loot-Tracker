@@ -1,3 +1,28 @@
+# HUNGER Loot Tracker RC84
+
+Unsigned release candidate for Windows x64 · 1.0.0-rc.84
+
+**Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC84 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
+
+If you already use RC61, RC66, RC70 or RC76, finish your raid, install the runtime and choose **Settings → Updates → Update & Restart**. Your shortcut may keep its old filename. Check the version in Settings. For a first install or an older build, close the tracker, verify the ZIP and extract it to a new writable folder. Settings and history stay in your Windows profile.
+
+## What changed since RC76
+
+- **Spawn reminder.** When the tracker confirms your spawn with the HUD visible, a gold dot pulses twice and a short sound plays once. Open your inventory before looting. The coin counter appears as soon as the first stable scan sets your starting gear.
+- **Earlier match alerts.** After a confirmed queue, the tracker can recognize the launch countdown while HUNGER is in the background. Match alerts use the same short sound as the spawn reminder.
+- **More display layouts.** Automatic raid detection now runs on selected 16:10, 4:3 and ultrawide resolutions. The tracker checks where the game places the queue banner, map title, death screen and extraction details. Layouts outside 16:9 remain experimental.
+- **Replay testing.** The scene tests report results for native recordings and simulated layouts separately.
+
+**Known limitation.** At 2304 × 1440 the tracker can miss the Sarlat Farm loading title. The countdown and spawn are checked independently. If you miss the spawn, choose **New run** before looting. Some death causes may be absent from reports.
+
+**Background capture.** Match alerts are on by default with automatic scanning and Auto raid start. After a confirmed queue, Windows Graphics Capture checks the game window locally while you are away. These frames are neither saved nor uploaded. Disable **Settings → Match alerts after Alt+Tab** to opt out. Minimized games may stop sending frames. Return before spawn for automatic raid tracking. Use the English interface at default scale.
+
+## Download and verify
+
+Choose **LootTracker-1.0.0-rc.84-win-x64.zip** under Assets. Check the ZIP against **SHA256SUMS.txt** before extracting. Run **LootTracker-1.0.0-rc.84.exe** as a standard user. **Source-1.0.0-rc.84.zip** contains the matching source and build scripts.
+
+---
+
 # HUNGER Loot Tracker RC76
 
 Unsigned release candidate for Windows x64 · 1.0.0-rc.76

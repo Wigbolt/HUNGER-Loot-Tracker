@@ -64,33 +64,36 @@ partial class Loot
     {
         var now=DateTime.UtcNow;
         if((!autoStart && (!autoReport || !overlayEnabled)) || start==null || reported || ending ||
-           preparedDisplay.Width*9!=preparedDisplay.Height*16 || now<nextResultProbe) return;
+           !RaidDisplay(preparedDisplay) || now<nextResultProbe) return;
         // A queue can still be observed if focus was lost during return.
-        if(autoStart && BackInQueue(now)) { PauseAtHub("Plotting Approach"); return; }
+        if(autoStart && HubSignal(now) is string hub) { PauseAtHub(hub); return; }
         // Alternate small regions until a match, then verify the same banner.
         var area=checkDeath?DeathArea:ExtractionArea;
         if(checkDeath && deathTile==null) deathTile=new Bitmap(area.Width,area.Height);
         if(!checkDeath && extractionTile==null) extractionTile=new Bitmap(area.Width,area.Height);
         var tile=checkDeath?deathTile:extractionTile;
-        using(var g=Graphics.FromImage(tile)) CaptureRegion(g,area.X,area.Y,area.Width,area.Height,true);
-        bool match=checkDeath?IsDeathScreen(tile):IsExtractionScreen(tile);
+        int signal=ReadRaidTile(area,tile,b=>checkDeath?
+            (IsReturning(b)?2:IsDeathScreen(b)?1:0):(IsExtractionScreen(b)?1:FailedBanner(b)?3:0));
+        bool failedXp=signal==3;
+        bool match=signal==1 || failedXp;
         nextResultProbe=now.AddMilliseconds(match?135:350);
-        var outcome=checkDeath?DialogResult.No:DialogResult.Yes;
+        var outcome=checkDeath || failedXp?DialogResult.No:DialogResult.Yes;
         if(GetForegroundWindow()!=gameWindow) { resultSequence.Clear(); return; }
         if(checkDeath && autoStart) {
-            bool returning=IsReturning(tile);
+            bool returning=signal==2;
             if(Returning(returning,now)) { PauseAtHub("Returning to Chateau"); return; }
             if(returning) { nextResultProbe=now.AddMilliseconds(135); return; }
         }
         if(!autoReport || !overlayEnabled) { checkDeath=true; return; }
         if(!match) { if(!checkDeath) pendingMinutes=confirmedMinutes=-1; resultSequence.Miss(outcome); checkDeath=!checkDeath; return; }
-        if(!checkDeath) ReadClock(false);
+        if(!checkDeath) ReadClock(failedXp);
         if(!resultSequence.Observe(outcome,now)) {
             if(resultSequence.prompted==outcome) checkDeath=!checkDeath;
             return;
         }
         resultSequence.Clear();
-        WriteLog("AUTO RESULT  "+(checkDeath?"death":"extraction"));
+        WriteLog("AUTO RESULT  "+(failedXp?"failed XP":checkDeath?"death":"extraction"));
         ShowRaidOverlay(gameWindow,outcome);
+        if(failedXp && reported)deathXp=true;
     }
 }

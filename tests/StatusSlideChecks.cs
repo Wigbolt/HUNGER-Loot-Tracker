@@ -5,6 +5,28 @@ using System.Windows.Forms;
 
 partial class Loot {
     static void CheckStatusSlide(){
+        using(var hud=new Hud{Location=new Point(-8000,-8000),Opacity=0}){
+            int sounds=0;
+            Action play=()=>sounds++;
+            hud.PromptAtSpawn(play);
+            if(sounds!=0 || hud.Pulsing)throw new Exception("Hidden spawn cue");
+            hud.message="Waiting for spawn";
+            hud.Show();
+            hud.PromptAtSpawn(play);
+            hud.PromptAtSpawn(play);
+            if(sounds!=1 || !hud.Pulsing)throw new Exception("Expected one spawn cue");
+            var elapsed=System.Diagnostics.Stopwatch.StartNew();
+            while(hud.Pulsing && elapsed.ElapsedMilliseconds<2500){
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(10);
+            }
+            if(hud.Pulsing || !hud.Prompting)throw new Exception("Spawn pulse did not settle");
+            hud.message="";
+            hud.PromptAtSpawn(play);
+            hud.message="";
+            if(sounds!=2 || hud.Pulsing || hud.Prompting)throw new Exception("Early inventory scan");
+            Console.WriteLine("PASS spawn cue, one sound, timer shutdown, early inventory and hidden HUD");
+        }
         foreach(int distance in new[]{32,54,80}){
             int last=distance;
             for(int t=0;t<=420;t+=5){

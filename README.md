@@ -2,14 +2,23 @@
 
 See what a chest is worth before you take it, check prices in your inventory and share a report after each expedition. This Windows overlay by [Wigbolt](https://github.com/Wigbolt) reads the visible game interface locally. Loot tracking works offline.
 
-**[Download RC76 for Windows x64](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.76/LootTracker-1.0.0-rc.76-win-x64.zip)** · [Checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.76/SHA256SUMS.txt) · [Release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.76) · [Quick start](#your-first-raid) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
+**[Download RC84 for Windows x64](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.84/LootTracker-1.0.0-rc.84-win-x64.zip)** · [Checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.84/SHA256SUMS.txt) · [Release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.84) · [Quick start](#your-first-raid) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
 > [!IMPORTANT]
-> **Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC76 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
+> **Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC84 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
 
-If you already use RC61, RC66 or RC70, finish your raid, install the runtime and choose **Settings → Updates → Update & Restart**. Your shortcut may keep its old filename. Check the version in Settings. For a first install or an older build, close the tracker, verify the ZIP and extract it to a new writable folder. Settings and history stay in your Windows profile.
+If you already use RC61, RC66, RC70 or RC76, finish your raid, install the runtime and choose **Settings → Updates → Update & Restart**. Your shortcut may keep its old filename. Check the version in Settings. For a first install or an older build, close the tracker, verify the ZIP and extract it to a new writable folder. Settings and history stay in your Windows profile.
 
-## What changed since RC70
+## What changed since RC76
+
+- **Spawn reminder.** When the tracker confirms your spawn with the HUD visible, a gold dot pulses twice and a short sound plays once. Open your inventory before looting. The coin counter appears as soon as the first stable scan sets your starting gear.
+- **Earlier match alerts.** After a confirmed queue, the tracker can recognize the launch countdown while HUNGER is in the background. Match alerts use the same short sound as the spawn reminder.
+- **More display layouts.** Automatic raid detection now runs on selected 16:10, 4:3 and ultrawide resolutions. The tracker checks where the game places the queue banner, map title, death screen and extraction details. Layouts outside 16:9 remain experimental.
+- **Replay testing.** The scene tests report results for native recordings and simulated layouts separately.
+
+**Known limitation.** At 2304 × 1440 the tracker can miss the Sarlat Farm loading title. The countdown and spawn are checked independently. If you miss the spawn, choose **New run** before looting. Some death causes may be absent from reports.
+
+## RC76 highlights
 
 - **Match alerts after Alt+Tab.** Wait for **Searching for a raid** before switching apps. The tracker alerts you when it sees **Launching Expedition**, a loading title or a recognized spawn. Click **Return to HUNGER** to switch back, or use × to dismiss the alert. If Windows blocks the switch, use Alt+Tab.
 - **Search stopped.** If the queue banner disappears and the Château remains visible for several seconds, the tracker prompts you to check the queue. If it cannot verify the window after about five minutes, you may get a neutral reminder.
@@ -17,7 +26,7 @@ If you already use RC61, RC66 or RC70, finish your raid, install the runtime and
 - **Bag swaps.** The tracker can confirm a larger inventory from the capacity badges even when one bag is unidentified. Other loot can keep updating while the bag itself remains unpriced.
 - **Price feedback.** Verified losses from drops or consumption appear in soft red. Improved recognition for Club and Longboy reduces flicker when the overlay covers part of the icon.
 
-**Background capture.** Match alerts are on by default with automatic scanning and Auto raid start. After a confirmed queue, Windows Graphics Capture checks the game window locally while you are away. These frames are neither saved nor uploaded. Disable **Settings → Match alerts after Alt+Tab** to opt out. Minimized games may stop sending frames. Return before spawn for automatic raid tracking. Alerts target the English 16:9 interface.
+**Background capture.** Match alerts are on by default with automatic scanning and Auto raid start. After a confirmed queue, Windows Graphics Capture checks the game window locally while you are away. These frames are neither saved nor uploaded. Disable **Settings → Match alerts after Alt+Tab** to opt out. Minimized games may stop sending frames. Return before spawn for automatic raid tracking. Use the English interface at default scale.
 
 ![Match found notification with a Return to HUNGER button](docs/match-found.png)
 
@@ -50,7 +59,7 @@ If you already use RC61, RC66 or RC70, finish your raid, install the runtime and
 
 ## Earlier improvements in RC66
 
-- **Automatic raid start** now recognizes the spawn titles for Jacques Bridge and Sombre Forest alongside Sarlat Farm. On 16:9 screens the tracker can follow matchmaking, wait for a confirmed spawn and then use the first stable inventory as your starting gear.
+- **Automatic raid start** now recognizes the spawn titles for Jacques Bridge and Sombre Forest alongside Sarlat Farm. On supported screens the tracker can follow matchmaking, wait for a confirmed spawn and then use the first stable inventory as your starting gear.
 - **Automatic raid end** saves a recognized extraction or death without the old Yes/No prompt. After a death the tracker leaves the cause card visible and waits for the XP screen before opening the report. If you skip that screen, reopen the saved report with **Ctrl + F11**.
 - **Château hover prices** let you check gear and stacks while waiting for spawn or after a saved run. The tracker reads the slot under your cursor separately, so checking a price leaves the raid total and history alone. A brief hold covers an unreadable quantity only while the same highlighted item stays in place.
 - **Inventory transfers** now handle wide lockbox slots and stacked armour plates moved from the toolbelt more reliably. An item moved between tracked slots should keep its value and count once.
@@ -58,7 +67,7 @@ If you already use RC61, RC66 or RC70, finish your raid, install the runtime and
 - **Faster scanning** uses .NET 10, parallel CPU vector operations, reusable pixel buffers and a background inventory reader. Scanner warm-up, adaptive timing and DXGI capture are enabled by default. Windows screen copying remains available as a fallback.
 - **Updates after RC66** check that the staged executable can start before replacing the running copy. Recovery after a failed restart has also been improved.
 
-Automatic start and end detection target **16:9, English UI, default scale**. Keep the game focused. Sombre Forest is recognized at spawn. The loading title is recognized for Sarlat Farm and Jacques Bridge. If you join late or miss the title, use **New run** before looting. Other aspect ratios use inventory-based starts and manual endings. Château prices are experimental on the standard inventory layouts. Vendor screens and custom layouts are unverified.
+Use the English interface at default scale and keep the game focused for automatic raid start and end detection. Château prices are experimental on the standard inventory layouts. Vendor screens and custom layouts are unverified.
 
 ## Performance measured on recorded gameplay
 
@@ -119,8 +128,8 @@ These are checks across development builds. A tested resolution can still miss a
 ## Your first raid
 
 1. **Check your display.** Use Windows x64, HUNGER in English, borderless fullscreen, default game UI scale and your primary monitor.
-2. **Verify and extract the ZIP.** Run `LootTracker-1.0.0-rc.76.exe` as a standard user. Install the desktop runtime first. Leave automatic scanning enabled and minimize the launcher.
-3. **Open Tab after spawning, before picking anything up.** Move the cursor off your items and wait for **Tracking active**. The first inventory becomes your starting point.
+2. **Verify and extract the ZIP.** Run `LootTracker-1.0.0-rc.84.exe` as a standard user. Install the desktop runtime first. Leave automatic scanning enabled and minimize the launcher.
+3. **Open Tab after spawning, before picking anything up.** Move the cursor off your items and wait for the coin counter. The first inventory becomes your starting point.
 4. **Loot normally.** Hover over a recognized inventory item to see its stack value. The counter combines net item gains and loose coins. Open Tab again after a bag swap or a fast pickup to reconcile the total.
 5. **Leave the XP screen visible briefly.** With Auto raid end enabled, the tracker saves a recognized result. Use **Ctrl + F11** for a missed ending or to reopen a saved report. Choose **Copy to share** to copy the report image.
 
@@ -171,7 +180,7 @@ A gold warning icon marks uncertainty. Hover for details. Shared icons, unreadab
 This candidate is **unsigned**. Download only from the [Wigbolt release page](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). From the folder containing the download, run this in PowerShell.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.76-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.84-win-x64.zip
 ```
 
 Compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** on the same release. Stop if they differ. You can also verify the extracted EXE against its own entry. A matching hash checks file integrity. It cannot prove the identity of the publisher or that an app is safe. Keep Windows security protections enabled.

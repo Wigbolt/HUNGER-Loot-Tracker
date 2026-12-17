@@ -1,13 +1,13 @@
 # Maintainer release checklist
 
-The candidate tag is `v1.0.0-rc.100`. Packaging is local. The workflow does not create tags, publish releases or change visibility.
+The candidate tag is `v1.0.0-rc.101`. Packaging is local. The workflow does not create tags, publish releases or change visibility.
 
-## RC100 checks
+## RC101 checks
 
 - [ ] Confirm permission to redistribute the two derived catalogs and four skin icons. Keep the original API exports, secrets and test screenshots private. The default ignore rules exclude new JSON files. Include only `work/Source/crafting.json` and `work/Source/skins.json` alongside the source and verify both with `git ls-files --error-unmatch work/Source/crafting.json work/Source/skins.json`. Packaging uses the committed tree. Without those files, the application can build with both features missing.
 - [ ] Test an upgrade from RC84 with a saved expedition. Close Quick setup before saving, restart and complete all three steps. Check that the next launch goes straight to the dashboard and the old report still opens.
 - [ ] Check the Flour recipe panel with Cook selected and hidden. Test a real skin tooltip if available. Keep the experimental notice until live recognition is verified.
-- [ ] Check both README animations in the rendered preview. After publication, verify the RC100 download and checksum links.
+- [ ] Check both README animations in the rendered preview. After publication, verify the RC101 download and checksum links.
 
 ## Before making anything public
 

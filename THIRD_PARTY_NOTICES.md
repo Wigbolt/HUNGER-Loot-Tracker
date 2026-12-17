@@ -10,7 +10,7 @@ The GPL-3.0-only grant covers Wigbolt's original program code and build scripts.
 | `work/Source/catalog.dat` | Item names, prices, stack limits and low-resolution matching descriptors derived from the [MetaForge HUNGER database](https://metaforge.app/hunger/database/all), snapshot dated 14 December 2026. |
 | `work/Source/finds.dat` | Item thumbnails packed for report previews from the local game icon collection. The archive maps names to PNG data. |
 | `work/Source/coins.png`, `digits.dat`, `eyes.dat` | Coin sprites and recognition samples derived from game screenshots. |
-| `work/Source/chateau.png`, `Tracker.ico` | Project report illustration and application emblem. The château background is generated artwork. |
+| `work/Source/chateau.png`, `chateau.jpg`, `Tracker.ico` | Generated château illustration, its compact JPEG for the launcher and reports, and the application emblem. |
 | `work/Source/maps.dat` | Generated landscape illustrations for the three map thumbnails. |
 | `docs/match-found.png`, `docs/session.png`, `docs/launcher.png`, `docs/report.png`, `docs/customize.png` | Demonstration renders of the tracker. They include embedded artwork. |
 | `docs/container.png`, `docs/hover.png`, `docs/player-loot.png`, `docs/gains.gif` | Tracker overlays rendered over supplied HUNGER gameplay screenshots. The animation uses sample gains. |

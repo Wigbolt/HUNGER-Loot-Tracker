@@ -21,6 +21,7 @@
 !/tests/
 !/.github/
 !/work/Source/chateau.png
+!/work/Source/chateau.jpg
 *.exe
 *.zip
 *.pdb

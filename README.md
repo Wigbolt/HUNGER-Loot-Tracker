@@ -1,117 +1,100 @@
 # HUNGER Loot Tracker
 
-See what a chest is worth before you take it, check prices in your inventory and share a report after each expedition. This Windows overlay by [Wigbolt](https://github.com/Wigbolt) reads the visible game interface locally. Loot tracking works offline.
+**Free and open source for Windows x64.** Check a chest before you empty it, see what you can craft and track what you bring home. The overlay reads the English game interface on your PC. No account or API key needed.
 
-**[Download RC84 for Windows x64](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.84/LootTracker-1.0.0-rc.84-win-x64.zip)** · [Checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.84/SHA256SUMS.txt) · [Release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.84) · [Quick start](#your-first-raid) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
+[**Download RC100 for Windows x64**](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.100/LootTracker-1.0.0-rc.100-win-x64.zip) · [Checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.100/SHA256SUMS.txt) · [First raid](#your-first-raid) · [Release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.100) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
-> [!IMPORTANT]
-> **Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC84 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
+Requires the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and HUNGER’s English interface.
 
-If you already use RC61, RC66, RC70 or RC76, finish your raid, install the runtime and choose **Settings → Updates → Update & Restart**. Your shortcut may keep its old filename. Check the version in Settings. For a first install or an older build, close the tracker, verify the ZIP and extract it to a new writable folder. Settings and history stay in your Windows profile.
+## Crafting recipes
 
-## What changed since RC76
+Hover over a material to see its value and which recipes use it. Click a recipe to check the ingredients, quantities and required level. You can filter recipes by profession in **Settings → Quick setup**.
 
-- **Spawn reminder.** When the tracker confirms your spawn with the HUD visible, a gold dot pulses twice and a short sound plays once. Open your inventory before looting. The coin counter appears as soon as the first stable scan sets your starting gear.
-- **Earlier match alerts.** After a confirmed queue, the tracker can recognize the launch countdown while HUNGER is in the background. Match alerts use the same short sound as the spawn reminder.
-- **More display layouts.** Automatic raid detection now runs on selected 16:10, 4:3 and ultrawide resolutions. The tracker checks where the game places the queue banner, map title, death screen and extraction details. Layouts outside 16:9 remain experimental.
-- **Replay testing.** The scene tests report results for native recordings and simulated layouts separately.
+![Hovering over a material and opening several recipes while looting](docs/crafting.gif)
 
-**Known limitation.** At 2304 × 1440 the tracker can miss the Sarlat Farm loading title. The countdown and spawn are checked independently. If you miss the spawn, choose **New run** before looting. Some death causes may be absent from reports.
+### What changed since RC84
 
-## RC76 highlights
+| Where | What you can do |
+| --- | --- |
+| Containers | Check individual prices and the total while inspecting loot. Open a recipe to see ingredients, quantities and the required profession level. |
+| Château | Hover over your inventory or a visible stash slot to check prices and crafting uses without starting a raid. Stash checks cover the hovered item only. |
+| Player loot | Follow prices as you scroll. Pause briefly for the visible subtotal to settle. |
+| Items that look alike | Leave the English tooltip open for a moment. The tracker can read the title locally to distinguish missives, recipe items and skin schematics. |
 
-- **Match alerts after Alt+Tab.** Wait for **Searching for a raid** before switching apps. The tracker alerts you when it sees **Launching Expedition**, a loading title or a recognized spawn. Click **Return to HUNGER** to switch back, or use × to dismiss the alert. If Windows blocks the switch, use Alt+Tab.
-- **Search stopped.** If the queue banner disappears and the Château remains visible for several seconds, the tracker prompts you to check the queue. If it cannot verify the window after about five minutes, you may get a neutral reminder.
-- **Smoother player looting.** Prices follow matching items as the grid scrolls. A short-lived memory helps confirmed labels return after an interrupted read. Closing the container clears it. Fast scrolling can still hide some prices.
-- **Bag swaps.** The tracker can confirm a larger inventory from the capacity badges even when one bag is unidentified. Other loot can keep updating while the bag itself remains unpriced.
-- **Price feedback.** Verified losses from drops or consumption appear in soft red. Improved recognition for Club and Longboy reduces flicker when the overlay covers part of the icon.
+RC100 covers **186 materials, 158 recipes across 9 professions** and **89 skin schematics**. A big thanks to **Kamille** from [HUNGER Companion](https://hunger-companion.com/) for giving me API access and sharing inventory screenshots to help test item recognition.
 
-**Background capture.** Match alerts are on by default with automatic scanning and Auto raid start. After a confirmed queue, Windows Graphics Capture checks the game window locally while you are away. These frames are neither saved nor uploaded. Disable **Settings → Match alerts after Alt+Tab** to opt out. Minimized games may stop sending frames. Return before spawn for automatic raid tracking. Use the English interface at default scale.
+When the tracker can match an inspected item to a new slot in your bag, it adds the item’s value to your total. Hovering alone adds nothing. If you picked up several similar items, inspect them again in your bag.
+
+## Quick setup
+
+**Upgrading from RC84?** Finish your raid, then use **Settings → Updates → Update & Restart**. The filename of your shortcut can stay the same. Check the installed version in Settings.
+
+Both returning and new players complete Quick setup once before scanning starts. Closing it before saving exits the tracker. Your expedition history stays in place.
+
+1. **Overlay** · Choose Always, Inventory + loot, Inventory only or Off.
+2. **Crafting** · Pick the professions you care about or choose Prices only.
+3. **Alerts** · Play a sample, choose Sound on or Silent, then select **Save settings**.
+
+![Quick setup showing the overlay modes, all nine professions, prices only and the match alert preview](docs/quick-setup.gif)
+
+Reopen **Settings → Quick setup** at any time. Silent mode leaves visual alerts available. Change the pop-up separately under **Settings → Match alerts after Alt+Tab**.
+
+## Your first raid
+
+1. Install the [**.NET 10 Desktop Runtime for Windows x64**](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Choose **.NET Desktop Runtime → Windows → x64**. If you’re still on RC61, install it before updating.
+2. Download the **win-x64.zip** under Assets, [verify it](#check-your-download) and extract it to a writable folder. Run the included EXE as a standard user.
+3. Use HUNGER in English on your primary display with borderless fullscreen and default UI scale. Keep automatic scanning enabled. Wait for **Searching for a raid** before switching apps.
+4. **Open Tab after spawning, before looting.** Move the cursor off your items and wait for the coin counter. The first stable scan records your starting gear. If the tracker missed your spawn, choose **New run** first.
+5. Check Tab again after a fast pickup or bag swap. Leave the XP screen visible briefly so the tracker can save the result. Press **Ctrl + F11** if it missed the ending.
+
+| Action | Where |
+| --- | --- |
+| Toggle the overlay | Ctrl + F9 |
+| Change fonts, size or placement | Settings → Customize HUD |
+| Mark a recognition issue locally | Ctrl + F10 |
+| End a raid or reopen its report | Ctrl + F11 |
+| Review or delete saved runs | All expeditions |
+
+## While you play
+
+**Waiting for a match?** Once the tracker sees the queue, you can switch apps. Click **Return to HUNGER** when the launch alert appears. If the queue disappears and the Château stays visible, you may get a reminder to check the search.
 
 ![Match found notification with a Return to HUNGER button](docs/match-found.png)
 
-## Earlier improvements in RC70
+Match alerts use Windows Graphics Capture to check the game window locally after a confirmed queue. They require automatic scanning and Auto raid start. A minimized game may stop sending frames. Return before spawn for automatic tracking.
 
-- **Resizable dashboard.** Filter recent expeditions by outcome, open a report by clicking its row and hover over an estimated value for the reason. Illustrated map thumbnails distinguish Sarlat Farm, Jacques Bridge and Sombre Forest.
-- **Session recaps.** Browse earlier sessions and copy or save a PNG to share. A new session starts at local midnight or after a break of more than 90 minutes.
-- **Personal records.** Compare results by map and party size, check your fastest extraction and longest streak, and review the loot chart. The chart shows the last observed value. Average earnings per raid count deaths as zero.
-- **HUD editor.** Open Settings → Customize HUD, try Compact, Classic or Large, and preview changes to text, coins, opacity, spacing and gain notifications. Choose Save HUD to apply them.
-- **Overlay controls.** Use the launcher’s Overlay menu to choose Always, Inventory only, Inventory + loot or Off. Your choice persists across restarts. Gold, silver and copper icons show amounts throughout the dashboard.
-- **Status transitions.** When a status changes, the next line slides up over 410 ms. The timer stops after the transition. Coin changes alone do not trigger it.
-- **Update prompt.** Starting with RC70, startup checks can show Release notes, Update & Restart and Close when a newer build is available. The prompt waits for the launcher to have focus. Installing an update still requires a click.
-- **Diagnostics.** With issue screenshots enabled, the tracker creates a local replay index alongside saved crops for offline recognition tests.
+**Watch your haul change.** The counter combines gains over your starting inventory with loose coins. Confirmed losses appear in soft red. Moving an item between tracked slots should leave the total unchanged.
 
-**Known limitation.** An occupied sling slot can remain unidentified. Its value may be missing from an estimated total. Open the full inventory briefly with the cursor away from the items to give the tracker another reading.
+![Example counter crossing one gold after a coin pickup and an Opium Pipe](docs/gains.gif)
 
-![RC70 dashboard with sample expeditions, map illustrations and loot chart](docs/launcher.png)
+**Review your runs.** Click an expedition for its report. Compare extraction rates, map results and personal records, or copy a session recap to share. A death report shows the last observed value before you fell.
 
-## In the game
-
-**Hover over an epic key.** The Undercroft Key has two uses left. It still counts as one key. Several epic keys share the same icon, so the tracker shows their average value with a **~** when it cannot tell them apart.
-
-![Undercroft Key with two uses left and an estimated price of 82 silver and 33 copper above the slot](docs/epic-key.png)
-
-**Spot the Gold Coin.** The coin contributes its face value. The two Wooden Forks add 22 copper. The total below the slots shows what you could take, while your personal counter tracks what you actually pick up.
-
-![Gold Coin and two Wooden Forks with a combined value of one gold and 22 copper](docs/gold-coin.png)
-
-*Both examples use RC66’s price display rendered over earlier gameplay recordings. The Gold Coin example was rescanned with RC66.*
-
-## Earlier improvements in RC66
-
-- **Automatic raid start** now recognizes the spawn titles for Jacques Bridge and Sombre Forest alongside Sarlat Farm. On supported screens the tracker can follow matchmaking, wait for a confirmed spawn and then use the first stable inventory as your starting gear.
-- **Automatic raid end** saves a recognized extraction or death without the old Yes/No prompt. After a death the tracker leaves the cause card visible and waits for the XP screen before opening the report. If you skip that screen, reopen the saved report with **Ctrl + F11**.
-- **Château hover prices** let you check gear and stacks while waiting for spawn or after a saved run. The tracker reads the slot under your cursor separately, so checking a price leaves the raid total and history alone. A brief hold covers an unreadable quantity only while the same highlighted item stays in place.
-- **Inventory transfers** now handle wide lockbox slots and stacked armour plates moved from the toolbelt more reliably. An item moved between tracked slots should keep its value and count once.
-- **Expedition reports** can identify Shambler alongside Brute and Waif. The tracker checks for the game’s duration and party information on the XP screen. Short minute digits are easier to distinguish. Unknown causes stay blank.
-- **Faster scanning** uses .NET 10, parallel CPU vector operations, reusable pixel buffers and a background inventory reader. Scanner warm-up, adaptive timing and DXGI capture are enabled by default. Windows screen copying remains available as a fallback.
-- **Updates after RC66** check that the staged executable can start before replacing the running copy. Recovery after a failed restart has also been improved.
-
-Use the English interface at default scale and keep the game focused for automatic raid start and end detection. Château prices are experimental on the standard inventory layouts. Vendor screens and custom layouts are unverified.
-
-## Performance measured on recorded gameplay
-
-We replayed the same **1,144 inventory panels** five times per configuration on one Windows machine. The table compares RC61 with the RC62 development build that introduced the background reader used in RC66. These are replay measurements. They exclude live capture and HUD drawing, and cannot predict your in-game FPS.
-
-| Measurement | RC61 | New background reader |
-| --- | ---: | ---: |
-| Median processing time per panel | 13.263 ms | 0.705 ms |
-| 95th percentile per panel | 16.313 ms | 1.403 ms |
-| Time for all panels, including report rows | 13.80 s | 0.887 s |
-| Peak working set | 110 MiB | 145 MiB |
-
-Median panel time fell by about **95%**. Peak memory rose by **35 MiB**. The compared replay rows agreed after excluding timing. RC66’s separate recognition checks matched all **9,896,250 scores** for each of three calculation paths. Matching the reference still allows both versions to miss the same covered icon.
+![Dashboard with sample expeditions, map illustrations and loot chart](docs/launcher.png)
 
 <details>
-<summary>More examples of the overlay</summary>
+<summary>Player loot, HUD editor and sample reports</summary>
 
-**Compare a whole container.** The four slots in this Oak Barrel are worth 42, 45, 15 and 38 copper. Together they add up to **1 silver and 40 copper**.
+![Visible player loot with individual prices and a subtotal for complete rows](docs/player-loot.png)
 
-![Oak Barrel with four individual price bars and a total of one silver and forty copper](docs/loot-prices.png)
+![HUD editor with presets and live preview](docs/customize.png)
 
-**Check a stack.** The bar above the slot shows the combined value of all 20 Woodchips.
+![Example session card](docs/session.png)
 
-![Highlighted Woodchips with a 40 copper stack price](docs/hover-stack.png)
+![Sample expedition report with the top finds](docs/report.png)
 
-**Check the loot before you take it.** This chest holds an Iron Jug worth 4 copper and Tavern Wine worth 18 copper. The total is **22 copper**.
-
-![Chest with two framed stack prices and a single-line total of 22 copper](docs/container.png)
-
-**Already picked it up?** Hover over an inventory item. The small panel above the highlighted Machinist Tongs shows **17 silver and 69 copper** while the game tooltip stays open.
-
-![Machinist Tongs with the tracker’s coin label directly above the highlighted slot](docs/hover.png)
-
-**Watch the counter cross one gold.** Pick up 50 copper and an Opium Pipe worth 7 silver and 36 copper. Each gain appears on its own line.
-
-![Animated tracker rising from 92 silver 25 copper to 1 gold 11 copper](docs/gains.gif)
-
-**Scroll through player loot.** Prices sit on the items so you can follow each row. Here the subtotal covers 21 items in four complete rows. The cut-off row counts once it comes fully into view.
-
-![Scrollable player loot with individual prices and a visible subtotal of 59 silver 57 copper](docs/player-loot.png)
-
-*These examples come from earlier builds. The animation and launcher history use example data.*
+Some examples come from earlier builds. The dashboard and gain animation use sample data.
 
 </details>
+
+## How to read an estimate
+
+Prices use bundled sell values and can become outdated. A chest shows potential loot. A scrolling body shows a subtotal for fully visible rows. Your own counter tracks matching items across bags, the lockbox, sling, equipment and toolbelt.
+
+Hover over a warning in the dashboard for the reason. Covered icons, unreadable quantities, missing English text recognition and fast transfers can leave items out of the total. An epic key marked **~** uses an estimated price. Remaining uses do not count as extra keys.
+
+**Skin recognition is experimental.** The tracker recognized 36 shared skin icons in inventory and stash screenshots. All 89 English titles passed simulated tests at 2560 × 1440 and 2304 × 1440. The latter used scaled images. Live skin tooltips still need testing.
+
+[Full guide and troubleshooting](work/Source/README.md) · [Release history](work/Source/RELEASE_NOTES.md)
 
 ## Display testing
 
@@ -125,62 +108,30 @@ Median panel time fell by about **95%**. Peak memory rose by **35 MiB**. The com
 
 These are checks across development builds. A tested resolution can still miss a stack. If you see a mismatch, [report it](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose) with your resolution, display mode and a cropped screenshot with personal details removed.
 
-## Your first raid
-
-1. **Check your display.** Use Windows x64, HUNGER in English, borderless fullscreen, default game UI scale and your primary monitor.
-2. **Verify and extract the ZIP.** Run `LootTracker-1.0.0-rc.84.exe` as a standard user. Install the desktop runtime first. Leave automatic scanning enabled and minimize the launcher.
-3. **Open Tab after spawning, before picking anything up.** Move the cursor off your items and wait for the coin counter. The first inventory becomes your starting point.
-4. **Loot normally.** Hover over a recognized inventory item to see its stack value. The counter combines net item gains and loose coins. Open Tab again after a bag swap or a fast pickup to reconcile the total.
-5. **Leave the XP screen visible briefly.** With Auto raid end enabled, the tracker saves a recognized result. Use **Ctrl + F11** for a missed ending or to reopen a saved report. Choose **Copy to share** to copy the report image.
-
-| While playing | What to use |
-| --- | --- |
-| Move the counter or toggle its frame | Open Tab, then drag the arrows or click the eye |
-| Change fonts, size and placement | Settings → Customize HUD |
-| Hide or restore the overlay | In Tab click **Hide** or **Show overlay**, or press Ctrl + F9 |
-| End a raid or reopen the report | Ctrl + F11 |
-| Close the report | X or Escape. Escape may also reach the game |
-| Review or delete saved runs | All expeditions in the launcher |
-
-### Choose when the HUD appears
-
-Use **Overlay** on the dashboard for **Always**, **Inventory + loot**, **Inventory only** or **Off**. Inventory only also hides container prices. Ctrl + F9 toggles visibility. Automatic inventory tracking continues while hidden.
-
-![HUD editor with presets, coin controls and live preview](docs/customize.png)
+At 2304 × 1440 the Sarlat Farm loading title can be missed. The tracker checks the countdown and spawn separately.
 
 <details>
-<summary>Example session card</summary>
+<summary>Earlier performance measurements (RC61 and RC62)</summary>
 
-![Sample session recap with four expeditions and three extractions](docs/session.png)
+We replayed the same **1,144 inventory panels** five times per configuration on one Windows machine. The table compares RC61 with the RC62 development build that introduced the background reader used in RC66. These are replay measurements. They exclude live capture and HUD drawing, and cannot predict your in-game FPS.
+
+| Measurement | RC61 | New background reader |
+| --- | ---: | ---: |
+| Median processing time per panel | 13.263 ms | 0.705 ms |
+| 95th percentile per panel | 16.313 ms | 1.403 ms |
+| Time for all panels, including report rows | 13.80 s | 0.887 s |
+| Peak working set | 110 MiB | 145 MiB |
+
+Median panel time fell by about **95%**. Peak memory rose by **35 MiB**. The compared replay rows agreed after excluding timing. RC66’s separate recognition checks matched all **9,896,250 scores** for each of three calculation paths. Matching the reference still allows both versions to miss the same covered icon.
 
 </details>
 
-### Share your expedition
-
-**Copy to share** puts the report image on your clipboard. An extraction shows what you brought home. A death report shows the last observed value before you fell.
-
-![Example expedition report with loot value, top finds and run breakdown](docs/report.png)
-
-This solo run on Jacques Bridge ended after one minute. The warning icon flags an uncertain reading in the recorded build.
-
-![Fallen report for Jacques Bridge showing Waif as the cause of death and one silver and four copper in finds](docs/raid-result.png)
-
-## How to read an estimate
-
-Prices come from a bundled snapshot and can become outdated. A container shows potential loot. A scrollable body shows a subtotal for fully visible rows. Your personal counter includes matching items across bags, the lockbox, sling, equipment and toolbelt. Moving an item between recognized slots should leave the total unchanged.
-
-A gold warning icon marks uncertainty. Hover for details. Shared icons, unreadable quantities, covered slots and rapidly closing containers can affect the result. Unrecognized items can be missing from the total. Check the saved outcome in **All expeditions**.
-
-**Settings → Auto raid start** and **Auto raid end** can be switched independently. Keep automatic scanning on and the overlay visible for end detection.
-
-[Full guide and troubleshooting](work/Source/README.md) · [Release notes](work/Source/RELEASE_NOTES.md)
-
 ## Check your download
 
-This candidate is **unsigned**. Download only from the [Wigbolt release page](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). From the folder containing the download, run this in PowerShell.
+This candidate is **unsigned**. Download only from the [Wigbolt release page](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). For RC100, run this in PowerShell from the download folder. For an earlier release, substitute the filename on that release.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.84-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.100-win-x64.zip
 ```
 
 Compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** on the same release. Stop if they differ. You can also verify the extracted EXE against its own entry. A matching hash checks file integrity. It cannot prove the identity of the publisher or that an app is safe. Keep Windows security protections enabled.
@@ -200,10 +151,12 @@ On Windows x64 with the [.NET 10 SDK](https://dotnet.microsoft.com/en-us/downloa
 .\work\Source\build.cmd
 ```
 
-The build produces a versioned EXE in `work\Source`. The first build may restore SDK components. No game installation is needed to compile. See [build.cmd](work/Source/build.cmd), [recognition](work/Source/Batch.cs), [capture](work/Source/Duplication.cs) and [raid detection](work/Source/RaidCycle.cs).
+The project embeds local recipe and skin catalogs when available. It needs no Companion credentials. The build produces a versioned EXE in `work\Source`. The first build may restore SDK components. No game installation is needed to compile. See [build.cmd](work/Source/build.cmd), [recognition](work/Source/Batch.cs), [capture](work/Source/Duplication.cs) and [raid detection](work/Source/RaidCycle.cs).
 
 [Contributing and tests](CONTRIBUTING.md) · [Release procedure](docs/RELEASING.md) · [Security contact](SECURITY.md)
 
 ## License and credits
+
+Base item prices come from [MetaForge](https://metaforge.app/hunger/database/all). Crafting and skin data come from [HUNGER Companion](https://hunger-companion.com/).
 
 Copyright © 2026 Wigbolt. The original tracker code is licensed under [GNU GPL version 3 only](LICENSE), without warranty. Game artwork, data, fonts and other external material have separate terms. See [Third-party notices](THIRD_PARTY_NOTICES.md). HUNGER is a game by [GOOD FUN CORPORATION](https://playhunger.com/). This project is independent and unofficial.

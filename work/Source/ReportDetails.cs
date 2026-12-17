@@ -63,9 +63,14 @@ partial class Loot
         return size>=1 && size<=3 ? size : 0;
     }
 
+    // The short Sarlat Farm label shifts the native 16:10 summary to the right.
+    static readonly byte[] farmTallHeading=Convert.FromBase64String("AADoMB6AwwMePAA+AICGICOQABsCkLBApNgAA4aMQQFEKECGgIEgAgQcMgwHEOEAEQYOgg0wcEhgFECEAGQIOAgmgEJjo7ABCwPQMLEgmAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==");
+    static readonly byte[] farmTallCause=Convert.FromBase64String("AAAAAAAAAAAAAeABBgwDIAEECAMgAAAAA+DYpm1TgMk2LBsASxYsCzBLNiwb8Nnm7HMAAAAAAA==");
     static string ReadDeathCause(Bitmap tile)
     {
         if(tile.Size!=new Size(240,64))return null;
+        if(MatchesEndText(tile,farmTallHeading,26,0,106,8,2,false) &&
+            ReadCause(tile,26,farmTallCause,40,80))return "Suicide";
         if(MatchesEndText(tile,bridgeCauseHeading,18,0,106,8,2,false) &&
             MatchesEndText(tile,tallDreg,18,40,30,12,2,false))return "Dreg";
         if(MatchesEndText(tile,tallCauseHeading,20,0,106,8,2,false) &&

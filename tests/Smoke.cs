@@ -17,7 +17,9 @@ class Smoke
         if (pe.PEHeaders.CoffHeader.Machine != Machine.Amd64 || launcher.AsSpan().IndexOf(assembly) < 0)
             throw new Exception("Expected x64 launcher containing the exact managed build");
         var asm = Assembly.Load(assembly);
-        var resources = new[]{"coins.png","maps.dat","chateau.png","catalog.dat","finds.dat","eyes.dat","digits.dat","notification.wav"};
+        var resources = new[]{"guide.dat","coins.png","maps.dat","chateau.png","catalog.dat","finds.dat","eyes.dat","digits.dat","notification.wav"};
+        if(File.Exists(Path.Combine(args[2],"crafting.json")))resources=[..resources,"crafting.json"];
+        if(File.Exists(Path.Combine(args[2],"skins.json")))resources=[..resources,"skins.json"];
         if (asm.GetManifestResourceNames().Length != resources.Length) throw new Exception("Resource count");
         foreach (var file in resources)
         {

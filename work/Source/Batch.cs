@@ -33,7 +33,7 @@ partial class Loot {
         static Batch() {
             string mode=Environment.GetEnvironmentVariable("LOOT_LANES");
             Width=mode=="1"?1:Avx512F.IsSupported && mode!="8"?16:Avx.IsSupported?8:1;
-            originals=products.ToArray();
+            originals=iconProducts;
             var mask=new List<int>();
             for(int i=0;i<400;i++){
                 int x=i%20,y=i/20;

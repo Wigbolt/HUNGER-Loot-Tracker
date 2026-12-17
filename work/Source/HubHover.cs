@@ -35,11 +35,29 @@ partial class Loot {
             Edge(b,x,y,218)>=18;
     }
 
-    static Entry HubItem(Bitmap tile,Rectangle region,int gear,Point cursor,Entry recent=null){
+    // Re-centre the inner artwork without the animated rim, rarity pip and stack count.
+    static double KeyCore(float[] pixels,Product key){
+        double best=0;
+        foreach(var template in key.variants){
+            double a=0,b=0,aa=0,bb=0,ab=0;
+            for(int y=5;y<15;y++)
+            for(int x=4;x<16;x++){
+                int i=y*20+x;
+                double p=pixels[i],q=template[i];
+                a+=p;b+=q;aa+=p*p;bb+=q*q;ab+=p*q;
+            }
+            double norm=(aa-a*a/120)*(bb-b*b/120);
+            if(norm>0)best=Math.Max(best,(ab-a*b/120)/Math.Sqrt(norm));
+        }
+        return best;
+    }
+
+    static Entry HubItem(Bitmap tile,Rectangle region,int gear,Point cursor,Entry recent=null,int stashY=-1){
         if(!region.Contains(cursor))return null;
         int x=2,y=2,width=region.Width;
         var bounds=region;
-        if(gear<0){
+        if(stashY>=0)y=stashY;
+        else if(gear<0){
             int dx=cursor.X-region.Left;
             int column=dx>=112?112:0;
             if(!WideSlot(tile,x,y)){
@@ -53,25 +71,69 @@ partial class Loot {
             !Filled(tile,x,y,width))return null;
         bool wide=width==218;
         bool highlighted=HighlightRim(tile,x,y);
-        var item=Identify(tile,x,y,IconFeatures(tile,x,y,wide),highlighted:highlighted,wide:wide,
+        var features=IconFeatures(tile,x,y,wide);
+        var item=Identify(tile,x,y,features,highlighted:highlighted,wide:wide,
             lockbox:gear<0 && bounds.Left==107 && bounds.Top>=672);
+        if(item==null && stashY>=0){
+            // Reuse the container's wide weapon checks and colour-verified gold only.
+            var verified=Identify(tile,x,y,features,wide:wide,container:true);
+            if(wide || verified?.name=="Gold Coin")item=verified;
+        }
         if(item==null || item.price<=0)return null;
         bool stackable=!wide && (gear<0 || (gear>=2 && gear<6)) &&
-            (item.max>1 || item.name.EndsWith("Armour Plate") || item.name.EndsWith("Ampoule"));
+            item.max>1;
         int n=stackable?Amount(tile,x+74,y+77,false):1;
+        if(stashY>=0 && stackable && n<1)n=StashDigits(tile,x+74,y+77);
         // Only bridge an unreadable quantity while the same highlighted icon remains.
-        if(n<1 && highlighted && recent?.item==item && recent.bounds==bounds)return recent;
-        if(n<1 || (item.max>1 && n>item.max))return null;
+        if(CheckedCount(item,n)<1){
+            if(highlighted && recent?.item==item && recent.bounds==bounds)return recent;
+            return null;
+        }
         return new Entry{item=item,count=n,bounds=bounds,slot=gear<0?1:gear};
+    }
+
+    // Hold only a confirmed slot whose inner artwork is still present. Reused
+    // entries keep their original timestamp. Only a fresh read extends the hold.
+    Entry ResolveHubHover(Bitmap tile,Rectangle slot,int x,int y,Entry entry,Entry recent,
+        Func<Rectangle,byte[]> title=null){
+        if(slot.IsEmpty || (entry!=null && entry.item.name!=KeyLabel))return entry;
+        if(Edge(tile,x,y,slot.Width)<(ScaledInput(tile)?11:18) ||
+            EmptyCorners(tile,x,y,slot.Width) || !Filled(tile,x,y,slot.Width))return null;
+        bool wide=slot.Width==218;
+        if(entry==null && recent!=null && recent.bounds==slot && recent.slot>=0 &&
+            recent.item.name!=KeyLabel && !sharedArt.ContainsKey(recent.item) &&
+            HighlightRim(tile,x,y) && KeyCore(IconFeatures(tile,x,y,wide),recent.item)>.75){
+            int n=wide || recent.item.max==1?1:Amount(tile,x+74,y+77,false);
+            if(n==recent.count || CheckedCount(recent.item,n)<1)return recent;
+        }
+        titleVisited=true;
+        if(titleWork?.IsCompleted==false)return entry;
+        var ink=title==null?ReadHoverTitle(slot):title(slot);
+        if(ink==null)return entry;
+        var family=StashFamily(tile,x,y,wide);
+        // A validated tooltip can outlast the changing shortlist of icon matches.
+        // Reconfirm both the text pixels and the same icon, even for shared art.
+        if(slot==titleSlot && titleFamily!=null && SameTitle(ink,titlePixels) &&
+            titleWork?.IsCompletedSuccessfully==true){
+            var known=ResolveTitle(titleFamily,titleWork.Result);
+            if(known!=null && (family!=null && Array.IndexOf(family,known)>=0 ||
+                KeyCore(IconFeatures(tile,x,y,wide),known)>.70))family=titleFamily;
+        }
+        if(family==null)return entry;
+        return VerifyTitle(tile,slot,x,y,family,ink,Environment.TickCount64)??entry;
     }
 
     void ProbeHubHover(bool full){
         var recent=lastHubItem;
         lastHubItem=null;
-        if(!CanPriceInHub || !hud.style.ShowIn(full,!full) || Control.MouseButtons!=MouseButtons.None)return;
-        if(!full && (HubRegion(false,GridCursor,out _).IsEmpty || !Probe(1098,674)))return;
+        if(!CanPriceInHub || !hud.style.ShowIn(full,!full))return;
+        var pointer=GridCursor;
+        bool following=recent!=null && hover.InHubPath(full,pointer);
+        if(Control.MouseButtons!=MouseButtons.None && !(following && hover.OnHubRecipe(pointer) &&
+            Control.MouseButtons==MouseButtons.Left))return;
+        if(!full && ((!following && HubRegion(false,pointer,out _).IsEmpty) || !Probe(1098,674)))return;
         Calibrate(full);
-        var cursor=GridCursor;
+        var cursor=following?new Point(recent.bounds.Left+53,recent.bounds.Top+53):GridCursor;
         var region=HubRegion(full,cursor,out int gear);
         if(region.IsEmpty)return;
         hubTile??=new Bitmap(222,110);
@@ -79,15 +141,25 @@ partial class Loot {
         using(var g=Graphics.FromImage(hubTile))
             CaptureRegion(g,region.X-2,region.Y-2,region.Width+4,110,true,true);
         long now=Environment.TickCount64;
-        var entry=HubItem(hubTile,region,gear,cursor,now-lastHubRead<=1200?recent:null);
-        if(entry==null || !entry.bounds.Contains(GridCursor) || GetForegroundWindow()!=gameWindow ||
-           Control.MouseButtons!=MouseButtons.None)return;
+        if(now-lastHubRead>900){
+            if(following)return;
+            recent=null;
+        }
+        var entry=HubItem(hubTile,region,gear,cursor,recent);
+        if(gear<0 && !following){
+            var slot=HoveredSquare(full,cursor);
+            entry=ResolveHubHover(hubTile,slot,slot.X-region.X+2,2,entry,recent);
+        }
+        if(entry==null || GetForegroundWindow()!=gameWindow)return;
+        if(following){
+            if(entry.bounds!=recent.bounds || entry.item!=recent.item || !hover.InHubPath(full,GridCursor))return;
+        }else if(!entry.bounds.Contains(GridCursor) || Control.MouseButtons!=MouseButtons.None)return;
         lastHubItem=entry;
         if(entry!=recent)lastHubRead=now;
         pulse.Interval=90;
         hoverReason="chateau "+entry.item.name+" x"+entry.count;
         hoverGrid=full?"hub inventory":"hub side panel";
-        hover.Follow(entry,null,full,cursor);
+        hover.Follow(entry,null,full,cursor,hub:true);
         hoverSample=true;
     }
 }

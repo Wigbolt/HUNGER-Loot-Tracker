@@ -108,7 +108,7 @@ partial class Loot
             dialog.Controls.Add(toggle);
         }
         Switch(showPrices,new Rectangle(13,230,322,37));
-        Switch(hoverEnabled,new Rectangle(13,268,322,37));
+        Switch(hoverEnabled,new Rectangle(13,268,322,37),craftHints.Count>0?"Hover prices and recipes":null);
         Switch(showGain,new Rectangle(13,306,322,37));
         AddStartSetting(dialog);
         dialog.Controls[dialog.Controls.Count-1].SetBounds(367,230,340,37);
@@ -137,6 +137,7 @@ partial class Loot
         ReportButton(dialog,"Open diagnostics",518,393,180).Click+=delegate { OpenDiagnostics(); };
         ReportButton(dialog,"Updates",26,507,119).Click+=delegate { ShowUpdates(); };
         ReportButton(dialog,"Developer options",158,507,181).DialogResult=DialogResult.Retry;
+        ReportButton(dialog,"Quick setup",351,507,146).Click+=delegate { ShowWelcome(dialog,false);hero.style=hud.style;hero.Invalidate(); };
         var close=ReportButton(dialog,"Done",572,507,126,true);
         close.DialogResult=DialogResult.OK;
         dialog.CancelButton=close;

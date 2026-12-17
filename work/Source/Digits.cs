@@ -23,7 +23,7 @@ partial class Loot {
         }
     }
     [ThreadStatic] static Dictionary<int,GlyphRows> packed;
-    static int Recognize(List<Point> pts,bool money,bool single=false){
+    static int Recognize(List<Point> pts,bool money,bool single=false,double minimum=.74){
         if(pts.Count==0)return -1;
         int left=int.MaxValue,top=int.MaxValue;
         foreach(var p in pts){left=Math.Min(left,p.X);top=Math.Min(top,p.Y);}
@@ -31,17 +31,17 @@ partial class Loot {
         mask.Clear();
         foreach(var p in pts){
             int x=p.X-left,y=p.Y-top;
-            if((uint)x>=62 || (uint)y>=30)return SlowDigits(pts,money,single);
+            if((uint)x>=62 || (uint)y>=30)return minimum>.74?-1:SlowDigits(pts,money,single);
             mask[y+1]|=2UL<<x;
         }
         packed??=new();
         int answer=-1;
-        double best=.74;
+        double best=minimum;
         foreach(var entry in glyphs){
             if((entry.Key>=100)!=money || (!money && (single?entry.Key>=10:entry.Key==0)))continue;
             if(!packed.TryGetValue(entry.Key,out var g)||g.Source!=entry.Value)
                 packed[entry.Key]=g=new GlyphRows(entry.Value);
-            if(!g.Valid)return SlowDigits(pts,money,single);
+            if(!g.Valid)return minimum>.74?-1:SlowDigits(pts,money,single);
             int total=pts.Count+entry.Value.Count;
             if(2*Math.Min(pts.Count,entry.Value.Count)<=best*total)continue;
             int hits=0;

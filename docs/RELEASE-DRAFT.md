@@ -1,21 +1,28 @@
-# HUNGER Loot Tracker RC76
+# HUNGER Loot Tracker RC100
 
-Unsigned release candidate for Windows x64 · 1.0.0-rc.76
+Windows x64 · 1.0.0-rc.100 · Unsigned pre-release
 
-**Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC76 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
+**Upgrading from RC84?** Finish your raid and choose **Settings → Updates → Update & Restart**. On the first launch, complete **Quick setup** and click **Save settings**. Your saved expeditions stay in place. If you close setup early, the tracker exits and asks again next time.
 
-If you already use RC61, RC66 or RC70, finish your raid, install the runtime and choose **Settings → Updates → Update & Restart**. Your shortcut may keep its old filename. Check the version in Settings. For a first install or an older build, close the tracker, verify the ZIP and extract it to a new writable folder. Settings and history stay in your Windows profile.
+## What changed since RC84
 
-## What changed since RC70
+- **Crafting while looting.** Hover over a material in a container to see its price and crafting uses. Click a recipe to see the ingredients, quantities and required level. Filter 158 recipes by any of nine professions, or pick Prices only.
+- **Château and stash.** Inspect items while waiting for a raid. The stash panel shows the hovered item’s value and crafting uses without adding anything to a raid.
+- **More stable prices.** The tracker remembers recently confirmed items through brief glow and tooltip changes. Player loot prices follow scrolling rows. A visible subtotal covers complete rows only.
+- **Shared icons.** Local English text recognition helps distinguish missives, recipe items and skin schematics. A single clearly matched pickup can carry its inspected price into your bag. Hovering alone adds nothing.
+- **Three-step setup.** Choose when the overlay appears, select professions and try the match and spawn sound. Reopen **Settings → Quick setup** whenever you like.
 
-- **Match alerts after Alt+Tab.** Wait for **Searching for a raid** before switching apps. The tracker alerts you when it sees **Launching Expedition**, a loading title or a recognized spawn. Click **Return to HUNGER** to switch back, or use × to dismiss the alert. If Windows blocks the switch, use Alt+Tab.
-- **Search stopped.** If the queue banner disappears and the Château remains visible for several seconds, the tracker prompts you to check the queue. If it cannot verify the window after about five minutes, you may get a neutral reminder.
-- **Smoother player looting.** Prices follow matching items as the grid scrolls. A short-lived memory helps confirmed labels return after an interrupted read. Closing the container clears it. Fast scrolling can still hide some prices.
-- **Bag swaps.** The tracker can confirm a larger inventory from the capacity badges even when one bag is unidentified. Other loot can keep updating while the bag itself remains unpriced.
-- **Price feedback.** Verified losses from drops or consumption appear in soft red. Improved recognition for Club and Longboy reduces flicker when the overlay covers part of the icon.
+Thanks to **Kamille** from [HUNGER Companion](https://hunger-companion.com/) for the API access and inventory screenshots that helped test item recognition.
 
-**Background capture.** Match alerts are on by default with automatic scanning and Auto raid start. After a confirmed queue, Windows Graphics Capture checks the game window locally while you are away. These frames are neither saved nor uploaded. Disable **Settings → Match alerts after Alt+Tab** to opt out. Minimized games may stop sending frames. Return before spawn for automatic raid tracking. Alerts target the English 16:9 interface.
+## First install
 
-## Download and verify
+Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Download **LootTracker-1.0.0-rc.100-win-x64.zip** under Assets and compare its SHA-256 with **SHA256SUMS.txt**. Extract it into a writable folder and run **LootTracker-1.0.0-rc.100.exe** as a standard user. The matching source archive is **Source-1.0.0-rc.100.zip**.
 
-Choose **LootTracker-1.0.0-rc.76-win-x64.zip** under Assets. Check the ZIP against **SHA256SUMS.txt** before extracting. Run **LootTracker-1.0.0-rc.76.exe** as a standard user. **Source-1.0.0-rc.76.zip** contains the matching source and build scripts.
+Use the English interface at default scale on the primary display. Open **Tab** after spawning and before looting. If detection misses the start, choose **New run** first.
+
+## Known limitations
+
+- The 89 skin titles passed simulated English tooltip tests. Live skin tooltips still need verification. Similar icons and rapid transfers can leave items unpriced.
+- The stash preview covers individual visible items. It does not total the entire stash.
+- Layouts outside 16:9 remain experimental. The Sarlat Farm loading title can be missed at 2304 × 1440.
+- This is an unofficial overlay. Anti-cheat approval is unverified. Review the current game rules before use.

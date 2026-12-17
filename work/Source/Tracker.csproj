@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
@@ -23,7 +23,9 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(Harness)'!='Smoke'">
     <Compile Include="*.cs"/>
-    <EmbeddedResource Include="eyes.dat;catalog.dat;digits.dat;coins.png;finds.dat;chateau.png;maps.dat;notification.wav">
+    <EmbeddedResource Include="crafting.json" Condition="Exists('crafting.json')" LogicalName="crafting"/>
+    <EmbeddedResource Include="skins.json" Condition="Exists('skins.json')" LogicalName="skins"/>
+    <EmbeddedResource Include="guide.dat;eyes.dat;catalog.dat;digits.dat;coins.png;finds.dat;chateau.png;maps.dat;notification.wav">
       <LogicalName>%(Filename)</LogicalName>
     </EmbeddedResource>
   </ItemGroup>

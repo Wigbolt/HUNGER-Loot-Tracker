@@ -4,7 +4,49 @@ using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
 partial class Loot {
+    partial class PriceLayer {
+        public bool CheckSource(Entry source)=>PrepareHub(source,true) && InHubPath(true,card.Location);
+        public void CheckHubRecipes(){
+            var flour=products.Find(p=>p.name=="Flour");
+            var savedScale=scale;
+            int cases=0;
+            try{
+                foreach(float zoom in new[]{.75f,.9f,1f,1.5f}){
+                    scale=zoom;
+                    using var canvas=new Bitmap((int)(860*scale),(int)(430*scale));
+                    using var g=Graphics.FromImage(canvas);
+                    foreach(bool full in new[]{true,false})
+                    foreach(int x in full?new[]{107,1339}:new[]{1116,2124})
+                    foreach(int y in full?new[]{224,672,896}:new[]{731,955,1291}){
+                        var entry=new Entry{bounds=new Rectangle(x,y,106,106),item=flour,count=10};
+                        if(!PrepareHub(entry,full) || !PaintHub(g) || selection!=-1)
+                            throw new Exception("Missing or stale Chateau recipes");
+                        if(!InHubPath(full,new Point(x+53,hubAbove?y-25:y+130)) ||
+                           InHubPath(!full,card.Location) || InHubPath(full,new Point(x+112,y+53)))
+                            throw new Exception("Incorrect Chateau hover path");
+                        ToggleRecipe(4);
+                        PaintHub(g);
+                        if(!hubArea.Contains(details) || !hubArea.Contains(card) || details.IntersectsWith(entry.bounds) ||
+                           !InHubPath(full,details.Location) || card.X<0 || card.Right>2560 ||
+                           hubArea.Y<0 || hubArea.Bottom>1440 ||
+                           (!full && details.IntersectsWith(new Rectangle(1098,674,36,36))))
+                            throw new Exception("Chateau recipe outside panel");
+                        if(!PrepareHub(entry,full) || selection!=4)throw new Exception("Lost recipe during refresh");
+                        ToggleRecipe(4);
+                        if(!details.IsEmpty)throw new Exception("Stale recipe details");
+                        cases++;
+                    }
+                }
+                CloseHub();
+                if(InHubPath(false,Point.Empty) || !card.IsEmpty || craftItem!=null)
+                    throw new Exception("Chateau recipe remained visible");
+            }finally{scale=savedScale;}
+            Console.WriteLine($"PASS Chateau recipes, {cases} scaled placements and recipe transitions");
+        }
+    }
     static void CheckHubHover(){
+        CheckStash();
+        using(var recipes=new PriceLayer())recipes.CheckHubRecipes();
         using var app=new Loot();
         app.autoStart=true;
         app.preparedDisplay=new Size(2560,1440);
@@ -32,6 +74,79 @@ partial class Loot {
         var cursor=new Point(150,262);
         var region=HubRegion(true,cursor,out int gear);
         using var tile=new Bitmap(222,110);
+        if(Environment.GetEnvironmentVariable("PLATE_SAMPLE") is string plateFile){
+            using var shot=new Bitmap(plateFile);
+            var pt=new Point(492,270);
+            var rect=HubRegion(true,pt,out int idx);
+            using(var g=Graphics.FromImage(tile))g.DrawImageUnscaled(shot,2-rect.X,2-rect.Y);
+            var art=IconFeatures(tile,114,2,false);
+            var plate=HubItem(tile,rect,idx,pt);
+            if(plate?.item.name!="Leather Armour Plate" || plate.count!=1 || plate.item.price!=272)
+                throw new Exception("Chateau Leather Armour Plate hover");
+            for(int step=0;step<40;step++){
+                var test=(float[])art.Clone();
+                double norm=0;
+                foreach(int i in Batch.Active){
+                    int x=i%20,y=i/20;
+                    if(x<4 || x>15 || y<5 || y>14)test[i]*=.65f+step*.016f;
+                    norm+=test[i]*test[i];
+                }
+                foreach(int i in Batch.Active)test[i]/=(float)Math.Sqrt(norm);
+                if(Identify(tile,114,2,test,highlighted:true)!=plate.item)
+                    throw new Exception("Leather pulse "+step);
+            }
+            foreach(var p in products)if(p!=plate.item && p.name.EndsWith("Armour Plate"))
+                foreach(var template in p.variants)
+                    if(Identify(tile,114,2,template,highlighted:true)==plate.item)
+                        throw new Exception("False leather match "+p.name);
+            Console.WriteLine("PASS Leather Armour Plate hover and alternative plates");
+            using(var g=Graphics.FromImage(tile))g.Clear(Color.Transparent);
+        }
+        if(Environment.GetEnvironmentVariable("KEY_SAMPLE") is string file){
+            using var shot=new Bitmap(file);
+            var pt=new Point(823,271);
+            var rect=HubRegion(true,pt,out int idx);
+            using(var g=Graphics.FromImage(tile))g.DrawImageUnscaled(shot,2-rect.X,2-rect.Y);
+            var entry=HubItem(tile,rect,idx,pt);
+            if(entry?.item.name!="Bronze Key" || entry.count!=1 || entry.item.price!=460)
+                throw new Exception("Bronze Key not priced on Chateau screenshot");
+            var sample=IconFeatures(tile,2,2,false);
+            for(int step=0;step<40;step++){
+                var test=(float[])sample.Clone();
+                double norm=0;
+                foreach(int i in Batch.Active){
+                    int x=i%20,y=i/20;
+                    if(x<4 || x>15 || y<5 || y>14)test[i]*=.65f+step*.016f;
+                    norm+=test[i]*test[i];
+                }
+                foreach(int i in Batch.Active)test[i]/=(float)Math.Sqrt(norm);
+                if(Identify(tile,2,2,test,highlighted:true)!=entry.item)
+                    throw new Exception("Key pulse "+step);
+            }
+            int checkedIcons=0;
+            foreach(var p in products)if(p!=entry.item)foreach(var variant in p.variants){
+                if(Identify(tile,2,2,variant,highlighted:true)==entry.item)
+                    throw new Exception("False Bronze Key: "+p.name);
+                checkedIcons++;
+            }
+            Console.WriteLine($"PASS KEY screenshot, 40 rim simulations, {checkedIcons} negative templates");
+            int materials=0;
+            using var panel=new PriceLayer();
+            for(int j=0;j<7;j++){
+                var location=new Point(160+j*112,277);
+                var pair=HubRegion(true,location,out int index);
+                using(var g=Graphics.FromImage(tile))g.DrawImageUnscaled(shot,2-pair.X,2-pair.Y);
+                var source=HubItem(tile,pair,index,location);
+                if(CraftRows(source?.item)==null)continue;
+                var uses=CraftRows(source.item);
+                if(!panel.CheckSource(source))
+                    throw new Exception("Chateau recipe card unreachable");
+                Console.WriteLine($"PASS Chateau screenshot {source.item.name} x{source.count}, {uses.Length} recipes");
+                materials++;
+            }
+            if(materials==0)throw new Exception("No recipe material in Chateau fixture");
+            using(var g=Graphics.FromImage(tile))g.Clear(Color.Transparent);
+        }
         if(region.Location!=new Point(107,224) || gear!=-1 || HubItem(tile,region,gear,cursor)!=null)
             throw new Exception("Invalid hub target");
         if(!HubRegion(true,Point.Empty,out _).IsEmpty || !HubRegion(true,new Point(117,332),out _).IsEmpty)

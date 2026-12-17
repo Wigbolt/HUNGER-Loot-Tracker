@@ -4,7 +4,7 @@ $ErrorActionPreference='Stop'
 $root=(Resolve-Path $Fixtures).Path
 $stage=New-Item -ItemType Directory -Path (Join-Path $env:TEMP ('scene-check-'+[guid]::NewGuid().ToString('N')))
 try {
-    Copy-Item "$Source/*.cs","$Source/*.png","$Source/*.dat","$Source/notification.wav","$Source/Tracker.csproj","$PSScriptRoot/RaidScenes.cs" $stage.FullName
+    Copy-Item "$Source/*.cs","$Source/*.png","$Source/chateau.jpg","$Source/*.dat","$Source/notification.wav","$Source/Tracker.csproj","$PSScriptRoot/RaidScenes.cs" $stage.FullName
     # Substitute only external I/O, the foreground handle and clock in an isolated build.
     function Replace-SceneCall($name,$old,$new){
         $path=Join-Path $stage.FullName $name

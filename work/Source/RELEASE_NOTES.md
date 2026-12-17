@@ -1,3 +1,9 @@
+# HUNGER Loot Tracker RC101
+
+Windows x64 · 1.0.0-rc.101 · Unsigned pre-release
+
+RC101 keeps the features below and compresses the château background so the executable fits the RC84 updater’s 32 MiB limit. If an update failed, check again in **Settings → Updates**. Your saved settings and completed Quick setup carry over.
+
 # HUNGER Loot Tracker RC100
 
 Windows x64 · 1.0.0-rc.100 · Unsigned pre-release

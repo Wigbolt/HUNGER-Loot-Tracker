@@ -1,6 +1,8 @@
-# HUNGER Loot Tracker RC100
+# HUNGER Loot Tracker RC101
 
-Windows x64 · 1.0.0-rc.100 · Unsigned pre-release
+Windows x64 · 1.0.0-rc.101 · Unsigned pre-release
+
+RC101 includes all RC100 features in a smaller executable that fits the RC84 updater’s 32 MiB limit. If your update to RC100 failed, check for updates again and select RC101.
 
 **Upgrading from RC84?** Finish your raid and choose **Settings → Updates → Update & Restart**. On the first launch, complete **Quick setup** and click **Save settings**. Your saved expeditions stay in place. If you close setup early, the tracker exits and asks again next time.
 
@@ -16,7 +18,7 @@ Thanks to **Kamille** from [HUNGER Companion](https://hunger-companion.com/) for
 
 ## First install
 
-Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Download **LootTracker-1.0.0-rc.100-win-x64.zip** under Assets and compare its SHA-256 with **SHA256SUMS.txt**. Extract it into a writable folder and run **LootTracker-1.0.0-rc.100.exe** as a standard user. The matching source archive is **Source-1.0.0-rc.100.zip**.
+Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Download **LootTracker-1.0.0-rc.101-win-x64.zip** under Assets and compare its SHA-256 with **SHA256SUMS.txt**. Extract it into a writable folder and run **LootTracker-1.0.0-rc.101.exe** as a standard user. The matching source archive is **Source-1.0.0-rc.101.zip**.
 
 Use the English interface at default scale on the primary display. Open **Tab** after spawning and before looting. If detection misses the start, choose **New run** first.
 

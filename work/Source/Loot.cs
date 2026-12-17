@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.100")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.101")]
 [assembly: System.Reflection.AssemblyTitle("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.100")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.101")]
 partial class Loot : Form
 {
     // Reuse a single pixel buffer on the scan thread. Never keep a GDI lock
@@ -3535,7 +3535,7 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.100 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.101 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
         WriteLog($"SCAN CONFIG dxgi={useDxgi} adaptive={useAdaptive} prepare={usePrepare}");
     }
@@ -6370,7 +6370,7 @@ partial class Loot : Form
         resetAction.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RaidClick(false);
         };
-        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.100   /   Wigbolt";
+        Text = "HUNGER   /   Loot Tracker   1.0.0-rc.101   /   Wigbolt";
         ClientSize = new Size(1024, 754);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -6382,7 +6382,7 @@ partial class Loot : Form
         ForeColor = Paper;
         Font = GameFace(15);
         Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia",25,GraphicsUnit.Pixel);
-        Heading("L O O T   T R A C K E R    /    1.0 RC100", 96, 47, 300);
+        Heading("L O O T   T R A C K E R    /    1.0 RC101", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
         automatic.CheckedChanged += delegate

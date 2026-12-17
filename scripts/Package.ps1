@@ -35,6 +35,7 @@ try {
         Set-Content -Path "$bin/BUILD.txt" -Encoding ASCII
     $win = Join-Path $out "$base-win-x64.zip"
     Compress-Archive -Path "$bin/*" -DestinationPath $win
+    if ((Get-Item -LiteralPath $win).Length -gt 32MB) { throw 'Windows ZIP exceeds the RC84 updater limit.' }
     Expand-Archive -LiteralPath $win -DestinationPath "$stage/check"
     $names = @("$base.exe",'BUILD.txt','README.md','RELEASE_NOTES.md','LICENSE','THIRD_PARTY_NOTICES.md','SECURITY.md')
     if (Compare-Object $names @(Get-ChildItem "$stage/check" -Name -Force)) { throw 'Unexpected ZIP contents' }

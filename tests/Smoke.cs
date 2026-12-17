@@ -12,12 +12,14 @@ class Smoke
     static void Main(string[] args)
     {
         var launcher = File.ReadAllBytes(args[0]);
+        if(launcher.Length>32*1024*1024)
+            throw new Exception("Launcher exceeds the RC84 updater's 32 MiB limit");
         using var pe = new PEReader(new MemoryStream(launcher));
         var assembly = File.ReadAllBytes(args[1]);
         if (pe.PEHeaders.CoffHeader.Machine != Machine.Amd64 || launcher.AsSpan().IndexOf(assembly) < 0)
             throw new Exception("Expected x64 launcher containing the exact managed build");
         var asm = Assembly.Load(assembly);
-        var resources = new[]{"guide.dat","coins.png","maps.dat","chateau.png","catalog.dat","finds.dat","eyes.dat","digits.dat","notification.wav"};
+        var resources = new[]{"guide.dat","coins.png","maps.dat","chateau.jpg","catalog.dat","finds.dat","eyes.dat","digits.dat","notification.wav"};
         if(File.Exists(Path.Combine(args[2],"crafting.json")))resources=[..resources,"crafting.json"];
         if(File.Exists(Path.Combine(args[2],"skins.json")))resources=[..resources,"skins.json"];
         if (asm.GetManifestResourceNames().Length != resources.Length) throw new Exception("Resource count");

@@ -1,12 +1,12 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.100** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.101** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. Loot tracking runs locally and works offline.
 
 ## Updates
 
-**Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC100 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
+**Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC101 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
 
 The launcher checks GitHub once at startup for a newer Windows ZIP, including pre-releases. **Settings → Updates** shows your installed version and lets you check manually or turn startup checks off. **Update available** opens the same dialog. Select **Open GitHub** to review the release. Once your raid is finished, select **Update & Restart** to download the Windows ZIP, verify its SHA-256 against GitHub release metadata and start the new version. This requires a writable folder and a published ZIP digest. Without a digest, use Open GitHub for a manual download.
 
@@ -16,17 +16,17 @@ GitHub receives a standard request with the app name and your IP address. No gam
 
 ## Download and verify
 
-Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.100-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
+Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.101-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
 
 This candidate is unsigned. Use PowerShell from the download folder to check the archive.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.100-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.101-win-x64.zip
 ```
 
-Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.100.exe as a standard user.
+Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.101.exe as a standard user.
 
-## Quick setup for RC100
+## Quick setup for RC101
 
 Everyone upgrading from RC84 goes through the same setup as new players. Choose when the overlay appears, select crafting professions and preview the sound for match and spawn alerts. Click **Save settings** to start scanning. Closing setup during startup exits the app. **Settings → Quick setup** lets you change these choices later.
 
@@ -139,7 +139,7 @@ Each run allows 24 automatic panel images and 40 total, plus up to 90 automatic 
 
 ## Build and limitations
 
-In the source archive, run work/Source/build.cmd on Windows with the .NET 10 SDK installed. The first build may restore SDK components. The compiler embeds Tracker.ico, coins.png, chateau.png, catalog.dat, digits.dat, eyes.dat and finds.dat. The executable runs without them alongside it.
+In the source archive, run work/Source/build.cmd on Windows with the .NET 10 SDK installed. The first build may restore SDK components. The compiler embeds Tracker.ico, coins.png, chateau.jpg, catalog.dat, digits.dat, eyes.dat and finds.dat. The executable runs without them alongside it.
 
 This candidate still needs live testing. OCR, fast transfers, tooltips, scroll position and hidden slots can cause incomplete or delayed readings. No compatibility or endorsement by the game developer is implied. Before public distribution, review game rules and redistribution rights for HUNGER coin artwork, catalog and recognition data. Base prices and low-resolution matching descriptors derive from [MetaForge](https://metaforge.app/hunger/database/all), dated 2026-12-14. Digit and search-state templates are derived from supplied screenshots.
 HOVER entries in the local run log record visibility transitions, cursor coordinates over slots, match source, fallback scores and scan state. Stable states repeat every two seconds. A weak match can retain a visible price for up to 360 ms since the last positive reading.
@@ -156,7 +156,7 @@ With the full inventory open during tracking, hold the four arrows at the top le
 
 ## Expedition report
 
-New PNG reports rank the three most valuable item groups above your starting quantities in the final reading. The report shows observed value before death, not retained loot. A small gold warning icon marks estimates. Hover over the icon for details. Older runs without a saved reason show a general explanation. A streak counts consecutive extractions. Record percentages compare against the previous highest recorded extraction. Earlier PNG reports remain unchanged. The build includes chateau.png, a generated background illustration.
+New PNG reports rank the three most valuable item groups above your starting quantities in the final reading. The report shows observed value before death, not retained loot. A small gold warning icon marks estimates. Hover over the icon for details. Older runs without a saved reason show a general explanation. A streak counts consecutive extractions. Record percentages compare against the previous highest recorded extraction. Earlier PNG reports remain unchanged. The build includes chateau.jpg, a generated background illustration.
 
 View report refreshes older report previews from local history. Copy to share uses this refreshed image. The original PNG stays unchanged. Item details from old logs are included only when their net value matches the saved amount.
 

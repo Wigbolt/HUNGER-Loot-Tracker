@@ -2,7 +2,7 @@
 
 **Free and open source for Windows x64.** Check a chest before you empty it, see what you can craft and track what you bring home. The overlay reads the English game interface on your PC. No account or API key needed.
 
-[**Download RC100 for Windows x64**](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.100/LootTracker-1.0.0-rc.100-win-x64.zip) · [Checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.100/SHA256SUMS.txt) · [First raid](#your-first-raid) · [Release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.100) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
+[**Download RC101 for Windows x64**](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.101/LootTracker-1.0.0-rc.101-win-x64.zip) · [Checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.101/SHA256SUMS.txt) · [First raid](#your-first-raid) · [Release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.101) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
 Requires the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and HUNGER’s English interface.
 
@@ -21,7 +21,7 @@ Hover over a material to see its value and which recipes use it. Click a recipe 
 | Player loot | Follow prices as you scroll. Pause briefly for the visible subtotal to settle. |
 | Items that look alike | Leave the English tooltip open for a moment. The tracker can read the title locally to distinguish missives, recipe items and skin schematics. |
 
-RC100 covers **186 materials, 158 recipes across 9 professions** and **89 skin schematics**. A big thanks to **Kamille** from [HUNGER Companion](https://hunger-companion.com/) for giving me API access and sharing inventory screenshots to help test item recognition.
+RC101 covers **186 materials, 158 recipes across 9 professions** and **89 skin schematics**. A big thanks to **Kamille** from [HUNGER Companion](https://hunger-companion.com/) for giving me API access and sharing inventory screenshots to help test item recognition.
 
 When the tracker can match an inspected item to a new slot in your bag, it adds the item’s value to your total. Hovering alone adds nothing. If you picked up several similar items, inspect them again in your bag.
 
@@ -128,10 +128,10 @@ Median panel time fell by about **95%**. Peak memory rose by **35 MiB**. The com
 
 ## Check your download
 
-This candidate is **unsigned**. Download only from the [Wigbolt release page](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). For RC100, run this in PowerShell from the download folder. For an earlier release, substitute the filename on that release.
+This candidate is **unsigned**. Download only from the [Wigbolt release page](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). For RC101, run this in PowerShell from the download folder. For an earlier release, substitute the filename on that release.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.100-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.101-win-x64.zip
 ```
 
 Compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** on the same release. Stop if they differ. You can also verify the extracted EXE against its own entry. A matching hash checks file integrity. It cannot prove the identity of the publisher or that an app is safe. Keep Windows security protections enabled.

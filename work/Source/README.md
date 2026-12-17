@@ -1,12 +1,12 @@
 # HUNGER Loot Tracker
 
-**1.0.0-rc.84** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.100** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. Loot tracking runs locally and works offline.
 
 ## Updates
 
-**Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC84 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
+**Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC100 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
 
 The launcher checks GitHub once at startup for a newer Windows ZIP, including pre-releases. **Settings → Updates** shows your installed version and lets you check manually or turn startup checks off. **Update available** opens the same dialog. Select **Open GitHub** to review the release. Once your raid is finished, select **Update & Restart** to download the Windows ZIP, verify its SHA-256 against GitHub release metadata and start the new version. This requires a writable folder and a published ZIP digest. Without a digest, use Open GitHub for a manual download.
 
@@ -16,17 +16,29 @@ GitHub receives a standard request with the app name and your IP address. No gam
 
 ## Download and verify
 
-Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.84-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
+Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.100-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
 
 This candidate is unsigned. Use PowerShell from the download folder to check the archive.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.84-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.100-win-x64.zip
 ```
 
-Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.84.exe as a standard user.
+Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.100.exe as a standard user.
 
-## What changed since RC70
+## Quick setup for RC100
+
+Everyone upgrading from RC84 goes through the same setup as new players. Choose when the overlay appears, select crafting professions and preview the sound for match and spawn alerts. Click **Save settings** to start scanning. Closing setup during startup exits the app. **Settings → Quick setup** lets you change these choices later.
+
+## Crafting and item titles
+
+- Enable **Hover prices and recipes** and choose **Show recipes**. Hover over a material in a container, then click a recipe under **Used in crafting** to see its ingredients. Check your profession filters in Quick setup if a recipe is missing.
+- In the Château, hover over a material in your inventory or stash. A stash preview applies to the highlighted item only. You can inspect items without affecting raid history.
+- The recipe panel opens on hover. A separate compact text list is available by holding **Alt** over a material in your own inventory during a raid.
+- If items share an icon, pause until the English name appears. Windows reads the title locally. When the tracker can match a single pickup to a new slot, the item carries its price into your total. Inspect it again in your bag if you looted several similar items quickly.
+- The skin catalog contains 89 schematics. Live tooltip recognition is experimental. A missing title can leave the price unknown.
+
+## Match alerts and player loot
 
 - **Match alerts after Alt+Tab.** Wait for **Searching for a raid** before switching apps. The tracker alerts you when it sees **Launching Expedition**, a loading title or a recognized spawn. Click **Return to HUNGER** to switch back, or use × to dismiss the alert. If Windows blocks the switch, use Alt+Tab.
 - **Search stopped.** If the queue banner disappears and the Château remains visible for several seconds, the tracker prompts you to check the queue. If it cannot verify the window after about five minutes, you may get a neutral reminder.
@@ -65,7 +77,7 @@ Use **All expeditions** to browse all saved expeditions. Choose **Delete** and c
 
 ## Setup and support
 
-By [Wigbolt](https://github.com/Wigbolt). New users see a three-step guide. Help and support reopens it and shows the primary display and any shortcut conflicts. Copy setup puts a brief technical summary on the clipboard, without account details, paths, screenshots or logs. Nothing is sent automatically.
+Help and support shows the primary display and any shortcut conflicts. Copy setup puts a brief technical summary on the clipboard, without account details, paths, screenshots or logs. Nothing is sent automatically.
 
 2560 × 1440 is the reference resolution. 1920 × 1080 and 4K UHD are beta. Other landscape resolutions from 640 × 480 with an aspect ratio of 5:4 or wider are experimental. The tracker automatically scales the UI and assumes a centered 16:9 interface on ultrawide monitors. Native 1920 × 1440 and 2304 × 1440 inventory screenshots have been checked. Ultrawide layouts still need live validation. Lower resolutions may miss items or misread quantities. Use the default interface scale, borderless fullscreen, and the primary monitor. Unsupported displays and mismatched game windows pause automatic scanning. Close older versions before starting the tracker.
 
@@ -116,6 +128,8 @@ Before returning to the hub, open full inventory for a final check when possible
 SCAN TIME log entries show median and 95th percentile processing time by scanner mode, not game FPS.
 
 ## Local data
+
+Quick setup saves your sound, recipe filters and setup completion in %LOCALAPPDATA%/HungerLootTracker/quick-setup.json. Recipe and skin data are bundled locally. No Companion key is required.
 
 Before a test, open **Settings** and enable **Save issue screenshots this session**. It starts off each launch. Press **Ctrl + F10** during an issue or within 60 seconds of closing the panel. **Settings → Open diagnostics** opens the current run folder under %LOCALAPPDATA%/HungerLootTracker/Logs. Leave the tracker running until the images finish saving.
 

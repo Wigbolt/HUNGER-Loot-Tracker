@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+
+partial class Loot {
+    // A title names a single item. It is never a separate addition to the HUD.
+    sealed record TitleLoot(Product Item, Product[] Family, Rectangle Source, bool Container, long Seen,
+        bool Closed=false);
+    TitleLoot pendingTitleLoot;
+    readonly HashSet<Product[]> startingIcons=new();
+
+    void RememberTitleLoot(Entry entry,bool container){
+        if(start==null || reported || entry.slot!=-1 || entry.count!=1 || entry.item.max!=1 ||
+            entry.item.CoinValue!=0 || EpicKeys.Contains(entry.item.name) ||
+            !sharedArt.TryGetValue(entry.item,out var family))return;
+        pendingTitleLoot=new(entry.item,family,entry.bounds,container,Environment.TickCount64);
+    }
+
+    static void NameSlot(Entry slot,Product item){
+        slot.item=item;
+        slot.count=1;
+    }
+
+    static bool TooltipTruncatesBag(Bitmap frame,Reading current){
+        // The edge of the game tooltip can look like one extra unknown slot.
+        var tail=current.slots.Find(e=>e.slot==current.capacity && e.item==null);
+        if(tail==null)return false;
+        var source=current.slots.Find(e=>e.slot==tail.slot-1 && e.bounds.Y==tail.bounds.Y);
+        return source!=null && ItemTooltip(frame,new TagPrice{x=source.bounds.X,y=source.bounds.Y,width=106},null,frame.Width);
+    }
+
+    bool ResolveTitleLoot(Bitmap frame,Reading old,Reading current){
+        var hint=pendingTitleLoot;
+        if(hint!=null && (Environment.TickCount64-hint.Seen>8000 || (hint.Closed && !current.full)))
+            hint=pendingTitleLoot=null;
+
+        foreach(var e in current.slots){
+            if(e.item!=null || e.bounds.Width!=106 || e.slot>100)continue;
+            e.sharedIcon=TitleFamily(frame,e.bounds.X,e.bounds.Y);
+        }
+        if(start==null || old==null)return false;
+        if(hint is {Container:false} && !current.slots.Exists(e=>e.sharedIcon==hint.Family && e.bounds==hint.Source))
+            hint=pendingTitleLoot=null;
+
+        // A last-item pickup can close the loot panel before a second scan.
+        // Only the very next accepted Tab scan may use that observation.
+        bool used=hint?.Closed==true;
+        foreach(var group in current.slots.Where(e=>e.sharedIcon!=null).GroupBy(e=>e.sharedIcon)){
+            var prior=old.slots.FindAll(e=>e.sharedIcon==group.Key);
+            var slots=group.ToList();
+            // The one remaining envelope cannot identify which of two was removed.
+            if(slots.Count>=prior.Count){
+                foreach(var previous in prior){
+                    if(previous.item==null)continue;
+                    var dest=slots.Count==1?slots[0]:slots.Find(e=>e.slot==previous.slot);
+                    if(dest!=null)NameSlot(dest,previous.item);
+                }
+            }
+            if(hint==null || hint.Family!=group.Key)continue;
+            if(!hint.Container){
+                var inspected=slots.Find(e=>e.bounds==hint.Source);
+                if(inspected!=null && !startingIcons.Contains(group.Key)){
+                    NameSlot(inspected,hint.Item);
+                    used=true;
+                }
+                continue;
+            }
+
+            if(slots.Count!=prior.Count+1 || (startingIcons.Contains(group.Key) && prior.Count==0))continue;
+            if(current.full){
+                if(!hint.Closed || prior.Count!=0 || !current.lockboxVisible ||
+                    current.slots.Count(e=>e.slot<100)!=old.slots.Count(e=>e.slot<100)+1 ||
+                    old.slots.Any(e=>e.slot<100 && (e.item==null || !current.slots.Exists(s=>
+                        s.slot==e.slot && s.item==e.item && s.count==e.count))))continue;
+            }else if(TitleFamily(frame,hint.Source.X,hint.Source.Y)==group.Key)continue;
+            if(prior.Exists(e=>!slots.Exists(s=>s.slot==e.slot)))continue;
+            var added=slots.Find(e=>!prior.Exists(p=>p.slot==e.slot));
+            if(added!=null && added.slot<100){
+                NameSlot(added,hint.Item);
+                used=true;
+            }
+        }
+        return used;
+    }
+}

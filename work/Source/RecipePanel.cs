@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+
+partial class Loot {
+    partial class PriceLayer {
+        Product craftItem,focus;
+        int focusX,focusY,selection=-1,dropFrom,dropTo;
+        long started;
+        Bitmap strip,detail;
+        Rectangle card,details;
+        RecipeTarget target;
+        readonly Timer motion=new(){Interval=16};
+        int Drop {
+            get {
+                double remaining=Math.Clamp(1-(Environment.TickCount64-started)/160d,0,1);
+                return dropTo+(int)Math.Round((dropFrom-dropTo)*remaining*remaining);
+            }
+        }
+        void Animate(object sender,EventArgs e){
+            if(Drop==dropTo || !Visible)motion.Stop();
+            Invalidate();
+        }
+        void Shift(int pixels){
+            if(dropTo==pixels)return;
+            dropFrom=Drop;
+            dropTo=pixels;
+            started=Environment.TickCount64;
+            if(Visible)motion.Start();
+            else dropFrom=pixels;
+        }
+        void ResetCraft(){
+            target?.Hide();
+            strip?.Dispose();
+            detail?.Dispose();
+            strip=detail=null;
+            craftItem=focus=null;
+            card=details=Rectangle.Empty;
+            selection=-1;
+            Shift(0);
+        }
+        protected override void OnVisibleChanged(EventArgs e){
+            if(!Visible)target?.Hide();
+            base.OnVisibleChanged(e);
+        }
+        protected override void Dispose(bool disposing){
+            if(disposing){
+                ResetCraft();
+                motion.Dispose();
+                target?.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+        bool IsFocus(TagPrice t)=>focus!=null && focus==t.product && focusX==t.x && focusY==t.y;
+        public bool OnRecipe(Point p)=>card.Contains(p) || details.Contains(p);
+
+        // Look for a fine horizontal bottom rule preceded by a dark margin.
+        // Fall back to the category when the popup is still fading in.
+        static int PopupDrop(Bitmap b,TagPrice t){
+            int fallback=t.product.name.Contains("Basket") || t.product.name.Contains("Backpack") ? 252 : 78;
+            if(b==null)return fallback;
+            int x=t.x+t.width+16;
+            if(x+178>=b.Width || t.y+458>=b.Height)return fallback;
+            for(int y=t.y+143;y<t.y+447;y+=2){
+                int hits=0;
+                for(int u=x;u<x+178;u+=10){
+                    int bg=G(b,u,y-6);
+                    if(bg<48 && Math.Max(G(b,u,y),G(b,u,y+1))>bg+22)hits++;
+                }
+                if(hits>=15)return Math.Clamp(y-t.y-94,60,350);
+            }
+            return -fallback;
+        }
+        public bool SelectCraft(Point cursor,bool enabled,Bitmap frame=null){
+            TagPrice hit=enabled?shown.Find(t=>t.qty>0 && !t.behindTooltip &&
+                new Rectangle(t.x,t.y,t.width,106).Contains(cursor)):null;
+            if(enabled && hit==null && craftItem!=null && shown.Exists(IsFocus)){
+                // Keep the source anchored while crossing the gap to its recipes.
+                var path=Rectangle.Union(card,new Rectangle(focusX,focusY+106,106,1));
+                if(!card.IsEmpty && (path.Contains(cursor) || OnRecipe(cursor) ||
+                    (!details.IsEmpty && Rectangle.Union(card,details).Contains(cursor))))return false;
+            }
+            if(hit==null){
+                if(focus==null)return false;
+                ResetCraft();
+            }else{
+                bool same=IsFocus(hit);
+                int shift=depth==0 && viewportRow==0 ? PopupDrop(frame,hit) : 0;
+                if(same && (shift<0 || Math.Abs(shift-dropTo)<8))return false;
+                if(!same){
+                    ResetCraft();
+                    focus=hit.product;
+                    focusX=hit.x;
+                    focusY=hit.y;
+                    if(CraftRows(focus)!=null)craftItem=focus;
+                }
+                Shift(Math.Abs(shift));
+            }
+            lastView="";
+            return true;
+        }
+
+        static string Output(string row)=>row.Substring(0,row.LastIndexOf(" ×",StringComparison.Ordinal));
+        const int Cell=66,Header=36;
+        static int Center(int width,int count,int index)=>(width-count*Cell)/2+index*Cell+Cell/2;
+        static Bitmap MakeStrip(string[] rows,int width,int selected){
+            var bmp=new Bitmap(width,116);
+            using var g=Graphics.FromImage(bmp);
+            SlotFrame(g,new Rectangle(Point.Empty,bmp.Size));
+            using var gold=new SolidBrush(Gold);
+            using var face=GameFace(16);
+            using var pen=new Pen(Gold,2);
+            using var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
+            FaceText(g,"USED IN CRAFTING",face,gold,new Rectangle(0,0,width,Header),format);
+            for(int i=0;i<rows.Length;i++){
+                string name=Output(rows[i]);
+                int x=Center(width,rows.Length,i);
+                Tile(g,new Rectangle(x-29,Header,58,51),name);
+                FaceText(g,rows[i].Substring(name.Length+1),face,Brushes.WhiteSmoke,new Rectangle(x-30,87,60,23),format);
+                if(i==selected)g.DrawRectangle(pen,x-31,Header-2,62,76);
+            }
+            return bmp;
+        }
+        static Bitmap MakeDetail(string name,int width){
+            var recipe=Catalog.Recipes[name];
+            var bmp=new Bitmap(width,60+((recipe.Parts.Count+1)/2)*46);
+            using var g=Graphics.FromImage(bmp);
+            SlotFrame(g,new Rectangle(Point.Empty,bmp.Size));
+            using var title=GameFace(20);
+            using var text=GameFace(16);
+            using var gold=new SolidBrush(Gold);
+            using var fmt=new StringFormat{LineAlignment=StringAlignment.Center,
+                FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter};
+            FaceText(g,name,title,Brushes.WhiteSmoke,new Rectangle(16,3,width-200,42),fmt);
+            fmt.Alignment=StringAlignment.Far;
+            FaceText(g,recipe.Job+" · Lv. "+recipe.Level,text,gold,new Rectangle(width-188,3,171,42),fmt);
+            g.DrawLine(Pens.DimGray,15,45,width-15,45);
+            int i=0,col=(width-22)/2;
+            foreach(var part in recipe.Parts){
+                int x=12+(i%2)*col,y=52+(i/2)*46;
+                Tile(g,new Rectangle(x,y,39,39),part.Key);
+                fmt.Alignment=StringAlignment.Near;
+                FaceText(g,part.Key,text,Brushes.WhiteSmoke,new Rectangle(x+45,y,col-92,39),fmt);
+                fmt.Alignment=StringAlignment.Far;
+                FaceText(g,"×"+part.Value,text,gold,new Rectangle(x+col-47,y,40,39),fmt);
+                i++;
+            }
+            return bmp;
+        }
+        public void ToggleRecipe(int index){
+            var rows=CraftRows(craftItem);
+            if(rows==null || index<0 || index>=rows.Length)return;
+            selection=selection==index ? -1 : index;
+            strip?.Dispose();
+            detail?.Dispose();
+            strip=detail=null;
+            details=Rectangle.Empty;
+            Invalidate();
+        }
+        static int CardWidth(int totalWidth,int count)=>Math.Clamp(Math.Max(totalWidth,count*Cell+22),484,850);
+        void DrawCraft(Graphics g,int totalWidth,int y,int center=560,bool above=false){
+            var rows=CraftRows(craftItem);
+            int width=CardWidth(totalWidth,rows.Length);
+            card=new Rectangle(center-width/2,y,width,116);
+            if(strip?.Width!=width){
+                strip?.Dispose();
+                strip=MakeStrip(rows,width,selection);
+            }
+            g.DrawImage(strip,card);
+            if(selection>=0){
+                int x=card.Left+Center(width,rows.Length,selection);
+                using var line=new Pen(Gold,2);
+                if(detail?.Width!=width){
+                    detail?.Dispose();
+                    detail=MakeDetail(Output(rows[selection]),width);
+                }
+                bool below=!above && card.Bottom+42+detail.Height<=1330;
+                details=new Rectangle(card.Left,below?card.Bottom+42:card.Top-detail.Height-(above?42:16),width,detail.Height);
+                g.DrawLine(line,x,below?card.Bottom-5:card.Top,x,below?details.Top:details.Bottom);
+                g.DrawImage(detail,details);
+            }
+            if(Visible && IsHandleCreated){
+                target??=new RecipeTarget(this);
+                target.Place(card,rows.Length);
+            }
+        }
+
+        Rectangle hubSource,hubArea;
+        bool hubAbove,hubFull,hubStash;
+        static Rectangle HubCard(Rectangle slot,int count,bool full,out bool above){
+            int w=CardWidth(0,count);
+            above=slot.Bottom+72+116+42+198>1330;
+            // Leave the side inventory detection header at (1098,674) unobstructed.
+            int x=Math.Clamp(slot.Left+(slot.Width-w)/2,!full && above?1150:16,2544-w);
+            return new Rectangle(x,above?slot.Top-72-116:slot.Bottom+72,w,116);
+        }
+        public bool InHubPath(bool full,Point p){
+            if(hubStash || hubSource.IsEmpty || full!=hubFull || hubSource.Contains(p))return false;
+            if((details.IsEmpty?card:Rectangle.Union(card,details)).Contains(p))return true;
+            // Widen the corridor towards the card without locking adjacent slots.
+            int top=hubAbove?card.Bottom:hubSource.Bottom;
+            int bottom=hubAbove?hubSource.Top:card.Top;
+            if(p.Y<top || p.Y>=bottom)return false;
+            double f=(hubAbove?bottom-p.Y:p.Y-top)/(double)(bottom-top);
+            return p.X>=hubSource.Left+(card.Left-hubSource.Left)*f-24 &&
+                p.X<hubSource.Right+(card.Right-hubSource.Right)*f+24;
+        }
+        bool PrepareHub(Entry entry,bool full,bool stash=false){
+            var rows=CraftRows(entry.item);
+            if(rows==null){CloseHub();return false;}
+            if(entry.item!=craftItem || entry.bounds!=hubSource || full!=hubFull || stash!=hubStash){
+                ResetCraft();
+                craftItem=entry.item;
+                hubSource=entry.bounds;
+                hubFull=full;
+                hubStash=stash;
+                card=HubCard(hubSource,rows.Length,full,out hubAbove);
+                hubArea=new Rectangle(card.Left,hubAbove?card.Top-240:hubSource.Bottom,
+                    card.Width,428);
+                if(stash){
+                    hubAbove=false;
+                    card.Location=new Point(2080-card.Width/2,820);
+                    hubArea=new Rectangle(card.Left,card.Top-36,card.Width,400);
+                }
+                Invalidate();
+            }
+            return true;
+        }
+        public void ShowHub(Entry entry,bool full,bool stash=false){
+            if(!PrepareHub(entry,full,stash))return;
+            var bounds=new Rectangle(ScreenOffset.Width+(int)Math.Round(hubArea.Left*scale),
+                ScreenOffset.Height+(int)Math.Round(hubArea.Top*scale),
+                (int)Math.Ceiling(hubArea.Width*scale),(int)Math.Ceiling(hubArea.Height*scale));
+            if(Bounds!=bounds){Bounds=bounds;Invalidate();}
+            if(!Visible)Show();
+        }
+        public void CloseHub(){
+            if(hubSource.IsEmpty)return;
+            hubSource=hubArea=Rectangle.Empty;
+            ResetCraft();
+            Hide();
+        }
+        bool PaintHub(Graphics g){
+            if(hubSource.IsEmpty)return false;
+            g.ScaleTransform(scale,scale);
+            g.TranslateTransform(-hubArea.Left,-hubArea.Top);
+            int x=hubSource.Left+hubSource.Width/2;
+            using var line=new Pen(Gold,2);
+            if(hubStash){
+                var heading=new Rectangle(card.Left,card.Top-36,card.Width,36);
+                SlotFrame(g,heading);
+                using var face=GameFace(18);
+                using var fmt=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
+                FaceText(g,craftItem.name,face,Brushes.WhiteSmoke,heading,fmt);
+            }else g.DrawLine(line,x,hubAbove?hubSource.Top-29:hubSource.Bottom,x,hubAbove?card.Bottom:card.Top);
+            DrawCraft(g,card.Width,card.Top,card.Left+card.Width/2,hubAbove);
+            return true;
+        }
+
+        // Separate non-activating hit surface. The original Glass stays click-through.
+        sealed partial class RecipeTarget : Form {
+            readonly PriceLayer owner;
+            int count;
+            public RecipeTarget(PriceLayer layer){
+                owner=layer;
+                FormBorderStyle=FormBorderStyle.None;
+                ShowInTaskbar=false;
+                TopMost=true;
+                StartPosition=FormStartPosition.Manual;
+                AutoScaleMode=AutoScaleMode.None;
+                Opacity=.01;
+                Cursor=Cursors.Hand;
+            }
+            protected override bool ShowWithoutActivation=>true;
+            protected override CreateParams CreateParams{
+                get{var p=base.CreateParams;p.ExStyle|=0x08000080;return p;}
+            }
+            protected override void WndProc(ref Message m){
+                if(m.Msg==0x21){m.Result=(IntPtr)3;return;}
+                base.WndProc(ref m);
+            }
+            public void Place(Rectangle rect,int n){
+                count=n;
+                int x=rect.X+(rect.Width-n*Cell)/2;
+                var r=new Rectangle(ScreenOffset.Width+(int)Math.Round(x*scale),
+                    ScreenOffset.Height+(int)Math.Round((rect.Y+Header)*scale),
+                    (int)Math.Round(n*Cell*scale),(int)Math.Round(74*scale));
+                if(Bounds!=r)Bounds=r;
+                if(!Visible)Show(owner);
+            }
+            protected override void OnMouseClick(MouseEventArgs e){
+                if(e.Button==MouseButtons.Left && ClientRectangle.Contains(e.Location))
+                    owner.ToggleRecipe(e.X*count/ClientSize.Width);
+            }
+        }
+    }
+}

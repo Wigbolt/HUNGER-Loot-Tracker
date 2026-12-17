@@ -7,6 +7,51 @@ using System.Runtime.InteropServices;
 
 partial class Loot
 {
+    // RC90 recording from 18.31.04.08, -ss 138 -t 19 -vf fps=12,crop=1006:780:0:170 -pix_fmt bgra -f rawvideo
+    public static int CheckPlayerClip(string path){
+        Init();
+        using var stream=File.OpenRead(path);
+        using var frame=CreateCapture();
+        using var layer=new PriceLayer();
+        var memory=new ContainerMemory();
+        int i=0,correct=0,covered=0,partial=0;
+        long prev=-1;
+        while(stream.Position<stream.Length){
+            for(int y=170;y<950;y++)
+                stream.ReadExactly(MemoryMarshal.AsBytes(boundPixels.AsSpan(y*2560,1006)));
+            CachePixels(frame);
+            long now=1000+i*1000L/12;
+            // Approximate pointer positions from the recorded hover intervals.
+            var cursor=i switch {
+                >=6 and <=20=>new Point(633,583),
+                >=45 and <=71 or >=88 and <=99 or >=142 and <=167=>new Point(425,486),
+                >=81 and <=87=>new Point(524,583),
+                >=100 and <=121=>new Point(527,603),
+                _=>Point.Empty
+            };
+            var tags=Inspect(frame,layer.shown,cursor:cursor);
+            bool kept=layer.KeepView(frame,tags,cursor,false,now);
+            if(!kept)
+                layer.shown=memory.Confirm(frame,tags,scrollRow,now,false,
+                    gridDepth>0 && hiddenCount==0 && unknownCount==0 ? layer.shown : null);
+            long value=0;
+            foreach(var t in layer.shown)if(t.qty>0)value+=t.price;
+            if(value!=prev)Console.WriteLine($"{i} {value}");
+            // Four warmup frames, then coins, tassels and gruel are taken in order.
+            if(i>=4){
+                if(value==(i<41?505:i<168?492:i<187?411:378))correct++;
+                if(!kept && (unknownCount>0 || hiddenCount>0))partial++;
+                if(i>=49 && i<=70 && !layer.shown.Exists(t=>t.y==421 && t.x>445 && !t.behindTooltip))covered++;
+            }
+            prev=value;
+            cachedFrame=null;
+            i++;
+        }
+        Console.WriteLine($"Player {correct}/{i-4} correct, {covered}/22 clear, {partial} partial");
+        if(i!=228 || correct!=224 || covered!=22)throw new Exception("Player hover or pickup regression");
+        return 0;
+    }
+
     static void CheckContainerMemory()
     {
         using var frame=new Bitmap(2560,1440);
@@ -16,6 +61,17 @@ partial class Loot
         TagPrice Tag(int x,int y,Product item,int qty=1)=>new(){x=x,y=y,product=item,qty=qty,width=106};
         int Count(int time,int top,params TagPrice[] tags)=>memory.Confirm(frame,new(tags),top,time).Count;
         var one=Tag(227,421,a);
+        var oldGrid=new List<TagPrice>{one,Tag(339,421,b),Tag(451,421,a),Tag(563,421,b)};
+        var shifted=new List<TagPrice>{one,Tag(339,421,a),Tag(451,421,b)};
+        memory.Confirm(frame,oldGrid,0,10);
+        if(memory.Confirm(frame,shifted,0,90,false,oldGrid).Count!=3)
+            throw new Exception("Verified player grid did not compact");
+        memory.Clear();
+        memory.Confirm(frame,oldGrid,0,10);
+        shifted[2].qty=2;
+        if(memory.Confirm(frame,shifted,0,90,false,oldGrid).Count!=1)
+            throw new Exception("Changed quantity bypassed player confirmation");
+        memory.Clear();
         var two=Tag(339,421,b,3);
         if(Count(0,0,one,two)!=0 || Count(80,0,one,two)!=2 || Count(160,0,two)!=1 ||
            Count(240,0,one,two)!=2)throw new Exception("Recovery after a missed read");

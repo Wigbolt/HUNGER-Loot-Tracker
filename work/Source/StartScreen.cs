@@ -102,10 +102,14 @@ partial class Loot
         "AADgAAbMAwAAAAAAAIADA2YwA0MwwQLggQ0MTMCAEIRBEAgwANBAAgMRUCAAYRAAChwANFDAQAQQCGAYBIACDAAFHDAQgQRCEAYDIAACQAINDEQggxGMgAmIkACQQAIDE9yBAz7AAR8cAB644+EEAAAAPAAAAAAAAAAAAA==");
     static readonly byte[] spawnBridgeTitle=Convert.FromBase64String(
         "AAAAAwAGAAAIAAAAABAcAACAADyADGAGsAEQAIAN+AAcYAfwAGbACGAEEAECAIAMsAEMYAwQAAJAGGAEkAAGAIAMMAEMYAgYAANAGGAE8AAcAIAHsAEMYAiYAANAGCAEkAAQAIAM8AAMYAwYASbACGAGEAAyAIAIoAEMYAwQATSADOAPMAMSAIANMAMeYAfwAAAAPgAAAAAMAAAAeAMeAAAA");
+    // Native 2304 x 1440 text spacing differs from a scaled 16:9 loading screen.
+    static readonly byte[] tallFarmLoad=Convert.FromBase64String(
+        "AAAAAAAAwAAAAAAAAGCBAQkMYCAJwA0GZGAMAhiQgQAGEAAIYEAGxuAAAQEIgAABgAQEJOAKHDRwgAAJEABokMADqgBBAgkIkAABgAAJJKAJEGKQwQwYEAAIiMEGkEFwhjN8mIEDwIEZzjg8");
     static string LoadingMap(Bitmap tile)
     {
         if(tile==null || tile.Size!=LoadingArea.Size || !EnteringTitle(tile) || LoadingChateau(tile))return null;
-        if(StartTitle(tile,loadingFarmTitle,17,44,108,8,4,125))return Farm;
+        if(StartTitle(tile,loadingFarmTitle,17,44,108,8,4,125) ||
+            StartTitle(tile,tallFarmLoad,17,44,108,8,4,125))return Farm;
         if(StartTitle(tile,tallForestLoad,17,44,110,8,4,125))return Forest;
         return StartTitle(tile,loadingBridgeTitle,17,44,110,9,4,125) ||
             StartTitle(tile,tallBridgeLoad,17,44,110,9,4,125)?Bridge:null;

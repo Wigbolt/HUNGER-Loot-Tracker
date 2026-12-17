@@ -4,6 +4,9 @@ The GPL-3.0-only grant covers Wigbolt's original program code and build scripts.
 
 | Input | Origin and use |
 | --- | --- |
+| `work/Source/crafting.json` | Local recipe, profession and ingredient lookup derived from the English [HUNGER Companion](https://hunger-companion.com/) items and recipes exports. |
+| `docs/crafting.gif`, `docs/quick-setup.gif`, `work/Source/guide.dat` | Gameplay recorded or supplied by the author, with tracker overlays, recipe illustrations and setup screens. The setup preview uses sample values. |
+| `work/Source/skins.json` | Optional local catalog of cosmetic schema names and sell values from the English [HUNGER Companion](https://hunger-companion.com/items/ascensio-longsword) export dated 17 December 2026, with four shared T_UI_Rec_Cos icons from the same site. |
 | `work/Source/catalog.dat` | Item names, prices, stack limits and low-resolution matching descriptors derived from the [MetaForge HUNGER database](https://metaforge.app/hunger/database/all), snapshot dated 14 December 2026. |
 | `work/Source/finds.dat` | Item thumbnails packed for report previews from the local game icon collection. The archive maps names to PNG data. |
 | `work/Source/coins.png`, `digits.dat`, `eyes.dat` | Coin sprites and recognition samples derived from game screenshots. |

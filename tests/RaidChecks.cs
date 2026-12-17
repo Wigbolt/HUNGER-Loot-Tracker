@@ -10,9 +10,15 @@ class RaidChecks
     [STAThread]
     static int Main(string[] args)
     {
+        if(args.Length==2 && args[0]=="--skins")return Loot.CheckSkins(args[1]);
+        if(args.Length==2 && args[0]=="--title-loot")return Loot.CheckTitleLoot(args[1]);
+        if(args.Length==2 && args[0]=="--continuity")return Loot.CheckContinuity(args[1]);
+        if(args.Length==2 && args[0]=="--stability")return Loot.CheckStability(args[1]);
         if(args.Length>=1 && args[0]=="--window-test")return Loot.CheckCapture();
+        if(args.Length==2 && args[0]=="--welcome")return Loot.PreviewWelcome(args[1]);
         if(args.Length==2 && args[0]=="--wide-clip")return Loot.CheckWideClip(args[1]);
         if(args.Length==2 && args[0]=="--scroll-clip")return Loot.CheckScrollClip(args[1]);
+        if(args.Length==2 && args[0]=="--player-clip")return Loot.CheckPlayerClip(args[1]);
         if(args.Length==1) return Loot.ScreenChecks(args[0]);
         if(args.Length==2) return Loot.Stress(int.Parse(args[0]),int.Parse(args[1]));
         Loot.CheckRaid();
@@ -275,6 +281,7 @@ partial class Loot
     }
     static void CheckSettingsPaint()
     {
+        CheckWelcome();
         using(var app=new Loot())
         using(var dialog=app.SettingsWindow()) {
             int count=0;
@@ -530,6 +537,8 @@ partial class Loot
     public static void CheckRaid()
     {
         Init();
+        CheckCatalogRules();
+        CheckContainerCraft();
         CheckInstaller();
         CheckCoinStacks();
         CheckPickups();

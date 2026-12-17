@@ -143,9 +143,9 @@ partial class Loot
             var item=Filled(frame,x,y,106)?CachedMatch(frame,x,y,columns*100+slot-1):null;
             Entry selected=null;
             if(item!=null) {
-                int qty=item.max==1 && !item.name.EndsWith("Armour Plate") && !item.name.EndsWith("Ampoule")
+                int qty=item.max==1
                     ?1:Amount(frame,x+74,y+77,false);
-                selected=new Entry{item=item,slot=slot,count=qty,bounds=new Rectangle(x,y,106,106)};
+                selected=new Entry{item=item,slot=slot,count=CheckedCount(item,qty),bounds=new Rectangle(x,y,106,106)};
             } else selected=HighlightedSlot(frame,full,point,prior,new HoverProbe());
             if(hoverQuantity!=null) selected=(Entry)hoverQuantity.Invoke(null,new object[]{selected,prior,point});
             lastHighlighted=selected;

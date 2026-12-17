@@ -54,10 +54,36 @@ partial class Loot
             return shift;
         }
 
-        public List<TagPrice> Confirm(Bitmap frame,List<TagPrice> tags,int top,long now,bool pressed=false)
+        // A pickup compacts the player grid. Require a fresh read of every
+        // remaining item in the same order, with exactly one deletion.
+        static bool Compacted(List<TagPrice> old,List<TagPrice> tags){
+            if(old==null || tags.Count<3 || old.Count!=tags.Count+1 ||
+               tags.Exists(t=>t.held || t.behindTooltip || t.qty<=0))return false;
+            static int Order(TagPrice a,TagPrice b)=>a.y!=b.y?a.y.CompareTo(b.y):a.x.CompareTo(b.x);
+            var before=new List<TagPrice>(old);
+            before.Sort(Order);
+            tags.Sort(Order);
+            int skip=0,moved=0;
+            for(int i=0;i<tags.Count;i++){
+                var t=tags[i];
+                var p=before[i+skip];
+                if(p.product!=t.product || p.qty!=t.qty || p.width!=t.width){
+                    if(skip!=0)return false;
+                    skip=1;
+                    p=before[i+1];
+                    if(p.product!=t.product || p.qty!=t.qty || p.width!=t.width)return false;
+                }
+                if(p.panelOffset!=t.panelOffset || Order(t,p)>0)return false;
+                if(Order(t,p)<0)moved++;
+            }
+            return skip==1 && moved>=2;
+        }
+
+        public List<TagPrice> Confirm(Bitmap frame,List<TagPrice> tags,int top,long now,bool pressed=false,List<TagPrice> displayed=null)
         {
             if(top<0 || now<last || now-last>500 || (top>0)!=(origin>0))Clear();
             int dy=pressed?0:Motion(tags,top);
+            bool compact=top==0 && last!=0 && Compacted(displayed,tags);
             if(pressed || top!=origin)recent.Clear();
             if(recent.Count>0) {
                 expired.Clear();
@@ -77,7 +103,7 @@ partial class Loot
             foreach(var t in tags) {
                 var slot=new Slot(t);
                 bool repeat=previous.Contains(slot);
-                if(!repeat && !recent.ContainsKey(slot) &&
+                if(!repeat && !compact && !recent.ContainsKey(slot) &&
                    !(dy!=0 && !t.held && t.qty>0 && previous.Contains(slot with { Y=t.y-dy })))continue;
                 shown.Add(t);
                 SingleRepeated=tags.Count==1 && repeat;

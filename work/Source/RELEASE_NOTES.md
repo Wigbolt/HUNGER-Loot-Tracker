@@ -44,6 +44,8 @@ Recognition depends on visible icons, digits and English tooltips. Reinspect sha
 
 Thanks to Kamille from [HUNGER Companion](https://hunger-companion.com/) for API access and inventory examples. [Join Discord](https://discord.gg/RTkhmy8ZMt) or [report an issue](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose).
 
+[☕ Support development on Ko-fi](https://ko-fi.com/wigbolt)
+
 # HUNGER Loot Tracker RC101
 
 Windows x64 · 1.0.0-rc.101 · Unsigned pre-release

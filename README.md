@@ -2,7 +2,7 @@
 
 **HUNGER Loot Tracker is now HUNGER Buddy.** Compare bids with vendor prices, plan crafts in the Château and track what you bring home from each expedition.
 
-[**Download for Windows x64**](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases) · [First raid](#your-first-raid) · [RC139 changes](docs/RELEASE-DRAFT.md) · [Join Discord](https://discord.gg/RTkhmy8ZMt) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
+[**Download for Windows x64**](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases) · [First raid](#your-first-raid) · [RC139 changes](docs/RELEASE-DRAFT.md) · [Join Discord](https://discord.gg/RTkhmy8ZMt) · [☕ Support development on Ko-fi](https://ko-fi.com/wigbolt) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
 ## Trading Post
 
@@ -125,7 +125,7 @@ If they differ, stop. A matching hash checks integrity. It cannot verify the pub
 - Automatic scans sample the primary display, including full frames with DXGI, when a matching HUNGER window is in front. A manual scan can read the entire primary screen. Overlapping windows can appear in captures.
 - The tracker checks the foreground process name, cursor position, mouse buttons and shortcut keys. It uses standard Windows overlay windows. It does not inject code into the game, read game memory or automate gameplay.
 - Settings, run logs, reports and optional diagnostic crops are stored in `%LOCALAPPDATA%\HungerLootTracker`. The tracker can also save recent scan panels on repeated failures or Ctrl + F10. Image capture for diagnostics is off by default. Sharing copies a PNG to the clipboard. The app has no built-in telemetry or uploader.
-- GitHub update checks are optional. Market sync is enabled by default. It fetches listings without sending your inventory. Discord and Companion links open on request.
+- GitHub update checks are optional. Market sync is enabled by default. It fetches listings without sending your inventory. Discord, Ko-fi and Companion links open on request.
 - Review [security, privacy and removal](SECURITY.md) before sharing logs. This is an independent fan project. Game compatibility and anti-cheat approval are unverified. Check the current game rules before using an overlay.
 
 ## Build from source

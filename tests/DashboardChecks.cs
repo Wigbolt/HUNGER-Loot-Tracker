@@ -128,6 +128,8 @@ partial class Loot
             if(v.region!=-1)throw new Exception("Clear map");
             for(int page=0;page<=3;page++){
                 v.SelectPage(page);
+                if(!v.koFi.Visible || v.koFi.Left<v.shortcuts.Right || v.koFi.Right>v.helpButton.Left)
+                    throw new Exception("Ko-fi footer layout "+width+" page "+page);
                 if(page==3 && (v.atlasTrade.Left!=v.RailWidth || v.atlasTrade.Right!=v.ClientSize.Width))
                     throw new Exception("Trading Post has an outer gutter");
                 if(page==2)v.atlasBook.CheckSpacing(path,width);

@@ -6,6 +6,7 @@ using System.Windows.Forms;
 
 partial class Loot {
     const string CommunityInvite="https://discord.gg/RTkhmy8ZMt";
+    const string KoFiUrl="https://ko-fi.com/wigbolt";
     static readonly Color AtlasInk=Color.FromArgb(36,36,34),AtlasRail=Color.FromArgb(27,27,25),
         AtlasGold=Color.FromArgb(240,180,97),AtlasRule=Color.FromArgb(59,58,54);
     static readonly string[] Regions={Farm,Bridge,Forest};
@@ -102,7 +103,7 @@ partial class Loot {
         }
     }
     readonly AtlasAction[] atlasMenu=new AtlasAction[7],regions=new AtlasAction[3];
-    AtlasAction discord;
+    AtlasAction discord,koFi;
     int region=-1;
     void BuildAtlas(){
         AtlasAction Add(string text,Action click,Action<Graphics,Rectangle,bool> paint){
@@ -140,18 +141,26 @@ partial class Loot {
                 (g,r,hot)=>DrawRegion(g,r,map,hot));
             dashTips.SetToolTip(regions[i],"Filter recent expeditions by "+Regions[i]+" · Click again to clear");
         }
-        discord=Add("Join Discord",()=>{
-            try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(CommunityInvite){UseShellExecute=true});}
+        void OpenLink(string url,string title){
+            try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url){UseShellExecute=true});}
             catch(Exception e)when(e is System.ComponentModel.Win32Exception or InvalidOperationException){
-                MessageBox.Show(this,"Open this invitation in your browser:\n"+CommunityInvite,"Join Discord");
+                MessageBox.Show(this,"Open this link in your browser:\n"+url,title);
             }
-        },DrawDiscord);
+        }
+        discord=Add("Join Discord",()=>OpenLink(CommunityInvite,"Join Discord"),DrawDiscord);
         dashTips.SetToolTip(discord,"Join HUNGER Buddy on Discord · "+CommunityInvite);
+        koFi=Add("Support development on Ko-fi",()=>OpenLink(KoFiUrl,"Ko-fi"),(g,r,hot)=>{
+            g.Clear(hot?Color.FromArgb(52,46,36):AtlasInk);
+            DashText(g,"♥",new(0,0,24,r.Height),17,AtlasGold,false,true);
+            DashText(g,r.Width<140?"Ko-fi":"Support on Ko-fi",new(26,0,r.Width-26,r.Height),14,hot?AtlasPaper:AtlasGold,true);
+        });
+        dashTips.SetToolTip(koFi,"Support development on Ko-fi · "+KoFiUrl);
     }
     void AtlasVisible(bool visible){
         foreach(var b in atlasMenu)b.Visible=visible;
         foreach(var b in regions)b.Visible=visible && page==0;
         discord.Visible=visible && page==0;
+        koFi.Visible=visible;
         if(!visible){atlasTrade?.Hide();raidScroll.Hide();LayoutAtlasBook(Rectangle.Empty,-1);}
     }
     void AtlasUpdate(){
@@ -212,6 +221,8 @@ partial class Loot {
         for(int i=0;i<atlasMenu.Length;i++)atlasMenu[i].SetBounds(inset,LinkTop(i),RailWidth-2*inset,LinkStep-3);
         foreach(var b in atlasMenu)b.Invalidate();
         helpButton.SetBounds(right-65,h-39,65,30);
+        int supportWidth=AtlasWidth<720?72:150;
+        koFi.SetBounds(helpButton.Left-supportWidth-12,h-39,supportWidth,30);
         shortcuts.SetBounds(AtlasLeft,h-39,176,30);
         LayoutAtlasBook(new Rectangle(AtlasLeft,0,AtlasWidth,h-46),page);
         LayoutTrading(new Rectangle(RailWidth,0,ClientSize.Width-RailWidth,h-46));

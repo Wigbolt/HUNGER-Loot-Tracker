@@ -6,6 +6,8 @@ Previously HUNGER Loot Tracker. The download and executable still use the LootTr
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. Loot tracking runs locally and works offline.
 
+[☕ Support development on Ko-fi](https://ko-fi.com/wigbolt) · Tips are optional. All features are free.
+
 ## Updates
 
 **Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC139 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.

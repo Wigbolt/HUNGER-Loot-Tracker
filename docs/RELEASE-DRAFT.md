@@ -43,3 +43,5 @@ Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.139-win-x64.zip
 Recognition depends on visible icons, digits and English tooltips. Reinspect shared icons after restarting. Fast transfers, covered stacks and experimental display layouts can still cause omissions. Craft estimates assume one output per craft. The overlay is unofficial and anti-cheat approval is unverified.
 
 Thanks to Kamille from [HUNGER Companion](https://hunger-companion.com/) for API access and inventory examples. [Join Discord](https://discord.gg/RTkhmy8ZMt) or [report an issue](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose).
+
+[☕ Support development on Ko-fi](https://ko-fi.com/wigbolt)

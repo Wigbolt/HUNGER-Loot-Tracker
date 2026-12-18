@@ -35,6 +35,22 @@ partial class Loot {
         }
         Console.WriteLine("PASS RC84, clean setup, one-time offer, persistence and profession filters");
     }
+    static void CheckVisibilityMenu(Form form){
+        var button=form.Controls.OfType<Button>().Single(b=>b.Text.StartsWith("Overlay visibility"));
+        foreach(string choice in new[]{"Inventory + loot","Always","Inventory only","Off","Always"}){
+            button.PerformClick();
+            var menu=button.ContextMenuStrip;
+            var item=menu.Items.Cast<ToolStripItem>().Single(i=>i.Text.EndsWith(choice));
+            var bounds=item.Bounds;
+            var mouse=new MouseEventArgs(MouseButtons.Left,1,bounds.Left+12,bounds.Top+bounds.Height/2,0);
+            foreach(string method in new[]{"OnMouseDown","OnMouseUp"})
+                typeof(ToolStrip).GetMethod(method,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)
+                    .Invoke(menu,new object[]{mouse});
+            if(menu.Visible || menu.IsDisposed || !button.Text.Contains(choice))
+                throw new Exception("Visibility selection failed: "+choice);
+        }
+        Console.WriteLine("PASS repeated overlay dropdown mouse selections");
+    }
     public static int PreviewWelcome(string folder){
         Init();
         Application.EnableVisualStyles();
@@ -55,6 +71,7 @@ partial class Loot {
             void Click(string text)=>form.Controls.OfType<Button>().Single(b=>b.Text==text && b.Visible).PerformClick();
             PanelCheck Choice(string label)=>form.Controls.OfType<PanelCheck>().Single(b=>b.Text==label && b.Visible);
             Save(returning?"Returning":"Overlay");
+            CheckVisibilityMenu(form);
             Choice("Loot gains").Checked=false;
             Click("Continue");
             Save("Crafting");

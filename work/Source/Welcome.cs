@@ -193,17 +193,20 @@ partial class Loot {
         string ModeLabel()=> "Overlay visibility     ·     "+modes[mode<0?3:mode]+"    ▾";
         var visibility=ReportButton(form,ModeLabel(),32,225,476);
         pages.Add((visibility,0));
-        visibility.Click+=delegate{
-            var menu=QuickMenu();
-            for(int i=0;i<modes.Length;i++){
-                int m=i==3?-1:i;
-                menu.Items.Add((mode==m?"✓   ":"     ")+modes[i],null,delegate{
-                    mode=m;visibility.Text=ModeLabel();form.Invalidate();
-                });
-            }
-            menu.Closed+=delegate{menu.Dispose();};
-            menu.Show(visibility,0,visibility.Height);
+        // WinForms still uses the dropdown after Closed while processing a mouse click.
+        var menu=visibility.ContextMenuStrip=QuickMenu();
+        form.Disposed+=delegate{menu.Dispose();};
+        for(int i=0;i<modes.Length;i++){
+            int m=i==3?-1:i;
+            menu.Items.Add(modes[i],null,delegate{
+                mode=m;visibility.Text=ModeLabel();form.Invalidate();
+            });
+        }
+        menu.Opening+=delegate{
+            for(int i=0;i<modes.Length;i++)
+                menu.Items[i].Text=(i==(mode<0?3:mode)?"✓   ":"     ")+modes[i];
         };
+        visibility.Click+=delegate{menu.Show(visibility,0,visibility.Height);};
         var containers=Option(0,1,"Container prices","Show values on items while looting.",showPrices.Checked);
         var hovering=Option(0,2,"Hover prices","Show the vendor value as you point at an item.",hoverEnabled.Checked);
         var gains=Option(0,3,"Loot gains","Show a brief amount when you pick up loot.",showGain.Checked);

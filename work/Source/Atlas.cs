@@ -103,6 +103,7 @@ partial class Loot {
         }
     }
     readonly AtlasAction[] atlasMenu=new AtlasAction[7],regions=new AtlasAction[3];
+    const string KoFiLabel="Support my work on Ko-fi";
     AtlasAction discord,koFi;
     int region=-1;
     void BuildAtlas(){
@@ -149,12 +150,12 @@ partial class Loot {
         }
         discord=Add("Join Discord",()=>OpenLink(CommunityInvite,"Join Discord"),DrawDiscord);
         dashTips.SetToolTip(discord,"Join HUNGER Buddy on Discord · "+CommunityInvite);
-        koFi=Add("Support development on Ko-fi",()=>OpenLink(KoFiUrl,"Ko-fi"),(g,r,hot)=>{
+        koFi=Add(KoFiLabel,()=>OpenLink(KoFiUrl,"Ko-fi"),(g,r,hot)=>{
             g.Clear(hot?Color.FromArgb(52,46,36):AtlasInk);
             DashText(g,"♥",new(0,0,24,r.Height),17,AtlasGold,false,true);
-            DashText(g,r.Width<140?"Ko-fi":"Support on Ko-fi",new(26,0,r.Width-26,r.Height),14,hot?AtlasPaper:AtlasGold,true);
+            DashText(g,KoFiLabel,new(26,0,r.Width-26,r.Height),14,hot?AtlasPaper:AtlasGold,true);
         });
-        dashTips.SetToolTip(koFi,"Support development on Ko-fi · "+KoFiUrl);
+        dashTips.SetToolTip(koFi,KoFiLabel+" · "+KoFiUrl);
     }
     void AtlasVisible(bool visible){
         foreach(var b in atlasMenu)b.Visible=visible;
@@ -221,7 +222,7 @@ partial class Loot {
         for(int i=0;i<atlasMenu.Length;i++)atlasMenu[i].SetBounds(inset,LinkTop(i),RailWidth-2*inset,LinkStep-3);
         foreach(var b in atlasMenu)b.Invalidate();
         helpButton.SetBounds(right-65,h-39,65,30);
-        int supportWidth=AtlasWidth<720?72:150;
+        const int supportWidth=207;
         koFi.SetBounds(helpButton.Left-supportWidth-12,h-39,supportWidth,30);
         shortcuts.SetBounds(AtlasLeft,h-39,176,30);
         LayoutAtlasBook(new Rectangle(AtlasLeft,0,AtlasWidth,h-46),page);

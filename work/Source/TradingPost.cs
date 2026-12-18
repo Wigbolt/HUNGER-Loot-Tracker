@@ -461,7 +461,7 @@ partial class Loot {
             }
             if(chosen==null){
                 AtlasTitle(g,data.Length==0?"Market unavailable":selected??"No matching offers",new(x,top+76,w,42),Small?21:28);
-                DashText(g,data.Length==0?(owner.marketSnapshot==null?"Private test access required.":"Waiting for fresh Trading Post data."):
+                DashText(g,data.Length==0?"Waiting for fresh Trading Post data.":
                     selected==null?"Try a different search or filter.":byName[selected].Any()?"No orders match this filter.":"No active orders for this item.",new(x,top+122,w,38),px,AtlasSoft);
                 if(data.Length>0 && selected!=null)return;
                 Button(new(x,top+178,Math.Min(256,w),42),data.Length==0?"Open HUNGER Companion ↗":"Clear filters",false,()=>{

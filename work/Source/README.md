@@ -14,7 +14,7 @@ The launcher checks GitHub once at startup for a newer Windows ZIP, including pr
 
 Only the executable is replaced. Its filename stays the same for shortcuts, so check the version below Check for updates. The previous executable is saved beside it as a timestamped .bak file. If the new launcher fails the startup check, the tracker attempts to restore the previous file. To revert manually, close the tracker and rename the desired backup to a separate .exe filename. Saved settings and history are retained. Session-only settings reset at restart.
 
-GitHub receives a standard request with the app name and your IP address. No game data, screenshots or logs are included. For offline use from the first launch, create an empty file called `updates-off` in `%LOCALAPPDATA%\HungerLootTracker` before starting the tracker.
+GitHub receives a standard request with the app name and your IP address. No game data, screenshots or logs are included. For offline use from the first launch, create an empty file called `updates-off` in `%LOCALAPPDATA%\HungerLootTracker` before starting the tracker and disable **Market data** in Trading Post during setup.
 
 ## Download and verify
 
@@ -40,9 +40,9 @@ Finish your raid before updating. A restart establishes a new starting inventory
 | Trading Post | Market data, F7 and bid hints |
 | Raids | Automatic start and end, match notifications and sound |
 
-## Trading Post · private test
+## Trading Post
 
-Live orders require separate access. **F7** opens the market or shows offers for the recognized item under your pointer. The quantity slider estimates the value of selling multiple units against priced bids. Open Companion to check the current listing and complete a trade yourself. Market data can change between refreshes. Disabling **Market data** pauses both F7 and bid hints.
+Everyone can browse grouped offers from [HUNGER Companion](https://hunger-companion.com/community/trade) without a key. The launcher checks every five minutes and drops prices after 15 minutes. **F7** opens the market or shows offers for the recognized item under your pointer. The quantity slider estimates the value of selling multiple units against priced bids. Open Companion to check the current listing and complete a trade yourself. Market data can change between refreshes. Disabling **Market data** pauses both F7 and bid hints.
 
 ## Recipe Book and wishlist
 
@@ -88,7 +88,7 @@ Help and support shows the primary display and any shortcut conflicts. Copy setu
 | Shortcut | Action |
 | --- | --- |
 | F6 | Open Recipe Book in the Château |
-| F7 | Open Trading Post with private access |
+| F7 | Open Trading Post |
 | Esc | Close the active Buddy panel |
 | Ctrl + F11 | End the raid or view its report |
 | Ctrl + F8 | Scan the primary display manually |

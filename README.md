@@ -4,7 +4,7 @@
 
 [**Download for Windows x64**](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases) · [First raid](#your-first-raid) · [RC139 changes](docs/RELEASE-DRAFT.md) · [Join Discord](https://discord.gg/RTkhmy8ZMt) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
-## Trading Post · private test
+## Trading Post
 
 **1. Hover in your stash.** The green strip appears when a buyer offers more than the vendor. Here the highest bid for the *Ceramic Armour Plate* recipe is **15 gold**.
 
@@ -18,7 +18,7 @@
 
 Press **F7** without hovering to browse all items, or open **Trading Post** in the launcher. When buyers want multiple units, move the slider to estimate proceeds across their bids.
 
-**Live orders require separate test access.** Loot tracking, Recipe Book and the wishlist work without an account or API key.
+**Market prices are available to everyone.** No account or API key is needed to browse. Data comes from [HUNGER Companion](https://hunger-companion.com/community/trade) and refreshes every five minutes. Disable **Settings → Trading Post → Market data** to stop automatic checks.
 
 > **Already using Loot Tracker?** Finish your raid, then choose **Settings → Updates → Update & Restart**. RC139 keeps your saved reports and preferences. The ZIP and EXE still say `LootTracker` so older versions can install this update. Check the version below **Check for updates** in the sidebar.
 
@@ -125,7 +125,7 @@ If they differ, stop. A matching hash checks integrity. It cannot verify the pub
 - Automatic scans sample the primary display, including full frames with DXGI, when a matching HUNGER window is in front. A manual scan can read the entire primary screen. Overlapping windows can appear in captures.
 - The tracker checks the foreground process name, cursor position, mouse buttons and shortcut keys. It uses standard Windows overlay windows. It does not inject code into the game, read game memory or automate gameplay.
 - Settings, run logs, reports and optional diagnostic crops are stored in `%LOCALAPPDATA%\HungerLootTracker`. The tracker can also save recent scan panels on repeated failures or Ctrl + F10. Image capture for diagnostics is off by default. Sharing copies a PNG to the clipboard. The app has no built-in telemetry or uploader.
-- GitHub update checks are optional. Private market sync runs only with access configured and market data enabled. It fetches listings without sending your inventory. Discord and Companion links open on request.
+- GitHub update checks are optional. Market sync is enabled by default. It fetches listings without sending your inventory. Discord and Companion links open on request.
 - Review [security, privacy and removal](SECURITY.md) before sharing logs. This is an independent fan project. Game compatibility and anti-cheat approval are unverified. Check the current game rules before using an overlay.
 
 ## Build from source

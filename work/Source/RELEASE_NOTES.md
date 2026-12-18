@@ -4,9 +4,9 @@ Windows x64 · 1.0.0-rc.139 · Unsigned pre-release
 
 **HUNGER Loot Tracker is now HUNGER Buddy.** Your settings and saved expeditions carry over.
 
-## Trading Post · private test
+## Trading Post
 
-Hover over a stash item to see when a buyer beats the vendor. Press **F7** to inspect that item's orders, or press it without a hovered item to browse the market. The calculator starts at one item and works down the priced bids as you increase the quantity. Open Companion to check the listing and arrange the trade. Live orders require separate access.
+Hover over a stash item to see when a buyer beats the vendor. Press **F7** to inspect that item's orders, or press it without a hovered item to browse the market. The calculator starts at one item and works down the priced bids as you increase the quantity. Open Companion to check the listing and arrange the trade. Everyone can browse prices without a token. The app refreshes grouped offers every five minutes.
 
 ## What changed since RC101
 

@@ -4,7 +4,7 @@ using System.Drawing;
 using System.IO;
 
 partial class Loot {
-    // Opt-in only. Exercise the same DPAPI, transport and JSON path as the launcher.
+    // Opt-in only. Exercise the same anonymous request and JSON path as the launcher.
     public static int CheckMarketLive(){
         using var http=new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler{AllowAutoRedirect=false}){
             Timeout=TimeSpan.FromSeconds(15),MaxResponseContentBufferSize=1_000_000};
@@ -77,7 +77,8 @@ partial class Loot {
                 render.Save(Path.Combine(dir,"Trading-"+width+".png"));
             }
         }
-        Console.WriteLine($"PASS private feed: {offers} offers, {bids.Count} items, {matches} catalogue matches, {premiums} premiums");
+        if(offers==0 || matches==0)throw new Exception("No matching market orders");
+        Console.WriteLine($"PASS public feed: {offers} offers, {bids.Count} items, {matches} catalogue matches, {premiums} premiums");
         return 0;
     }
     static void CheckBuddyTools(){

@@ -10,6 +10,8 @@
 
 ## Publication after approval
 
+Update the direct Windows and checksum links in both READMEs and the release notes for the new tag. Verify the filenames against the package before publishing.
+
 Push the reviewed commit and verify the Windows workflow. Use tag `v1.0.0-rc.139` at the commit in BUILD.txt. Create a GitHub pre-release with [these notes](RELEASE-DRAFT.md). Attach all three files from the same package build. Keep the repository name unchanged.
 
 Verify the uploaded SHA-256 digests, the Windows download, the source ZIP and update discovery from an older client. The workflow only builds and tests. It does not publish releases.

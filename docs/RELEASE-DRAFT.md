@@ -2,6 +2,10 @@
 
 Windows x64 · 1.0.0-rc.139 · Unsigned pre-release
 
+## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.139/LootTracker-1.0.0-rc.139-win-x64.zip)
+
+[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.139/SHA256SUMS.txt) · [Installation guide](https://github.com/Wigbolt/HUNGER-Loot-Tracker#your-first-raid)
+
 **HUNGER Loot Tracker is now HUNGER Buddy.** Your settings and saved expeditions carry over.
 
 ## Trading Post
@@ -29,7 +33,7 @@ This release keeps the original LootTracker filenames for compatibility. Install
 ## Manual installation
 
 1. Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
-2. Download **LootTracker-1.0.0-rc.139-win-x64.zip** and **SHA256SUMS.txt**. Check the ZIP with PowerShell.
+2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.139/LootTracker-1.0.0-rc.139-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.139/SHA256SUMS.txt). Check the ZIP with PowerShell.
 
 ```powershell
 Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.139-win-x64.zip

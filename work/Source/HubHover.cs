@@ -52,11 +52,11 @@ partial class Loot {
         return best;
     }
 
-    static Entry HubItem(Bitmap tile,Rectangle region,int gear,Point cursor,Entry recent=null,int stashY=-1){
+    static Entry HubItem(Bitmap tile,Rectangle region,int gear,Point cursor,Entry recent=null,int stashY=-1,int stashX=2,RawRegion raw=default){
         if(!region.Contains(cursor))return null;
         int x=2,y=2,width=region.Width;
         var bounds=region;
-        if(stashY>=0)y=stashY;
+        if(stashY>=0){y=stashY;x=stashX;}
         else if(gear<0){
             int dx=cursor.X-region.Left;
             int column=dx>=112?112:0;
@@ -82,8 +82,8 @@ partial class Loot {
         if(item==null || item.price<=0)return null;
         bool stackable=!wide && (gear<0 || (gear>=2 && gear<6)) &&
             item.max>1;
-        int n=stackable?Amount(tile,x+74,y+77,false):1;
-        if(stashY>=0 && stackable && n<1)n=StashDigits(tile,x+74,y+77);
+        int n=stackable?HoverAmount(tile,x+74,y+77):1;
+        if(stackable && n<1)n=NearbyCount(tile,x+74,y+77,item,raw);
         // Only bridge an unreadable quantity while the same highlighted icon remains.
         if(CheckedCount(item,n)<1){
             if(highlighted && recent?.item==item && recent.bounds==bounds)return recent;
@@ -103,7 +103,7 @@ partial class Loot {
         if(entry==null && recent!=null && recent.bounds==slot && recent.slot>=0 &&
             recent.item.name!=KeyLabel && !sharedArt.ContainsKey(recent.item) &&
             HighlightRim(tile,x,y) && KeyCore(IconFeatures(tile,x,y,wide),recent.item)>.75){
-            int n=wide || recent.item.max==1?1:Amount(tile,x+74,y+77,false);
+            int n=wide || recent.item.max==1?1:HoverAmount(tile,x+74,y+77);
             if(n==recent.count || CheckedCount(recent.item,n)<1)return recent;
         }
         titleVisited=true;
@@ -138,19 +138,24 @@ partial class Loot {
         if(region.IsEmpty)return;
         hubTile??=new Bitmap(222,110);
         hubTile.Tag=scale==1?null:(object)preparedDisplay;
+        RawRegion raw;
         using(var g=Graphics.FromImage(hubTile))
-            CaptureRegion(g,region.X-2,region.Y-2,region.Width+4,110,true,true);
+            raw=CaptureRegion(g,region.X-2,region.Y-2,region.Width+4,110,true,true);
         long now=Environment.TickCount64;
         if(now-lastHubRead>900){
             if(following)return;
             recent=null;
         }
-        var entry=HubItem(hubTile,region,gear,cursor,recent);
+        var entry=HubItem(hubTile,region,gear,cursor,recent,raw:raw);
         if(gear<0 && !following){
             var slot=HoveredSquare(full,cursor);
             entry=ResolveHubHover(hubTile,slot,slot.X-region.X+2,2,entry,recent);
         }
-        if(entry==null || GetForegroundWindow()!=gameWindow)return;
+        if(entry==null){
+            if(!following)LogHoverMiss(full?"inventory":"loot",cursor);
+            return;
+        }
+        if(GetForegroundWindow()!=gameWindow)return;
         if(following){
             if(entry.bounds!=recent.bounds || entry.item!=recent.item || !hover.InHubPath(full,GridCursor))return;
         }else if(!entry.bounds.Contains(GridCursor) || Control.MouseButtons!=MouseButtons.None)return;

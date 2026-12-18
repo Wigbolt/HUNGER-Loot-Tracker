@@ -1,0 +1,245 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Text.Json;
+using System.Windows.Forms;
+
+partial class Loot {
+    const int TradeKeyId=6;
+    const string TradeUrl="https://hunger-companion.com/community/trade";
+    bool stashVisible,tradeKey,tradeAttempted;
+    BuddyPanel stashTools,market;
+    readonly Lazy<Dictionary<string,List<Bid>>> localBids=new(ReadBids);
+    sealed record Bid(string Name,int Price,int Quantity,DateTimeOffset Expires,DateTimeOffset Captured,int Count=1,string ItemId=null,string Side="buy",bool Negotiable=false);
+
+    // Optional private cache beside the test build. Never query the API from a hover.
+    static Dictionary<string,List<Bid>> ReadBids(){
+        var result=new Dictionary<string,List<Bid>>(StringComparer.OrdinalIgnoreCase);
+        try{
+            var file=new FileInfo(Path.Combine(AppContext.BaseDirectory,"buddy-bids.local.json"));
+            if(!file.Exists || file.Length>1000000)return result;
+            foreach(var b in JsonSerializer.Deserialize<Bid[]>(File.ReadAllBytes(file.FullName))??Array.Empty<Bid>()){
+                if(b==null || string.IsNullOrWhiteSpace(b.Name) || b.Quantity<=0 || b.Price<=0)continue;
+                if(!result.TryGetValue(b.Name,out var list))result[b.Name]=list=new();
+                list.Add(b);
+            }
+        }catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException){
+            result.Clear();
+        }
+        return result;
+    }
+    static (Bid best,int count) BestBid(List<Bid> bids,int vendor,DateTimeOffset now){
+        Bid best=null;
+        int n=0;
+        foreach(var b in bids){
+            if(b.Side!="buy" || b.Price<=0 || b.Expires<=now || b.Captured>now || now-b.Captured>=TimeSpan.FromMinutes(15))continue;
+            n+=b.Count;
+            if(b.Price>vendor && (best==null || b.Price>best.Price))best=b;
+        }
+        return (best,n);
+    }
+    sealed class BuddyPanel:Glass {
+        public bool book,trade;
+        public Bid bid;
+        public int count,vendor;
+        public void Place(Rectangle area){
+            var bounds=new Rectangle(ScreenOffset.Width+(int)Math.Round(area.X*scale),
+                ScreenOffset.Height+(int)Math.Round(area.Y*scale),
+                (int)Math.Round(area.Width*scale),(int)Math.Round(area.Height*scale));
+            if(Bounds!=bounds)Bounds=bounds;
+            if(!Visible)Show();
+        }
+        protected override void OnPaint(PaintEventArgs e){
+            var g=e.Graphics;
+            if(bid==null){
+                float z=Height/54f;
+                using var shade=new System.Drawing.Drawing2D.LinearGradientBrush(ClientRectangle,
+                    Color.FromArgb(47,46,43),Color.FromArgb(21,21,21),90f);
+                g.FillRectangle(shade,ClientRectangle);
+                using var trim=new Pen(Color.FromArgb(105,99,87));
+                g.DrawRectangle(trim,0,0,Width-1,Height-1);
+                using var brand=new Font("Georgia",16*z,GraphicsUnit.Pixel);
+                using var text=new Font("Georgia",17*z,GraphicsUnit.Pixel);
+                using var shortcut=new Font("Georgia",15*z,GraphicsUnit.Pixel);
+                TextRenderer.DrawText(g,"HUNGER  Buddy",brand,new Rectangle(0,0,(int)(170*z),Height),
+                    Color.FromArgb(232,224,210),AtlasFlags|TextFormatFlags.HorizontalCenter);
+                int x=191;
+                void Key(string key,string name){
+                    int edge=(int)((x-20)*z);
+                    g.DrawLine(trim,edge,Height/4,edge,Height*3/4);
+                    var rect=new Rectangle((int)(x*z),(int)(12*z),(int)(38*z),(int)(30*z));
+                    DashBox(g,rect,Color.FromArgb(27,26,24),Color.FromArgb(153,144,126));
+                    TextRenderer.DrawText(g,key,shortcut,rect,Color.Wheat,AtlasFlags|TextFormatFlags.HorizontalCenter);
+                    TextRenderer.DrawText(g,name,text,new Rectangle(rect.Right+(int)(11*z),0,(int)(127*z),Height),AtlasPaper,AtlasFlags);
+                    x+=177;
+                }
+                if(book)Key("F6","Recipe Book");
+                if(trade)Key("F7","Trading Post");
+                return;
+            }
+            DrawBid(g,ClientRectangle,bid,count,vendor,trade);
+        }
+    }
+    static void DrawBid(Graphics g,Rectangle bounds,Bid bid,int count,int vendor,bool trade){
+        float z=Math.Min(bounds.Height/60f,bounds.Width/552f);
+        float surplus=bounds.Width-552*z;
+        Rectangle R(int x,int y,int w,int h)=>new((int)(x*z+surplus*(x>=454?1:x>=333?.64f:x>=184?.32f:0)),
+            (int)(y*z+(bounds.Height-60*z)/2),(int)(w*z+(x==341?.36f*surplus:0)),(int)(h*z));
+        var mint=Color.FromArgb(157,229,181);
+        using var wash=new System.Drawing.Drawing2D.LinearGradientBrush(bounds,
+            Color.FromArgb(25,43,35),Color.FromArgb(21,24,22),110f);
+        using var rim=new Pen(Color.FromArgb(97,133,107));
+        g.FillRectangle(wash,bounds);
+        g.DrawRectangle(rim,0,0,bounds.Width-1,bounds.Height-1);
+        DashText(g,"Highest bid · each",R(16,5,160,26),(int)Math.Round(17*z),mint,true);
+        DashText(g,count+(count==1?" offer":" offers")+" · "+bid.Captured.ToLocalTime().ToString("dd MMM HH:mm"),
+            R(16,30,163,24),(int)Math.Round(14*z),AtlasSoft);
+        AtlasMoney(g,bid.Price,R(184,3,142,30),(int)Math.Round(23*z));
+        DashText(g,"HUNGER Companion",R(184,30,146,24),(int)Math.Round(14*z),AtlasSoft);
+        using var divider=new SolidBrush(Color.FromArgb(75,85,78));
+        g.FillRectangle(divider,R(333,17,2,26));
+        double gain=100d*(bid.Price-vendor)/vendor;
+        string premium=gain<.5?"<1%":"+"+Math.Round(gain)+"%";
+        DashText(g,"↗ "+premium,R(341,0,trade?105:201,60),(int)Math.Round(premium.Length>6?15*z:18*z),mint,true,true);
+        if(trade){
+            var key=R(454,17,32,26);
+            DashBox(g,key,Color.FromArgb(48,49,47),Color.FromArgb(137,109,72),3);
+            DashText(g,"F7",key,(int)Math.Round(15*z),Color.FromArgb(234,195,131),true,true);
+            DashText(g,"Offers",R(493,0,56,60),(int)Math.Round(17*z),AtlasPaper);
+        }
+    }
+    void CloseBuddyTools(){
+        stashTools?.Hide();
+        market?.Hide();
+        if(tradeKey)UnregisterHotKey(Handle,TradeKeyId);
+        tradeKey=tradeAttempted=stashVisible=false;
+    }
+    bool TradeContext=>HubOnly || inventoryOpen || (inContainer && prices.Visible);
+    string TradeSelection(){
+        var p=GridCursor;
+        if(stashVisible && stashItem!=null && stashItem.bounds.Contains(p))return stashItem.item.name;
+        if(hover.Visible && hover.ActiveSlot.Contains(p))return hover.ActiveItem?.name;
+        if(inContainer && prices.Visible)
+            return prices.shown.Find(t=>t.qty>0 && !t.behindTooltip && new Rectangle(t.x,t.y,t.width,106).Contains(p))?.product?.name;
+        return null;
+    }
+    void SyncBuddyTools(){
+        if(!overlayEnabled || !automatic.Checked || !hud.locked || busy || ending || displayDirty ||
+            !Enabled || recipeBook!=null || gameWindow==0 || GetForegroundWindow()!=gameWindow ||
+            hoverReason=="focus-lost" || !HungerFocused(gameWindow)){
+            CloseBuddyTools();
+            return;
+        }
+        if(TradeContext){
+            if(setup.Market && setup.TradeKey && !tradeAttempted){
+                tradeAttempted=true;
+                tradeKey=RegisterHotKey(Handle,TradeKeyId,0x4000,(uint)Keys.F7);
+                if(!tradeKey)WriteLog("F7 unavailable for Trading Post");
+            }
+            if(setup.Shortcuts && stashVisible && (recipeKey || tradeKey)){
+                stashTools??=new BuddyPanel();
+                if(stashTools.book!=recipeKey || stashTools.trade!=tradeKey)stashTools.Invalidate();
+                stashTools.book=recipeKey;
+                stashTools.trade=tradeKey;
+                stashTools.Place(new(67,12,recipeKey&&tradeKey?562:380,54));
+            }else stashTools?.Hide();
+        }else if(tradeAttempted)CloseBuddyTools();
+        if(!setup.Market || !setup.BidHints || !TryMarket())market?.Hide();
+    }
+    Rectangle bidSlot;
+    Bitmap bidTile,bidRule;
+    // The title border is a thin bright line. Stop after a gap, ignoring isolated dark pixels.
+    static int BidWidth(Bitmap strip,int available,bool left){
+        int Sample(int d,int y)=>G(strip,left?available-1-d:d,y);
+        int row=0,score=0;
+        for(int y=1;y<=9;y++){
+            int n=0;
+            for(int d=20;d<380;d+=8)
+                if(Sample(d,y)>Sample(d,y+5)+18)n++;
+            if(n>score){score=n;row=y;}
+        }
+        if(score<31)return 0;
+        int end=380;
+        for(int d=380;d<available && d-end<=6;d++){
+            int v=Sample(d,row);
+            if(v>Sample(d,row+5)+12 && v>Sample(d,row+3)+6)end=d+1;
+        }
+        return end>=460?end:0;
+    }
+    long nextProbe;
+    static int BidEdge(Bitmap image){
+        // A tooltip has a dark margin and a fine, nearly continuous lower rule.
+        for(int y=155;y<image.Height-1;y+=2){
+            int hits=0;
+            for(int x=18;x<212;x+=11){
+                int bg=G(image,x,y-6);
+                if(bg<48 && Math.Max(G(image,x,y),G(image,x,y+1))>bg+22)hits++;
+            }
+            if(hits>=16)return y+4;
+        }
+        return -1;
+    }
+    bool TryMarket(){
+        if(!hoverEnabled.Checked || Control.MouseButtons!=MouseButtons.None)return false;
+        var p=GridCursor;
+        Product item=null;
+        Rectangle slot=default;
+        if(hoverSample && hover.Visible && hover.ActiveSlot.Contains(p)){
+            item=hover.ActiveItem;
+            slot=hover.ActiveSlot;
+        }else if(!HubOnly && prices.Visible && inContainer){
+            var tag=prices.shown.Find(t=>t.qty>0 && !t.behindTooltip && new Rectangle(t.x,t.y,t.width,106).Contains(p));
+            if(tag!=null){item=tag.product;slot=new(tag.x,tag.y,tag.width,106);}
+        }
+        if(item==null || item.UnitPrice<=0 || !(marketSnapshot??localBids.Value).TryGetValue(item.name,out var bids))return false;
+        var (best,count)=BestBid(bids,item.UnitPrice,DateTimeOffset.UtcNow);
+        if(best==null)return false;
+        market??=new BuddyPanel();
+        if(market.Visible && bidSlot==slot && market.bid==best && market.count==count &&
+            market.trade==tradeKey && market.vendor==item.UnitPrice)return true;
+        if(slot==bidSlot && Environment.TickCount64<nextProbe)return false;
+        bidSlot=slot;
+        nextProbe=Environment.TickCount64+250;
+        int x=slot.Right+6,y=slot.Top-16;
+        if(y<0 || y+156>=1440)return false;
+        bidRule??=new Bitmap(1000,16);
+        int width=0;
+        try{
+            using var rule=Graphics.FromImage(bidRule);
+            foreach(bool left in new[]{false,true}){
+                int anchor=left?slot.Left-6:slot.Right+6;
+                int available=Math.Min(bidRule.Width,left?anchor:2560-anchor);
+                if(available<460)continue;
+                CaptureRegion(rule,left?anchor-available:anchor,y,available,16,true,true);
+                width=BidWidth(bidRule,available,left);
+                if(width==0)continue;
+                x=left?anchor-width:anchor;
+                break;
+            }
+        }catch(System.ComponentModel.Win32Exception){return false;}
+        if(width==0){
+            width=552;
+            if(x+width>2560)x=slot.Left-6-width;
+            if(x<0)return false;
+        }
+        bidTile??=new Bitmap(224,540);
+        int height=Math.Min(540,1440-y);
+        try{
+            using var g=Graphics.FromImage(bidTile);
+            g.Clear(Color.Black);
+            CaptureRegion(g,x,y,224,height,true,true);
+        }catch(System.ComponentModel.Win32Exception){return false;}
+        if(!HasTooltipHeader(bidTile,0,16,224,true))return false;
+        int drop=BidEdge(bidTile);
+        if(drop<0 || drop+60>1440-y || !slot.Contains(GridCursor))return false;
+        market.bid=best;
+        market.vendor=item.UnitPrice;
+        market.trade=tradeKey;
+        market.count=count;
+        market.Place(new(x,y+drop,width,60));
+        market.Invalidate();
+        return true;
+    }
+}

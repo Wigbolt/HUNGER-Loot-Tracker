@@ -212,7 +212,12 @@ partial class Loot {
         if(SameTitle(ink,titlePixels) && titleWork?.IsCompletedSuccessfully==true){
             var p=ResolveTitle(family,titleWork.Result);
             if(p!=null){
-                int qty=p.max==1 || slot.Width==218?1:CheckedCount(p,Amount(source,x+74,y+77,false));
+                int qty=p.max==1 || slot.Width==218?1:CheckedCount(p,HoverAmount(source,x+74,y+77));
+                if(qty<1){
+                    int badge=CheckedCount(p,BadgeCount(ink));
+                    if(badge>1 && badge==BadgeCount(titlePixels))qty=badge;
+                    else if(badge<1)qty=NearbyCount(source,x+74,y+77,p);
+                }
                 if(qty>0)return new Entry{item=p,bounds=slot,count=qty,slot=-1};
             }
             if(p!=null || titleRetried || now-titleAttempt<350)return null;
@@ -235,7 +240,8 @@ partial class Loot {
         return new();
     }
     static Dictionary<string,string[]> craftHints=>Catalog.Hints;
-    static string[] CraftRows(Product p){
+    static string[] CraftRows(Product p)=>setup.Recipes?BookRows(p):null;
+    static string[] BookRows(Product p){
         if(p==null || sharedArt.ContainsKey(p) || conflictingTitles.Contains(TitleKey(p.name)))return null;
         return (visibleRecipes??craftHints).GetValueOrDefault(p.name);
     }

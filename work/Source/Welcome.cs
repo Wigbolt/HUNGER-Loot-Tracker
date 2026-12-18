@@ -9,8 +9,22 @@ using System.Windows.Forms;
 
 partial class Loot {
     // Change this key only for a new feature tour, not for each patch.
-    const string Tour="setup-v2";
+    const string Tour="setup-v3";
     sealed class SetupOptions {
+        public bool ContainerPrices {get;set;}=true;
+        public bool Gains {get;set;}=true;
+        public bool Hover {get;set;}=true;
+        public bool WishlistMarks {get;set;}=true;
+        public bool Shortcuts {get;set;}=true;
+        public bool Market {get;set;}=true;
+        public bool TradeKey {get;set;}=true;
+        public bool BidHints {get;set;}=true;
+        public bool? AutoStart {get;set;}
+        public bool? AutoEnd {get;set;}
+        public bool? MatchAlerts {get;set;}
+        public bool? RecipeKey {get;set;}
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool BookEnabled=>RecipeKey??Recipes;
         public bool Recipes {get;set;}=true;
         public bool Sound {get;set;}=true;
         public string[] Hidden {get;set;}=Array.Empty<string>();
@@ -21,7 +35,7 @@ partial class Loot {
     static string SetupPath=>Path.Combine(Path.GetDirectoryName(positionFile),"quick-setup.json");
     static Dictionary<string,string[]> FilterRecipes(SetupOptions options){
         var result=new Dictionary<string,string[]>();
-        if(!options.Recipes)return result;
+        if(!options.Recipes && !options.BookEnabled)return result;
         foreach(var pair in craftHints){
             var rows=pair.Value.Where(row=>{
                 int split=row.LastIndexOf(" ×",StringComparison.Ordinal);
@@ -84,197 +98,246 @@ partial class Loot {
         }
     }
 
-    sealed class JobButton:Button {
-        public bool Selected;
-        public JobButton(){DoubleBuffered=true;Cursor=Cursors.Hand;}
+    static readonly string[] SetupPages={"Overlay","Crafting","Professions","Trading Post","Raids"};
+    sealed class SetupLink:Button {
+        public bool Active;
+        public string Detail;
+        public SetupLink(){DoubleBuffered=true;Cursor=Cursors.Hand;}
         protected override void OnPaint(PaintEventArgs e){
             var g=e.Graphics;
-            bool hot=Focused || ClientRectangle.Contains(PointToClient(Cursor.Position));
             g.Clear(Parent.BackColor);
-            DashBox(g,ClientRectangle,Selected?Color.FromArgb(52,42,30):Rail,hot?Gold:DashBorder);
-            DashText(g,Selected?"✓":"○",new Rectangle(9,0,20,Height),16,Selected?Gold:Muted,true,true);
-            DashText(g,Text,new Rectangle(34,0,Width-38,Height),14,Selected?Paper:Muted,Selected);
+            bool hot=Focused || ClientRectangle.Contains(PointToClient(Cursor.Position));
+            if(Detail==null){
+                BookNavigation(g,ClientRectangle,hot,Active);
+                DashText(g,Text,ClientRectangle,15,Active?BookAccent:AtlasPaper,true,true);
+            }else{
+                if(hot)BookHighlight(g,ClientRectangle);
+                DashText(g,Text,new(14,0,156,Height),16,hot?BookAccent:AtlasPaper,true);
+                DashText(g,Detail,new(179,0,Width-220,Height),14,AtlasSoft);
+                DashText(g,"›",new(Width-34,0,30,Height),22,BookAccent);
+                using var rule=new Pen(AtlasRule);
+                g.DrawLine(rule,0,Height-1,Width,Height-1);
+            }
         }
     }
 
-    Form WelcomeWindow(bool returning,string preferencesPath=null){
+    void ApplyPreferences(SetupOptions options,int mode,bool editing){
+        bool marketChanged=setup.Market!=options.Market;
+        setup=options;
+        visibleRecipes=FilterRecipes(options);
+        RefreshNeeded();
+        showPrices.Checked=options.ContainerPrices;
+        showGain.Checked=options.Gains;
+        hoverEnabled.Checked=options.Hover;
+        ReleaseRecipeKey();
+        CloseBuddyTools();
+        stashItem=lastHubItem=null;
+        hover.Clear();
+        prices.ClearAll();
+        if(autoStart!=options.AutoStart){
+            autoStart=options.AutoStart.Value;
+            ClearSearch();
+            cycle=new RaidCycle();
+            if(start==null){
+                readyForBag=false;
+                hud.message=AwaitingSpawn?cycle.status:"Open inventory to start tracking";
+                hud.Invalidate();
+            }
+            UpdateOverview();
+            Invalidate();
+        }
+        if(autoReport!=options.AutoEnd){
+            autoReport=options.AutoEnd.Value;
+            resultSequence.Clear();
+        }
+        matchAlerts=options.MatchAlerts.Value;
+        if(!matchAlerts || !autoStart){
+            watch?.Cancel();
+            toast?.Close();
+        }
+        if(overlayEnabled!=(mode>=0))Toggle();
+        if(marketChanged){
+            if(!setup.Market){StopMarketSync();marketSnapshot=null;}
+            else if(editing)StartMarketSync();
+            RefreshTrading();
+        }
+        if(atlasBook?.Visible==true)atlasBook.Sync();
+    }
+
+    Form WelcomeWindow(bool returning,string preferencesPath=null,int initialPage=-1){
+        bool editing=initialPage>=0;
+        int step=Math.Max(0,initialPage),mode=overlayEnabled?hud.style.mode:-1;
         var area=Screen.FromControl(this).WorkingArea;
-        var form=ReportWindow("HUNGER  /  Quick setup",Math.Min(976,area.Width-32),Math.Min(620,area.Height-54));
-        form.BackColor=Color.FromArgb(25,23,21);
+        var form=ReportWindow(Brand+(editing?"  /  Preferences":"  /  Quick setup"),
+            Math.Min(940,area.Width-32),Math.Min(610,area.Height-54));
+        form.Name="TrackerSettings";
         form.AutoScroll=true;
-        form.AutoScrollMinSize=new Size(956,604);
+        form.AutoScrollMinSize=new Size(940,610);
+        var tabs=new List<SetupLink>();
+        var pages=new List<(Control control,int page)>();
+        for(int i=0;i<SetupPages.Length;i++){
+            var tab=new SetupLink{Text=(i+1)+"   "+SetupPages[i],Bounds=new(32+177*i,76,168,42)};
+            tabs.Add(tab);
+            form.Controls.Add(tab);
+
+        }
+        PanelCheck Option(int page,int row,string text,string note,bool value){
+            var b=new PanelCheck{Text=text,AccessibleDescription=note,Checked=value,
+                Bounds=new(32,211+row*75,476,73)};
+            b.CheckedChanged+=delegate{form.Invalidate();};
+            form.Controls.Add(b);
+            pages.Add((b,page));
+            return b;
+        }
+        string[] modes={"Always","Inventory + loot","Inventory only","Off"};
+        string ModeLabel()=> "Overlay visibility     ·     "+modes[mode<0?3:mode]+"    ▾";
+        var visibility=ReportButton(form,ModeLabel(),32,225,476);
+        pages.Add((visibility,0));
+        visibility.Click+=delegate{
+            var menu=QuickMenu();
+            for(int i=0;i<modes.Length;i++){
+                int m=i==3?-1:i;
+                menu.Items.Add((mode==m?"✓   ":"     ")+modes[i],null,delegate{
+                    mode=m;visibility.Text=ModeLabel();form.Invalidate();
+                });
+            }
+            menu.Closed+=delegate{menu.Dispose();};
+            menu.Show(visibility,0,visibility.Height);
+        };
+        var containers=Option(0,1,"Container prices","Show values on items while looting.",showPrices.Checked);
+        var hovering=Option(0,2,"Hover prices","Show the vendor value as you point at an item.",hoverEnabled.Checked);
+        var gains=Option(0,3,"Loot gains","Show a brief amount when you pick up loot.",showGain.Checked);
+        var book=Option(1,0,"Recipe Book   ·   F6","Open the book anywhere in the Château.",setup.BookEnabled);
+        var hints=Option(1,1,"Recipe hints","See recipes on hover. Hold Alt in a raid.",setup.Recipes);
+        var stars=Option(1,2,"Wishlist markers","Mark ingredients you need on the loot overlay.",setup.WishlistMarks);
+        var shortcuts=Option(1,3,"Stash shortcut bar","Show available F6 and F7 shortcuts above your stash.",setup.Shortcuts);
         var jobs=Catalog.Recipes.Values.Select(r=>r.Job).Distinct().OrderBy(j=>j).ToArray();
-        var hidden=new HashSet<string>(setup.Hidden);
-        hidden.IntersectWith(jobs);
-        bool recipes=setup.Recipes,sound=setup.Sound;
-        int mode=overlayEnabled?hud.style.mode:-1,step=0;
+        var professions=new List<PanelCheck>();
+        for(int i=0;i<jobs.Length;i++){
+            var b=Option(2,0,jobs[i],"",!setup.Hidden.Contains(jobs[i]));
+            b.Bounds=new(32+314*(i%3),230+86*(i/3),248,68);
+            professions.Add(b);
+        }
+        var all=ReportButton(form,"Select all",754,147,154);
+        all.Click+=delegate{foreach(var job in professions)job.Checked=true;};
+        pages.Add((all,2));
+        var marketData=Option(3,0,"Market data","Use available listings and sync if access is configured.",setup.Market);
+        var trade=Option(3,1,"Trading Post   ·   F7","Open all orders or hover an item to see its offers.",setup.TradeKey);
+        var bids=Option(3,2,"Bid hints","Show higher bids beneath the item tooltip.",setup.BidHints);
+        var startRaid=Option(4,0,"Auto raid start","Detect your spawn and track the expedition.",autoStart);
+        var endRaid=Option(4,1,"Auto raid end","Recognize the results screen and finish the run.",autoReport);
+        var alerts=Option(4,2,"Match alerts","Notify me after Alt+Tab while queued.",matchAlerts);
+        var sound=Option(4,3,"Alert sound","Play a sound when a match is found.",setup.Sound);
+        var play=ReportButton(form,"Play sample",637,434,170);
+        play.Click+=delegate{PreviewAlert();};
+        pages.Add((play,4));
+        var back=ReportButton(form,editing?"Cancel":"Back",580,548,130);
+        var next=ReportButton(form,"Continue",722,548,186,true);
+        foreach(var tab in tabs)tab.Click+=delegate{MoveTo(tabs.IndexOf(tab));};
+        form.AcceptButton=next;
+        if(editing){back.DialogResult=DialogResult.Cancel;form.CancelButton=back;}
+        else back.Click+=delegate{MoveTo(step-1);};
+        void MoveTo(int page){
+            step=page;
+            form.SuspendLayout();
+            form.AutoScrollPosition=Point.Empty;
+            foreach(var pair in pages)pair.control.Visible=pair.page==step;
+            for(int i=0;i<tabs.Count;i++){tabs[i].Active=i==step;tabs[i].Invalidate();}
+            back.Visible=editing || step>0;
+            next.Text=editing?"Save changes":step==SetupPages.Length-1?"Save settings":"Continue";
+            form.ResumeLayout();
+            if(form.Visible)tabs[step].Focus();
+            form.Invalidate();
+        }
+        next.Click+=delegate{
+            if(!editing && step<SetupPages.Length-1){MoveTo(step+1);return;}
+            if(!professions.Any(b=>b.Checked)){MoveTo(2);return;}
+            try{
+                var options=new SetupOptions{
+                    Seen=Tour,ContainerPrices=containers.Checked,Hover=hovering.Checked,Gains=gains.Checked,
+                    RecipeKey=book.Checked,Recipes=hints.Checked,WishlistMarks=stars.Checked,Shortcuts=shortcuts.Checked,
+                    Hidden=professions.Where(b=>!b.Checked).Select(b=>b.Text).ToArray(),
+                    Market=marketData.Checked,TradeKey=trade.Checked,BidHints=bids.Checked,
+                    AutoStart=startRaid.Checked,AutoEnd=endRaid.Checked,MatchAlerts=alerts.Checked,Sound=sound.Checked
+                };
+                if(preferencesPath==null && mode>=0 && hud.style.mode!=mode){
+                    var style=HudStyle.Parse(hud.style.Encode());
+                    style.mode=mode;SaveStyle(style);ApplyStyle(style);
+                }
+                StoreSetup(preferencesPath??SetupPath,options);
+                if(preferencesPath==null)ApplyPreferences(options,mode,editing);
+                form.DialogResult=DialogResult.OK;
+            }catch(Exception ex)when(ex is IOException or UnauthorizedAccessException){
+                MessageBox.Show(form,ex.Message,"Could not save preferences");
+            }
+        };
         var art=PriceLayer.Example(true);
         var plain=PriceLayer.Example(false);
         var alert=new Bitmap(408,160);
         using(var toast=new MatchToast("Match found","Your expedition is launching.",Icon,()=>false))
             toast.DrawToBitmap(alert,new Rectangle(Point.Empty,alert.Size));
-        form.Disposed+=delegate{art.Dispose();plain.Dispose();alert.Dispose();};
-        var choices=new List<(Button button,int page,Func<bool> active)>();
-        var next=ReportButton(form,"Continue",196,540,284,true);
-        var back=ReportButton(form,"Back",32,540,152);
-        form.AcceptButton=next;
-        void RefreshChoices(){
-            form.SuspendLayout();
-            back.Visible=step>0;
-            next.Text=step==2?"Save settings":"Continue";
-            foreach(var pair in choices){
-                var b=pair.button;
-                b.Visible=pair.page==step;
-                if(pair.active==null)continue;
-                bool selected=pair.active();
-                if(b is JobButton job)job.Selected=selected;
-                b.AccessibleDescription=selected?"Selected":"Not selected";
-                b.BackColor=selected?Gold:Rail;
-                b.ForeColor=selected?Surface:Paper;
-                b.Invalidate();
-            }
-            form.ResumeLayout();
-            form.Invalidate();
+        var example=new Bitmap(552,60);
+        void PaintBid(){
+            using var g=Graphics.FromImage(example);
+            DrawBid(g,new(Point.Empty,example.Size),new Bid("Jacques Folly Key",41000,3,
+                DateTimeOffset.Now.AddDays(1),DateTimeOffset.Now),3,8212,trade.Checked);
         }
-        void Pick(int page,string text,int x,int y,int w,Func<bool> active,Action click){
-            var b=ReportButton(form,text,x,y,w);
-            b.Click+=delegate{click();RefreshChoices();};
-            choices.Add((b,page,active));
-        }
-        string[] modes={"Always","Inventory + loot","Inventory only","Off"};
-        string[] notes={"Keep the counter visible throughout a raid.","Show it while managing items or looting.","Show it only in your own inventory.","Hide the overlay until you turn it on again."};
-        for(int i=0;i<4;i++){
-            int m=i==3?-1:i;
-            Pick(0,modes[i],32+228*(i%2),208+50*(i/2),220,()=>mode==m,()=>mode=m);
-        }
-        Pick(1,"Show recipes",32,194,220,()=>recipes,()=>recipes=true);
-        Pick(1,"Prices only",260,194,220,()=>!recipes,()=>recipes=false);
-        Pick(1,"Select all",350,252,130,null,()=>{hidden.Clear();recipes=true;});
-        for(int i=0;i<jobs.Length;i++){
-            string job=jobs[i];
-            var button=new JobButton{Text=job,Bounds=new Rectangle(32+151*(i%3),308+48*(i/3),145,40)};
-            form.Controls.Add(button);
-            choices.Add((button,1,()=>recipes&&!hidden.Contains(job)));
-            button.Click+=delegate{
-                if(!recipes){recipes=true;hidden=new HashSet<string>(jobs);}
-                if(!hidden.Add(job))hidden.Remove(job);
-                if(hidden.Count==jobs.Length){recipes=false;hidden.Clear();}
-                RefreshChoices();
-            };
-        }
-        Pick(2,"Sound on",32,204,220,()=>sound,()=>sound=true);
-        Pick(2,"Silent",260,204,220,()=>!sound,()=>sound=false);
-        Pick(2,"Play sample",32,258,160,null,PreviewAlert);
-        void MoveTo(int page){
-            step=page;
-            form.AutoScrollPosition=Point.Empty;
-            RefreshChoices();
-            next.Focus();
-        }
-        back.Click+=delegate{MoveTo(step-1);};
-        next.Click+=delegate{
-            if(step<2){MoveTo(step+1);return;}
-            try{
-                var options=new SetupOptions{Recipes=recipes,Sound=sound,Hidden=hidden.ToArray(),Seen=Tour};
-                var style=HudStyle.Parse(hud.style.Encode());
-                if(mode>=0 && style.mode!=mode){style.mode=mode;SaveStyle(style);ApplyStyle(style);}
-                StoreSetup(preferencesPath??SetupPath,options);
-                setup=options;
-                visibleRecipes=FilterRecipes(options);
-                hover.Clear();
-                prices.ClearAll();
-                if(overlayEnabled!=(mode>=0))Toggle();
-                form.DialogResult=DialogResult.OK;
-            }catch(Exception ex)when(ex is IOException or UnauthorizedAccessException){
-                MessageBox.Show(form,ex.Message,"Could not save setup");
-            }
-        };
+        PaintBid();
+        trade.CheckedChanged+=delegate{PaintBid();};
+        form.Disposed+=delegate{art.Dispose();plain.Dispose();alert.Dispose();example.Dispose();};
+        string[] titles={"Choose what you see","Crafting tools","Choose your professions","Market tools","Raid tracking"};
+        string[] notes={"Use the English game UI for item recognition.","The launcher book stays available with F6 off.",
+            "Only selected professions appear in the book and recipe hints.",
+            "Compare offers with the vendor before selling.","Open your inventory after spawning to confirm your loot."};
         form.Paint+=(_,e)=>{
             var g=e.Graphics;
             g.TranslateTransform(form.AutoScrollPosition.X,form.AutoScrollPosition.Y);
-            void Label(string s,int y,int size,Color color,bool title=false)=>
-                SettingText(g,s,new Rectangle(32,y,448,size+12),size,color,title);
-            string[] headings={"Overlay","Crafting","Alerts"};
-            for(int i=0;i<3;i++){
-                int x=32+152*i;
-                DashText(g,$"0{i+1}   {headings[i]}",new(x,26,144,30),15,i==step?Gold:DashMuted,true);
-                using var rule=new Pen(i<=step?Gold:DashBorder,2);
-                g.DrawLine(rule,x,63,x+143,63);
-            }
-            void Caption(string s)=>DashText(g,s,new(526,574,414,26),14,DashMuted,false,true);
-            if(step==0){
-                Label(returning?"Welcome back":"Your loot overlay",88,32,Paper,true);
-                Label(returning?"Review your settings. Your raid history stays intact.":"Track the value of what you pick up during a raid.",137,16,DashMuted);
-                Label("When should the overlay appear?",169,18,Paper,true);
-                Label(notes[mode<0?3:mode],312,16,Gold);
-                Label(returning?"Starting a raid":"Your first raid",388,22,Paper,true);
-                Label("Set HUNGER to English for automatic detection.",428,16,DashMuted);
-                Label("After spawning, open your inventory with Tab.",456,16,DashMuted);
-                Label("That first scan sets your starting value.",484,16,DashMuted);
-                if(mode==0 || mode==1)g.DrawImage(plain,new Rectangle(526,30,414,552));
-                else{
-                    Banner(g,new(526,30,414,276));
-                    using var shade=new SolidBrush(Color.FromArgb(155,20,17,14));
-                    g.FillRectangle(shade,526,30,414,276);
-                    DashText(g,mode<0?"Overlay off":"Inventory only",new(526,136,414,44),22,Paper,true,true);
-                    DashText(g,mode<0?"No in-game prices or recipes":"Open your inventory to see prices",
-                        new(526,180,414,28),16,Paper,false,true);
-                }
-
-                DashBox(g,new(526,332,414,216),Rail,DashBorder);
-                DashText(g,"DURING A RAID",new(526,350,414,28),13,Gold,true,true);
-                if(mode==0){
-                    var style=hud.style;
-                    float scale=Math.Min(1f,360f/style.HudWidth);
-                    var state=g.Save();
-                    g.TranslateTransform(733-style.HudWidth*scale/2,432-style.HudHeight*scale/2);
-                    g.ScaleTransform(scale,scale);
-                    if(style.frame)SlotFrame(g,new(0,0,style.HudWidth,style.HudHeight));
-                    DrawMoney(g,12477,false,style.HudWidth,style.HudHeight,style);
-                    g.Restore(state);
-                }else DashText(g,mode<0?"Overlay off":"Hidden during combat",new(526,410,414,44),22,Paper,true,true);
-                DashText(g,"Ctrl + F9    Toggle the overlay",new(526,492,414,32),16,DashMuted,false,true);
-            }else if(step==1){
-                Label("Recipes on hover",88,32,Paper,true);
-                Label("Hover over a material in a raid or at the Château.",135,16,DashMuted);
-                Label("Click a recipe to see what else you need.",159,16,DashMuted);
-                int count=recipes?jobs.Length-hidden.Count:0;
-                Label($"Professions   ·   {count} of {jobs.Length}",254,19,Paper,true);
-                Label(mode<0?"These choices apply when you turn the overlay on.":
-                    recipes?"Select a profession to include or hide its recipes.":"Select a profession to show only its recipes.",470,16,DashMuted);
-                bool show=recipes&&!hidden.Contains("Cook");
-                g.DrawImage(show?art:plain,new Rectangle(526,22,414,552));
-                Caption(show?"Recipe preview    /    Flour → Fresh Baguette":"Price preview    /    Flour");
-                if(!show){
-                    DashText(g,recipes?"Cook recipes hidden":"Prices only",new(526,373,414,40),20,Gold,true,true);
-                    DashText(g,"Flour still shows its price.",new(526,416,414,28),16,Paper,false,true);
-                }
+            AtlasTitle(g,editing?"Preferences":returning?"Welcome back to HUNGER Buddy":"Welcome to HUNGER Buddy",new(32,13,650,48),28);
+            DashText(g,editing?"SETTINGS":"STEP   "+(step+1)+"   /   "+tabs.Count,new(790,18,118,36),14,BookAccent,true,true);
+            AtlasTitle(g,titles[step],new(32,140,600,36),24);
+            DashText(g,notes[step],new(32,178,step==2?700:490,24),15,AtlasSoft);
+            using var rule=new Pen(AtlasRule);
+            g.DrawLine(rule,32,527,908,527);
+            string status=editing?"Save applies changes across all tabs.":"You can change these choices later in Settings.";
+            if(step==2){
+                int n=professions.Count(b=>b.Checked);
+                DashText(g,n==0?"Select at least one profession to continue.":n+" of "+jobs.Length+" professions selected",
+                    new(32,489,640,26),15,BookAccent,true);
             }else{
-                Label("Raid alerts",88,32,Paper,true);
-                Label("Play a sound for match alerts and the reminder",135,16,DashMuted);
-                Label("to open your inventory after spawning?",161,16,DashMuted);
-                Label("Your setup",336,22,Paper,true);
-                void Summary(string key,string value,int y){
-                    Label(key,y,16,DashMuted);
-                    DashText(g,value,new(196,y,284,28),16,Paper,true,false,true);
+                DashBox(g,new(536,146,372,359),AtlasRail,AtlasRule,4);
+                void Line(string text,int y,bool title=false)=>DashText(g,text,new(544,y,356,28),title?16:14,title?BookAccent:AtlasSoft,title,true);
+                if(step<=1){
+                    bool show=step==1 && hovering.Checked && hints.Checked;
+                    if(show)g.DrawImage(art,new Rectangle(610,158,224,299));
+                    else{
+                        g.DrawImage(plain,new Rectangle(552,192,340,227),new Rectangle(0,0,540,360),GraphicsUnit.Pixel);
+                        Line("Ctrl + F9   ·   Toggle overlay",422,true);
+                    }
+                    Line(show?"Example   ·   Recipe hints":"Example   ·   Loot display",465);
+                    if(step==1 && !hovering.Checked && hints.Checked)status="Enable Hover prices in Overlay to see recipe hints.";
+                }else if(step==3){
+                    Line("Jacques Folly Key",190,true);
+                    Line("Example   ·   Vendor value",229);
+                    AtlasMoney(g,8212,new(674,263,150,34),21);
+                    if(marketData.Checked && bids.Checked)g.DrawImage(example,new Rectangle(548,321,348,38));
+                    else Line(marketData.Checked?"Bid hints off":"Market data off",321);
+                    Line(trade.Checked && marketData.Checked?"F7   ·   View offers in game":"F7 shortcut off",393,true);
+                    Line("Companion opens in your browser.",431);
+                    if(!marketData.Checked)status="Market data is off. F7 and bid hints are paused.";
+                    else if(!hovering.Checked && bids.Checked)status="Enable Hover prices in Overlay to see bid hints.";
+                    else if(!File.Exists(MarketTokenPath))status="Live updates require private Trading Post access.";
+                }else{
+                    Line("Match alert preview",178,true);
+                    g.DrawImage(alert,new Rectangle(552,229,340,133));
+                    Line(sound.Checked?"Sound on":"Silent",380);
+                    if(!startRaid.Checked && alerts.Checked)status="Match alerts need Auto raid start.";
+                    else if(!alerts.Checked)status="Match alerts and their sound are paused.";
                 }
-                Summary("Overlay",modes[mode<0?3:mode],380);
-                int selected=jobs.Length-hidden.Count;
-                Summary("Crafting",!recipes?"Prices only":selected==1?jobs.First(j=>!hidden.Contains(j)):$"{selected} professions",416);
-                Summary("Sound",sound?"On":"Silent",452);
-                DashBox(g,new(526,30,414,520),Rail,DashBorder);
-                DashText(g,"MATCH ALERT PREVIEW",new(526,65,414,28),13,Gold,true,true);
-                g.DrawImageUnscaled(alert,529,116);
-                void Tip(string s,int y)=>SettingText(g,s,new(552,y,366,28),16,DashMuted);
-                SettingText(g,"Away from the game?",new(552,318,366,36),22,Paper,true);
-                Tip("Click the alert to return to HUNGER.",366);
-                Tip("Silent mode keeps visual alerts available.",394);
-                Tip(matchAlerts?"Match alerts are enabled in Settings.":"Match alerts are off in Settings.",440);
-                Tip(autoStart?"Auto raid start is enabled.":"Turn on auto raid start to receive alerts.",468);
-                Caption("Change these choices in Settings → Quick setup");
             }
+            if(mode<0 && step!=2)status="In-game overlay off. Press Ctrl + F9 to turn it back on.";
+            DashText(g,status,new(32,548,536,38),14,AtlasSoft);
         };
-        RefreshChoices();
+        MoveTo(step);
         return form;
     }
 }

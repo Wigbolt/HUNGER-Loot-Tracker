@@ -10,6 +10,11 @@ class RaidChecks
     [STAThread]
     static int Main(string[] args)
     {
+        if(args.Length==1 && args[0]=="--market-live")return Loot.CheckMarketLive();
+        if(args.Length==2 && args[0]=="--atlas")return Loot.AtlasPreview(args[1]);
+        if(args.Length==2 && args[0]=="--book")return Loot.CheckBook(args[1]);
+        if(args.Length==2 && args[0]=="--layout")return Loot.CheckLayout(args[1]);
+        if(args.Length==2 && args[0]=="--scaled-stacks")return Loot.CheckScaledStacks(args[1]);
         if(args.Length==2 && args[0]=="--skins")return Loot.CheckSkins(args[1]);
         if(args.Length==2 && args[0]=="--title-loot")return Loot.CheckTitleLoot(args[1]);
         if(args.Length==2 && args[0]=="--continuity")return Loot.CheckContinuity(args[1]);
@@ -224,6 +229,8 @@ partial class Loot
         CheckStatusSlide();
         CheckMatchEvidence();
         CheckMatchToast();
+        CheckBuddyTools();
+        CheckTradingPost();
         CheckLossFeedback();
         CheckBridge();
         CheckDecemberClips();
@@ -304,7 +311,7 @@ partial class Loot
                     }
                 }
             }
-            if(count!=7) throw new Exception("Missing Settings checkboxes");
+            if(count!=1 || dialog.Controls.OfType<SetupLink>().Count()!=5) throw new Exception("Missing Settings checkboxes");
         }
         Console.WriteLine("PASS Settings checkbox repaints");
     }
@@ -315,6 +322,26 @@ partial class Loot
            AssetHost(new Uri("https://github.com.example.com/x")) ||
            !AssetHost(new Uri("https://release-assets.githubusercontent.com/x")))
             throw new Exception("Unexpected release host handling");
+        const string tag="v1.0.0-rc.140";
+        const string name="HungerBuddy-1.0.0-rc.140-win-x64.zip";
+        var newer=new Asset{name=name,browser_download_url="https://github.com/Wigbolt/HUNGER-Buddy/releases/download/"+tag+"/"+name};
+        if(AssetUri(tag,newer).Host!="github.com")throw new Exception("Renamed repository");
+        foreach(var bad in new[]{"WigboltX/HUNGER-Buddy","Wigbolt/extra/path","Wigbolt/../other"}){
+            var invalid=new Asset{name=name,browser_download_url=newer.browser_download_url.Replace("Wigbolt/HUNGER-Buddy",bad)};
+            try{AssetUri(tag,invalid);throw new Exception("Invalid release path");}catch(InvalidDataException){}
+        }
+        try{CopyBounded(Stream.Null,Stream.Null,128L*1024*1024+1,null);throw new Exception("Size limit");}
+        catch(InvalidDataException){}
+        using(var large=new MemoryStream()){
+            using(var archive=new System.IO.Compression.ZipArchive(large,System.IO.Compression.ZipArchiveMode.Create,true)){
+                using var payload=archive.CreateEntry("HungerBuddy-1.0.0-rc.140.exe").Open();
+                var block=new byte[65536];
+                for(int i=0;i<513;i++)payload.Write(block);
+            }
+            var hash="sha256:"+Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(large.ToArray())).ToLowerInvariant();
+            VerifyPackage(large,hash,tag.Substring(1),Stream.Null);
+        }
+        Console.WriteLine("PASS Buddy rename, >32 MiB executable and bounded download");
         string version="1.0.0-rc.48";
         using(var zip=new MemoryStream())
         using(var result=new MemoryStream()) {

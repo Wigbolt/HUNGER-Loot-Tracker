@@ -12,14 +12,15 @@ class Smoke
     static void Main(string[] args)
     {
         var launcher = File.ReadAllBytes(args[0]);
-        if(launcher.Length>32*1024*1024)
-            throw new Exception("Launcher exceeds the RC84 updater's 32 MiB limit");
+        int limit=Path.GetFileName(args[0]).StartsWith("HungerBuddy-",StringComparison.Ordinal)?128:32;
+        if(launcher.Length>limit*1024*1024)
+            throw new Exception($"Launcher exceeds the {limit} MiB updater limit");
         using var pe = new PEReader(new MemoryStream(launcher));
         var assembly = File.ReadAllBytes(args[1]);
         if (pe.PEHeaders.CoffHeader.Machine != Machine.Amd64 || launcher.AsSpan().IndexOf(assembly) < 0)
             throw new Exception("Expected x64 launcher containing the exact managed build");
         var asm = Assembly.Load(assembly);
-        var resources = new[]{"guide.dat","coins.png","maps.dat","chateau.jpg","catalog.dat","finds.dat","eyes.dat","digits.dat","notification.wav"};
+        var resources = new[]{"guide.dat","currency.dat","maps.dat","wordmark.dat","chateau.jpg","catalog.dat","finds.dat","eyes.dat","digits.dat","notification.wav"};
         if(File.Exists(Path.Combine(args[2],"crafting.json")))resources=[..resources,"crafting.json"];
         if(File.Exists(Path.Combine(args[2],"skins.json")))resources=[..resources,"skins.json"];
         if (asm.GetManifestResourceNames().Length != resources.Length) throw new Exception("Resource count");
@@ -61,14 +62,15 @@ class Smoke
         {
             var data = new List<object>();
             void Add(string tag,bool draft,string name,string state) =>
-                data.Add(new{tag_name=tag,draft,assets=new[]{new{name,state}}});
-            foreach (var tag in tags) Add(tag,false,"LootTracker-"+tag.Substring(1)+"-win-x64.zip","uploaded");
+                data.Add(new{tag_name=tag,draft,assets=new[]{new{name,state,browser_download_url="https://github.com/Wigbolt/HUNGER-Buddy/releases/download/"+tag+"/"+name}}});
+            foreach (var tag in tags) Add(tag,false,(tag=="v2.0.0"?"HungerBuddy-":"LootTracker-")+tag.Substring(1)+"-win-x64.zip","uploaded");
             Add("v9.0.0",true,"LootTracker-9.0.0-win-x64.zip","uploaded");
             Add("v8.0.0",false,"Source-8.0.0.zip","uploaded");
             Add("v7.0.0",false,"LootTracker-7.0.0-win-x64.zip","starter");
             using var input = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(data));
             if ((string)Call("FindUpdate",input,installed)!=expected) throw new Exception("Update selection "+installed);
         }
+        Updates("1.0.0-rc.139","v2.0.0","v2.0.0");
         Updates("1.0.0-rc.9","v1.0.0-rc.10","v1.0.0-rc.10","v1.0.0-rc.8","v2.0.0/elsewhere");
         Updates("1.0.0-rc.44","v1.0.0","v1.0.0","v1.0.0-rc.99");
         Updates("1.0.0",null,"v1.0.0","v1.0.0-rc.99");

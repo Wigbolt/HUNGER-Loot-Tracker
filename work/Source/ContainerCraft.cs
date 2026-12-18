@@ -18,7 +18,7 @@ partial class Loot {
 
     partial class PriceLayer {
         static Dictionary<string,string> rarity=>Catalog.Rarities;
-        static void Tile(Graphics g,Rectangle bounds,string name){
+        public static void Tile(Graphics g,Rectangle bounds,string name){
             var (color,pips)=rarity.GetValueOrDefault(name) switch {
                 "uncommon"=>(0x65b256,1), "rare"=>(0x50c8ef,2),
                 "epic"=>(0xcf69e2,3), "legendary"=>(0xec973c,4),
@@ -32,10 +32,8 @@ partial class Loot {
             g.FillRectangle(wash,bounds);
             using var line=new Pen(Color.FromArgb(185,tint));
             g.DrawRectangle(line,bounds.X,bounds.Y,bounds.Width-1,bounds.Height-1);
-            if(findOffsets.Value.TryGetValue(name,out long offset)){
-                using var reader=new BinaryReader(Resource("finds"));
-                reader.BaseStream.Position=offset;
-                using var stream=new MemoryStream(reader.ReadBytes(reader.ReadInt32()));
+            if(PreviewBytes(name) is byte[] bytes){
+                using var stream=new MemoryStream(bytes);
                 using var icon=new Bitmap(stream);
                 float factor=Math.Min((bounds.Width-6f)/icon.Width,(bounds.Height-6f)/icon.Height);
                 int w=(int)(factor*icon.Width),h=(int)(factor*icon.Height);

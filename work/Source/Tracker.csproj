@@ -25,7 +25,7 @@
     <Compile Include="*.cs"/>
     <EmbeddedResource Include="crafting.json" Condition="Exists('crafting.json')" LogicalName="crafting"/>
     <EmbeddedResource Include="skins.json" Condition="Exists('skins.json')" LogicalName="skins"/>
-    <EmbeddedResource Include="guide.dat;eyes.dat;catalog.dat;digits.dat;coins.png;finds.dat;chateau.jpg;maps.dat;notification.wav">
+    <EmbeddedResource Include="guide.dat;eyes.dat;catalog.dat;digits.dat;currency.dat;finds.dat;chateau.jpg;maps.dat;wordmark.dat;notification.wav">
       <LogicalName>%(Filename)</LogicalName>
     </EmbeddedResource>
   </ItemGroup>

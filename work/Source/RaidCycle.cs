@@ -54,7 +54,7 @@ partial class Loot
     }
 
     static string ManualStartFile { get { return Path.Combine(Path.GetDirectoryName(positionFile),"manual-start.txt"); } }
-    bool autoStart=!File.Exists(ManualStartFile),readyForBag;
+    bool autoStart=setup.AutoStart??!File.Exists(ManualStartFile),readyForBag;
     RaidCycle cycle=new RaidCycle();
     DateTime nextEntryCheck;
     readonly Bitmap[] entryTiles=new Bitmap[3];
@@ -158,32 +158,5 @@ partial class Loot
             WriteLog("RAID WAIT  "+cycle.status);
             Invalidate();
         }
-    }
-
-    void AddStartSetting(Form dialog)
-    {
-        var toggle=new PanelCheck { Text="Auto raid start",Checked=autoStart,
-            Bounds=new Rectangle(410,123,174,32),ForeColor=Paper,Font=Font,UseCompatibleTextRendering=true };
-        dialog.Controls.Add(toggle);
-        dialog.FormClosing+=delegate {
-            if(toggle.Checked==autoStart) return;
-            try {
-                if(toggle.Checked) File.Delete(ManualStartFile);
-                else {
-                    Directory.CreateDirectory(Path.GetDirectoryName(ManualStartFile));
-                    File.WriteAllText(ManualStartFile,"manual");
-                }
-                autoStart=toggle.Checked;
-                ClearSearch();
-                cycle=new RaidCycle();
-                if(start==null) {
-                    readyForBag=false;
-                    hud.message=AwaitingSpawn?cycle.status:"Open inventory to start tracking";
-                    hud.Invalidate();
-                }
-                UpdateOverview();
-                Invalidate();
-            } catch(Exception ex) { MessageBox.Show(dialog,ex.Message,"Could not save auto start"); }
-        };
     }
 }

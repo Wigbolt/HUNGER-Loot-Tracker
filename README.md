@@ -1,100 +1,76 @@
-# HUNGER Loot Tracker
+# HUNGER Buddy
 
-**Free and open source for Windows x64.** Check a chest before you empty it, see what you can craft and track what you bring home. The overlay reads the English game interface on your PC. No account or API key needed.
+**HUNGER Loot Tracker is now HUNGER Buddy.** Check a stack before you take it, plan what to craft back at the Château and see what made it home after each expedition.
 
-[**Download RC101 for Windows x64**](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.101/LootTracker-1.0.0-rc.101-win-x64.zip) · [Checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.101/SHA256SUMS.txt) · [First raid](#your-first-raid) · [Release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.101) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
+[**Download for Windows x64**](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases) · [First raid](#your-first-raid) · [RC139 changes](docs/RELEASE-DRAFT.md) · [Join Discord](https://discord.gg/RTkhmy8ZMt) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
-Requires the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and HUNGER’s English interface.
+![HUNGER Buddy overview with extraction rate, loot by map and recent expeditions using sample data](docs/overview-139.png)
 
-## Crafting recipes
-
-Hover over a material to see its value and which recipes use it. Click a recipe to check the ingredients, quantities and required level. You can filter recipes by profession in **Settings → Quick setup**.
-
-![Hovering over a material and opening several recipes while looting](docs/crafting.gif)
-
-### What changed since RC84
-
-| Where | What you can do |
-| --- | --- |
-| Containers | Check individual prices and the total while inspecting loot. Open a recipe to see ingredients, quantities and the required profession level. |
-| Château | Hover over your inventory or a visible stash slot to check prices and crafting uses without starting a raid. Stash checks cover the hovered item only. |
-| Player loot | Follow prices as you scroll. Pause briefly for the visible subtotal to settle. |
-| Items that look alike | Leave the English tooltip open for a moment. The tracker can read the title locally to distinguish missives, recipe items and skin schematics. |
-
-RC101 covers **186 materials, 158 recipes across 9 professions** and **89 skin schematics**. A big thanks to **Kamille** from [HUNGER Companion](https://hunger-companion.com/) for giving me API access and sharing inventory screenshots to help test item recognition.
-
-When the tracker can match an inspected item to a new slot in your bag, it adds the item’s value to your total. Hovering alone adds nothing. If you picked up several similar items, inspect them again in your bag.
-
-## Quick setup
-
-**Upgrading from RC84?** Finish your raid, then use **Settings → Updates → Update & Restart**. The filename of your shortcut can stay the same. Check the installed version in Settings.
-
-Both returning and new players complete Quick setup once before scanning starts. Closing it before saving exits the tracker. Your expedition history stays in place.
-
-1. **Overlay** · Choose Always, Inventory + loot, Inventory only or Off.
-2. **Crafting** · Pick the professions you care about or choose Prices only.
-3. **Alerts** · Play a sample, choose Sound on or Silent, then select **Save settings**.
-
-![Quick setup showing the overlay modes, all nine professions, prices only and the match alert preview](docs/quick-setup.gif)
-
-Reopen **Settings → Quick setup** at any time. Silent mode leaves visual alerts available. Change the pop-up separately under **Settings → Match alerts after Alt+Tab**.
+> **Already using Loot Tracker?** Finish your raid, then choose **Settings → Updates → Update & Restart**. RC139 keeps your saved reports and preferences. The ZIP and EXE still say `LootTracker` so older versions can install this update. Check the version below **Check for updates** in the sidebar.
 
 ## Your first raid
 
-1. Install the [**.NET 10 Desktop Runtime for Windows x64**](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Choose **.NET Desktop Runtime → Windows → x64**. If you’re still on RC61, install it before updating.
-2. Download the **win-x64.zip** under Assets, [verify it](#check-your-download) and extract it to a writable folder. Run the included EXE as a standard user.
-3. Use HUNGER in English on your primary display with borderless fullscreen and default UI scale. Keep automatic scanning enabled. Wait for **Searching for a raid** before switching apps.
-4. **Open Tab after spawning, before looting.** Move the cursor off your items and wait for the coin counter. The first stable scan records your starting gear. If the tracker missed your spawn, choose **New run** first.
-5. Check Tab again after a fast pickup or bag swap. Leave the XP screen visible briefly so the tracker can save the result. Press **Ctrl + F11** if it missed the ending.
+1. Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Choose **.NET Desktop Runtime → Windows → x64**.
+2. On the [releases page](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases), open **v1.0.0-rc.139** and download **LootTracker-1.0.0-rc.139-win-x64.zip** and **SHA256SUMS.txt**. [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
+3. Set HUNGER to **English**, borderless fullscreen and default UI scale on your primary display. Complete the five setup tabs and click **Save settings**. You can reopen any section directly from **Settings**.
+4. **Open Tab after spawning, before looting.** Move the cursor off your items and wait for the counter. This first stable reading tells Buddy what you brought in.
+5. Check Tab again after a bag swap or fast transfers. Before leaving, give Buddy one last look at your inventory and leave the XP screen visible briefly. If detection misses the ending, press **Ctrl + F11**.
 
-| Action | Where |
+## Plan a craft
+
+Open **Recipe book** in the launcher or press **F6** in the Château. Search by recipe or ingredient, or pick one of nine professions to see recipes in level order. Hover over a material in the stash and press F6 to start with its uses.
+
+![Recipe Book calculating material costs, output and estimated vendor profit for 15 Apple Pies](docs/recipe-139.png)
+
+For example, set **Apple Pie** to **15 crafts**. The calculator shows 45 Fine Cinnamon, 60 Fresh Apples and 60 Flour. With the bundled vendor prices and one pie per craft, the output is worth **24 silver and 75 copper more** than the ingredients.
+
+- Follow **View recipe** to craft an ingredient or **View uses** to find other recipes that need it.
+- Click a star or right-click a recipe or material to save it. **My wishlist** keeps your targets. **Materials** combines the quantities you need across recipes.
+- Enable **Settings → Crafting → Wishlist markers** to spot wanted materials while looting. You can switch off recipe hints and keep F6.
+
+## During an expedition
+
+| When | What Buddy shows |
 | --- | --- |
-| Toggle the overlay | Ctrl + F9 |
-| Change fonts, size or placement | Settings → Customize HUD |
-| Mark a recognition issue locally | Ctrl + F10 |
-| End a raid or reopen its report | Ctrl + F11 |
-| Review or delete saved runs | All expeditions |
+| Opening a chest | Prices beside revealed items and the value of the visible loot. Picking something up updates your haul separately. |
+| Looting a player | Labels follow the scrolling grid. If the pointer covers a count, Buddy can reuse the last confirmed quantity while the visible icon still matches. |
+| Inspecting your inventory | Stack value on hover. Hold **Alt** over a material for crafting hints. Leave shared icons highlighted until the English title appears. |
+| Waiting after Alt+Tab | A match alert with **Return to HUNGER**. Wait for the queue to be recognized before switching apps. A minimized game may stop sending frames. |
+| Back at the launcher | Filter **Recent expeditions** by map or outcome, scroll through older runs, open reports or review your **Session**. |
 
-## While you play
-
-**Waiting for a match?** Once the tracker sees the queue, you can switch apps. Click **Return to HUNGER** when the launch alert appears. If the queue disappears and the Château stays visible, you may get a reminder to check the search.
-
-![Match found notification with a Return to HUNGER button](docs/match-found.png)
-
-Match alerts use Windows Graphics Capture to check the game window locally after a confirmed queue. They require automatic scanning and Auto raid start. A minimized game may stop sending frames. Return before spawn for automatic tracking.
-
-**Watch your haul change.** The counter combines gains over your starting inventory with loose coins. Confirmed losses appear in soft red. Moving an item between tracked slots should leave the total unchanged.
-
-![Example counter crossing one gold after a coin pickup and an Opium Pipe](docs/gains.gif)
-
-**Review your runs.** Click an expedition for its report. Compare extraction rates, map results and personal records, or copy a session recap to share. A death report shows the last observed value before you fell.
-
-![Dashboard with sample expeditions, map illustrations and loot chart](docs/launcher.png)
+**Partial** means something could not be priced. **~** marks an estimate. A shared icon, unreadable count or quick transfer can leave a gap. Reinspect recipes and cosmetic schematics after restarting. Avoid switching builds mid-raid because a restart establishes a new starting inventory.
 
 <details>
-<summary>Player loot, HUD editor and sample reports</summary>
+<summary>Setup, match alerts and reports</summary>
 
-![Visible player loot with individual prices and a subtotal for complete rows](docs/player-loot.png)
+![Five setup tabs with individual switches for raid tracking and alerts](docs/setup-139.png)
 
-![HUD editor with presets and live preview](docs/customize.png)
+![Match alert with the option to return to HUNGER](docs/match-139.png)
 
-![Example session card](docs/session.png)
+![Example expedition report](docs/report.png)
 
-![Sample expedition report with the top finds](docs/report.png)
-
-Some examples come from earlier builds. The dashboard and gain animation use sample data.
-
+The launcher uses sample expeditions. The example report comes from an earlier build.
 </details>
 
-## How to read an estimate
+## Trading Post · private test
 
-Prices use bundled sell values and can become outdated. A chest shows potential loot. A scrolling body shows a subtotal for fully visible rows. Your own counter tracks matching items across bags, the lockbox, sling, equipment and toolbelt.
+The launcher includes a **Trading Post** page. **Live orders require separate test access**. Loot tracking, the recipe book and wishlist work without an account or API key.
 
-Hover over a warning in the dashboard for the reason. Covered icons, unreadable quantities, missing English text recognition and fast transfers can leave items out of the total. An epic key marked **~** uses an estimated price. Remaining uses do not count as extra keys.
+With access, press **F7** in the Château to browse the market. Hover over an item first to see its orders. Compare bids against the vendor, adjust the quantity to estimate proceeds and open the buyer or seller listings in HUNGER Companion. No trade is placed by Buddy. Check the listing and price in your browser before acting.
 
-**Skin recognition is experimental.** The tracker recognized 36 shared skin icons in inventory and stash screenshots. All 89 English titles passed simulated tests at 2560 × 1440 and 2304 × 1440. The latter used scaled images. Live skin tooltips still need testing.
+## Shortcuts and preferences
 
-[Full guide and troubleshooting](work/Source/README.md) · [Release history](work/Source/RELEASE_NOTES.md)
+| Key | Action |
+| --- | --- |
+| F6 | Open Recipe Book in the Château |
+| F7 | Open Trading Post where available |
+| Esc | Close the active Buddy panel |
+| Ctrl + F8 | Scan the primary display manually |
+| Ctrl + F9 | Hide or restore the overlay |
+| Ctrl + F10 | Mark a recognition issue locally |
+| Ctrl + F11 | End a raid or reopen its report |
+
+**Settings** has separate pages for Overlay, Crafting, Professions, Trading Post and Raids. Use **Customize HUD** for placement and appearance. [Open the full guide](work/Source/README.md) for troubleshooting.
 
 ## Display testing
 
@@ -110,37 +86,22 @@ These are checks across development builds. A tested resolution can still miss a
 
 At 2304 × 1440 the Sarlat Farm loading title can be missed. The tracker checks the countdown and spawn separately.
 
-<details>
-<summary>Earlier performance measurements (RC61 and RC62)</summary>
-
-We replayed the same **1,144 inventory panels** five times per configuration on one Windows machine. The table compares RC61 with the RC62 development build that introduced the background reader used in RC66. These are replay measurements. They exclude live capture and HUD drawing, and cannot predict your in-game FPS.
-
-| Measurement | RC61 | New background reader |
-| --- | ---: | ---: |
-| Median processing time per panel | 13.263 ms | 0.705 ms |
-| 95th percentile per panel | 16.313 ms | 1.403 ms |
-| Time for all panels, including report rows | 13.80 s | 0.887 s |
-| Peak working set | 110 MiB | 145 MiB |
-
-Median panel time fell by about **95%**. Peak memory rose by **35 MiB**. The compared replay rows agreed after excluding timing. RC66’s separate recognition checks matched all **9,896,250 scores** for each of three calculation paths. Matching the reference still allows both versions to miss the same covered icon.
-
-</details>
-
 ## Check your download
 
-This candidate is **unsigned**. Download only from the [Wigbolt release page](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). For RC101, run this in PowerShell from the download folder. For an earlier release, substitute the filename on that release.
+RC139 is unsigned. Run this in PowerShell from your download folder and compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** from the same release.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.101-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.139-win-x64.zip
 ```
 
-Compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** on the same release. Stop if they differ. You can also verify the extracted EXE against its own entry. A matching hash checks file integrity. It cannot prove the identity of the publisher or that an app is safe. Keep Windows security protections enabled.
+If they differ, stop. A matching hash checks integrity. It cannot verify the publisher independently. Keep Windows security protections enabled.
 
 ## What the tracker can see
 
 - Automatic scans sample the primary display, including full frames with DXGI, when a matching HUNGER window is in front. A manual scan can read the entire primary screen. Overlapping windows can appear in captures.
 - The tracker checks the foreground process name, cursor position, mouse buttons and shortcut keys. It uses standard Windows overlay windows. It does not inject code into the game, read game memory or automate gameplay.
 - Settings, run logs, reports and optional diagnostic crops are stored in `%LOCALAPPDATA%\HungerLootTracker`. The tracker can also save recent scan panels on repeated failures or Ctrl + F10. Image capture for diagnostics is off by default. Sharing copies a PNG to the clipboard. The app has no built-in telemetry or uploader.
+- GitHub update checks are optional. Private market sync runs only with access configured and market data enabled. It fetches listings without sending your inventory. Discord and Companion links open on request.
 - Review [security, privacy and removal](SECURITY.md) before sharing logs. This is an independent fan project. Game compatibility and anti-cheat approval are unverified. Check the current game rules before using an overlay.
 
 ## Build from source

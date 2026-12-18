@@ -15,6 +15,8 @@ The GPL-3.0-only grant covers Wigbolt's original program code and build scripts.
 | `work/Source/Tracker.ico` | Skull emblem adapted from a supplied image for the Windows icon. |
 | `work/Source/wordmark.dat` | HUNGER Buddy lettering rendered in [Manrope](https://fonts.google.com/specimen/Manrope) by Mikhail Sharanda. Only the rendered artwork is embedded. |
 | `work/Source/maps.dat` | Sarlat Farm, Jacques Bridge and Sombre Forest artwork from the supplied HUNGER map overview, packed for dashboard cards and raid thumbnails. |
+| `docs/trading-post-ceramic.png` | RC139 Trading Post rendered locally with sample orders for the Ceramic Armour Plate recipe. |
+| `docs/trading-post-hover.png` | RC139 shortcut and bid overlays rendered over a maintainer-supplied HUNGER stash capture with the same sample bid. |
 | `docs/overview-139.png`, `docs/recipe-139.png`, `docs/setup-139.png`, `docs/match-139.png`, `docs/match-found.png`, `docs/session.png`, `docs/launcher.png`, `docs/report.png`, `docs/customize.png` | Demonstration renders of the tracker. They include embedded artwork. |
 | `docs/container.png`, `docs/hover.png`, `docs/player-loot.png`, `docs/gains.gif` | Tracker overlays rendered over supplied HUNGER gameplay screenshots. The animation uses sample gains. |
 | `work/Source/notification.wav` | [UI Sound 24 by juniorsoundays](https://pixabay.com/sound-effects/ui-sound-24-527861/) from Pixabay, converted to PCM for in-app alerts. The [Pixabay Content License](https://pixabay.com/service/license-summary/) applies separately. Do not redistribute the sound on a standalone basis. |

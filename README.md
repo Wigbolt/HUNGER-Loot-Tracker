@@ -1,10 +1,24 @@
 # HUNGER Buddy
 
-**HUNGER Loot Tracker is now HUNGER Buddy.** Check a stack before you take it, plan what to craft back at the Château and see what made it home after each expedition.
+**HUNGER Loot Tracker is now HUNGER Buddy.** Compare bids with vendor prices, plan crafts in the Château and track what you bring home from each expedition.
 
 [**Download for Windows x64**](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases) · [First raid](#your-first-raid) · [RC139 changes](docs/RELEASE-DRAFT.md) · [Join Discord](https://discord.gg/RTkhmy8ZMt) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
-![HUNGER Buddy overview with extraction rate, loot by map and recent expeditions using sample data](docs/overview-139.png)
+## Trading Post · private test
+
+**1. Hover in your stash.** The green strip appears when a buyer offers more than the vendor. Here the highest bid for the *Ceramic Armour Plate* recipe is **15 gold**.
+
+![Stash hover showing the 15 gold bid below the Ceramic Armour Plate tooltip and the F7 Offers shortcut](docs/trading-post-hover.png)
+
+**2. Press F7 on the item.** Compare the orders and see what you would receive. This bid pays **13 gold, 92 silver and 70 copper more** than the vendor. Choose **View buyers on Companion** to check the listing and arrange a trade.
+
+![RC139 Trading Post comparing a vendor value of 1 gold, 7 silver and 30 copper with the 15 gold bid](docs/trading-post-ceramic.png)
+
+*RC139 previews using sample orders and a recorded stash screen. Prices can change.*
+
+Press **F7** without hovering to browse all items, or open **Trading Post** in the launcher. When buyers want multiple units, move the slider to estimate proceeds across their bids.
+
+**Live orders require separate test access.** Loot tracking, Recipe Book and the wishlist work without an account or API key.
 
 > **Already using Loot Tracker?** Finish your raid, then choose **Settings → Updates → Update & Restart**. RC139 keeps your saved reports and preferences. The ZIP and EXE still say `LootTracker` so older versions can install this update. Check the version below **Check for updates** in the sidebar.
 
@@ -28,6 +42,12 @@ For example, set **Apple Pie** to **15 crafts**. The calculator shows 45 Fine Ci
 - Click a star or right-click a recipe or material to save it. **My wishlist** keeps your targets. **Materials** combines the quantities you need across recipes.
 - Enable **Settings → Crafting → Wishlist markers** to spot wanted materials while looting. You can switch off recipe hints and keep F6.
 
+## The HUNGER Buddy interface
+
+![HUNGER Buddy overview with extraction rate, loot by map and recent expeditions using sample data](docs/overview-139.png)
+
+The sidebar puts **Recipe Book** and **Trading Post** inside the launcher. In game, **F6** and **F7** open the same tools over your stash. On **Overview**, select a map and scroll through **Recent expeditions** to find a report. You can revisit each setup choice in **Settings**.
+
 ## During an expedition
 
 | When | What Buddy shows |
@@ -36,9 +56,19 @@ For example, set **Apple Pie** to **15 crafts**. The calculator shows 45 Fine Ci
 | Looting a player | Labels follow the scrolling grid. If the pointer covers a count, Buddy can reuse the last confirmed quantity while the visible icon still matches. |
 | Inspecting your inventory | Stack value on hover. Hold **Alt** over a material for crafting hints. Leave shared icons highlighted until the English title appears. |
 | Waiting after Alt+Tab | A match alert with **Return to HUNGER**. Wait for the queue to be recognized before switching apps. A minimized game may stop sending frames. |
-| Back at the launcher | Filter **Recent expeditions** by map or outcome, scroll through older runs, open reports or review your **Session**. |
 
 **Partial** means something could not be priced. **~** marks an estimate. A shared icon, unreadable count or quick transfer can leave a gap. Reinspect recipes and cosmetic schematics after restarting. Avoid switching builds mid-raid because a restart establishes a new starting inventory.
+
+<details>
+<summary>How RC139 handles player loot</summary>
+
+A rarity border could line up with the slot above and look like the edge of a tooltip. [The scanner](work/Source/Loot.cs) now checks the slot edges and reads the icon before suppressing a whole row of prices.
+
+When the cursor hides a count, [ContainerMemory](work/Source/ContainerMemory.cs) checks the uncovered part of the icon. A match can keep the label visible for another 200 ms. The next clear count takes priority. After scrolling, a returning stack needs a fresh quantity reading. These checks affect displayed prices only. They cannot add a pickup to your haul.
+
+[Player-loot regression tests](tests/ContainerChecks.cs)
+
+</details>
 
 <details>
 <summary>Setup, match alerts and reports</summary>
@@ -51,12 +81,6 @@ For example, set **Apple Pie** to **15 crafts**. The calculator shows 45 Fine Ci
 
 The launcher uses sample expeditions. The example report comes from an earlier build.
 </details>
-
-## Trading Post · private test
-
-The launcher includes a **Trading Post** page. **Live orders require separate test access**. Loot tracking, the recipe book and wishlist work without an account or API key.
-
-With access, press **F7** in the Château to browse the market. Hover over an item first to see its orders. Compare bids against the vendor, adjust the quantity to estimate proceeds and open the buyer or seller listings in HUNGER Companion. No trade is placed by Buddy. Check the listing and price in your browser before acting.
 
 ## Shortcuts and preferences
 

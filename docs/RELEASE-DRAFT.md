@@ -2,16 +2,23 @@
 
 Windows x64 · 1.0.0-rc.139 · Unsigned pre-release
 
-**HUNGER Loot Tracker is now HUNGER Buddy.** You can plan a craft before a raid, spot the materials you need while looting and review the result afterwards. Existing settings and saved expeditions stay in place.
+**HUNGER Loot Tracker is now HUNGER Buddy.** Your settings and saved expeditions carry over.
+
+## Trading Post · private test
+
+Hover over a stash item to see when a buyer beats the vendor. Press **F7** to inspect that item's orders, or press it without a hovered item to browse the market. The calculator starts at one item and works down the priced bids as you increase the quantity. Open Companion to check the listing and arrange the trade. Live orders require separate access.
 
 ## What changed since RC101
 
-- **Expedition atlas.** Filter and scroll through recent runs, compare maps, open a report or review the current session.
-- **Recipe Book in the launcher and in game.** Press F6 in the Château. Search 158 recipes across nine professions, follow ingredients and adjust the craft count to estimate vendor profit.
-- **Wishlist.** Save recipes or materials, review combined requirements and look for stars as you loot.
-- **Player loot.** Improved scroll tracking and stack recognition keep prices visible when the pointer covers a count. Fixed cases where ordinary item borders hid prices across a row.
-- **Setup.** Customize the overlay, crafting, professions, market tools and raid alerts. Revisit any section in Settings.
-- **Trading Post preview.** F7 opens listings for testers with access. Compare bids against the vendor and open an item in Companion. Live data remains a private test. No credentials are included.
+- **HUNGER Buddy interface.** Recipe Book and Trading Post now open inside the launcher. Their in-game views share the same navigation, price columns and selection highlights. Recent expeditions scroll on Overview. The five setup sections remain available in Settings.
+- **Craft planning.** Follow an ingredient to its recipe or other uses. Changing the craft count recalculates material quantities, output and vendor profit together. The wishlist combines requirements across recipes and marks wanted materials while looting.
+- **Updater compatibility.** The updater looks up releases by GitHub repository ID and accepts both `LootTracker-` and `HungerBuddy-` package names. RC139 still fits the old 32 MiB limit. Once installed, it can verify future ZIPs and executables up to 128 MiB each.
+
+### Why some player-loot prices disappeared
+
+- **Whole rows.** A rarity border and the bottom edge of the row above could look like a tooltip. The scanner now checks for intact slot edges and a readable item icon before hiding a price. Two matching icons also let it correct a 1–2 pixel grid shift.
+- **Covered counts.** When the pointer covers a stack count, the scanner masks the pointer and price label, then compares the visible icon with the last confirmed one. At least half the samples must remain visible. A match renews a 200 ms display window. A readable count replaces the old one immediately.
+- **Scrolling back.** For 1.2 seconds, the scanner can match a returning icon against its saved outline. It still needs a fresh item and quantity reading. Restoring a label never records a pickup or changes the raid total. Ordinary chests keep their own confirmation rules.
 
 ## Updating
 

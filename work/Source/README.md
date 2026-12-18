@@ -40,15 +40,15 @@ Finish your raid before updating. A restart establishes a new starting inventory
 | Trading Post | Market data, F7 and bid hints |
 | Raids | Automatic start and end, match notifications and sound |
 
+## Trading Post · private test
+
+Live orders require separate access. **F7** opens the market or shows offers for the recognized item under your pointer. The quantity slider estimates the value of selling multiple units against priced bids. Open Companion to check the current listing and complete a trade yourself. Market data can change between refreshes. Disabling **Market data** pauses both F7 and bid hints.
+
 ## Recipe Book and wishlist
 
 Press **F6** in the Château or open **Recipe book** from the launcher. Search by recipe or ingredient. Select a profession to browse from the lowest level up. Select **View recipe** for an ingredient you can craft or **View uses** for other recipes that need it.
 
 Set the number of crafts to compare total vendor sale value with the ingredients. Estimates assume one output per craft. Save a recipe or material using its star or right-click. Open **My wishlist** to review targets and **Materials** for combined quantities. Your wishlist is local.
-
-## Trading Post · private test
-
-Live orders require separate access. **F7** opens the market or shows offers for the recognized item under your pointer. The quantity slider estimates the value of selling multiple units against priced bids. Open Companion to check the current listing and complete a trade yourself. Market data can change between refreshes. Disabling **Market data** pauses both F7 and bid hints.
 
 ## Crafting and item titles
 
@@ -62,15 +62,15 @@ Live orders require separate access. **F7** opens the market or shows offers for
 
 - **Match alerts after Alt+Tab.** Wait for **Searching for a raid** before switching apps. The tracker alerts you when it sees **Launching Expedition**, a loading title or a recognized spawn. Click **Return to HUNGER** to switch back, or use × to dismiss the alert. If Windows blocks the switch, use Alt+Tab.
 - **Search stopped.** If the queue banner disappears and the Château remains visible for several seconds, the tracker prompts you to check the queue. If it cannot verify the window after about five minutes, you may get a neutral reminder.
-- **Smoother player looting.** Prices follow matching items as the grid scrolls. A short-lived memory helps confirmed labels return after an interrupted read. Closing the container clears it. Fast scrolling can still hide some prices.
+- **Player loot.** If the pointer hides the count, Buddy compares the visible part of the icon with the last confirmed stack. The next readable count replaces the displayed quantity. Scrolling back requires a fresh count. Restored price labels never add pickups to your haul.
 - **Bag swaps.** The tracker can confirm a larger inventory from the capacity badges even when one bag is unidentified. Other loot can keep updating while the bag itself remains unpriced.
 - **Price feedback.** Verified losses from drops or consumption appear in soft red. Improved recognition for Club and Longboy reduces flicker when the overlay covers part of the icon.
 
 **Background capture.** Match alerts are on by default with automatic scanning and Auto raid start. After a confirmed queue, Windows Graphics Capture checks the game window locally while you are away. These frames are neither saved nor uploaded. Disable **Settings → Raids → Match alerts** to opt out. Minimized games may stop sending frames. Return before spawn for automatic raid tracking. Use the English interface at default scale.
 
-## Overview
+## HUNGER Buddy launcher
 
-The Expedition atlas shows extraction rate, extracted loot, average per raid and best extraction. Click a map to filter the list. Scroll **Recent expeditions** to find older runs, then open a row to see its report. **Session** summarizes this play session. Use desktop capture if you want to record the overlay.
+Use the sidebar to open Recipe Book or Trading Post inside the launcher. Overview shows extraction rate, extracted loot, average per raid and best extraction. Click a map to filter the list. Scroll **Recent expeditions** to find older runs, then open a row to see its report. **Session** summarizes this play session. Use desktop capture if you want to record the overlay.
 
 ## Setup and support
 

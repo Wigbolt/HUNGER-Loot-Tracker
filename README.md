@@ -2,7 +2,11 @@
 
 **HUNGER Loot Tracker is now HUNGER Buddy.** Compare bids with vendor prices, plan crafts in the Château and track what you bring home from each expedition.
 
-[**Download for Windows x64**](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases) · [First raid](#your-first-raid) · [RC139 changes](docs/RELEASE-DRAFT.md) · [Join Discord](https://discord.gg/RTkhmy8ZMt) · [☕ Support development on Ko-fi](https://ko-fi.com/wigbolt) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
+## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.139/LootTracker-1.0.0-rc.139-win-x64.zip)
+
+[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.139/SHA256SUMS.txt) · [Installation](#your-first-raid) · [RC139 release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.139)
+
+[Join Discord](https://discord.gg/RTkhmy8ZMt) · [☕ Support development on Ko-fi](https://ko-fi.com/wigbolt) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
 ## Trading Post
 
@@ -25,7 +29,7 @@ Press **F7** without hovering to browse all items, or open **Trading Post** in t
 ## Your first raid
 
 1. Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Choose **.NET Desktop Runtime → Windows → x64**.
-2. On the [releases page](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases), open **v1.0.0-rc.139** and download **LootTracker-1.0.0-rc.139-win-x64.zip** and **SHA256SUMS.txt**. [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
+2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.139/LootTracker-1.0.0-rc.139-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.139/SHA256SUMS.txt). [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
 3. Set HUNGER to **English**, borderless fullscreen and default UI scale on your primary display. Complete the five setup tabs and click **Save settings**. You can reopen any section directly from **Settings**.
 4. **Open Tab after spawning, before looting.** Move the cursor off your items and wait for the counter. This first stable reading tells Buddy what you brought in.
 5. Check Tab again after a bag swap or fast transfers. Before leaving, give Buddy one last look at your inventory and leave the XP screen visible briefly. If detection misses the ending, press **Ctrl + F11**.

@@ -221,7 +221,7 @@ partial class Loot {
         var all=ReportButton(form,"Select all",754,147,154);
         all.Click+=delegate{foreach(var job in professions)job.Checked=true;};
         pages.Add((all,2));
-        var marketData=Option(3,0,"Market data","Use available listings and sync if access is configured.",setup.Market);
+        var marketData=Option(3,0,"Market data","Refresh HUNGER Companion prices every 5 minutes.",setup.Market);
         var trade=Option(3,1,"Trading Post   ·   F7","Open all orders or hover an item to see its offers.",setup.TradeKey);
         var bids=Option(3,2,"Bid hints","Show higher bids beneath the item tooltip.",setup.BidHints);
         var startRaid=Option(4,0,"Auto raid start","Detect your spawn and track the expedition.",autoStart);
@@ -325,7 +325,6 @@ partial class Loot {
                     Line("Companion opens in your browser.",431);
                     if(!marketData.Checked)status="Market data is off. F7 and bid hints are paused.";
                     else if(!hovering.Checked && bids.Checked)status="Enable Hover prices in Overlay to see bid hints.";
-                    else if(!File.Exists(MarketTokenPath))status="Live updates require private Trading Post access.";
                 }else{
                     Line("Match alert preview",178,true);
                     g.DrawImage(alert,new Rectangle(552,229,340,133));

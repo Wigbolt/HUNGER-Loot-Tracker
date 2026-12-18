@@ -3,22 +3,17 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
 partial class Loot {
     const string MarketEndpoint="https://hunger-buddy-market.hunger-buddy-market.workers.dev/v1/market";
-    static string MarketTokenPath=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "HungerLootTracker","market-test.dpapi");
     Dictionary<string,List<Bid>> marketSnapshot;
     CancellationTokenSource marketStop;
 
     void StartMarketSync(){
-        // Only a provisioned Windows user participates in the private test.
-        if(!setup.Market || !File.Exists(MarketTokenPath) || marketStop!=null)return;
+        if(!setup.Market || marketStop!=null)return;
         marketStop=new CancellationTokenSource();
         marketSnapshot=new(StringComparer.OrdinalIgnoreCase);
         _=SyncMarket(marketStop.Token);
@@ -29,12 +24,7 @@ partial class Loot {
         marketStop=null;
     }
     static async Task<Dictionary<string,List<Bid>>> DownloadMarket(HttpClient http,CancellationToken cancel){
-        byte[] ciphertext=await File.ReadAllBytesAsync(MarketTokenPath,cancel).ConfigureAwait(false);
-        byte[] token=ProtectedData.Unprotect(ciphertext,null,DataProtectionScope.CurrentUser);
-        using var request=new HttpRequestMessage(HttpMethod.Get,MarketEndpoint);
-        try{request.Headers.Authorization=new("Bearer",Encoding.UTF8.GetString(token));}
-        finally{CryptographicOperations.ZeroMemory(token);}
-        using var response=await http.SendAsync(request,cancel).ConfigureAwait(false);
+        using var response=await http.GetAsync(MarketEndpoint,cancel).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         var rows=JsonSerializer.Deserialize<Bid[]>(await response.Content.ReadAsByteArrayAsync(cancel).ConfigureAwait(false));
         var fresh=new Dictionary<string,List<Bid>>(StringComparer.OrdinalIgnoreCase);
@@ -60,10 +50,9 @@ partial class Loot {
                 if(cancel.IsCancellationRequested)return;
                 marketSnapshot.Clear();
                 RefreshTrading();
-                WriteLog("MARKET private access denied");
-                return;
+                WriteLog("MARKET request rejected");
             }catch(Exception ex) when(ex is HttpRequestException or OperationCanceledException or IOException or
-                UnauthorizedAccessException or CryptographicException or JsonException or FormatException){
+                JsonException or FormatException){
                 if(cancel.IsCancellationRequested)return;
                 WriteLog("MARKET unavailable "+ex.GetType().Name);
             }

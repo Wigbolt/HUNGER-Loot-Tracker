@@ -106,6 +106,65 @@ partial class Loot
         Count(2200,320,Tag(216,432,a),Tag(328,544,b));
         if(Count(2280,370,Tag(216,370,a),Tag(328,482,b),Tag(440,482,b))!=2)
             throw new Exception("Unconfirmed third item inherited a price");
+        // Scrollable player loot only. The same stack can be the sole revealed item.
+        var stack=Tag(216,432,b,4);
+        stack.detail=new short[320];
+        Array.Fill(stack.detail,(short)18);
+        TagPrice Moved(int x,int y,int qty=4){
+            var t=Tag(x,y,b,qty);
+            t.detail=stack.detail;
+            return t;
+        }
+        int AfterMove(int top,TagPrice current,bool pressed=false,int delay=80){
+            memory.Clear();
+            Count(2500,320,stack);
+            var prior=memory.Confirm(frame,new(){stack},320,2580);
+            return memory.Confirm(frame,new(){current},top,2580+delay,pressed,prior).Count;
+        }
+        var changed=Moved(216,492);
+        changed.detail=new short[320];
+        if(AfterMove(380,changed)!=0 || AfterMove(380,Moved(216,492))!=1 || AfterMove(380,Moved(216,492,3))!=0 ||
+           AfterMove(380,Moved(216,492),true)!=0 || AfterMove(380,Moved(216,492),delay:240)!=0 ||
+           AfterMove(380,Moved(328,492))!=0 || AfterMove(320,Moved(776,320))!=1 ||
+           AfterMove(320,Moved(552,320))!=0 || AfterMove(0,Moved(776,320))!=0)
+            throw new Exception("Player confirmation crossed a quantity, column, click, timeout or panel boundary");
+        // Simulate an icon travelling with the grid and two missing catalog reads.
+        var weapon=Tag(216,320,TestItem("Spear",1,1).item);
+        weapon.width=218;
+        using(var g=Graphics.FromImage(frame))
+            for(int y=340;y<399;y+=6)g.FillRectangle(Brushes.White,240,y,176,3);
+        weapon.detail=IconDetail(frame,216,320,218);
+        void Seed(){
+            memory.Clear();
+            memory.ForDisplay(frame,new(){weapon},new(){weapon},320,1000,false);
+            memory.Misses.Clear();
+            memory.Misses.Add(new Rectangle(216,326,218,106));
+        }
+        int Paint(int time,bool pressed=false,int top=326,TagPrice replacement=null){
+            var raw=new List<TagPrice>();
+            if(replacement!=null)raw.Add(replacement);
+            var stable=new List<TagPrice>();
+            var labels=memory.ForDisplay(frame,raw,stable,top,time,pressed);
+            if(stable.Count!=0 || labels.Exists(t=>t.y!=326 || !t.held))throw new Exception("Display leaked into tracking");
+            return labels.Count;
+        }
+        Seed();
+        if(Paint(1080)!=1 || Paint(1160)!=1 || Paint(1201)!=0)throw new Exception("Player label timeout");
+        Seed();
+        if(Paint(1080,true)!=0 || Paint(1160)!=0)throw new Exception("Click retained label");
+        Seed();
+        if(Paint(1080,top:0)!=0 || Paint(1160)!=0)throw new Exception("Container inherited label");
+        Seed();
+        if(Paint(1080,replacement:Tag(216,326,b))!=0 || Paint(1160)!=0)throw new Exception("Replacement retained label");
+        Seed();
+        var changedQty=Tag(216,326,weapon.product,2);
+        changedQty.width=218;
+        if(Paint(1080,replacement:changedQty)!=0)throw new Exception("Quantity retained label");
+        Seed();
+        using(var g=Graphics.FromImage(frame))g.Clear(Color.Black);
+        if(Paint(1080)!=0)throw new Exception("Vanished icon retained price");
+        Console.WriteLine("PASS player display timeout, movement, click, replacement and removal");
+        Console.WriteLine("PASS player scroll and pickup isolation");
         Console.WriteLine("PASS container memory, movement, row wrap, expiry and replacement");
     }
 
@@ -121,14 +180,52 @@ partial class Loot
         int frames=0,previous=0,moving=0,extra=0;
         var feedback=new ContainerMemory();
         var painted=new List<TagPrice>();
+        var recognized=new List<TagPrice>();
         int movingPainted=0,blankPainted=0,conflicts=0;
         int[] blank=new int[3],labels=new int[3];
         while(stream.Position<stream.Length) {
             for(int y=240;y<920;y++)
                 stream.ReadExactly(MemoryMarshal.AsBytes(boundPixels.AsSpan(y*2560,960)));
             CachePixels(frame);
-            var current=Inspect(frame,shown);
-            shown=memory.Confirm(frame,current,scrollRow,frames++*1000L/12);
+            var current=Inspect(frame,shown,misses:memory.Misses);
+            shown=memory.Confirm(frame,current,scrollRow,frames++*1000L/12,displayed:scrollRow>0?shown:null);
+            bool sarlat=Path.GetFileName(path)=="sarlat-134.raw";
+            Point? pointer=sarlat?(frames-1) switch{
+                673=>new Point(297,613),716=>new Point(399,496),_=>null
+            }:null;
+            var rendered=memory.ForDisplay(frame,current,shown,scrollRow,(frames-1)*1000L/12,false,pointer);
+            // RC134, 15.59.50.01, first 65 seconds with the crop documented above.
+            if(sarlat){
+                int index=frames-1;
+                void Expect(int x,int y,string name,int quantity){
+                    if(!rendered.Exists(t=>t.x==x && t.y==y && t.qty==quantity && t.product.name==name && !t.behindTooltip))
+                        throw new Exception($"Missing {name} x{quantity} at frame {index}");
+                }
+                if(index is >=88 and <=118)Expect(440,319,"Cloth Armour Plate",5);
+                if(index is >=237 and <=251)Expect(664,431,"Leather Armour Plate",5);
+                if(index is >=520 and <=526){
+                    Expect(328,431,"Crude Bloodbag",1);
+                    Expect(440,431,"Crude Ammunition",30);
+                    Expect(552,431,"Journeyman Tongs",1);
+                    Expect(664,431,"Old Gunpowder",22);
+                }
+                if(index is >=669 and <=678)Expect(216,543,"Shambler Hand",1);
+                if(index is >=710 and <=719)Expect(328,431,"Crude Ammunition",30);
+                if(index==670){
+                    var ammo=shown.Find(t=>t.product.name=="Crude Ammunition");
+                    var before=new TagPrice{x=ammo.x,y=ammo.y,width=106,product=ammo.product,qty=29,
+                        detail=ammo.detail,hasCounter=true};
+                    var test=new ContainerMemory();
+                    test.ForDisplay(frame,new(){before},new(){before},scrollRow,1000,false);
+                    var corrected=test.ForDisplay(frame,new(){ammo},new(),scrollRow,1080,false);
+                    if(corrected.Count!=1 || corrected[0].qty!=30)throw new Exception("Stale stack count");
+                }
+                if(index is 226 or 227 && !shown.Exists(t=>t.product.name=="Basic Ampoule" && t.qty==4))
+                    throw new Exception("Single exposed stack lost while scrolling");
+                if(index is >=417 and <=421 && (scrollRow!=319 || !shown.Exists(t=>t.product.name=="Brown Betty" && t.y==319)))
+                    throw new Exception("Tooltip displaced player weapon");
+                if(index is 293 or 752 && shown.Count<4)throw new Exception("Pickup lost adjacent prices");
+            }
             bool inMotion=scrollRow>0 && previous>0 && scrollRow!=previous && current.Count>0;
             if(inMotion) {
                 moving++;
@@ -139,7 +236,7 @@ partial class Loot
                        p.qty==t.qty && Math.Abs(p.y-t.y)<=56))nearest++;
                 }
                 int j=0;
-                foreach(int n in new[]{exact,nearest,shown.Count}) {
+                foreach(int n in new[]{exact,nearest,rendered.Count}) {
                     if(n==0)blank[j]++;
                     labels[j++]+=n;
                 }
@@ -156,8 +253,12 @@ partial class Loot
                         PriceLayer.ItemBar(g,new Rectangle(t.x+4,t.y+76,t.width==218?116:66,25),
                             t.price,t.product.name==KeyLabel,t.qty<0,18);
                 CachePixels(frame);
-                var reread=Inspect(frame,painted);
-                painted=feedback.Confirm(frame,reread,scrollRow,(frames-1)*1000L/12);
+                var reread=Inspect(frame,recognized,misses:feedback.Misses);
+                recognized=feedback.Confirm(frame,reread,scrollRow,(frames-1)*1000L/12,displayed:scrollRow>0?recognized:null);
+                painted=feedback.ForDisplay(frame,reread,recognized,scrollRow,(frames-1)*1000L/12,false);
+                if(Path.GetFileName(path)=="sarlat-134.raw" && frames-1 is >=510 and <=512 &&
+                    !painted.Exists(t=>t.x==216 && t.y==scrollRow && t.product.name=="Gristle Wax" && t.qty==4))
+                    throw new Exception("Lost moving stack under price bar");
                 foreach(var t in painted)
                     if(current.Exists(p=>p.x==t.x && p.y==t.y && p.width==t.width && p.qty>0 && t.qty>0 &&
                        (t.product.name!=p.product.name || t.qty!=p.qty)))conflicts++;
@@ -166,10 +267,12 @@ partial class Loot
                     if(painted.Count==0)blankPainted++;
                 }
                 cachedFrame=null;
-            } else { feedback.Clear(); painted.Clear(); }
+            } else { feedback.Clear(); painted.Clear(); recognized.Clear(); }
         }
         Console.WriteLine($"{frames} frames, {moving} moving, exact/nearest/consensus blanks {string.Join("/",blank)}, labels {string.Join("/",labels)}, restored stationary {extra}");
         Console.WriteLine($"With overlay feedback {blankPainted} blank moving frames, {movingPainted} labels, {conflicts} conflicting readings");
+        if(Path.GetFileName(path)=="sarlat-134.raw" && (frames!=780 || moving==0 || blankPainted>0 || blank[2]>0))
+            throw new Exception("Sarlat scroll price dropout");
         if(conflicts!=0 || (moving>10 && blankPainted*2>=moving))
             throw new Exception("Unstable prices with delayed overlay");
         if(blank[2]>blank[0] || labels[2]<labels[0])throw new Exception("Lost moving labels");

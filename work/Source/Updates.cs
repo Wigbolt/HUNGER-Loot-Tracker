@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Wigbolt
 using System;
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Net;
 using System.Runtime.Serialization;
@@ -12,9 +13,12 @@ using System.Windows.Forms;
 partial class Loot
 {
     const string Releases="https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases";
-    const string Feed="https://api.github.com/repos/Wigbolt/HUNGER-Loot-Tracker/releases?per_page=30";
+    // The repository ID survives a rename. Do not follow a reused old slug.
+    const string Feed="https://api.github.com/repositories/1496887996/releases?per_page=30";
+    string releasePage=Releases;
+    Uri packageUri;
+    static readonly string[] PackagePrefixes={"HungerBuddy-","LootTracker-"};
     static string NoAutoCheck { get { return Path.Combine(Path.GetDirectoryName(positionFile),"updates-off"); } }
-    Button updateButton;
     bool checking;
     string available, zipDigest, checkMessage="No check yet.";
     event Action UpdateChanged;
@@ -30,6 +34,7 @@ partial class Loot
         [DataMember] public string name { get; set; }
         [DataMember] public string state { get; set; }
         [DataMember] public string digest { get; set; }
+        [DataMember] public string browser_download_url { get; set; }
     }
     // The fourth component orders RC9 before RC10 and the final build after either.
     static Version ReleaseVersion(string value)
@@ -42,11 +47,22 @@ partial class Loot
     static string FindUpdate(Stream input,string installed)
     {
         string digest;
-        return SelectUpdate(input,installed,out digest);
+        return SelectUpdate(input,installed,out digest,out _,out _);
     }
-    static string SelectUpdate(Stream input,string installed,out string digest)
+    static Uri AssetUri(string tag,Asset asset){
+        if(ReleaseVersion(tag)==null || asset==null ||
+            !Array.Exists(PackagePrefixes,p=>asset.name==p+tag.TrimStart('v')+"-win-x64.zip") ||
+            !Uri.TryCreate(asset.browser_download_url,UriKind.Absolute,out var uri) ||
+            !AssetHost(uri) || uri.Host!="github.com" || uri.Query!="" || uri.Fragment!="" ||
+            !Regex.IsMatch(uri.AbsolutePath,@"\A/Wigbolt/[A-Za-z0-9_.-]+/releases/download/"+
+                Regex.Escape(tag+"/"+asset.name)+@"\z"))throw new InvalidDataException();
+        return uri;
+    }
+    static string SelectUpdate(Stream input,string installed,out string digest,out Uri download,out string page)
     {
         digest=null;
+        download=null;
+        page=Releases;
         var releases=(Release[])new DataContractJsonSerializer(typeof(Release[])).ReadObject(input);
         var best=ReleaseVersion(installed);
         if(best==null || releases==null) throw new InvalidDataException();
@@ -56,16 +72,24 @@ partial class Loot
             if(r==null || r.draft || r.assets==null) continue;
             var version=ReleaseVersion(r.tag_name);
             if(version==null) continue;
-            string zip="LootTracker-"+r.tag_name.TrimStart('v')+"-win-x64.zip";
-            var asset=Array.Find(r.assets,a=>a!=null && a.state=="uploaded" && a.name==zip);
+            Asset asset=null;
+            foreach(string prefix in PackagePrefixes){
+                string zip=prefix+r.tag_name.TrimStart('v')+"-win-x64.zip";
+                asset=Array.Find(r.assets,a=>a!=null && a.state=="uploaded" && a.name==zip);
+                if(asset!=null)break;
+            }
             if(asset==null) continue;
             usable=true;
-            if(version>best) { best=version; tag=r.tag_name; digest=asset.digest; }
+            if(tag==null || version>best){
+                var uri=AssetUri(r.tag_name,asset);
+                page=uri.AbsoluteUri.Split("/download/")[0];
+                if(version>best){best=version;tag=r.tag_name;digest=asset.digest;download=uri;}
+            }
         }
         if(!usable) throw new InvalidDataException();
         return tag;
     }
-    static string FetchUpdate(string installed,out string digest)
+    static string FetchUpdate(string installed,out string digest,out Uri download,out string page)
     {
         // Legacy .NET Framework hosts may default to TLS 1.0.
         if((int)ServicePointManager.SecurityProtocol!=0)
@@ -86,13 +110,12 @@ partial class Loot
                 data.Write(buffer,0,n);
             }
             data.Position=0;
-            return SelectUpdate(data,installed,out digest);
+            return SelectUpdate(data,installed,out digest,out download,out page);
         }
     }
     void RefreshUpdate()
     {
-        updateButton.Visible=!developerMode && available!=null;
-        updateButton.Text=available!=null?(ClientSize.Width<935?"Update":"Update available"):checking?"Checking…":"Updates";
+        AtlasUpdate();
         if(UpdateChanged!=null) UpdateChanged();
     }
     // A check can finish behind the first-run guide or while the game has focus.
@@ -122,7 +145,9 @@ partial class Loot
         RefreshUpdate();
         System.Threading.ThreadPool.QueueUserWorkItem(delegate {
             string tag=null, error=null, digest=null;
-            try { tag=FetchUpdate(installed,out digest); }
+            Uri download=null;
+            string page=Releases;
+            try { tag=FetchUpdate(installed,out digest,out download,out page); }
             catch(Exception ex) { error=ex.GetType().Name; }
             try {
                 BeginInvoke(new Action(delegate {
@@ -130,6 +155,8 @@ partial class Loot
                     checking=false;
                     available=tag;
                     zipDigest=digest;
+                    packageUri=download;
+                    releasePage=page;
                     checkMessage=error!=null?"Check unavailable. Try again later.":
                         tag==null?"No newer Windows release found.":"New version available   /   "+tag;
                     WriteLog("UPDATES "+(error??tag??"current"));
@@ -147,7 +174,8 @@ partial class Loot
     {
         pendingOffer=false;
         Activated-=ResumeOffer;
-        using(var dialog=ReportWindow(offer?"HUNGER  /  Update available":"HUNGER  /  Updates",612,offer?224:300)) {
+        using(var dialog=ReportWindow(offer?Brand+"  /  Update available":Brand+"  /  Updates",612,offer?224:300)) {
+            dialog.BackColor=AtlasInk;
             if(offer) {
                 dialog.TopMost=false;
                 dialog.StartPosition=FormStartPosition.CenterParent;
@@ -183,25 +211,26 @@ partial class Loot
                 if(busyUpdate && e.CloseReason==CloseReason.UserClosing) e.Cancel=true;
             };
             dialog.Paint+=delegate(object sender,PaintEventArgs e) {
+                var g=e.Graphics;
+                using var rule=new Pen(AtlasRule);
+                AtlasTitle(g,offer?"A new version is available":Brand+" updates",new(26,13,560,40),27);
+                g.DrawLine(rule,26,offer?137:220,586,offer?137:220);
                 if(offer) {
-                    JournalText(e.Graphics,"A new version is available",26,34,25,Paper);
-                    JournalText(e.Graphics,"Installed   "+Application.ProductVersion+"      /      New   "+available,26,70,17,Gold);
+                    AtlasText(g,"Installed   "+Application.ProductVersion+"      /      New   "+available,new(26,55,560,28),16,AtlasGold);
                     string message=busyUpdate?progress:notice!=""?notice:
                         !ValidDigest(zipDigest)?"No checksum available. Open the release notes to download manually.":
-                        "The tracker will restart. Your settings and expedition history will stay here.";
-                    JournalText(e.Graphics,message,26,110,15,notice==""?Muted:Gold);
-                    e.Graphics.DrawLine(System.Drawing.Pens.DimGray,26,137,586,137);
+                        Brand+" will restart. Your settings and raid history stay here.";
+                    DashText(g,message,new(26,92,560,28),15,notice==""?AtlasSoft:AtlasGold);
                     return;
                 }
-                JournalText(e.Graphics,"Tracker updates",26,33,23,Paper);
-                JournalText(e.Graphics,"Installed   /   "+Application.ProductVersion,26,65,15,Muted);
-                JournalText(e.Graphics,busyUpdate?progress:checkMessage,26,97,17,Gold);
+                DashText(g,"Installed   /   "+Application.ProductVersion,new(26,51,560,24),15,AtlasSoft);
+                AtlasText(g,busyUpdate?progress:checkMessage,new(26,82,560,30),17,AtlasGold);
                 string hint=available==null?"Includes release candidates. Updates require your approval.":
                     inRaid?"Finish your current raid before updating.":
                     !ValidDigest(zipDigest)?"No GitHub checksum available. Use Open GitHub.":
                     "Updates replace this EXE and keep a backup in the same folder.";
-                JournalText(e.Graphics,hint,26,171,14,Muted);
-                JournalText(e.Graphics,notice==""?"Your saved settings and expedition history stay on this PC.":notice,26,198,14,Muted);
+                DashText(g,hint,new(26,159,560,24),14,AtlasSoft);
+                DashText(g,notice==""?"Your saved settings and expedition history stay on this PC.":notice,new(26,186,560,24),14,notice==""?AtlasSoft:AtlasGold);
             };
             automaticCheck.Click+=delegate {
                 try {
@@ -225,11 +254,12 @@ partial class Loot
                 progress="Downloading "+available+"…";
                 refresh();
                 string tag=available, digest=zipDigest, exe=Application.ExecutablePath;
+                var uri=packageUri;
                 WriteLog("UPDATE requested "+tag);
                 System.Threading.ThreadPool.QueueUserWorkItem(delegate {
                     string error=null, failure=null;
                     try {
-                        InstallUpdate(tag,digest,exe,delegate(string message) {
+                        InstallUpdate(tag,digest,uri,exe,delegate(string message) {
                             dialog.BeginInvoke(new Action(delegate { progress=message; dialog.Invalidate(); }));
                         });
                     } catch(Exception ex) {
@@ -251,7 +281,7 @@ partial class Loot
                 });
             };
             open.Click+=delegate {
-                try { Process.Start(new ProcessStartInfo(Releases+(available==null?"":"/tag/"+available)) { UseShellExecute=true }); }
+                try { Process.Start(new ProcessStartInfo(releasePage+(available==null?"":"/tag/"+available)) { UseShellExecute=true }); }
                 catch(Exception) { notice="Could not open your browser."; dialog.Invalidate(); }
             };
             UpdateChanged+=refresh;

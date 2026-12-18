@@ -1,9 +1,171 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
 using System.Collections.Generic;
+using System.Drawing;
+using System.Windows.Forms;
 
 partial class Loot
 {
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SendMessageW")]
+    static extern IntPtr AtlasTestMessage(IntPtr target,int message,IntPtr wp,IntPtr lp);
+    sealed class PreviewLauncher:Loot {
+        protected override void OnShown(EventArgs e){} // Skip startup scans, updates and hotkeys.
+    }
+    sealed partial class AtlasBook {
+        public void CheckSpacing(string path,int width){
+            string prior=detail;
+            for(int count=1;count<=5;count++){
+                var name=Array.Find(recipes,r=>Catalog.Recipes[r].Parts.Count==count);
+                SelectItem(name);
+                using var frame=new Bitmap(Width,Height);
+                DrawToBitmap(frame,ClientRectangle);
+                int seen=0,end=0;
+                foreach(var hit in hits){
+                    if(hit.rect.X!=Split+25 || hit.pin==null)continue;
+                    if(hit.rect.Top<end || hit.rect.Bottom>CraftSlider.Bounds.Top-10)
+                        throw new Exception("Ingredient collision "+name);
+                    end=hit.rect.Bottom;
+                    seen++;
+                }
+                if(seen!=count || CraftSlider.Bounds.Bottom+12>WishY || WishY+39>Height-29-14)
+                    throw new Exception("Craft spacing "+name);
+                if(width==826 || width==1250)
+                    frame.Save(System.IO.Path.Combine(path,$"Launcher-{width}-{count}.png"));
+            }
+            SelectItem(prior);
+            Console.WriteLine($"PASS {width}px launcher spacing for 1–5 ingredients");
+        }
+        public void CheckPlanner(Loot owner,string path){
+            void PaintPage(){
+                using var image=new Bitmap(Width,Height);
+                DrawToBitmap(image,ClientRectangle);
+            }
+            void Click(int x,int y,MouseButtons button=MouseButtons.Left){
+                PaintPage();
+                OnMouseClick(new MouseEventArgs(button,1,x,y,0));
+            }
+            if(System.IO.File.Exists(WishlistPath))throw new Exception("Use an empty test directory");
+            try{
+                owner.atlasMenu[2].PerformClick();
+                query.Text="Ludwig's Drumcase";
+                if(detail!="Ludwig's Drumcase")throw new Exception("Drumcase recipe");
+                using(var image=new Bitmap(Width,Height)){
+                    DrawToBitmap(image,ClientRectangle);
+                    image.Save(System.IO.Path.Combine(path,"Drumcase.png"));
+                }
+                query.Text="Apple Pie";
+                SetCrafts("Apple Pie",15);
+                using(var image=new Bitmap(Width,Height)){
+                    DrawToBitmap(image,ClientRectangle);
+                    image.Save(System.IO.Path.Combine(path,"ApplePie.png"));
+                }
+                query.Text="Cloth Armour Plate";
+                if(detail!="Cloth Armour Plate")throw new Exception("Recipe search");
+                Click(Split+45,310);
+                if(back.Count!=1 || detail=="Cloth Armour Plate")throw new Exception("Ingredient navigation");
+                Click(Width-370,30);
+                int y=CraftSlider.Track.Top+10;
+                OnMouseDown(new MouseEventArgs(MouseButtons.Left,1,CraftSlider.Center(1),y,0));
+                OnMouseMove(new MouseEventArgs(MouseButtons.Left,1,CraftSlider.Center(15),y,0));
+                Capture=false;
+                if(drafts[detail].Crafts!=15)throw new Exception("Launcher slider");
+                Click(CraftSlider.Plus.Left+5,y);
+                Click(Split-24,ListY+15);
+                LoadWishlist(WishlistPath);
+                if(wishes[detail].Crafts!=16)throw new Exception("Saved craft count");
+                Click(Width-230,30);
+                if(!saved || rows.Length!=1 || !Visible)throw new Exception("Embedded wishlist");
+                using(var image=new Bitmap(Width,Height)){
+                    DrawToBitmap(image,ClientRectangle);
+                    image.Save(System.IO.Path.Combine(path,"Wishlist.png"));
+                }
+                Click(Width-80,30);
+                if(!materials || rows.Length==0)throw new Exception("Missing material targets");
+                using(var image=new Bitmap(Width,Height)){
+                    DrawToBitmap(image,ClientRectangle);
+                    image.Save(System.IO.Path.Combine(path,"Materials.png"));
+                }
+                Click(Width-80,30);
+                Click(Width-80,WishY+19);
+                if(wishes.Count!=0 || rows.Length!=0)throw new Exception("Remove from wishlist");
+                Click(Split+95,219);
+                if(owner.page!=2 || saved || owner.recipeBook!=null)throw new Exception("Browse in client");
+                Console.WriteLine("PASS embedded search, ingredient links, quantities, wishlist save/reload/remove and materials");
+            }finally{System.IO.File.Delete(WishlistPath);}
+        }
+    }
+    public static int AtlasPreview(string path){
+        Init();
+        CheckDashboardStats();
+        using Loot v=new PreviewLauncher();
+        v.journal.Clear();
+        for(int i=0;i<8;i++)v.journal.Add(new Expedition{
+            id="Run-20261216-"+(19-i)+"0000-000-a123",result=i%3==1?"Died":"Extracted",
+            value=i%3==1?0:17516-i*1841,seconds=720,party=i%3+1,map=Regions[(i+2)%3]});
+        v.RefreshStats();
+        v.Opacity=0;
+        v.ShowInTaskbar=false;
+        v.Show();
+        foreach(int width in new[]{826,1060,1200,1250}){
+            v.ClientSize=new System.Drawing.Size(width,width==826?572:width==1250?856:760);
+            v.journal[0].partial=width==1250;
+            v.RefreshStats();
+            v.SelectPage(0);
+            if(!v.discord.Visible || v.newRun.Visible || v.atlasRows==0)throw new Exception("Atlas visibility");
+            if(v.Text!="HUNGER Buddy by Wigbolt" || !v.raidScroll.Visible)throw new Exception("Title or scrollbar");
+            AtlasTestMessage(v.reports[0].Handle,0x20A,(IntPtr)(-120<<16),IntPtr.Zero);
+            if(v.raidOffset!=1)throw new Exception("Wheel on raid row");
+            AtlasTestMessage(v.Handle,0x20A,(IntPtr)(120<<16),IntPtr.Zero);
+            if(v.raidOffset!=0)throw new Exception("Wheel on form");
+            AtlasTestMessage(v.raidScroll.Handle,0x201,(IntPtr)1,(IntPtr)(((v.raidScroll.Height-2)<<16)+7));
+            AtlasTestMessage(v.raidScroll.Handle,0x202,IntPtr.Zero,IntPtr.Zero);
+            if(v.raidOffset==0)throw new Exception("Scrollbar page click");
+            v.ScrollRaids(int.MaxValue);
+            if(((RunButton)v.reports[v.atlasRows-1]).run!=v.journal[^1])throw new Exception("Last expedition unreachable");
+            v.regions[0].PerformClick();
+            if(v.raidOffset!=0 || v.region!=0 || v.atlasRows==0 || ((RunButton)v.reports[0]).run.map!=Farm)throw new Exception("Map filter");
+            v.regions[0].PerformClick();
+            if(v.region!=-1)throw new Exception("Clear map");
+            for(int page=0;page<=3;page++){
+                v.SelectPage(page);
+                if(page==3 && (v.atlasTrade.Left!=v.RailWidth || v.atlasTrade.Right!=v.ClientSize.Width))
+                    throw new Exception("Trading Post has an outer gutter");
+                if(page==2)v.atlasBook.CheckSpacing(path,width);
+                if(v.discord.Visible!=(page==0) || !v.atlasMenu[0].Visible ||
+                    (v.atlasTrade?.Visible==true)!=(page==3) || (v.atlasBook?.Visible==true)!=(page==2) || v.recipeBook!=null)
+                    throw new Exception("Atlas navigation "+page);
+                using var frame=new System.Drawing.Bitmap(width,v.ClientSize.Height);
+                using(var g=System.Drawing.Graphics.FromImage(frame)){
+                    v.PaintHome(g);
+                    foreach(System.Windows.Forms.Control c in v.Controls){
+                        if(!c.Visible)continue;
+                        if(!v.ClientRectangle.Contains(c.Bounds))throw new Exception("Outside: "+c.Text);
+                        using var bmp=new System.Drawing.Bitmap(c.Width,c.Height);
+                        c.DrawToBitmap(bmp,c.ClientRectangle);
+                        g.DrawImageUnscaled(bmp,c.Location);
+                    }
+                }
+                frame.Save(System.IO.Path.Combine(path,"Atlas-"+width+"-"+page+".png"));
+            }
+        }
+        v.atlasBook.CheckPlanner(v,path);
+        void Dialog(System.Windows.Forms.Form dialog,string name){
+            using(dialog){
+                dialog.Opacity=0;
+                dialog.ShowInTaskbar=false;
+                dialog.Show();
+                using var frame=new System.Drawing.Bitmap(dialog.Width,dialog.Height);
+                dialog.DrawToBitmap(frame,new System.Drawing.Rectangle(0,0,dialog.Width,dialog.Height));
+                frame.Save(System.IO.Path.Combine(path,name+".png"));
+            }
+        }
+        Dialog(v.SettingsWindow(),"Settings");
+        Dialog(v.StyleDialog(),"Hud");
+        Dialog(v.GuideWindow(),"Guide");
+        Dialog(v.WelcomeWindow(false),"Welcome");
+        Console.WriteLine("PASS Atlas navigation, maps and window sizes");
+        return 0;
+    }
     static void CheckDashboardStats()
     {
         var journal=new List<Expedition>();

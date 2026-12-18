@@ -1,38 +1,58 @@
-# HUNGER Loot Tracker
+# HUNGER Buddy
 
-**1.0.0-rc.101** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
+Previously HUNGER Loot Tracker. The download and executable still use the LootTracker name so existing clients can update. Settings, raid history and your wishlist stay in the same folder.
+
+**1.0.0-rc.139** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. Loot tracking runs locally and works offline.
 
 ## Updates
 
-**Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC101 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
+**Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC139 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
 
 The launcher checks GitHub once at startup for a newer Windows ZIP, including pre-releases. **Settings → Updates** shows your installed version and lets you check manually or turn startup checks off. **Update available** opens the same dialog. Select **Open GitHub** to review the release. Once your raid is finished, select **Update & Restart** to download the Windows ZIP, verify its SHA-256 against GitHub release metadata and start the new version. This requires a writable folder and a published ZIP digest. Without a digest, use Open GitHub for a manual download.
 
-Only the executable is replaced. Its filename stays the same for shortcuts, so check the installed version in Settings. The previous executable is saved beside it as a timestamped .bak file. If the new launcher fails the startup check, the tracker attempts to restore the previous file. To revert manually, close the tracker and rename the desired backup to a separate .exe filename. Saved settings and history are retained. Session-only settings reset at restart.
+Only the executable is replaced. Its filename stays the same for shortcuts, so check the version below Check for updates. The previous executable is saved beside it as a timestamped .bak file. If the new launcher fails the startup check, the tracker attempts to restore the previous file. To revert manually, close the tracker and rename the desired backup to a separate .exe filename. Saved settings and history are retained. Session-only settings reset at restart.
 
 GitHub receives a standard request with the app name and your IP address. No game data, screenshots or logs are included. For offline use from the first launch, create an empty file called `updates-off` in `%LOCALAPPDATA%\HungerLootTracker` before starting the tracker.
 
 ## Download and verify
 
-Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.101-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
+Use the [official project releases](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases). Under Assets, download **LootTracker-1.0.0-rc.139-win-x64.zip** and **SHA256SUMS.txt**. If the release is missing, there is no public download for this version yet.
 
 This candidate is unsigned. Use PowerShell from the download folder to check the archive.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.101-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.139-win-x64.zip
 ```
 
-Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.101.exe as a standard user.
+Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.139.exe as a standard user.
 
-## Quick setup for RC101
+## Setup and preferences
 
-Everyone upgrading from RC84 goes through the same setup as new players. Choose when the overlay appears, select crafting professions and preview the sound for match and spawn alerts. Click **Save settings** to start scanning. Closing setup during startup exits the app. **Settings → Quick setup** lets you change these choices later.
+Finish your raid before updating. A restart establishes a new starting inventory. Click **Save settings** at the end of the tour. Closing it during startup exits Buddy. After setup, open **Settings** and choose a section directly. **Save changes** applies all edited tabs.
+
+| Section | Preferences |
+| --- | --- |
+| Overlay | Visibility, container prices, hover prices and loot gains |
+| Crafting | F6 Recipe Book, recipe hints, wishlist stars and the stash shortcut bar |
+| Professions | Select at least one of the nine professions |
+| Trading Post | Market data, F7 and bid hints |
+| Raids | Automatic start and end, match notifications and sound |
+
+## Recipe Book and wishlist
+
+Press **F6** in the Château or open **Recipe book** from the launcher. Search by recipe or ingredient. Select a profession to browse from the lowest level up. Select **View recipe** for an ingredient you can craft or **View uses** for other recipes that need it.
+
+Set the number of crafts to compare total vendor sale value with the ingredients. Estimates assume one output per craft. Save a recipe or material using its star or right-click. Open **My wishlist** to review targets and **Materials** for combined quantities. Your wishlist is local.
+
+## Trading Post · private test
+
+Live orders require separate access. **F7** opens the market or shows offers for the recognized item under your pointer. The quantity slider estimates the value of selling multiple units against priced bids. Open Companion to check the current listing and complete a trade yourself. Market data can change between refreshes. Disabling **Market data** pauses both F7 and bid hints.
 
 ## Crafting and item titles
 
-- Enable **Hover prices and recipes** and choose **Show recipes**. Hover over a material in a container, then click a recipe under **Used in crafting** to see its ingredients. Check your profession filters in Quick setup if a recipe is missing.
+- Enable **Overlay → Hover prices** and **Crafting → Recipe hints** in Settings. Hover over a material and click a recipe to see its ingredients. If a recipe is missing, check **Settings → Professions**.
 - In the Château, hover over a material in your inventory or stash. A stash preview applies to the highlighted item only. You can inspect items without affecting raid history.
 - The recipe panel opens on hover. A separate compact text list is available by holding **Alt** over a material in your own inventory during a raid.
 - If items share an icon, pause until the English name appears. Windows reads the title locally. When the tracker can match a single pickup to a new slot, the item carries its price into your total. Inspect it again in your bag if you looted several similar items quickly.
@@ -46,34 +66,11 @@ Everyone upgrading from RC84 goes through the same setup as new players. Choose 
 - **Bag swaps.** The tracker can confirm a larger inventory from the capacity badges even when one bag is unidentified. Other loot can keep updating while the bag itself remains unpriced.
 - **Price feedback.** Verified losses from drops or consumption appear in soft red. Improved recognition for Club and Longboy reduces flicker when the overlay covers part of the icon.
 
-**Background capture.** Match alerts are on by default with automatic scanning and Auto raid start. After a confirmed queue, Windows Graphics Capture checks the game window locally while you are away. These frames are neither saved nor uploaded. Disable **Settings → Match alerts after Alt+Tab** to opt out. Minimized games may stop sending frames. Return before spawn for automatic raid tracking. Use the English interface at default scale.
-
-## Earlier improvements in RC70
-
-- **Resizable dashboard.** Filter recent expeditions by outcome, open a report by clicking its row and hover over an estimated value for the reason. Illustrated map thumbnails distinguish Sarlat Farm, Jacques Bridge and Sombre Forest.
-- **Session recaps.** Browse earlier sessions and copy or save a PNG to share. A new session starts at local midnight or after a break of more than 90 minutes.
-- **Personal records.** Compare results by map and party size, check your fastest extraction and longest streak, and review the loot chart. The chart shows the last observed value. Average earnings per raid count deaths as zero.
-- **HUD editor.** Open Settings → Customize HUD, try Compact, Classic or Large, and preview changes to text, coins, opacity, spacing and gain notifications. Choose Save HUD to apply them.
-- **Overlay controls.** Use the launcher’s Overlay menu to choose Always, Inventory only, Inventory + loot or Off. Your choice persists across restarts. Gold, silver and copper icons show amounts throughout the dashboard.
-- **Status transitions.** When a status changes, the next line slides up over 410 ms. The timer stops after the transition. Coin changes alone do not trigger it.
-- **Update prompt.** Starting with RC70, startup checks can show Release notes, Update & Restart and Close when a newer build is available. The prompt waits for the launcher to have focus. Installing an update still requires a click.
-- **Diagnostics.** With issue screenshots enabled, the tracker creates a local replay index alongside saved crops for offline recognition tests.
-
-**Known limitation.** An occupied sling slot can remain unidentified. Its value may be missing from an estimated total. Open the full inventory briefly with the cursor away from the items to give the tracker another reading.
-
-## Recording
-
-Use desktop capture to include the overlay in recordings. Game-only capture may omit separate overlay windows.
+**Background capture.** Match alerts are on by default with automatic scanning and Auto raid start. After a confirmed queue, Windows Graphics Capture checks the game window locally while you are away. These frames are neither saved nor uploaded. Disable **Settings → Raids → Match alerts** to opt out. Minimized games may stop sending frames. Return before spawn for automatic raid tracking. Use the English interface at default scale.
 
 ## Overview
 
-The home screen shows the current expedition, number of saved runs, extraction rate and highest recorded extraction. Recent expeditions and All expeditions show Solo, Duo or Trio when the group size is known. View report opens a recent PNG for copying. All expeditions → Open folder opens the reports folder. Settings → Developer options reveals manual scans, inventory corrections, logs and diagnostic controls. Choose Back to overview to return.
-
-The optional local font file is %LOCALAPPDATA%/HungerLootTracker/Friz Quadrata Std Medium.otf. It is not bundled. The app uses Palatino Linotype when Friz Quadrata Std is unavailable. Customize HUD changes the counter and gain font independently of the rest of the interface.
-
-Use **All expeditions** to browse all saved expeditions. Choose **Delete** and confirm **Yes, delete** to remove a run and its PNG permanently. Cancel is selected by default. Records, averages and streaks update when the run is removed. Diagnostic logs and other saved PNGs stay on disk. Reopen a report in the tracker for updated comparisons.
-
-**Bold text** in Customize HUD affects the coin counter, gain amounts and item names. Friz Quadrata Medium uses a heavier rendering when no bold face is installed.
+The Expedition atlas shows extraction rate, extracted loot, average per raid and best extraction. Click a map to filter the list. Scroll **Recent expeditions** to find older runs, then open a row to see its report. **Session** summarizes this play session. Use desktop capture if you want to record the overlay.
 
 ## Setup and support
 
@@ -84,12 +81,15 @@ Help and support shows the primary display and any shortcut conflicts. Copy setu
 ## Start a run
 
 1. Close any previous tracker. Use Windows x64 and borderless fullscreen HUNGER with the English UI on your primary display. Check the display notes above for experimental layouts.
-2. On supported displays **Settings → Auto raid start** waits for Sarlat Farm, Jacques Bridge or Sombre Forest at spawn. While waiting, use **Hover prices** in the Château to check your inventory without changing raid totals.
-3. After spawning, open Tab before picking anything up. Wait for the coin counter. The first stable inventory sets your starting gear. If the title was missed, you joined mid-raid or you play a different map, click **New run** in Tab or on the launcher before looting. Other resolutions without automatic raid detection keep the inventory-based start.
+2. On supported displays **Settings → Raids → Auto raid start** waits for Sarlat Farm, Jacques Bridge or Sombre Forest at spawn. While waiting, use **Hover prices** in the Château to check your inventory without changing raid totals.
+3. After spawning, open Tab before picking anything up. Wait for the coin counter. The first stable inventory sets your starting gear. If the title was missed, you joined mid-raid or you play a different map, click **New run** in Tab before looting. Other resolutions without automatic raid detection keep the inventory-based start.
 4. Check your inventory before leaving. Let Auto raid end read the result or use End raid manually. If the tracker sees a return to the Château or another queue with an unfinished run, it pauses and asks for the outcome. Use **Ctrl + F11** if needed. After saving, the next recognized spawn starts a fresh run. Keep HUNGER focused during transitions. A missed return can leave the tracker active until you end the raid manually.
 
 | Shortcut | Action |
 | --- | --- |
+| F6 | Open Recipe Book in the Château |
+| F7 | Open Trading Post with private access |
+| Esc | Close the active Buddy panel |
 | Ctrl + F11 | End the raid or view its report |
 | Ctrl + F8 | Scan the primary display manually |
 | Ctrl + F9 | Hide or restore the entire overlay while tracking continues |
@@ -121,9 +121,9 @@ At 1280×720, 1600×900, 1920×1080, 2560×1440 and 3840×2160 with the HUD visi
 
 Death reports separate the last observed lockbox loot from other loot when the transfer and starting counts are known. This is an estimate based on the last inventory, not proof of what was kept. Map and group details may appear after confirmation. Leave the death card visible briefly for cause detection. Brute, Shambler and Waif have reference images. When a later container hides the lockbox, the report marks the last observed split as estimated. Trio is experimental. Unknown details are omitted. Back up .details files alongside the report PNGs.
 
-In **All expeditions**, select a run and choose **Timeline** to see observed item and coin changes from the local log. An item leaving your inventory may have been used or dropped. Gaps and delayed changes can occur with incomplete scans. Streaks include all extractions. Loot per minute divides loot from non-partial, timed extractions by their combined minutes.
+In **Recent expeditions**, select a run and choose **Timeline** to see observed item and coin changes from the local log. An item leaving your inventory may have been used or dropped. Gaps and delayed changes can occur with incomplete scans. Streaks include all extractions. Loot per minute divides loot from non-partial, timed extractions by their combined minutes.
 
-Before returning to the hub, open full inventory for a final check when possible. With Auto scan on and the HUD locked and visible, open the full inventory after establishing a baseline. Click End raid beside the coin counter or press Ctrl + F11. In HUNGER the choice and report appear over the game without taking focus. Select Extracted or Died to save and pause updates. Escape, the X and Ctrl + F11 dismiss the overlay. Escape can also affect the game. Switching applications dismisses the overlay. Only the buttons accept clicks, so clicks on the picture reach the game. Copy to share copies the PNG content to your clipboard. Close returns to the frozen result. View report reopens it. New run manually clears it for the next baseline. Discarding an active raid asks for confirmation. The PNG shows the most recently tracked loot, not guaranteed proceeds, and the raid duration. All expeditions → Open folder opens the folder containing PNGs and history.txt. Each run can be recorded once. Select New run for the next expedition. Previous extraction shows the last successful run before that report. Prior average includes all earlier successful runs, including recorded zeroes and partial values, rounded to the nearest copper. Deaths are excluded from value comparisons. Missing history shows No info yet. No automatic uploads.
+Before returning to the hub, open full inventory for a final check when possible. With Auto scan on and the HUD locked and visible, open the full inventory after establishing a baseline. Click End raid beside the coin counter or press Ctrl + F11. In HUNGER the choice and report appear over the game without taking focus. Select Extracted or Died to save and pause updates. Escape, the X and Ctrl + F11 dismiss the overlay. Escape can also affect the game. Switching applications dismisses the overlay. Only the buttons accept clicks, so clicks on the picture reach the game. Copy to share copies the PNG content to your clipboard. Close returns to the frozen result. View report reopens it. New run manually clears it for the next baseline. Discarding an active raid asks for confirmation. The PNG shows the most recently tracked loot, not guaranteed proceeds, and the raid duration. The Reports folder under %LOCALAPPDATA%/HungerLootTracker contains PNGs and history.txt. Each run can be recorded once. Select New run for the next expedition. Previous extraction shows the last successful run before that report. Prior average includes all earlier successful runs, including recorded zeroes and partial values, rounded to the nearest copper. Deaths are excluded from value comparisons. Missing history shows No info yet. No automatic uploads.
 
 SCAN TIME log entries show median and 95th percentile processing time by scanner mode, not game FPS.
 
@@ -139,7 +139,7 @@ Each run allows 24 automatic panel images and 40 total, plus up to 90 automatic 
 
 ## Build and limitations
 
-In the source archive, run work/Source/build.cmd on Windows with the .NET 10 SDK installed. The first build may restore SDK components. The compiler embeds Tracker.ico, coins.png, chateau.jpg, catalog.dat, digits.dat, eyes.dat and finds.dat. The executable runs without them alongside it.
+In the source archive, run work/Source/build.cmd on Windows with the .NET 10 SDK installed. The first build may restore SDK components. The compiler embeds Tracker.ico, currency.dat, chateau.jpg, catalog.dat, digits.dat, eyes.dat and finds.dat. The executable runs without them alongside it.
 
 This candidate still needs live testing. OCR, fast transfers, tooltips, scroll position and hidden slots can cause incomplete or delayed readings. No compatibility or endorsement by the game developer is implied. Before public distribution, review game rules and redistribution rights for HUNGER coin artwork, catalog and recognition data. Base prices and low-resolution matching descriptors derive from [MetaForge](https://metaforge.app/hunger/database/all), dated 2026-12-14. Digit and search-state templates are derived from supplied screenshots.
 HOVER entries in the local run log record visibility transitions, cursor coordinates over slots, match source, fallback scores and scan state. Stable states repeat every two seconds. A weak match can retain a visible price for up to 360 ms since the last positive reading.

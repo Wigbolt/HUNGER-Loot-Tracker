@@ -1,0 +1,488 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System;
+using System.Drawing;
+using System.Linq;
+using System.Collections.Generic;
+using System.Windows.Forms;
+
+partial class Loot {
+    const int RecipeKeyId=5;
+    bool recipeKey,recipeKeyAttempted;
+    RecipeBook recipeBook;
+    static string RecipeShortcut="Recipes  F6";
+    const int RecipeWidth=128;
+    static Rectangle RecipeHit(Rectangle bar,float zoom){
+        int width=(int)Math.Round(RecipeWidth*zoom);
+        return new Rectangle(bar.Right-width,bar.Top,width,bar.Height);
+    }
+    bool BookAvailable=>HubOnly && automatic.Checked && overlayEnabled && hud.locked && Enabled &&
+        !ending && !busy && setup.BookEnabled && !displayDirty && recipeBook==null &&
+        Catalog.Recipes.Values.Any(r=>!setup.Hidden.Contains(r.Job)) && gameWindow!=0 && GetForegroundWindow()==gameWindow &&
+        hoverReason!="focus-lost";
+    void SyncRecipeKey(){
+        if(!BookAvailable){ReleaseRecipeKey();return;}
+        if(recipeKeyAttempted)return;
+        recipeKeyAttempted=true;
+        recipeKey=RegisterHotKey(Handle,RecipeKeyId,0x4000,(uint)Keys.F6);
+        RecipeShortcut=recipeKey?"Recipes  F6":"Recipes";
+        if(!recipeKey)WriteLog("F6 unavailable for Chateau recipes");
+    }
+    void ReleaseRecipeKey(){
+        if(recipeKey)UnregisterHotKey(Handle,RecipeKeyId);
+        recipeKey=recipeKeyAttempted=false;
+    }
+    void OpenRecipeBook(){
+        if(!BookAvailable || !HungerFocused(gameWindow) || Control.MouseButtons!=MouseButtons.None)return;
+        OpenBook(hover.RecipeSource,null);
+    }
+    void OpenBook(Product source,TradePanel panel){
+        var game=gameWindow;
+        GetWindowThreadProcessId(game,out var pid);
+        ReleaseRecipeKey();
+        DismissPrices();
+        CloseBuddyTools();
+        hover.Clear();
+        stashItem=lastHubItem=null;
+        ShowActions(false);
+        SyncOverlay(false);
+        var book=new RecipeBook(source,trade:panel);
+        var veil=new BookShade();
+        recipeBook=book;
+        book.FormClosed+=delegate{
+            bool restore=book.ReturnFocus && !IsDisposed && !Disposing;
+            book.Owner=null;
+            veil.Dispose();
+            recipeBook=null;
+            if(restore)ReturnToGame(game,pid);
+            WriteLog("BOOK closed "+book.CloseReasonText);
+        };
+        try{
+            if(GetForegroundWindow()!=game){
+                book.Dispose();
+                veil.Dispose();
+                recipeBook=null;
+                return;
+            }
+            veil.Show();
+            book.Show(veil);
+            if(!book.TakeFocus(game)){
+                WriteLog("BOOK focus unavailable, dismissing");
+                book.Close();
+                return;
+            }
+            WriteLog("BOOK open, keyboard focus verified");
+        }catch(Exception ex){
+            book.Dispose();
+            veil.Dispose();
+            recipeBook=null;
+            WriteLog("BOOK open failed "+ex.Message);
+        }
+    }
+
+    // Only the explicit book blocks clicks. Never capture a screenshot behind it.
+    sealed partial class BookShade:Form {
+        public BookShade(){
+            FormBorderStyle=FormBorderStyle.None;
+            StartPosition=FormStartPosition.Manual;
+            ShowInTaskbar=false;
+            AutoScaleMode=AutoScaleMode.None;
+            BackColor=Color.Black;
+            Opacity=.65;
+            TopMost=true;
+            Bounds=Screen.PrimaryScreen.Bounds;
+        }
+        protected override bool ShowWithoutActivation=>true;
+        // Consume clicks in the margins without activating the shade or the game.
+        protected override void WndProc(ref Message m){
+            if(m.Msg==0x21){m.Result=(IntPtr)4;return;} // MA_NOACTIVATEANDEAT
+            base.WndProc(ref m);
+        }
+    }
+
+    sealed partial class RecipeBook:Form,IMessageFilter {
+        const int PageSize=6,Row=80,TopRow=180;
+        readonly TextBox search=new();
+        public readonly TradePanel marketView;
+        readonly string[] all,jobs;
+        readonly string material;
+        readonly float zoom;
+        bool dragging;
+        string hoverHint;
+        Rectangle hotTab;
+        int dragOffset;
+        const int Track=Row*PageSize;
+        int ThumbHeight=>Math.Min(Track,Math.Max(42,Track*PageSize/Math.Max(1,names.Length)));
+        int ThumbY=>TopRow+first*(Track-ThumbHeight)/Math.Max(1,names.Length-PageSize);
+        string[] names;
+        int selected,first;
+        string scope;
+        bool scoped=>scope!=null && scope==material;
+        public bool ReturnFocus {get;private set;}
+        public string CloseReasonText {get;private set;}="focus lost";
+        Keys closingKey;
+        bool filtering;
+        public bool TakeFocus(IntPtr game){
+            if(!Visible || IsDisposed)return false;
+            var foreground=GetForegroundWindow();
+            if(foreground!=Handle && foreground!=game && foreground!=Owner?.Handle)return false;
+            if(foreground!=Handle)SetForegroundWindow(Handle);
+            Activate();
+            if(marketView!=null)marketView.FocusSearch();else search.Focus();
+            if(!OwnsKeyboard)return false;
+            Application.AddMessageFilter(this);
+            filtering=true;
+            return true;
+        }
+        public bool OwnsKeyboard=>Visible && IsHandleCreated && GetForegroundWindow()==Handle && ContainsFocus;
+        // Only messages belonging to our UI thread and this book. Keep keyboard
+        // focus through key-up so a held key cannot repeat into the stash.
+        public bool PreFilterMessage(ref Message msg){
+            if(msg.Msg!=0x100 && msg.Msg!=0x101)return false;
+            var key=(Keys)msg.WParam.ToInt32();
+            if(key!=Keys.Escape && key!=(marketView==null?Keys.F6:Keys.F7))return false;
+            if(!IsHandleCreated || (msg.HWnd!=Handle && !Contains(Control.FromHandle(msg.HWnd))))return false;
+            if(CloseOnRelease(key,msg.Msg==0x100,(msg.LParam.ToInt64() & (1L<<30))!=0) && OwnsKeyboard){
+                if(menuKey!=null && key==Keys.Escape)DismissMenu();else ExitBook(key.ToString());
+            }
+            return true;
+        }
+        bool CloseOnRelease(Keys key,bool down,bool repeat){
+            if(down){
+                if(!repeat)closingKey=key;
+                return false;
+            }
+            if(closingKey!=key)return false;
+            closingKey=Keys.None;
+            return true;
+        }
+        static readonly Rectangle CloseBox=new(1236,28,158,44),AllBox=new(34,112,278,50);
+        Rectangle JobBox(int i)=>new(34,material==null?220+i*44:270+i*44,278,44);
+        Rectangle ItemBox=>new(34,162,278,50);
+        static float BookScale(Size screen)=>.70f*Math.Min(screen.Width/1600f,screen.Height/900f);
+        public RecipeBook(Product source,bool saved=false,TradePanel trade=null){
+            Text=Brand+"   /   Recipe Book";
+            FormBorderStyle=FormBorderStyle.None;
+            StartPosition=FormStartPosition.Manual;
+            AutoScaleMode=AutoScaleMode.None;
+            ShowInTaskbar=false;
+            DoubleBuffered=true;
+            TopMost=true;
+            BackColor=Color.FromArgb(22,21,20);
+            var screen=Screen.PrimaryScreen.Bounds;
+            zoom=BookScale(screen.Size);
+            ClientSize=new Size((int)(1430*zoom),(int)(802*zoom));
+            Location=new Point((screen.Width-Width)/2,(screen.Height-Height)/2);
+            all=Catalog.Recipes.Where(p=>!setup.Hidden.Contains(p.Value.Job))
+                .OrderBy(p=>p.Value.Level).ThenBy(p=>p.Key,StringComparer.OrdinalIgnoreCase)
+                .Select(p=>p.Key).ToArray();
+            jobs=all.Select(n=>Catalog.Recipes[n].Job).Distinct().OrderBy(j=>j,StringComparer.Ordinal).ToArray();
+            material=BookRows(source)!=null?source.name:null;
+            scope=saved?Saved:material;
+            search.BorderStyle=BorderStyle.None;
+            search.BackColor=Color.FromArgb(21,21,20);
+            search.ForeColor=Paper;
+            search.Font=new Font("Georgia",18*zoom,GraphicsUnit.Pixel);
+            search.PlaceholderText="Recipe or ingredient";
+            search.SetBounds((int)(391*zoom),(int)(111*zoom),(int)(390*zoom),(int)(32*zoom));
+            search.TextChanged+=delegate{Filter();};
+            Controls.Add(search);
+            marketView=trade;
+            if(trade!=null){
+                Text=Brand+"   /   Trading Post";
+                trade.Dock=DockStyle.Fill;
+                trade.Dismiss=()=>ExitBook("close");
+                search.Visible=false;
+                Controls.Add(trade);
+                trade.BringToFront();
+            }
+            Filter();
+        }
+        bool Matches(string name,string category)=>category==null || (category==Saved?wishes.ContainsKey(name):category==material?
+            Catalog.Recipes[name].Parts.ContainsKey(category):Catalog.Recipes[name].Job==category);
+        void Navigate(string category){
+            scope=category;
+            if(search.TextLength>0)search.Clear();else Filter();
+        }
+        void Filter(){
+            string q=search.Text.Trim();
+            bool Match(string s)=>s.Contains(q,StringComparison.OrdinalIgnoreCase);
+            names=scope==Materials?needed.Keys.Where(Match).OrderBy(n=>n).ToArray():all.Where(name=>Matches(name,scope) &&
+                (Match(name) || Catalog.Recipes[name].Parts.Keys.Any(Match))).ToArray();
+            if(scope==Saved)names=names.Concat(wishes.Keys.Where(k=>Plain(k)!=k && Match(Plain(k))).OrderBy(Plain)).ToArray();
+            info=menuKey=hotLink=null;
+            usesPage=0;
+            first=selected=0;
+            Invalidate();
+        }
+        void ScrollRows(int row){
+            first=Math.Clamp(row,0,Math.Max(0,names.Length-PageSize));
+            Invalidate();
+        }
+        protected override void OnMouseDown(MouseEventArgs e){
+            if(menuKey!=null)return;
+            int y=(int)(e.Y/zoom);
+            int x=(int)(e.X/zoom);
+            if(e.Button==MouseButtons.Left && names.Length>0 && Detail==null && batch.Track.Contains(x,y)){
+                dragRecipe=names[selected];
+                Capture=true;
+                SetCrafts(dragRecipe,batch.At(x));
+                return;
+            }
+            if(e.Button!=MouseButtons.Left || names.Length<=PageSize || e.X/zoom<778 || e.X/zoom>804 ||
+                y<TopRow || y>=TopRow+Track)return;
+            if(y<ThumbY || y>=ThumbY+ThumbHeight){ScrollRows(first+(y<ThumbY?-PageSize:PageSize));return;}
+            dragOffset=y-ThumbY;
+            dragging=Capture=true;
+        }
+        protected override void OnMouseMove(MouseEventArgs e){
+            var p=new Point((int)(e.X/zoom),(int)(e.Y/zoom));
+            if(menuKey!=null){Cursor=popup.Contains(p)?Cursors.Hand:Cursors.Default;return;}
+            if(dragRecipe!=null){
+                SetCrafts(dragRecipe,batch.At(p.X));
+                return;
+            }
+            var link=LinkAt(p);
+            string hint=MaterialTab.Contains(p)?"Combined wishlist ingredients. Owned items are not deducted.":null;
+            int index=first+(p.Y-TopRow)/Row;
+            if(p.X>=731 && p.X<778 && p.Y>=TopRow && p.Y<TopRow+PageSize*Row && index<names.Length){
+                string key=names[index];
+                hint=wishes.ContainsKey(IsMaterial(key)?Pin+Plain(key):key)?"Remove from wishlist":"Add to wishlist";
+            }
+            var tab=WishTab.Contains(p)?WishTab:MaterialTab.Contains(p)?MaterialTab:Rectangle.Empty;
+            if(hotLink!=link || hoverHint!=hint || hotTab!=tab){
+                hotTab=tab;hotLink=link;hoverHint=hint;Invalidate();
+            }
+            Cursor=link!=null || (p.X>=731 && p.X<778 && p.Y>=TopRow && p.Y<TopRow+Math.Min(PageSize,names.Length-first)*Row) || (names.Length>0 && TrackBox.Contains(p)) ||
+                (Detail!=null && (PrevBox.Contains(p) || NextBox.Contains(p) || (TitleBox.Contains(p) && all.Contains(Detail)))) ||
+                (names.Length>0 && Detail==null && (
+                batch.Max.Contains(p) || batch.Plus.Contains(p) || batch.Minus.Contains(p) || batch.Track.Contains(p))) ||
+                WishTab.Contains(p) || MaterialTab.Contains(p) || (trail.Count>0 && BackBox.Contains(p))
+                ? Cursors.Hand:Cursors.Default;
+            if(dragging && names.Length>PageSize)
+                ScrollRows((int)Math.Round((e.Y/zoom-TopRow-dragOffset)*(names.Length-PageSize)/(Track-ThumbHeight)));
+        }
+        protected override void OnMouseLeave(EventArgs e){
+            if(hoverHint!=null || hotLink!=null || !hotTab.IsEmpty){hotTab=Rectangle.Empty;hoverHint=hotLink=null;Invalidate();}
+            base.OnMouseLeave(e);
+        }
+        protected override void OnMouseCaptureChanged(EventArgs e){
+            if(!Capture){dragging=false;dragRecipe=null;}
+            base.OnMouseCaptureChanged(e);
+        }
+        void SelectRow(int index){
+            if(names.Length==0)return;
+            info=hotLink=null;
+            usesPage=0;
+            selected=Math.Clamp(index,0,names.Length-1);
+            ScrollRows(Math.Clamp(first,Math.Max(0,selected-PageSize+1),selected));
+            Invalidate();
+        }
+        void ExitBook(string reason="button"){
+            ReturnFocus=OwnsKeyboard;
+            CloseReasonText=reason;
+            Close();
+        }
+        protected override void OnDeactivate(EventArgs e){
+            base.OnDeactivate(e);
+            if(Visible && !Disposing && !ReturnFocus)BeginInvoke(new Action(()=>{if(!IsDisposed && Visible && !OwnsKeyboard)Close();}));
+        }
+        protected override bool ProcessCmdKey(ref Message msg,Keys key){
+            if(marketView!=null)return base.ProcessCmdKey(ref msg,key);
+            if(menuKey!=null){DismissMenu();return true;}
+            switch(key){
+                case Keys.Down:SelectRow(selected+1);return true;
+                case Keys.Up:SelectRow(selected-1);return true;
+                case Keys.PageDown:SelectRow(selected+PageSize);return true;
+                case Keys.PageUp:SelectRow(selected-PageSize);return true;
+            }
+            return base.ProcessCmdKey(ref msg,key);
+        }
+        protected override void OnMouseWheel(MouseEventArgs e){
+            if(menuKey!=null)DismissMenu();
+            ScrollRows(first-Math.Sign(e.Delta));
+        }
+        void ClickAt(Point p){
+            if(menuKey!=null){
+                var key=menuKey;
+                DismissMenu();
+                if(popup.Contains(p) && p.Y>=popup.Top+44)ToggleWish(key,false);
+                return;
+            }
+            if(PlannerClick(p))return;
+            if(CloseBox.Contains(p)){ExitBook();return;}
+            if(AllBox.Contains(p)){Navigate(null);return;}
+            if(material!=null && ItemBox.Contains(p)){Navigate(material);return;}
+            for(int i=0;i<jobs.Length;i++)
+                if(JobBox(i).Contains(p)){Navigate(jobs[i]);return;}
+            if(p.X>=346 && p.X<778 && p.Y>=TopRow && p.Y<TopRow+PageSize*Row){
+                int index=first+(p.Y-TopRow)/Row;
+                if(index<names.Length){
+                    if(p.X>=731){
+                        var key=names[index];
+                        ToggleWish(IsMaterial(key)?Pin+Plain(key):key,false);
+                    }else SelectRow(index);
+                }
+            }
+        }
+        protected override void OnMouseClick(MouseEventArgs e){
+            var p=new Point((int)(e.X/zoom),(int)(e.Y/zoom));
+            if(dragRecipe!=null)return;
+            if(e.Button==MouseButtons.Right)ShowMenu(p);
+            else if(e.Button==MouseButtons.Left)ClickAt(p);
+        }
+        protected override void OnPaint(PaintEventArgs e){
+            if(marketView!=null)return;
+            e.Graphics.ScaleTransform(zoom,zoom);
+            PaintPage(e.Graphics);
+            PaintMenu(e.Graphics);
+        }
+        void PaintPage(Graphics g){
+            CompendiumSurface(g,new(0,0,1430,802),true);
+            using var gold=new SolidBrush(BookAccent);
+            using var muted=new SolidBrush(Color.FromArgb(195,184,167));
+            using var fmt=new StringFormat{LineAlignment=StringAlignment.Center,
+                FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter};
+            void Label(string text,Rectangle rect,int size,Brush ink,bool center=false){
+                using var font=new Font(text.Any(char.IsDigit)?"Segoe UI":"Georgia",size,GraphicsUnit.Pixel);
+                fmt.Alignment=center?StringAlignment.Center:StringAlignment.Near;
+                FaceText(g,text,font,ink,rect,fmt);
+            }
+            using var rule=new Pen(BookRule);
+            Label("HUNGER  Buddy",new(46,15,243,68),18,Brushes.WhiteSmoke);
+            void Highlight(Rectangle r)=>BookHighlight(g,r);
+            void Category(string category,Rectangle box){
+                bool chosen=category==scope;
+                if(chosen)Highlight(box);
+                else if(scope==Saved && names.Length>0 && Detail==null && category==Catalog.Recipes[names[selected]].Job)
+                    g.FillRectangle(gold,box.X,box.Y+6,3,box.Height-12);
+                int x=box.X+12;
+                var group=all.Where(n=>Matches(n,category)).ToArray();
+                if(category!=null && group.Length>0){
+                    PriceLayer.Tile(g,new Rectangle(x,box.Y+(box.Height-32)/2,32,32),category==material?material:group[0]);
+                    x+=44;
+                }
+                Label(category??"View all recipes",new Rectangle(x,box.Y,box.Right-x-46,box.Height),18,chosen?gold:Brushes.WhiteSmoke);
+                Label(group.Length.ToString(),new Rectangle(box.Right-46,box.Y,46,box.Height),16,muted,true);
+            }
+            Label("Recipe Book",new Rectangle(trail.Count>0?524:346,15,290,68),32,Brushes.WhiteSmoke);
+            void Tab(Rectangle r,string caption,int count,bool active){
+                BookNavigation(g,r,hotTab==r,active);
+                int split=r.X+129;
+                g.DrawLine(rule,split,r.Top+10,split,r.Bottom-10);
+                Label(caption,new(r.X+1,r.Y,127,r.Height),18,Brushes.WhiteSmoke,true);
+                Label(count.ToString(),new(split,r.Y,r.Right-split,r.Height),17,gold,true);
+            }
+            void ActionBox(Rectangle r,string caption,bool accent){
+                bool primary=accent && r.Y==TrackBox.Y;
+                DashBox(g,r,primary?BookAccent:AtlasRail,primary?Color.Wheat:BookRule,3);
+                Label(caption,r,18,primary?Brushes.Black:Brushes.WhiteSmoke,true);
+            }
+            if(trail.Count>0)ActionBox(BackBox,"‹   Back",false);
+            Tab(WishTab,"Wishlist",all.Count(wishes.ContainsKey)+wishes.Keys.Count(k=>Plain(k)!=k),scope==Saved);
+            Tab(MaterialTab,"Materials",needed.Count,scope==Materials);
+            ActionBox(CloseBox,"Esc    Close",false);
+            g.DrawLine(rule,0,90,1430,90);
+            g.DrawLine(rule,324,90,324,718);
+            g.DrawLine(rule,817,90,817,718);
+            Category(null,AllBox);
+            if(material!=null)Category(material,ItemBox);
+            Label("PROFESSIONS",new Rectangle(46,JobBox(0).Y-44,250,42),15,gold);
+            for(int i=0;i<jobs.Length;i++)Category(jobs[i],JobBox(i));
+            using var bg=new SolidBrush(search.BackColor);
+            g.FillRectangle(bg,346,102,452,42);
+            g.DrawRectangle(rule,346,102,452,42);
+            using(var glass=new Pen(AtlasSoft,1.8f)){
+                g.DrawEllipse(glass,361,114,14,14);
+                g.DrawLine(glass,373,126,380,133);
+            }
+            Label(scoped?"Uses "+material:scope??"All recipes",new Rectangle(346,145,307,34),17,gold);
+            Label(names.Length>PageSize?$"{first+1} – {Math.Min(first+PageSize,names.Length)} of {names.Length}":scope==Materials?$"{names.Length} items":$"{names.Length} / {all.Length} recipes",
+                new Rectangle(648,145,150,34),16,muted,true);
+            if(hoverHint!=null)Label(hoverHint,new Rectangle(36,727,740,52),17,muted);
+            if(wishReadError || savingFailed)Label("Could not save wishlist. Check local files.",new(759,727,646,52),16,Brushes.LightCoral,true);
+            else if(scope==Materials)Label("Wishlist totals exclude owned items",new(759,727,646,52),16,muted,true);
+            if(names.Length==0){
+                Label((scope==Saved || scope==Materials) && search.TextLength==0?"Right-click a recipe or material to add it.":"No matches in this section.",new Rectangle(346,200,425,60),18,muted);
+                return;
+            }
+            for(int i=first;i<Math.Min(names.Length,first+PageSize);i++){
+                int y=TopRow+(i-first)*Row;
+                string title=Plain(names[i]);
+                var r=IsMaterial(names[i])?null:Catalog.Recipes[title];
+                if(i==selected)Highlight(new Rectangle(346,y,428,Row));
+                g.DrawLine(rule,346,y+Row-1,774,y+Row-1);
+                PriceLayer.Tile(g,new Rectangle(358,y+10,60,60),title);
+                Label(title,new Rectangle(432,y+6,296,36),19,i==selected?gold:Brushes.WhiteSmoke);
+                Label(r==null?(scope==Saved?"Material":"Target × "+needed[title]):r.Job+" · Lv. "+r.Level,new Rectangle(432,y+40,300,31),15,muted);
+                WishStar(g,751,y+Row/2,10,wishes.ContainsKey(r==null?Pin+title:title));
+            }
+            if(names.Length>PageSize){
+                g.FillRectangle(Brushes.DimGray,789,TopRow,2,Track);
+                g.FillRectangle(muted,787,ThumbY,6,ThumbHeight);
+            }
+            var name=Detail??names[selected];
+            PriceLayer.Tile(g,new Rectangle(846,100,75,75),name);
+            Label(Detail!=null?(all.Contains(name)?"MATERIAL   ·   OPEN RECIPE  ›":"MATERIAL"):Catalog.Recipes[name].Job.ToUpperInvariant()+"    ·    LV. "+Catalog.Recipes[name].Level,
+                new Rectangle(940,100,453,30),16,gold);
+            Label(name,new Rectangle(940,130,Detail==null?285:453,40),Detail==null && name.Length>20?18:24,Brushes.WhiteSmoke);
+            if(Detail==null){
+                Label("Sell value each",new Rectangle(1230,100,163,28),15,muted,true);
+                AmountAt(ValueOf(name),1390,148,160);
+            }
+            void AmountAt(long? amount,int right,int y,int width){
+                if(amount.HasValue)CardMoney(g,Math.Abs(amount.Value),right,y,19,width,StringAlignment.Far,coinFirst:true);
+                else Label("Unknown",new Rectangle(right-96,y-17,96,34),16,muted,true);
+            }
+            if(Detail!=null){
+                int qty=needed.GetValueOrDefault(name);
+                Label("Sell value each",new Rectangle(846,190,300,32),17,muted);
+                AmountAt(ValueOf(name),1385,206,210);
+                if(qty>0){
+                    Label("Wishlist target   × "+qty,new Rectangle(846,222,320,32),18,gold);
+                    AmountAt(ValueOf(name)*qty,1385,238,210);
+                }
+                var uses=Uses(name);
+                Label("USED IN   ·   "+uses.Length+(uses.Length==1?" RECIPE":" RECIPES"),new Rectangle(846,254,390,40),16,gold);
+                if(usesPage>0)ActionBox(PrevBox,"‹",false);
+                if((usesPage+1)*PerPage<uses.Length)ActionBox(NextBox,"›",false);
+                int y=304;
+                foreach(var n in uses.Skip(usesPage*PerPage).Take(PerPage)){
+                    if(n==hotLink)Highlight(new Rectangle(846,y,547,53));
+                    PriceLayer.Tile(g,new Rectangle(850,y+5,42,42),n);
+                    Label(n,new Rectangle(906,y,330,53),17,gold);
+                    if(wishes.ContainsKey(n))WishStar(g,1244,y+26,8);
+                    int units=Catalog.Recipes[n].Parts[name];
+                    string usage=wishes.TryGetValue(n,out var tracked)?$"× {units*tracked.Crafts} total":$"× {units} / craft";
+                    Label(usage,new Rectangle(1260,y,130,53),16,muted,true);
+                    y+=53;
+                }
+                ActionBox(TrackBox,wishes.ContainsKey(Pin+name)?"Remove material from wishlist":"Add material to wishlist",true);
+                return;
+            }
+            var plan=Current(name);
+            PaintEstimate(g,name,plan,new(846,GainTop,547,GainHeight),TableGap,PartH,
+                all.Contains,(item,_)=>hotLink==item,PriceLayer.Tile);
+            int by=batch.Bounds.Y;
+            g.DrawLine(rule,846,by-9,1393,by-9);
+            Label("Crafts",new Rectangle(846,by,65,batch.Bounds.Height),17,muted);
+            ActionBox(batch.Minus,"−",false);
+            batch.Draw(g,plan.Crafts);
+            Label(plan.Crafts.ToString(),new Rectangle(batch.Track.Right,by,54,batch.Bounds.Height),20,gold,true);
+            ActionBox(batch.Plus,"+",false);
+            ActionBox(batch.Max,"Max 50",false);
+            Label("Estimated vendor values   ·   Assumes 1 item per craft",
+                new Rectangle(846,602,547,32),15,muted);
+            var saved=wishes.GetValueOrDefault(name);
+            if(saved!=null && saved!=plan){
+                ActionBox(TrackBox with{Width=280},CraftAction(saved,plan),true);
+                ActionBox(RemoveBox,"Remove from wishlist",false);
+            }else ActionBox(TrackBox,CraftAction(saved,plan),true);
+        }
+
+        protected override void Dispose(bool disposing){
+            if(disposing && filtering){Application.RemoveMessageFilter(this);filtering=false;}
+            if(disposing && !IsDisposed)search.Font.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+}

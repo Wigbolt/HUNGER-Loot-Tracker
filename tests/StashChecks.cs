@@ -6,16 +6,19 @@ using System.IO;
 partial class Loot {
     partial class PriceLayer {
         public void CheckStashPanel(Entry entry){
-            using var canvas=new Bitmap(850,400);
-            using var g=Graphics.FromImage(canvas);
-            if(!PrepareHub(entry,true,true))throw new Exception("Stash recipes missing");
-            ToggleRecipe(0);
-            if(!PaintHub(g) || !hubArea.Contains(details) || details.IsEmpty ||
-                hubArea.IntersectsWith(StashGrid) || !OnRecipe(card.Location) ||
-                !PrepareHub(entry,true,true) || selection!=0)
-                throw new Exception("Stash recipe details lost");
-            if(!PrepareHub(entry,true) || selection!=-1 || hubStash)
-                throw new Exception("Stash leaked into inventory");
+            if(CraftRows(entry.item)==null)throw new Exception("Stash recipes missing");
+            foreach(int width in new[]{1920,2304,2560}){
+                var screen=new Rectangle(0,0,width,width*9/16);
+                var bar=new Rectangle(entry.bounds.X*width/2560,entry.bounds.Y*width/2560-28,
+                    entry.bounds.Width*width/2560,25);
+                float zoom=Math.Max(.75f,width/2560f);
+                bar.Width+=(int)Math.Round(RecipeWidth*zoom);
+                bar.X=Math.Min(bar.X,screen.Right-bar.Width);
+                var button=RecipeHit(bar,zoom);
+                if(!screen.Contains(bar) || !bar.Contains(button) || button.Right!=bar.Right ||
+                    button.Height!=bar.Height || button.Left<=bar.Left)
+                    throw new Exception("Recipe shortcut detached or clipped");
+            }
         }
     }
     static void CheckStash(){
@@ -24,11 +27,7 @@ partial class Loot {
         var flour=TestItem("Flour",1,10);
         flour.bounds=new Rectangle(67,275,106,106);
         panel.CheckStashPanel(flour);
-        if(!app.KeepStashRecipe(new Point(230,440),1000,false) ||
-           !app.KeepStashRecipe(new Point(750,660),1200,false) ||
-           !app.KeepStashRecipe(new Point(1920,890),2100,true) ||
-           app.KeepStashRecipe(new Point(1920,890),2500,false))
-            throw new Exception("Stash transit");
+        if(app.hover.OverShortcut)throw new Exception("Hidden shortcut captured pointer");
         if(!StashCrop(new Point(175,330),106).IsEmpty || StashCrop(new Point(175,330),218).IsEmpty)
             throw new Exception("Stash divider");
         var root=Environment.GetEnvironmentVariable("STASH_SAMPLES");

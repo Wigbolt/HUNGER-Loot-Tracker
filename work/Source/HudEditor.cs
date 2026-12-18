@@ -13,11 +13,12 @@ partial class Loot {
         protected override void OnPaint(PaintEventArgs e){
             bool on=selected?.Invoke()==true,hot=Focused||ClientRectangle.Contains(PointToClient(Cursor.Position));
             var g=e.Graphics;
-            g.Clear(primary?(hot?Paper:Gold):on?Color.FromArgb(68,51,32):hot?Color.FromArgb(55,46,38):Color.FromArgb(37,32,28));
-            using var border=new Pen(on||hot?Gold:Color.FromArgb(79,67,55));
-            g.DrawRectangle(border,0,0,Width-1,Height-1);
-            TextRenderer.DrawText(g,Text,Font,ClientRectangle,primary?Color.Black:on?Gold:Paper,
-                TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis);
+            g.Clear(Parent.BackColor);
+            if(!on)PaintLauncherButton(g,ClientRectangle,Text,hot,Enabled,primary);
+            else{
+                DashBox(g,ClientRectangle,Color.FromArgb(61,49,32),hot?Color.Wheat:AtlasGold);
+                AtlasText(g,Text,ClientRectangle,15,AtlasGold,true);
+            }
         }
     }
 
@@ -56,11 +57,11 @@ partial class Loot {
         protected override void OnPaint(PaintEventArgs e){
             var g=e.Graphics;
             g.Clear(Parent.BackColor);
-            TextRenderer.DrawText(g,Text,Font,new Point(0,0),Paper);
-            TextRenderer.DrawText(g,format(read()),Font,new Rectangle(0,0,Width,21),Gold,TextFormatFlags.Right);
+            AtlasText(g,Text,new(0,0,Width-90,21),15,AtlasPaper);
+            DashText(g,format(read()),new(Width-90,0,90,21),14,AtlasGold,false,false,true);
             int x=8+(Width-16)*(read()-low)/(high-low);
-            using var track=new SolidBrush(Color.FromArgb(79,68,58));
-            using var fill=new SolidBrush(Gold);
+            using var track=new SolidBrush(Color.FromArgb(79,77,70));
+            using var fill=new SolidBrush(AtlasGold);
             g.FillRectangle(track,8,34,Width-16,4);
             g.FillRectangle(fill,8,34,x-8,4);
             g.SmoothingMode=SmoothingMode.AntiAlias;
@@ -72,14 +73,21 @@ partial class Loot {
     Form StyleDialog(){
         var area=Screen.FromControl(this).WorkingArea;
         int w=Math.Clamp(area.Width-48,760,1000),right=w-26,previewX=410,pw=right-previewX;
-        var form=ReportWindow("HUNGER  /  HUD studio",w,Math.Min(604,area.Height-60));
-        form.BackColor=Color.FromArgb(23,20,18);
+        var form=ReportWindow(Brand+"  /  HUD studio",w,Math.Min(604,area.Height-60));
+        form.BackColor=AtlasInk;
         form.AutoScroll=true;
         form.AutoScrollMinSize=new Size(w-24,600);
         var normal=new Font("Segoe UI",14,GraphicsUnit.Pixel);
-        var title=new Font("Georgia",26,GraphicsUnit.Pixel);
+        var title=new Font("Palatino Linotype",28,FontStyle.Bold,GraphicsUnit.Pixel);
         var small=new Font("Segoe UI Semibold",12,GraphicsUnit.Pixel);
         form.Font=normal;
+        form.Paint+=(_,e)=>{
+            var g=e.Graphics;
+            g.TranslateTransform(form.AutoScrollPosition.X,form.AutoScrollPosition.Y);
+            using var rule=new Pen(AtlasRule);
+            g.DrawLine(rule,394,22,394,494);
+            g.DrawLine(rule,26,532,right,532);
+        };
         var draft=HudStyle.Parse(hud.style.Encode());
         var preview=new Gain();
         preview.lines.Add(new("Gold Coin",10000));
@@ -96,12 +104,12 @@ partial class Loot {
             b.Click+=delegate {click();};
             parent.Controls.Add(b);return b;
         }
-        LabelAt(form,"Customize HUD",26,15,330,title,Paper,36);
-        LabelAt(form,"Adjust the sample, then save to apply in game.",26,53,370,normal,Muted);
-        LabelAt(form,"QUICK STYLES",previewX,17,pw,small,Gold);
-        LabelAt(form,"LIVE PREVIEW",previewX,84,pw,small,Gold);
-        var hint=LabelAt(form,"",previewX,461,pw,normal,Muted,42);
-        var note=LabelAt(form,"",26,501,w-52,normal,Gold,31);
+        LabelAt(form,"Customize HUD",26,15,330,title,AtlasPaper,36);
+        LabelAt(form,"Adjust the sample, then save to apply in game.",26,53,365,normal,AtlasSoft);
+        LabelAt(form,"QUICK STYLES",previewX,17,pw,small,AtlasGold);
+        LabelAt(form,"LIVE PREVIEW",previewX,84,pw,small,AtlasGold);
+        var hint=LabelAt(form,"",previewX,461,pw,normal,AtlasSoft,42);
+        var note=LabelAt(form,"",26,501,w-52,normal,AtlasGold,31);
         var pages=new Panel[3];
         int page=0;
         var gainDemo=ButtonAt(form,"Replay gains",right-125,461,125,delegate {
@@ -147,14 +155,14 @@ partial class Loot {
         }
         void Choices(int tab,string name,int y,string[] values,Func<int> read,Action<int> write){
             var p=pages[tab];
-            LabelAt(p,name,0,y,352,normal,Paper);
+            LabelAt(p,name,0,y,352,normal,AtlasPaper);
             int pitch=358/values.Length;
             for(int i=0;i<values.Length;i++){
                 int k=i;
                 ButtonAt(p,values[i],i*pitch,y+27,pitch-6,()=>{write(k);RefreshSample();},()=>read()==k).AccessibleName=name+" "+values[i];
             }
         }
-        LabelAt(pages[0],"Typeface",0,0,145,normal,Paper);
+        LabelAt(pages[0],"Typeface",0,0,145,normal,AtlasPaper);
         fontButton=ButtonAt(pages[0],"",0,27,176,()=>picker.Show(fontButton,new Point(0,fontButton.Height)));
         foreach(string name in HudStyle.Families)
             picker.Items.Add(name==Friz?"Hunger":name,null,delegate {draft.family=name;RefreshSample();});
@@ -172,7 +180,7 @@ partial class Loot {
         Choices(1,"Show in each gain",252,["Value only","Value and item"],()=>draft.names?1:0,v=>draft.names=v==1);
         Choices(2,"Show overlay",8,["Always","Tab + loot","Tab only"],()=>draft.mode,v=>draft.mode=v);
         Choices(2,"Raid buttons",104,HudStyle.Sides,()=>Array.IndexOf(HudStyle.Sides,draft.side),v=>draft.side=HudStyle.Sides[v]);
-        LabelAt(pages[2],"Tab only hides container prices. Buttons move to fit the available space near screen edges.",0,181,345,normal,Muted,70);
+        LabelAt(pages[2],"Tab only hides container prices. Buttons move to fit the available space near screen edges.",0,181,345,normal,AtlasSoft,70);
         var cancel=ButtonAt(form,"Cancel",right-254,544,106,()=>form.DialogResult=DialogResult.Cancel);
         form.CancelButton=cancel;
         ButtonAt(form,"Reset defaults",26,544,136,()=>{draft=new HudStyle();RefreshSample();});

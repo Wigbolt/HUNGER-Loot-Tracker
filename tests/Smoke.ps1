@@ -3,7 +3,12 @@ param([Parameter(Mandatory=$true)][string]$Exe)
 $ErrorActionPreference = 'Stop'
 $path = (Resolve-Path -LiteralPath $Exe).ProviderPath
 $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($path)
-if ($info.CompanyName -ne 'Wigbolt' -or [IO.Path]::GetFileName($path) -ne "LootTracker-$($info.ProductVersion).exe") {
+# Older installers require the original ProductName and exact asset name.
+$prefix = if ($info.ProductName -eq 'HUNGER Buddy') { 'HungerBuddy' } else { 'LootTracker' }
+if ($info.FileDescription -ne 'HUNGER Buddy' -or $info.ProductName -notin @('HUNGER Loot Tracker','HUNGER Buddy')) {
+    throw 'Unexpected display name or incompatible updater metadata'
+}
+if ($info.CompanyName -ne 'Wigbolt' -or [IO.Path]::GetFileName($path) -ne "$prefix-$($info.ProductVersion).exe") {
     throw 'Unexpected author or version metadata'
 }
 # A single-file .NET launcher is a native PE. Run managed checks using the target runtime.

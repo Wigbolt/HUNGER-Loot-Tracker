@@ -11,7 +11,7 @@ using System.Threading;
 
 partial class Loot
 {
-    const int PackageLimit=32*1024*1024;
+    const int PackageLimit=128*1024*1024;
     static bool ValidDigest(string value)
     {
         return Regex.IsMatch(value??"", @"\Asha256:[0-9a-f]{64}\z");
@@ -30,7 +30,7 @@ partial class Loot
         var timer=Stopwatch.StartNew();
         while((n=source.Read(buffer,0,buffer.Length))>0) {
             total+=n;
-            if(total>PackageLimit || timer.Elapsed.TotalSeconds>90) throw new InvalidDataException();
+            if(total>PackageLimit || timer.Elapsed.TotalSeconds>300) throw new InvalidDataException();
             target.Write(buffer,0,n);
             if(progress!=null && total-last>=262144) {
                 last=total;
@@ -72,7 +72,7 @@ partial class Loot
         using(var archive=new ZipArchive(zip,ZipArchiveMode.Read,true)) {
             ZipArchiveEntry executable=null;
             foreach(var entry in archive.Entries) {
-                if(entry.FullName!="LootTracker-"+version+".exe") continue;
+                if(!Array.Exists(PackagePrefixes,p=>entry.FullName==p+version+".exe"))continue;
                 if(executable!=null) throw new InvalidDataException();
                 executable=entry;
             }
@@ -80,15 +80,16 @@ partial class Loot
             using(var input=executable.Open()) CopyBounded(input,output,executable.Length,null);
         }
     }
-    static void InstallUpdate(string tag,string digest,string exe,Action<string> progress)
+    static void InstallUpdate(string tag,string digest,Uri uri,string exe,Action<string> progress)
     {
         var version=ReleaseVersion(tag);
         if(version==null || version<=ReleaseVersion(System.Windows.Forms.Application.ProductVersion) ||
            !ValidDigest(digest)) throw new InvalidDataException();
         string number=tag.TrimStart('v');
-        var uri=new Uri(Releases+"/download/"+tag+"/LootTracker-"+number+"-win-x64.zip");
+        if(uri==null || !AssetHost(uri))throw new InvalidDataException();
         string staged=Path.Combine(Path.GetDirectoryName(exe),"LootTracker-"+Guid.NewGuid().ToString("N")+".exe");
-        using(var zip=new MemoryStream()) {
+        using(var zip=new FileStream(Path.Combine(Path.GetTempPath(),Path.GetRandomFileName()),
+            FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None,65536,FileOptions.DeleteOnClose)) {
             DownloadPackage(uri,zip,progress);
             progress("Checking SHA-256 and executable version…");
             using(var file=new FileStream(staged,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
@@ -98,7 +99,7 @@ partial class Loot
         }
         try {
             var info=FileVersionInfo.GetVersionInfo(staged);
-            if(info.ProductVersion!=number || info.CompanyName!="Wigbolt" || info.ProductName!="HUNGER Loot Tracker")
+            if(info.ProductVersion!=number || info.CompanyName!="Wigbolt" || info.ProductName is not ("HUNGER Loot Tracker" or "HUNGER Buddy"))
                 throw new InvalidDataException();
             progress("Checking desktop runtime…");
             CheckRuntime(staged);

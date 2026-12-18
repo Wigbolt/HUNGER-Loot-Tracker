@@ -187,7 +187,7 @@ partial class Loot {
         }
 
         Rectangle hubSource,hubArea;
-        bool hubAbove,hubFull,hubStash;
+        bool hubAbove,hubFull;
         static Rectangle HubCard(Rectangle slot,int count,bool full,out bool above){
             int w=CardWidth(0,count);
             above=slot.Bottom+72+116+42+198>1330;
@@ -196,7 +196,7 @@ partial class Loot {
             return new Rectangle(x,above?slot.Top-72-116:slot.Bottom+72,w,116);
         }
         public bool InHubPath(bool full,Point p){
-            if(hubStash || hubSource.IsEmpty || full!=hubFull || hubSource.Contains(p))return false;
+            if(hubSource.IsEmpty || full!=hubFull || hubSource.Contains(p))return false;
             if((details.IsEmpty?card:Rectangle.Union(card,details)).Contains(p))return true;
             // Widen the corridor towards the card without locking adjacent slots.
             int top=hubAbove?card.Bottom:hubSource.Bottom;
@@ -206,29 +206,23 @@ partial class Loot {
             return p.X>=hubSource.Left+(card.Left-hubSource.Left)*f-24 &&
                 p.X<hubSource.Right+(card.Right-hubSource.Right)*f+24;
         }
-        bool PrepareHub(Entry entry,bool full,bool stash=false){
+        bool PrepareHub(Entry entry,bool full){
             var rows=CraftRows(entry.item);
             if(rows==null){CloseHub();return false;}
-            if(entry.item!=craftItem || entry.bounds!=hubSource || full!=hubFull || stash!=hubStash){
+            if(entry.item!=craftItem || entry.bounds!=hubSource || full!=hubFull){
                 ResetCraft();
                 craftItem=entry.item;
                 hubSource=entry.bounds;
                 hubFull=full;
-                hubStash=stash;
                 card=HubCard(hubSource,rows.Length,full,out hubAbove);
                 hubArea=new Rectangle(card.Left,hubAbove?card.Top-240:hubSource.Bottom,
                     card.Width,428);
-                if(stash){
-                    hubAbove=false;
-                    card.Location=new Point(2080-card.Width/2,820);
-                    hubArea=new Rectangle(card.Left,card.Top-36,card.Width,400);
-                }
                 Invalidate();
             }
             return true;
         }
-        public void ShowHub(Entry entry,bool full,bool stash=false){
-            if(!PrepareHub(entry,full,stash))return;
+        public void ShowHub(Entry entry,bool full){
+            if(!PrepareHub(entry,full))return;
             var bounds=new Rectangle(ScreenOffset.Width+(int)Math.Round(hubArea.Left*scale),
                 ScreenOffset.Height+(int)Math.Round(hubArea.Top*scale),
                 (int)Math.Ceiling(hubArea.Width*scale),(int)Math.Ceiling(hubArea.Height*scale));
@@ -247,13 +241,7 @@ partial class Loot {
             g.TranslateTransform(-hubArea.Left,-hubArea.Top);
             int x=hubSource.Left+hubSource.Width/2;
             using var line=new Pen(Gold,2);
-            if(hubStash){
-                var heading=new Rectangle(card.Left,card.Top-36,card.Width,36);
-                SlotFrame(g,heading);
-                using var face=GameFace(18);
-                using var fmt=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
-                FaceText(g,craftItem.name,face,Brushes.WhiteSmoke,heading,fmt);
-            }else g.DrawLine(line,x,hubAbove?hubSource.Top-29:hubSource.Bottom,x,hubAbove?card.Bottom:card.Top);
+            g.DrawLine(line,x,hubAbove?hubSource.Top-29:hubSource.Bottom,x,hubAbove?card.Bottom:card.Top);
             DrawCraft(g,card.Width,card.Top,card.Left+card.Width/2,hubAbove);
             return true;
         }

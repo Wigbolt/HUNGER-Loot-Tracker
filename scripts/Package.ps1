@@ -12,7 +12,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Could not identify source revision.' }
     $version = [regex]::Match((Get-Content work/Source/Loot.cs -Raw),'AssemblyInformationalVersion\("([0-9.]+(?:-rc\.\d+)?)"\)').Groups[1].Value
     if (!$version) { throw 'Version unavailable' }
-    $base = "LootTracker-$version"
+    $buddy = (Get-Content work/Source/Loot.cs -Raw).Contains('AssemblyProduct("HUNGER Buddy")')
+    $prefix = if ($buddy) { 'HungerBuddy' } else { 'LootTracker' }
+    $limit = if ($buddy) { 128MB } else { 32MB }
+    $base = "$prefix-$version"
     $dest = Join-Path $root "outputs/github-$version-$($commit.Substring(0,8))"
     if (Test-Path -LiteralPath $dest) { throw "Output already exists. Move it before rebuilding: $dest" }
     $stage = Join-Path $tempRoot ("hunger-build-" + [guid]::NewGuid().ToString('N'))
@@ -31,11 +34,11 @@ try {
     & "$src/tests/Smoke.ps1" -Exe $exe
     $files = @($exe,"$inputs/README.md","$inputs/RELEASE_NOTES.md","$src/LICENSE","$src/THIRD_PARTY_NOTICES.md","$src/SECURITY.md")
     Copy-Item -LiteralPath $files -Destination $bin
-    @("HUNGER Loot Tracker $version","Source revision $commit","https://github.com/Wigbolt/HUNGER-Loot-Tracker/commit/$commit","Corresponding source: Source-$version.zip") |
+    @("HUNGER Buddy $version","Source revision $commit","https://github.com/Wigbolt/HUNGER-Loot-Tracker/commit/$commit","Corresponding source: Source-$version.zip") |
         Set-Content -Path "$bin/BUILD.txt" -Encoding ASCII
     $win = Join-Path $out "$base-win-x64.zip"
     Compress-Archive -Path "$bin/*" -DestinationPath $win
-    if ((Get-Item -LiteralPath $win).Length -gt 32MB) { throw 'Windows ZIP exceeds the RC84 updater limit.' }
+    if ((Get-Item -LiteralPath $win).Length -gt $limit) { throw "Windows ZIP exceeds the $prefix updater limit." }
     Expand-Archive -LiteralPath $win -DestinationPath "$stage/check"
     $names = @("$base.exe",'BUILD.txt','README.md','RELEASE_NOTES.md','LICENSE','THIRD_PARTY_NOTICES.md','SECURITY.md')
     if (Compare-Object $names @(Get-ChildItem "$stage/check" -Name -Force)) { throw 'Unexpected ZIP contents' }

@@ -20,12 +20,18 @@ partial class Loot
         bool hot=toggle.Focused || toggle.ClientRectangle.Contains(toggle.PointToClient(Cursor.Position));
         int w=toggle.Width,h=toggle.Height;
         g.Clear(toggle.Parent.BackColor);
-        SettingText(g,toggle.Text,new Rectangle(13,0,w-70,h),15,hot?Color.White:Paper);
+        if(toggle.AccessibleDescription!=null){
+            using var rule=new Pen(AtlasRule);
+            g.DrawLine(rule,0,h-1,w,h-1);
+            bool details=toggle.AccessibleDescription.Length>0;
+            DashText(g,toggle.Text,new(0,details?9:0,w-60,details?26:h),16,hot?BookAccent:AtlasPaper,true);
+            if(details)DashText(g,toggle.AccessibleDescription,new(0,36,w-54,26),14,AtlasSoft);
+        }else AtlasText(g,toggle.Text,new Rectangle(13,0,w-70,h),15,hot?Color.White:AtlasPaper);
         var state=g.Save();
         g.SmoothingMode=SmoothingMode.AntiAlias;
         int x=w-46,y=h/2-10;
-        using var track=new SolidBrush(on?(hot?Color.Wheat:Gold):(hot?Color.FromArgb(116,110,100):Color.FromArgb(84,78,72)));
-        using var knob=new SolidBrush(on?Color.FromArgb(42,30,17):Paper);
+        using var track=new SolidBrush(on?(hot?Color.Wheat:AtlasGold):(hot?Color.FromArgb(107,105,98):Color.FromArgb(76,75,71)));
+        using var knob=new SolidBrush(on?AtlasRail:AtlasPaper);
         g.FillRectangle(track,x+10,y,17,20);
         g.FillEllipse(track,x,y,20,20);
         g.FillEllipse(track,x+17,y,20,20);
@@ -49,13 +55,11 @@ partial class Loot
             var g=e.Graphics;
             bool hot=Focused || ClientRectangle.Contains(PointToClient(Cursor.Position));
             Banner(g,ClientRectangle);
-            SettingText(g,"In-game display",new Rectangle(20,10,295,31),21,Paper,true);
-            SettingText(g,"Adjust your counter, text and loot gains.",new Rectangle(20,42,315,20),14,Paper);
-            var button=new Rectangle(20,74,186,35);
-            using(var brass=new SolidBrush(hot?Color.Wheat:Gold))g.FillRectangle(brass,button);
-            SettingText(g,Text,new Rectangle(36,74,145,35),15,Color.FromArgb(36,26,17),false,true);
-            using(var pen=new Pen(Color.FromArgb(36,26,17),1.6f))
-                g.DrawLines(pen,new[]{new Point(182,86),new Point(187,91),new Point(182,96)});
+            using var shade=new LinearGradientBrush(ClientRectangle,Color.FromArgb(190,20,20,18),Color.Transparent,0f);
+            g.FillRectangle(shade,ClientRectangle);
+            AtlasTitle(g,"In-game display",new(20,10,295,31),23);
+            DashText(g,"Adjust your counter, text and loot gains.",new(20,42,315,20),14,AtlasPaper);
+            PaintLauncherButton(g,new(20,74,171,35),Text,hot,true,true);
             var state=g.Save();
             float scale=Math.Min(1f,270f/style.HudWidth);
             g.TranslateTransform(Width-163-style.HudWidth*scale/2,(Height-style.HudHeight*scale)/2);
@@ -70,11 +74,11 @@ partial class Loot
     Form SettingsWindow()
     {
         var area=Screen.FromControl(this).WorkingArea;
-        var dialog=ReportWindow("HUNGER  /  Settings",Math.Min(724,area.Width-32),Math.Min(566,area.Height-54));
+        var dialog=ReportWindow(Brand+"  /  Settings",Math.Min(724,area.Width-32),Math.Min(654,area.Height-54));
         dialog.Name="TrackerSettings";
-        dialog.BackColor=Color.FromArgb(24,22,20);
+        dialog.BackColor=AtlasInk;
         dialog.AutoScroll=true;
-        dialog.AutoScrollMinSize=new Size(706,560);
+        dialog.AutoScrollMinSize=new Size(724,654);
         var hero=new SettingsHero { Bounds=new Rectangle(26,55,672,124),style=hud.style };
         dialog.Controls.Add(hero);
         hero.Click+=delegate {
@@ -86,59 +90,39 @@ partial class Loot
         dialog.Paint+=(_,e)=>{
             var g=e.Graphics;
             g.TranslateTransform(dialog.AutoScrollPosition.X,dialog.AutoScrollPosition.Y);
-            void Heading(string label,int x,int y,int size=19)=>
-                SettingText(g,label,new Rectangle(x,y,300,32),size,Paper,true);
-            Heading("Settings",26,12,25);
-            Heading("Loot display",26,196);
-            Heading("Raid detection",380,196);
-            SettingText(g,"English UI",new Rectangle(595,196,110,32),14,Muted);
-            Heading("Diagnostics",26,372);
-            using var rule=new Pen(Color.FromArgb(65,57,47));
-            g.DrawLine(rule,353,202,353,344);
-            foreach(int y in new[]{359,490})g.DrawLine(rule,26,y,698,y);
+            void Heading(string label,int x,int y,int size=21)=>
+                AtlasTitle(g,label,new(x,y,300,36),size);
+            Heading("Settings",26,9,28);
+            Heading("Diagnostics",26,451);
+            using var rule=new Pen(AtlasRule);
+            g.DrawLine(rule,26,585,698,585);
             SettingText(g,"Ctrl + F10 saves recent views for up to 60 seconds after closing an inventory or chest.",
-                new Rectangle(26,440,672,21),14,Muted);
+                new(26,527,672,21),14,AtlasSoft);
             SettingText(g,"Repeated errors also save local images. Other windows may be visible.",
-                new Rectangle(26,462,672,20),14,Muted);
+                new(26,550,672,20),14,AtlasSoft);
         };
-        void Switch(CheckBox source,Rectangle bounds,string label=null)
-        {
-            var toggle=new PanelCheck { Text=label??source.Text,Checked=source.Checked,Bounds=bounds };
-            toggle.CheckedChanged+=delegate { source.Checked=toggle.Checked; };
-            dialog.Controls.Add(toggle);
+        string[] details={"Visibility, prices and loot gains","Recipe Book, hints, wishlist and stash shortcuts",
+            "Choose which recipes appear","Market data, F7 and bid hints","Auto start, auto end, match alerts and sound"};
+        for(int i=0;i<SetupPages.Length;i++){
+            int page=i;
+            var link=new SetupLink{Text=SetupPages[i],Detail=details[i],AccessibleDescription=details[i],
+                Bounds=new(26,190+49*i,672,49)};
+            dialog.Controls.Add(link);
+            link.Click+=delegate{
+                using var editor=WelcomeWindow(false,initialPage:page);
+                editor.ShowDialog(dialog);
+                hero.style=hud.style;
+                hero.Invalidate();
+            };
         }
-        Switch(showPrices,new Rectangle(13,230,322,37));
-        Switch(hoverEnabled,new Rectangle(13,268,322,37),craftHints.Count>0?"Hover prices and recipes":null);
-        Switch(showGain,new Rectangle(13,306,322,37));
-        AddStartSetting(dialog);
-        dialog.Controls[dialog.Controls.Count-1].SetBounds(367,230,340,37);
-        AddAutoReportSetting(dialog);
-        dialog.Controls[dialog.Controls.Count-1].SetBounds(367,268,340,37);
-        var alerts=new PanelCheck { Text="Match alerts after Alt+Tab",Checked=matchAlerts,
-            Bounds=new Rectangle(367,306,340,37),
-            AccessibleDescription="Checks the HUNGER window while queued with Auto raid start." };
-        dialog.Controls.Add(alerts);
-        dialog.FormClosing+=delegate {
-            if(alerts.Checked==matchAlerts)return;
-            try {
-                if(alerts.Checked)File.Delete(AlertsOff);
-                else {
-                    System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(AlertsOff));
-                    File.WriteAllText(AlertsOff,"off");
-                }
-                matchAlerts=alerts.Checked;
-                if(!matchAlerts)watch?.Cancel();
-            } catch(Exception ex) { MessageBox.Show(dialog,ex.Message,"Could not save match alerts"); }
-        };
-        var preview=ReportButton(dialog,"Preview gains",197,194,129);
-        preview.Height=31;
-        preview.Click+=delegate { PreviewGains(); };
-        Switch(captureIssues,new Rectangle(13,401,455,37),"Save issue screenshots this session");
-        ReportButton(dialog,"Open diagnostics",518,393,180).Click+=delegate { OpenDiagnostics(); };
-        ReportButton(dialog,"Updates",26,507,119).Click+=delegate { ShowUpdates(); };
-        ReportButton(dialog,"Developer options",158,507,181).DialogResult=DialogResult.Retry;
-        ReportButton(dialog,"Quick setup",351,507,146).Click+=delegate { ShowWelcome(dialog,false);hero.style=hud.style;hero.Invalidate(); };
-        var close=ReportButton(dialog,"Done",572,507,126,true);
+        var capture=new PanelCheck{Text="Save issue screenshots this session",Checked=captureIssues.Checked,Bounds=new(13,484,455,37)};
+        capture.CheckedChanged+=delegate{captureIssues.Checked=capture.Checked;};
+        dialog.Controls.Add(capture);
+        ReportButton(dialog,"Open diagnostics",518,484,180).Click+=delegate { OpenDiagnostics(); };
+        ReportButton(dialog,"Updates",26,599,119).Click+=delegate { ShowUpdates(); };
+        ReportButton(dialog,"Developer options",158,599,181).DialogResult=DialogResult.Retry;
+        ReportButton(dialog,"Preview gains",352,599,146).Click+=delegate { PreviewGains(); };
+        var close=ReportButton(dialog,"Done",572,599,126,true);
         close.DialogResult=DialogResult.OK;
         dialog.CancelButton=close;
         return dialog;

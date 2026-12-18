@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Replay only. The real click-through HUD appears briefly during Always samples.
+param([Parameter(Mandatory)][string]$Scene,[ValidateRange(60,3000)][int]$Ticks=300,
+    [switch]$OverSlot)
+$ErrorActionPreference='Stop'
+$root=(Resolve-Path "$PSScriptRoot/../work/Source").Path
+$stage=New-Item -ItemType Directory -Path (Join-Path $env:TEMP ('hub-perf-'+[guid]::NewGuid().ToString('N')))
+try {
+    Copy-Item "$root/*.cs","$root/*.png","$root/chateau.jpg","$root/*.dat","$root/notification.wav","$root/Tracker.csproj","$root/*.json","$PSScriptRoot/HubPerf.cs" $stage.FullName
+    function Replace-HubProbe($file,$from,$to){
+        $path=Join-Path $stage.FullName $file
+        $code=[IO.File]::ReadAllText($path)
+        if(!$code.Contains($from)){throw "Replay adapter mismatch in $file for $from"}
+        [IO.File]::WriteAllText($path,$code.Replace($from,$to))
+    }
+    Replace-HubProbe Loot.cs 'var area=Screen.PrimaryScreen.Bounds;' 'var area=simBounds;'
+    Replace-HubProbe Loot.cs '!GameFits(gameWindow,area.Size)' 'area.Size!=simBounds.Size'
+    Replace-HubProbe Loot.cs 'bool physical=PhysicalDisplayMatches(area.Size);' 'bool physical=true;'
+    Replace-HubProbe Loot.cs 'bool focused=HungerFocused(gameWindow);' 'bool focused=true;'
+    Replace-HubProbe Loot.cs 'Cursor.Position-ScreenOffset' 'simMouse-ScreenOffset'
+    Replace-HubProbe HubHover.cs 'Control.MouseButtons' 'simButtons'
+    Replace-HubProbe RaidCycle.cs 'GetForegroundWindow()!=gameWindow' 'gameWindow!=simFocus'
+    Replace-HubProbe Loot.cs 'gameWindow=GetForegroundWindow();' 'gameWindow=simFocus;'
+    Replace-HubProbe RaidCycle.cs 'DateTime.UtcNow' 'simTime'
+    Replace-HubProbe Loot.cs 'target.CopyFromScreen(x+offset.X,y+offset.Y,local?0:x,local?0:y,new Size(width,height));' 'SimCopy(target,x+offset.X,y+offset.Y,local?0:x,local?0:y,width,height);'
+    Replace-HubProbe Loot.cs 'if(locked && Prompting)' 'simPaints++; if(locked && Prompting)'
+    & dotnet build "$stage/Tracker.csproj" -p:Harness=HubPerf -c Release -o "$stage/out" -v:q
+    if($LASTEXITCODE){throw 'Build failed'}
+    & "$stage/out/HubPerf.exe" (Resolve-Path $Scene).Path $Ticks $OverSlot.IsPresent
+    if($LASTEXITCODE){throw 'Hub replay failed'}
+}finally{
+    if($stage.Parent.FullName -eq (Resolve-Path $env:TEMP).Path -and $stage.Name -match '^hub-perf-[a-f0-9]{32}$' -and
+       !((Get-Item -LiteralPath $stage.FullName).Attributes -band [IO.FileAttributes]::ReparsePoint)){
+        Remove-Item -LiteralPath $stage.FullName -Recurse -Force
+    }
+}

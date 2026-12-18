@@ -59,21 +59,19 @@ partial class Loot
             var scene=skyline.Value;
             int crop=Width*scene.Height/Height;
             g.DrawImage(scene,ClientRectangle,scene.Width-crop,0,crop,scene.Height,GraphicsUnit.Pixel);
-            using var shade=new LinearGradientBrush(ClientRectangle,Color.FromArgb(225,17,15,12),
-                Color.FromArgb(55,17,15,12),LinearGradientMode.Horizontal);
+            using var shade=new LinearGradientBrush(ClientRectangle,Color.FromArgb(249,27,27,25),
+                Color.FromArgb(93,27,27,25),LinearGradientMode.Horizontal);
             shade.Blend=new Blend { Positions=new[]{0f,.49f,1f},Factors=new[]{0f,.15f,1f} };
             g.FillRectangle(shade,ClientRectangle);
             g.SmoothingMode=SmoothingMode.AntiAlias;
             using var rim=new Pen(hot && !overClose?Gold:Color.FromArgb(141,112,72));
             g.DrawRectangle(rim,0,0,Width-1,Height-1);
-            g.DrawIcon(crest,new Rectangle(18,18,44,44));
-            SettingText(g,"H U N G E R    /    LOOT TRACKER",new(76,14,280,20),12,Gold,false,true);
-            SettingText(g,title,new(75,34,283,34),26,Paper,true);
-            SettingText(g,detail,new(21,72,372,24),15,Paper);
-            using var brass=new SolidBrush(hot && !overClose?Color.Wheat:Gold);
-            g.FillRectangle(brass,21,106,202,36);
+            AtlasBrand(g,180,3);
+            AtlasTitle(g,title,new(20,40,355,34),26);
+            DashText(g,detail,new(21,73,375,24),15,AtlasPaper);
+            DashBox(g,new(21,106,202,36),hot && !overClose?Color.Wheat:AtlasGold,AtlasGold);
             var dark=Color.FromArgb(36,26,17);
-            SettingText(g,"Return to HUNGER",new(36,106,155,36),15,dark,false,true);
+            DashText(g,"Return to HUNGER",new(36,106,155,36),15,dark,true);
             using var arrow=new Pen(dark,1.7f);
             int x=hot && !overClose?207:204;
             g.DrawLine(arrow,x-14,124,x,124);

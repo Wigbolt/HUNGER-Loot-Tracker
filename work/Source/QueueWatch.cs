@@ -124,7 +124,7 @@ partial class Loot
     }
 
     static string AlertsOff=>Path.Combine(Path.GetDirectoryName(positionFile),"match-alerts-off.txt");
-    bool matchAlerts=!File.Exists(AlertsOff);
+    bool matchAlerts=setup.MatchAlerts??!File.Exists(AlertsOff);
     nint queueWindow;
     uint queuePid;
     long queuedAt,nextBanner;

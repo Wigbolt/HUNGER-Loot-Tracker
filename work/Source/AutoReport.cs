@@ -7,7 +7,7 @@ using System.Windows.Forms;
 partial class Loot
 {
     static string AutoReportPath { get { return Path.Combine(Path.GetDirectoryName(positionFile),"disable-result-prompts.txt"); } }
-    bool autoReport=!File.Exists(AutoReportPath);
+    bool autoReport=setup.AutoEnd??!File.Exists(AutoReportPath);
     readonly ResultSequence resultSequence=new ResultSequence();
     DateTime nextResultProbe;
     Bitmap deathTile, extractionTile;
@@ -38,26 +38,6 @@ partial class Loot
             absent=0;
             return true;
         }
-    }
-
-    void AddAutoReportSetting(Form dialog)
-    {
-        var toggle=new PanelCheck { Text="Auto raid end",Checked=autoReport,
-            Bounds=new Rectangle(410,89,174,32),ForeColor=Paper,Font=Font,UseCompatibleTextRendering=true };
-        dialog.Controls.Add(toggle);
-        dialog.FormClosing+=delegate {
-            if(toggle.Checked==autoReport) return;
-            try {
-                if(!toggle.Checked) {
-                    Directory.CreateDirectory(Path.GetDirectoryName(AutoReportPath));
-                    File.WriteAllText(AutoReportPath,"disabled");
-                } else File.Delete(AutoReportPath);
-                autoReport=toggle.Checked;
-                resultSequence.Clear();
-            } catch(Exception ex) {
-                MessageBox.Show(dialog,ex.Message,"Could not save auto raid end");
-            }
-        };
     }
 
     void ProbeResult()

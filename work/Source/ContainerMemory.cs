@@ -22,6 +22,9 @@ partial class Loot
 
         public void Clear()
         {
+            references.Clear();
+            visible.Clear();
+            displayTop=0;
             previous.Clear();
             recent.Clear();
             expired.Clear();
@@ -79,9 +82,217 @@ partial class Loot
             return skip==1 && moved>=2;
         }
 
+        // A single visible stack cannot win the multi-slot motion vote. Require
+        // a fresh catalog read, the same count and the original icon contours.
+        bool VerifiedMove(Bitmap frame,List<TagPrice> tags,TagPrice t,List<TagPrice> displayed,int top)
+        {
+            if(displayed==null || t.held || t.behindTooltip || t.qty<=0 || t.detail==null)return false;
+            TagPrice match=null;
+            foreach(var p in displayed){
+                if(p.product!=t.product || p.qty!=t.qty || p.width!=t.width || p.panelOffset!=t.panelOffset)continue;
+                if(match!=null)return false;
+                match=p;
+            }
+            if(match==null || match.detail==null || (match.held && !match.behindTooltip) || !previous.Contains(new Slot(match)))return false;
+            foreach(var other in tags)
+                if(other!=t && other.product==t.product && other.qty==t.qty && other.width==t.width)return false;
+            int dy=match.y-t.y,dx=match.x-t.x;
+            if(top!=origin){
+                if(dx!=0 || Math.Abs(dy)>112 || (dy+top-origin)%112!=0)return false;
+                // With one exposed stack there is no second slot to vote. The
+                // freshly read multi-item counter provides independent evidence.
+                if(tags.Count==1 && t.qty>1 && match.hasCounter && t.hasCounter && SameCounter(frame,t))return true;
+            }else{
+                // Taking a single or wide item shifts later slots left, possibly across a row.
+                if(dy is not (0 or 112) || dx+6*dy is not (112 or 224))return false;
+            }
+            // Subpixel scrolling can shift the sampled contours by one scanline.
+            return InlineContours(match.detail,t.detail) ||
+                InlineContours(match.detail,IconDetail(frame,t.x,t.y-1,t.width)) ||
+                InlineContours(match.detail,IconDetail(frame,t.x,t.y+1,t.width));
+        }
+
+        // Only the renderer sees these short-lived labels. Never feed them back to
+        // recognition, crafting, trading, pickup confirmation or the raid ledger.
+        const int HoldMs=200;
+        readonly List<(TagPrice tag,long seen,bool painted)> visible=new();
+        public readonly List<Rectangle> Misses=new();
+        int displayTop;
+
+        // An item that scrolls out and back in can be validated on the first
+        // fresh scan. History supplies reference contours, never a price or count.
+        readonly Dictionary<(Product,int,int,int),(short[] art,long seen)> references=new();
+        long pruneAt;
+
+        void RecoverVisible(Bitmap frame,List<TagPrice> raw,List<TagPrice> confirmed,long now,ref List<TagPrice> output){
+            const int lifetime=1200;
+            if(now>=pruneAt){
+                foreach(var pair in references)
+                    if(now-pair.Value.seen>lifetime)references.Remove(pair.Key);
+                pruneAt=now+500;
+            }
+            foreach(var t in raw){
+                if(t.qty<=0 || t.held || t.behindTooltip || t.detail==null)continue;
+                var key=(t.product,t.qty,t.width,t.panelOffset);
+                if(confirmed.Contains(t)){
+                    references[key]=(t.detail,now);
+                    continue;
+                }
+                if(output.Contains(t) || !references.TryGetValue(key,out var prior) ||
+                    now<prior.seen || now-prior.seen>lifetime)continue;
+                if(t.width==106 && t.product.max>1 && !SameCounter(frame,t))continue;
+                if(!InlineContours(prior.art,t.detail,recognized:true) &&
+                   !InlineContours(prior.art,IconDetail(frame,t.x,t.y-1,t.width)) &&
+                   !InlineContours(prior.art,IconDetail(frame,t.x,t.y+1,t.width)))continue;
+                if(output==confirmed)output=new List<TagPrice>(confirmed);
+                output.Add(t);
+            }
+        }
+
+        bool MatchesArt(Bitmap frame,TagPrice old,int y)
+        {
+            // A previous inline price may cover the moving icon. Ignore only
+            // the part of its contours under that bar, never the stack digits.
+            Span<bool> masked=stackalloc bool[280];
+            masked.Clear();
+            foreach(var entry in visible){
+                var p=entry.tag;
+                if(!entry.painted || p.x!=old.x || p.behindTooltip)continue;
+                int right=p.width==218?120:70;
+                for(int row=0;row<14;row++){
+                    int v=y+30+3*row-p.y;
+                    if(v<72 || v>104)continue;
+                    for(int col=0;col<20 && 24+col*(old.width==218?9:3)<right;col++)
+                        masked[row*20+col]=true;
+                }
+            }
+            for(int d=-1;d<=1;d++){
+                var current=IconDetail(frame,old.x,y+d,old.width);
+                if(InlineContours(old.detail,current,masked))return true;
+            }
+            return false;
+        }
+
+        // The cursor can cover the digits while the same stack is highlighted.
+        // Never bridge a positive new count, changed art, a grid move or a tooltip.
+        bool CoveredStack(Bitmap frame,TagPrice old,List<TagPrice> raw,Point? pointer){
+            if(old.width!=106 || old.behindTooltip || !HighlightRim(frame,old.x,old.y))return false;
+            if(pointer.HasValue && !new Rectangle(old.x+36,old.y+22,70,84).Contains(pointer.Value))return false;
+            var at=raw.Find(t=>t.y==old.y && t.x<old.x+106 && t.x+t.width>old.x);
+            if(at!=null){
+                if(at.behindTooltip || at.x!=old.x || at.width!=106 || at.product!=old.product ||
+                   at.panelOffset!=old.panelOffset || at.qty>0)return false;
+            }else if(!Misses.Contains(new Rectangle(old.x,old.y,106,106)))return false;
+            if(EmptyCorners(frame,old.x,old.y,106) || ConfirmedEye(frame,old.x+53,old.y+53))return false;
+            int count=Amount(frame,old.x+74,old.y+77,false);
+            if(CheckedCount(old.product,count)>0 && count!=old.qty)return false;
+            // Match the original contours outside the cursor and price bar.
+            // Replays without cursor coordinates mask the counter corner.
+            var mask=pointer.HasValue?new Rectangle(pointer.Value.X-6,pointer.Value.Y-6,44,58):
+                new Rectangle(old.x+55,old.y+48,51,58);
+            Span<bool> covered=stackalloc bool[280];
+            int exposed=0;
+            for(int i=0;i<covered.Length;i++){
+                covered[i]=mask.Contains(old.x+24+3*(i%20),old.y+30+3*(i/20));
+                if(!covered[i])exposed++;
+            }
+            return exposed>=covered.Length/2 &&
+                InlineContours(old.detail,IconDetail(frame,old.x,old.y),covered,recognized:at!=null);
+        }
+
+        public List<TagPrice> ForDisplay(Bitmap frame,List<TagPrice> raw,List<TagPrice> confirmed,int top,long now,bool pressed,Point? pointer=null)
+        {
+            if(top<=0 || pressed){
+                references.Clear();
+                visible.Clear();
+                displayTop=0;
+                return confirmed;
+            }
+            var output=confirmed;
+            RecoverVisible(frame,raw,confirmed,now,ref output);
+            var next=new List<(TagPrice tag,long seen,bool painted)>();
+            foreach(var t in output)
+                if(!t.behindTooltip && !t.held && t.qty>0 && t.detail!=null)next.Add((t,now,true));
+            foreach(var entry in visible){
+                var old=entry.tag;
+                if(now<entry.seen || now-entry.seen>HoldMs)continue;
+                if(entry.painted && top==displayTop && old.width==106 && old.product.max>1){
+                    var changed=raw.Find(t=>t.x==old.x && t.y==old.y && t.width==old.width &&
+                        t.product==old.product && t.panelOffset==old.panelOffset && t.qty>0 && t.qty!=old.qty);
+                    if(changed!=null && !changed.held && !changed.behindTooltip && changed.detail!=null &&
+                        !output.Contains(changed) && SameCounter(frame,changed) && MatchesArt(frame,old,changed.y)){
+                        if(output==confirmed)output=new List<TagPrice>(confirmed);
+                        output.Add(changed);
+                        next.Add((changed,now,true));
+                        continue;
+                    }
+                }
+                if(entry.painted && top==displayTop && CoveredStack(frame,old,raw,pointer)){
+                    if(output==confirmed)output=new List<TagPrice>(confirmed);
+                    output.RemoveAll(t=>t.x==old.x && t.y==old.y && t.qty<1);
+                    output.Add(old);
+                    // A fresh visual match renews the reference, not a timer-only hold.
+                    next.Add((old,now,true));
+                    continue;
+                }
+                // After a missed scan, the regular two-scan confirmation restarts.
+                // Rejoin a unique fresh read without feeding a held label into it.
+                bool Aligned(int y)=>Math.Abs(y-old.y)<=112 && (y-old.y+displayTop-top)%112==0 &&
+                    (top!=displayTop || y==old.y);
+                TagPrice match=null;
+                bool ambiguous=false;
+                foreach(var t in raw){
+                    if(t.x!=old.x || t.panelOffset!=old.panelOffset || t.width!=old.width ||
+                        t.product!=old.product || t.qty!=old.qty || !Aligned(t.y))continue;
+                    if(match!=null){ambiguous=true;break;}
+                    match=t;
+                }
+                if(ambiguous)continue;
+                if(match!=null){
+                    if(output.Contains(match) || match.held || match.behindTooltip || match.detail==null)continue;
+                    if(!(match.hasCounter && SameCounter(frame,match)) && !MatchesArt(frame,old,match.y))continue;
+                    if(output==confirmed)output=new List<TagPrice>(confirmed);
+                    output.Add(match);
+                    // Preserve the unobscured reference through the transition.
+                    next.Add((new TagPrice{x=match.x,y=match.y,width=match.width,panelOffset=match.panelOffset,
+                        product=match.product,qty=match.qty,detail=old.detail,hasCounter=match.hasCounter},now,true));
+                    continue;
+                }
+                foreach(var rect in Misses){
+                    if(rect.X!=old.x || rect.Width!=old.width)continue;
+                    if(!Aligned(rect.Y))continue;
+                    if(raw.Exists(t=>t.y==rect.Y && t.x<rect.Right && t.x+t.width>rect.X))continue;
+                    // Even before the first label, a price strip may disrupt the
+                    // full template. Verify the stationary stack from art and digits.
+                    if(!entry.painted && (rect.Y!=old.y || !SameCounter(frame,old) || !SameIcon(frame,old)))continue;
+                    var candidate=new TagPrice{x=old.x,y=rect.Y,width=old.width,panelOffset=old.panelOffset,
+                        product=old.product,qty=old.qty,detail=old.detail,hasCounter=old.hasCounter,held=true};
+                    if((old.product.max>1 || old.qty>1) && !SameCounter(frame,candidate))continue;
+                    if(!MatchesArt(frame,old,rect.Y))continue;
+                    if(match!=null){ambiguous=true;break;}
+                    match=candidate;
+                }
+                if(ambiguous || match==null || output.Exists(t=>t.x==match.x && t.y==match.y))continue;
+                if(output==confirmed)output=new List<TagPrice>(confirmed);
+                output.Add(match);
+                next.Add((match,match.hasCounter && match.qty>1 ? now : entry.seen,true));
+            }
+            // A newly exposed stack can move before its second scan. It must
+            // match another positive read before it may ever become visible.
+            foreach(var t in raw)
+                if(!t.held && !t.behindTooltip && t.qty>1 && t.hasCounter && t.detail!=null &&
+                    !output.Contains(t) && SameCounter(frame,t))
+                    next.Add((t,now,false));
+            visible.Clear();
+            visible.AddRange(next);
+            displayTop=top;
+            return output;
+        }
+
         public List<TagPrice> Confirm(Bitmap frame,List<TagPrice> tags,int top,long now,bool pressed=false,List<TagPrice> displayed=null)
         {
             if(top<0 || now<last || now-last>500 || (top>0)!=(origin>0))Clear();
+            bool playerMove=top>0 && origin>0 && !pressed && now-last<=180;
             int dy=pressed?0:Motion(tags,top);
             bool compact=top==0 && last!=0 && Compacted(displayed,tags);
             if(pressed || top!=origin)recent.Clear();
@@ -104,6 +315,7 @@ partial class Loot
                 var slot=new Slot(t);
                 bool repeat=previous.Contains(slot);
                 if(!repeat && !compact && !recent.ContainsKey(slot) &&
+                   !(playerMove && VerifiedMove(frame,tags,t,displayed,top)) &&
                    !(dy!=0 && !t.held && t.qty>0 && previous.Contains(slot with { Y=t.y-dy })))continue;
                 shown.Add(t);
                 SingleRepeated=tags.Count==1 && repeat;

@@ -19,6 +19,8 @@ partial class Loot {
         var dir=Path.Combine(Path.GetTempPath(),Path.GetRandomFileName());
         var path=Path.Combine(dir,"setup.json");
         try{
+            var legacy=System.Text.Json.JsonSerializer.Deserialize<SetupOptions>("{\"Recipes\":false}");
+            if(legacy.BookEnabled || !legacy.Market || legacy.AutoStart!=null)throw new Exception("Legacy defaults");
             StoreSetup(path,opt);
             var saved=System.Text.Json.JsonSerializer.Deserialize<SetupOptions>(File.ReadAllText(path));
             if(saved.Sound || saved.Seen!=Tour || saved.Hidden.Single()!="Cook")throw new Exception("Setup round trip");
@@ -42,41 +44,68 @@ partial class Loot {
         foreach(bool returning in new[]{true,false}){
             var path=Path.Combine(folder,"tour-test-"+Guid.NewGuid()+".json");
             using var form=app.WelcomeWindow(returning,path);
-            var handle=form.Handle;
-            foreach(Control c in form.Controls)_=c.Handle;
+            form.Opacity=0;
+            form.ShowInTaskbar=false;
+            form.Show();
             using var image=new Bitmap(form.Width,form.Height);
             void Save(string name){
                 form.DrawToBitmap(image,new Rectangle(Point.Empty,image.Size));
                 image.Save(Path.Combine(folder,name+".png"),System.Drawing.Imaging.ImageFormat.Png);
             }
-            void Click(string text){
-                var button=form.Controls.OfType<Button>().Single(b=>b.Text==text);
-                typeof(Button).GetMethod("OnClick",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)
-                    .Invoke(button,new object[]{EventArgs.Empty});
-            }
-            Save(returning?"Returning":"Quick-setup");
+            void Click(string text)=>form.Controls.OfType<Button>().Single(b=>b.Text==text && b.Visible).PerformClick();
+            PanelCheck Choice(string label)=>form.Controls.OfType<PanelCheck>().Single(b=>b.Text==label && b.Visible);
+            Save(returning?"Returning":"Overlay");
+            Choice("Loot gains").Checked=false;
+            Click("Continue");
+            Save("Crafting");
+            Choice("Recipe hints").Checked=false;
             Click("Continue");
             Click("Select all");
-            Save("Crafting");
-            Click("Prices only");
-            Save("Prices-only");
-            Click("Cook");
+            Choice("Cook").Checked=false;
+            Save("Professions");
             Click("Continue");
-            Click("Silent");
-            Save(returning?"Alerts":"Silent");
+            Save("Market");
+            Choice("Market data").Checked=false;
             Click("Back");
-            if(form.Controls.OfType<JobButton>().Single(b=>b.Selected).Text!="Cook")
-                throw new Exception("Lost profession choice");
+            if(Choice("Cook").Checked)throw new Exception("Lost profession choice");
             Click("Continue");
+            Click("Continue");
+            Choice("Alert sound").Checked=false;
+            Choice("Auto raid start").Checked=false;
+            Choice("Auto raid end").Checked=false;
+            Choice("Match alerts").Checked=false;
+            Save("Raids");
             if(form.AcceptButton is not Button {Text:"Save settings"} || form.DialogResult!=DialogResult.None || File.Exists(path))
                 throw new Exception("Premature completion");
             if(returning){
                 try{
                     Click("Save settings");
                     var saved=System.Text.Json.JsonSerializer.Deserialize<SetupOptions>(File.ReadAllText(path));
-                    if(form.DialogResult!=DialogResult.OK || saved.Sound || !saved.Recipes ||
-                        saved.Hidden.Contains("Cook") || saved.Hidden.Length!=8 ||
-                        WelcomeFor(saved.Seen,true,5,true)!=WelcomeKind.None)throw new Exception("Returning setup");
+                    if(saved.Sound || saved.Recipes || !saved.BookEnabled || saved.Gains || saved.Market ||
+                        saved.Hidden.Single()!="Cook" || WelcomeFor(saved.Seen,true,5,true)!=WelcomeKind.None)
+                        throw new Exception("Returning setup");
+                    var previous=setup;
+                    app.ApplyPreferences(saved,app.overlayEnabled?app.hud.style.mode:-1,false);
+                    if(app.showGain.Checked || setup.Market || !setup.BookEnabled || visibleRecipes.Count==0)
+                        throw new Exception("Runtime switches or F6 lookup");
+                    using var restarted=new Loot();
+                    if(restarted.showGain.Checked || restarted.autoStart!=saved.AutoStart ||
+                        restarted.autoReport!=saved.AutoEnd || restarted.matchAlerts!=saved.MatchAlerts)
+                        throw new Exception("Restored preferences");
+                    using var edit=restarted.WelcomeWindow(false,path,3);
+                    edit.Opacity=0;
+                    edit.ShowInTaskbar=false;
+                    edit.Show();
+                    var market=edit.Controls.OfType<PanelCheck>().Single(b=>b.Visible && b.Text=="Market data");
+                    if(market.Checked)throw new Exception("Reopen preferences");
+                    market.Checked=true;
+                    edit.Controls.OfType<Button>().Single(b=>b.Text=="Save changes").PerformClick();
+                    if(!System.Text.Json.JsonSerializer.Deserialize<SetupOptions>(File.ReadAllText(path)).Market)
+                        throw new Exception("Enable after setup");
+                    var restored=System.Text.Json.JsonSerializer.Deserialize<SetupOptions>(File.ReadAllText(path));
+                    if(restored.Gains || restored.Recipes || restored.Sound || restored.Hidden.Single()!="Cook")
+                        throw new Exception("Saving one tab overwrote other choices");
+                    setup=previous;visibleRecipes=FilterRecipes(previous);
                 }finally{File.Delete(path);}
             }else{
                 form.Close();

@@ -35,6 +35,7 @@ partial class Loot {
         Task writing=Task.CompletedTask;
         long next;
         bool dirty;
+        public void Pump(){if(dirty && Environment.TickCount64>=next && writing.IsCompleted)Flush(false);}
         public void Add(string line)=>Add(line,0);
         public void Add(string line,double duration){
             if(lines.Count==128){

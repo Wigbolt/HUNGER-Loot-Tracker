@@ -21,6 +21,18 @@ partial class Loot
                 if(!owner.IsCancellationRequested)throw new Exception("Watcher not cancelled");
                 app.ClearSearch();
             }
+            using(var replacement=new Form()){
+                app.queueWindow=app.Handle;
+                app.queuePid=(uint)Environment.ProcessId;
+                app.processStamp=ProcessStamp(app.queuePid);
+                app.gameWindow=replacement.Handle;
+                if(!app.QueueIdentity(true,Environment.TickCount64) || app.queueWindow!=replacement.Handle)
+                    throw new Exception("Same process lost queue");
+                app.processStamp++;
+                app.nextIdentityCheck=0;
+                if(app.QueueIdentity(true,Environment.TickCount64))throw new Exception("PID reuse");
+                app.ClearSearch();
+            }
             var queueTime=DateTime.UtcNow;
             void Queue(){
                 app.cycle.Observe(EntrySignal.Queue,true,queueTime);
@@ -32,7 +44,11 @@ partial class Loot
             if(app.cycle.Searching || app.queueWindow!=0 || !app.LocationDue(queueTime))
                 throw new Exception("Stale search after game restart");
             var gate=new TaskCompletionSource();
+            app.stoppingSince=1;
             app.watchTask=gate.Task;
+            for(int i=1;i<100;i++)if(!app.WaitForCapture(i))throw new Exception("Rapid focus handoff");
+            if(app.WaitForCapture(3001) || !app.captureQuarantined)throw new Exception("Missing quarantine");
+            app.stoppingSince=0;
             app.resumeCaptureAt=250;
             if(!app.WaitForCapture(300))throw new Exception("Overlapping captures");
             gate.SetResult();

@@ -8,6 +8,7 @@ Push-Location $root
 try {
     $changes = git status --porcelain
     if ($LASTEXITCODE -ne 0 -or $changes) { throw 'Package a clean, committed checkout.' }
+    & ./scripts/Check-Candidate.ps1 -MetadataOnly
     $commit = git rev-parse --verify HEAD
     if ($LASTEXITCODE -ne 0) { throw 'Could not identify source revision.' }
     $version = [regex]::Match((Get-Content work/Source/Loot.cs -Raw),'AssemblyInformationalVersion\("([0-9.]+(?:-rc\.\d+)?)"\)').Groups[1].Value
@@ -32,9 +33,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
     $exe = "$inputs/$base.exe"
     & "$src/tests/Smoke.ps1" -Exe $exe
+    if ((Get-Item -LiteralPath $exe).Length -gt $limit) { throw 'Executable exceeds client limit' }
     $files = @($exe,"$inputs/README.md","$inputs/RELEASE_NOTES.md","$src/LICENSE","$src/THIRD_PARTY_NOTICES.md","$src/SECURITY.md")
     Copy-Item -LiteralPath $files -Destination $bin
-    @("HUNGER Buddy $version","Source revision $commit","https://github.com/Wigbolt/HUNGER-Loot-Tracker/commit/$commit","Corresponding source: Source-$version.zip") |
+    @("HUNGER Buddy $version","Source revision $commit","Corresponding source: Source-$version.zip") |
         Set-Content -Path "$bin/BUILD.txt" -Encoding ASCII
     $win = Join-Path $out "$base-win-x64.zip"
     Compress-Archive -Path "$bin/*" -DestinationPath $win

@@ -7,13 +7,13 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.178")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.179")]
 [assembly: System.Reflection.AssemblyTitle(Loot.Brand)]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 // Existing clients verify ProductName before installing an update.
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.178")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.179")]
 partial class Loot : Form
 {
     internal const string Brand="HUNGER Buddy";
@@ -4121,7 +4121,7 @@ partial class Loot : Form
         }
     }
 
-    static List<TagPrice> Inspect(Bitmap b, List<TagPrice> prior = null, Action<Rectangle, string> observe = null, Point? cursor = null, bool restorePlayer=true,List<Rectangle> misses=null)
+    static List<TagPrice> Inspect(Bitmap b, List<TagPrice> prior = null, Action<Rectangle, string> observe = null, Point? cursor = null, bool restorePlayer=true,List<Rectangle> misses=null,HashSet<Rectangle> emptySlots=null)
     {
         trace = "";
         gridDepth = gridHalfWidth = 0;
@@ -4134,6 +4134,7 @@ partial class Loot : Form
         int offset=ScaledInput(b)?ContainerOffset((Size)b.Tag):0;
         int centerRow=533+offset;
         scrollRow=ScrollOrigin(b,offset);
+        if(scrollRow!=0){emptySlots?.Clear(); emptySlots=null;}
         if(scrollRow<0) { trace=" scroll moving"; return tags; }
         bool scrolling=scrollRow>0;
         var playerPointer=cursor;
@@ -4172,6 +4173,7 @@ partial class Loot : Form
                 trace += " " + x + "," + y + ":";
                 if (EmptyCorners(b, x, y, w))
                 {
+                    emptySlots?.Add(region);
                     trace += "empty";
                     continue;
                 }
@@ -4184,6 +4186,12 @@ partial class Loot : Form
                 bool dim=Searching(b,x+w/2,y+53,out eye);
                 if(eye || (dim && !(w==106 && ink>=8 && Amount(b,x+74,y+77,false)>0) &&
                     !HasCategoryBadge(b,x,y,w))) {
+                    // Hover can cover an empty slot's corners. A real search eye overrides history.
+                    if(!eye && emptySlots?.Contains(region)==true) {
+                        trace+="empty";
+                        continue;
+                    }
+                    emptySlots?.Remove(region);
                     hidden.Add(region);
                     hiddenCount++;
                     trace+="hidden";
@@ -4200,6 +4208,7 @@ partial class Loot : Form
                     trace+="empty";
                     continue;
                 }
+                emptySlots?.Remove(region);
                 TagPrice anchor=null;
                 if(prior!=null && cursor.HasValue && region.Contains(cursor.Value))
                 {
@@ -4359,6 +4368,7 @@ partial class Loot : Form
     {
         public List<TagPrice> shown = new List<TagPrice>();
         public PriceSlots SlotCache;
+        public readonly HashSet<Rectangle> EmptySlots=new();
         readonly ContainerMemory memory=new();
         public List<Rectangle> Misses=>memory.Misses;
         List<TagPrice> labels;
@@ -4385,6 +4395,7 @@ partial class Loot : Form
             depth = halfWidth = viewportRow = 0;
             memory.Clear();
             discovery=default;
+            EmptySlots.Clear();
             SlotCache?.Reset();
             labels=null;
             shown.Clear();
@@ -4935,7 +4946,7 @@ partial class Loot : Form
     {
         CheckClick();
         List<TagPrice> tags;
-        using(new PriceStep(Part.Grid))tags = Inspect(b, prices.shown, ObserveContainer, GridCursor,Control.MouseButtons==MouseButtons.None,prices.Misses);
+        using(new PriceStep(Part.Grid))tags = Inspect(b, prices.shown, ObserveContainer, GridCursor,Control.MouseButtons==MouseButtons.None,prices.Misses,prices.EmptySlots);
         if(hoverEnabled.Checked && scrollRow==0 && Control.MouseButtons==MouseButtons.None)
             using(new PriceStep(Part.Hint))ContainerHint(b,tags,GridCursor);
         if(scrollRow!=0) clicked=null;

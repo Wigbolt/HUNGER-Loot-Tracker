@@ -1,3 +1,15 @@
+# HUNGER Buddy 1.0.0-rc.179
+
+Windows x64 · 1.0.0-rc.179 · Unsigned local test build
+
+- Hovering a confirmed empty container slot no longer restarts the search counter when the highlight obscures the corner marks.
+
+Close the previous launcher and extract the full archive into a new folder. Verify the checksum before running LootTracker-1.0.0-rc.179.exe.
+
+---
+
+## Previous releases
+
 # HUNGER Buddy 1.0.0-rc.178
 
 Windows x64 · 1.0.0-rc.178 · Unsigned local test build
@@ -7,10 +19,6 @@ Windows x64 · 1.0.0-rc.178 · Unsigned local test build
 - A verified document title can follow the same unique inventory slot from Tab to the container view.
 
 Close the previous launcher and extract the full archive into a new folder. Verify the checksum before running LootTracker-1.0.0-rc.178.exe.
-
----
-
-## Previous releases
 
 # HUNGER Buddy 1.0.0-rc.177
 

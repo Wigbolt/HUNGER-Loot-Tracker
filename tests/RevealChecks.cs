@@ -3,6 +3,57 @@ using System;
 using System.Collections.Generic;
 
 partial class Loot {
+    partial class PriceLayer { public int TestTotal=>displayTotal; }
+    public static int CheckEmptyHover(string path){
+        Init();
+        using var frame=new System.Drawing.Bitmap(path);
+        using var layer=new PriceLayer();
+        var cursor=new System.Drawing.Point(600,588);
+        void Read(){
+            var tags=Inspect(frame,layer.shown,cursor:cursor,emptySlots:layer.EmptySlots);
+            layer.RefreshTags(frame,tags,cursor,false);
+            Console.WriteLine($"{trace} => {layer.revealed}/{layer.TestTotal}");
+        }
+        Read();Read();
+        if(layer.shown.Count!=1 || layer.shown[0].product.name!="Waif Head" ||
+           layer.shown[0].price!=14 || hiddenCount!=0)throw new Exception("Waif fixture");
+        // Simulate a hover highlight obscuring the four empty corner marks.
+        using(var g=System.Drawing.Graphics.FromImage(frame))
+            foreach(int x in new[]{571,649})foreach(int y in new[]{541,619})
+                g.FillRectangle(System.Drawing.Brushes.Gold,x,y,12,12);
+        Read();
+        if(hiddenCount!=0 || layer.TestTotal!=1 || layer.revealed!=1)
+            throw new Exception("Empty hover restarted the reveal");
+        layer.ClearAll();
+        if(layer.EmptySlots.Count!=0)throw new Exception("Stale empty slot after close");
+        using var original=new System.Drawing.Bitmap(path);
+        void CopySlot(int from,int to,System.Drawing.Bitmap source){
+            using var tile=source.Clone(new System.Drawing.Rectangle(from,533,106,106),source.PixelFormat);
+            using var g=System.Drawing.Graphics.FromImage(frame);
+            g.DrawImageUnscaled(tile,to,533);
+        }
+        CopySlot(563,675,frame);
+        CopySlot(451,339,original);
+        CopySlot(451,563,original);
+        cursor=new System.Drawing.Point(710,588);
+        Read();
+        if(hiddenCount!=1)throw new Exception("Unseen dim slot suppressed");
+        layer.ClearAll();
+        CopySlot(451,675,original);
+        Read();Read();
+        if(layer.TestTotal!=4)throw new Exception("Four slots expected");
+        CopySlot(563,675,original);
+        Read();Read();
+        using(var g=System.Drawing.Graphics.FromImage(frame))
+            foreach(int x in new[]{683,761})foreach(int y in new[]{541,619})
+                g.FillRectangle(System.Drawing.Brushes.Gold,x,y,12,12);
+        Read();Read();
+        if(hiddenCount!=0 || layer.TestTotal!=3 || layer.revealed!=3)
+            throw new Exception("Fourth slot hover restarted the reveal");
+        Console.WriteLine("PASS Waif Head 14c and empty hover in two and four slots");
+        return 0;
+    }
+
     static void CheckRecoveryCases(){
         var errors=new List<string>();
         var evidence=new ArrivalEvidence(0);

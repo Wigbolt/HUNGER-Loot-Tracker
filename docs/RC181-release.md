@@ -1,4 +1,4 @@
-# HUNGER Buddy RC181 — Raid detection, container prices and Alt+Tab recovery
+# HUNGER Buddy RC181 — Faster crafting previews, inventory and Alt+Tab fixes
 
 Windows x64 · 1.0.0-rc.181 · Unsigned pre-release
 
@@ -6,10 +6,11 @@ Changes since RC163
 
 ## In game
 
-- **Matchmaking and Alt+Tab.** Buddy checks the game window again when you return and ignores late results from an old capture session. A generic HUD seen in the background can no longer start a raid on its own. Named spawns and match alerts still work.
-- **Container prices.** Once Buddy has confirmed a slot is empty, hovering over its border should keep the total visible. A real search icon takes priority. The search counter waits for confirmed labels while other items are still hidden.
-- **Loot and documents.** Closing a container now requires evidence of a pickup before Buddy credits it. A verified document title can carry over from inventory to a unique matching slot in the loot view.
-- **Price animations.** Labels wait for the tooltip border before moving. The connector and price box have additional checks for clipping and rapid hover changes.
+- **Faster crafting previews.** Switching back to a recipe took **96% less time** in our tests. Switching materials took **55% less time** once previews were ready.
+- **Inventory.** Fixed a bug that made some items appear unidentified when switching between inventory and loot screens.
+- **Loot.** Fixed false loot gains when closing containers and a bug that brought back the search counter over empty slots.
+- **Alt+Tab.** Fixed issues that could start raid tracking too early or leave Buddy stuck on “Searching for a raid” after switching back.
+- **Price labels.** Improved label positioning when moving quickly between items.
 
 ## Technical changes
 

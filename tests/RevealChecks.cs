@@ -3,6 +3,63 @@ using System;
 using System.Collections.Generic;
 
 partial class Loot {
+    static void CheckRecoveryCases(){
+        var errors=new List<string>();
+        var evidence=new ArrivalEvidence(0);
+        var hud=new Arrival(ArrivalKind.RaidHud);
+        evidence.Confirm(hud,1958,true);
+        if(evidence.Confirm(hud,2438,true))errors.Add("background Chateau started a raid");
+        if(evidence.Confirm(hud,2710))errors.Add("stale HUD crossed focus");
+        if(!evidence.Confirm(hud,3000))errors.Add("missed spawn did not recover");
+        var spawn=new Arrival(ArrivalKind.Spawn,Farm);
+        if(evidence.Confirm(spawn,3300,true) || !evidence.Confirm(spawn,3700,true))
+            errors.Add("lost real spawn");
+
+        var progress=new RevealProgress();
+        var peel=new TagPrice{x=339,y=533,width=106,product=new Product{name="Lemon Peel"},qty=9};
+        var wine=new TagPrice{x=451,y=533,width=106,product=new Product{name="Tavern Wine"},qty=1};
+        var tags=new List<TagPrice>{peel};
+        void Frame(long ms,int raw,int hidden,bool uncertain,int expected){
+            var s=progress.Read(tags,raw,hidden,uncertain,243,0,0,false,ms);
+            if(s.Count!=expected || s.Total!=4)errors.Add($"reveal {ms} got {s.Count}/{s.Total}");
+        }
+        Frame(8131,1,3,false,1);
+        Frame(8500,1,3,false,1);
+        for(int ms=8904;ms<9386;ms+=77)Frame(ms,2,2,true,1);
+        Frame(9386,1,2,false,1);
+        Frame(9543,2,1,true,1);
+        tags.Add(wine);
+        Frame(9618,2,2,false,2);
+        Frame(9990,2,2,false,2);
+        Frame(10318,3,1,true,2);
+        Frame(10780,3,1,true,2);
+        Frame(10863,2,1,false,2);
+
+        using var app=new Loot();
+        app.start=new();
+        var item=products.Find(p=>p.name=="Grotesquerie - Cherub");
+        var family=sharedArt[item];
+        var src=new System.Drawing.Rectangle(107,224,106,106);
+        var prev=new Reading{full=true,valid=true,capacity=5};
+        prev.slots.Add(new Entry{slot=1,bounds=src,sharedIcon=family});
+        var next=new Reading{valid=true,capacity=5};
+        var dest=new Entry{slot=1,bounds=new System.Drawing.Rectangle(1116,731,106,106),sharedIcon=family};
+        next.slots.Add(dest);
+        var hint=new TitleLoot(item,family,src,false,Environment.TickCount64);
+        if(!app.ResolveSlotNames(prev,next,hint,null) || dest.item!=item)errors.Add("verified Missive lost across Tab to bag");
+        dest.item=null;
+        dest.slot=2;
+        if(app.ResolveSlotNames(prev,next,hint,null) || dest.item!=null)errors.Add("stale Missive followed a move");
+        dest.slot=1;
+        dest.sharedIcon=new[]{item};
+        if(app.ResolveSlotNames(prev,next,hint,null) || dest.item!=null)errors.Add("different document family");
+        dest.sharedIcon=family;
+        next.slots.Add(new Entry{slot=2,sharedIcon=family});
+        if(app.ResolveSlotNames(prev,next,hint,null) || dest.item!=null)errors.Add("ambiguous documents");
+        if(errors.Count!=0)throw new Exception(string.Join(", ",errors));
+        Console.WriteLine("PASS background HUD, four-slot reveal and Missive layout transition");
+    }
+
     static void CheckRevealProgress(){
         var progress=new RevealProgress();
         TagPrice Item(int x,string name,int price)=>new(){

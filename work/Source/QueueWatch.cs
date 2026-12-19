@@ -101,8 +101,12 @@ partial class Loot
         long previous;
         public ArrivalEvidence(long now)=>Since=now;
         public bool Expired(long now)=>now-Since>=180000;
-        public bool Confirm(Arrival signal,long now)
+        public bool Confirm(Arrival signal,long now,bool background=false)
         {
+            // The Château and raid can both look like a HUD during launch.
+            // A covered window may confirm a named spawn, never a generic HUD.
+            // Also discard a partial foreground match across a focus transition.
+            if(background && signal.Kind==ArrivalKind.RaidHud)signal=default;
             if(Expired(now))return false;
             bool repeated=signal==last && now-previous is >=90 and <=1600;
             last=signal;
@@ -245,10 +249,10 @@ partial class Loot
     }
     static Arrival WindowArrival(Bitmap frame,bool surroundings=true)=>
         ReadArrival(frame.Size,(r,p)=>WindowTile(frame,r,p),surroundings);
-    void ObserveArrival(Arrival signal,long now){
+    void ObserveArrival(Arrival signal,long now,bool background=false){
         if(arrival==null || !AwaitingSpawn || ending)return;
         var old=arrival.Map;
-        bool confirmed=arrival.Confirm(signal,now);
+        bool confirmed=arrival.Confirm(signal,now,background);
         if(!confirmed){
             if(old!=arrival.Map){
                 cycle.ShowLoading(arrival.Map);
@@ -463,7 +467,7 @@ partial class Loot
                 if(token.IsCancellationRequested || !CurrentWatch(owner,id,hwnd,pid))return;
                 if(GetForegroundWindow()==hwnd)return;
                 if(found && arrival==null)SearchResult(true,true);
-                ObserveArrival(signal,stamp);
+                ObserveArrival(signal,stamp,background:true);
             }));
         }
         try {

@@ -37,7 +37,12 @@ partial class Loot {
             // Keep the previous reveal step until confirmation, with a fixed deadline.
             bool lastPending=partial && confirmed>0 && confirmed<expected && labels.Count>=expected;
             int next=lastPending?confirmed:labels.Count;
-            if(partial || total<expected){
+            // While another eye is visible the grid is still being revealed.
+            // A temporarily missing slot or an unknown icon is not progress.
+            // Reserve the bounded fallback for a settled grid with no eyes.
+            if(hidden>0){
+                pending=waitingForCount=false;
+            }else if(partial || total<expected){
                 if(!pending || next>confirmed){
                     uncertainSince=now;
                     waitingForCount=false;

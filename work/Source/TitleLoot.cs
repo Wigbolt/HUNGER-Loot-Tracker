@@ -40,9 +40,24 @@ partial class Loot {
             if(e.item!=null || e.bounds.Width!=106 || e.slot>100)continue;
             e.sharedIcon=TitleFamily(frame,e.bounds.X,e.bounds.Y);
         }
+        return ResolveSlotNames(old,current,hint,frame);
+    }
+
+    bool ResolveSlotNames(Reading old,Reading current,TitleLoot hint,Bitmap frame){
         if(start==null || old==null)return false;
-        if(hint is {Container:false} && !current.slots.Exists(e=>e.sharedIcon==hint.Family && e.bounds==hint.Source))
-            hint=pendingTitleLoot=null;
+        if(hint is {Container:false} && !current.slots.Exists(e=>e.sharedIcon==hint.Family && e.bounds==hint.Source)){
+            // A tooltip can obscure the Tab grid until the next accepted scan is
+            // the right-hand bag. Match the same logical slot, never the icon alone.
+            var source=old.slots.Find(e=>e.bounds==hint.Source && e.sharedIcon==hint.Family);
+            var dest=source==null?null:current.slots.Find(e=>e.slot==source.slot && e.sharedIcon==hint.Family);
+            if(old.full!=current.full && old.valid && current.valid && old.capacity==current.capacity &&
+               source is {slot:>0 and <100} && dest!=null &&
+               (source.item==null || source.item==hint.Item) &&
+               old.slots.Count(e=>e.sharedIcon==hint.Family)==1 &&
+               current.slots.Count(e=>e.sharedIcon==hint.Family)==1)
+                hint=hint with {Source=dest.bounds};
+            else hint=pendingTitleLoot=null;
+        }
 
         // A last-item pickup can close the loot panel before a second scan.
         // Only the very next accepted Tab scan may use that observation.

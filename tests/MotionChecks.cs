@@ -38,8 +38,32 @@ partial class Loot {
             if(!composed || dropFrom>=78)throw new Exception("Reversal jumped");
             Hide();
             if(motion.Enabled || slide.Visible)throw new Exception("Slide leaked");
+            // Reopen from a trimmed viewport and swap the hovered item mid-slide.
+            ClearAll();
+            foreach(string name in new[]{"Polished Firing Pin","Sharp Screws"})
+                shown.Add(new TagPrice{x=395+112*shown.Count,y=533,width=106,qty=1,product=products.Find(p=>p.name==name)});
+            labels=shown;
+            FitLayer(0);
+            if(Height>=canvas.Height)throw new Exception("Expected trimmed viewport");
+            Show();
+            using var frame=new Bitmap(1006,1000);
+            using(var g=Graphics.FromImage(frame))g.DrawLine(Pens.White,515,690,820,690);
+            SelectCraft(new Point(430,550),true,frame);
+            ExpandLayer();
+            PaintSlide();
+            if(!composed || slide.Top!=Top+639 || Height!=canvas.Height)throw new Exception($"First visible slide alignment composed={composed} top={slide?.Top} base={Top} height={Height} target={dropTo}");
+            SelectCraft(new Point(539,550),true,frame);
+            PaintSlide();
+            if(!IsFocus(shown[1]) || !slide.Visible)throw new Exception("Hover swap");
+            Hide();
+            if(slide.Visible || motion.Enabled)throw new Exception("Focus loss");
             DisableSlide(new InvalidOperationException("Simulated loss"));
             if(allowSlide || slide!=null)throw new Exception("Stale renderer on loss");
+            Show();
+            SelectCraft(Point.Empty,true);
+            PaintSlide();
+            if(composed || slide!=null)throw new Exception("Fallback handoff");
+            Hide();
             ResetSlide();
             PrepareSlide();
             if(!allowSlide || slide==null)throw new Exception("Slide recovery");

@@ -114,6 +114,31 @@ partial class Loot {
             Verify(loading==new Arrival(ArrivalKind.Loading,Farm) && spawning==new Arrival(ArrivalKind.Spawn,Farm),
                 $"simulated {w}x{h} background load={loading.Kind} spawn={spawning.Kind}");
         }
+        using(var source=Open("death"))
+        using(var wide=new Bitmap(5120,1440)){
+            using(var g=Graphics.FromImage(wide))g.DrawImageUnscaled(source,1280,0);
+            Frame(wide);
+            using var app=Session();
+            app.start=new();
+            for(int j=0;j<20&&!app.reported;j++){sceneTime=sceneTime.AddMilliseconds(200);app.ProbeResult();}
+            Verify(app.results==1 && app.detectedOutcome==DialogResult.No,"Simulated 32:9 centered death");
+        }
+        if(Environment.GetEnvironmentVariable("LOOT_WIDE_RESULTS") is string wideFolder){
+            int verified=0;
+            foreach(string path in Directory.GetFiles(wideFolder,"x??.jpg")){
+                using var wide=new Bitmap(path);
+                if(wide.Size!=new Size(5120,1440))continue;
+                Frame(wide);
+                using var app=Session();
+                app.start=new();
+                for(int j=0;j<20&&!app.reported;j++){sceneTime=sceneTime.AddMilliseconds(200);app.ProbeResult();}
+                if(app.results==1 && app.detectedOutcome==DialogResult.Yes){
+                    verified++;
+                    Console.WriteLine("Detected extraction "+Path.GetFileName(path));
+                }
+            }
+            Verify(verified==15,"Native 32:9 extraction (15 frames)");
+        }
         using(var q=Open("queue")){
             if(q.Size!=new Size(2304,1440))throw new Exception("Wrong queue fixture dimensions");
             Frame(q);

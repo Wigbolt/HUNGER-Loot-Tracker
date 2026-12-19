@@ -89,3 +89,17 @@ WideFrame implements IPanelSamples. A returned sample may use the same scratch p
 Each PriceLayer owns up to six recently used crafting bitmaps. Cache keys include filtered row array identity, width, selection and card type. Treat row arrays as immutable and replace them on filter changes. Eviction and layer disposal release the images. A first hover still has to build its card. The cache bounds entry count, not total bytes.
 
 The run and performance headers include the assembly version and module MVID. Identical deterministic builds may share this identifier. It is independent of the user and machine. Use SHA256 for exact packaged artifact verification.
+
+## RC173 state and UI boundaries
+
+Reference 7d31684 includes the delayed tooltip border and RC172 hotfixes.
+
+| State | Owner and inputs | Reset and effect |
+|---|---|---|
+| Entry evidence | RaidCycle consumes timestamped queue, loading and spawn observations. EntryPhase drives decisions. Status is presentation text. | Interrupt drops a candidate. Replacing the cycle restarts search history. ShowLoading from the background match watcher changes the displayed phase only. |
+| Return evidence | ReturnEvidence holds the last positive observation independently of search history. | Two increasing observations at most one second apart confirm. Focus/reset paths explicitly clear it. |
+| Active raid | Loot retains autoStart, readyForBag, start, reported, hubPaused, ending, report and pickup state. | Existing reset and finish order preserved. These flags can overlap during recovery, so converting the entire raid to one enum remains deferred. |
+| Panels | PanelState describes inventory and container evidence. Trading uses confirmed panel context with the lost-frame guard. | Screen visibility may be false while a container is empty. The trading shortcut still works on the right. |
+| Overlay | OverlayPolicy combines panel facts with focus, enabled, locked, preview, raid and mode inputs. | Loot.OverlayVisibility applies the decision and clears visual state on hide. Action buttons have a separate visibility rule. |
+
+The RC173 compiler gate compares ff0a730 to 3ad51f9 with stage 173. Seventeen methods moved to four partial files. Those moves group WinForms responsibilities without eliminating their shared state. RaidEntry and OverlayPolicy are independently compiled without WinForms. Pixel classifiers, automatic result evidence and DXGI scheduling remain unchanged.

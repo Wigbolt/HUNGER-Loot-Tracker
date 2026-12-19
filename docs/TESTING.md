@@ -89,3 +89,9 @@ Overlay-prices keeps the latest 128 rows plus up to 64 older detailed price upda
 Use the RC171 stable subtotal commit 286134a as control with the same private BGRA input and alternating pairs. Run tests/DomainChecks.ps1 for the independent geometry and arithmetic checks. RaidChecks includes an in-memory panel source to verify probe count and order. The existing wide-frame tests verify actual pixels and coverage.
 
 For the isolated crafting comparison set HB_CARDS to an existing empty directory and run RaidChecks.exe --craft-bench. For the control, stage only the same entry point calling its unchanged CheckPriceBreakdown. Compare rows 1 and 5 in hover.txt separately. These exercise the first render and a later return after a different material and a non-material. The replay harness disables hover, so its general scan timings cannot measure this cache. Close HUNGER before benchmarking.
+
+## RC173 paired crafting runs
+
+Reference 7d31684. Use the same PriceBreakdownChecks.cs in an isolated copy of each tree to expose HB_CRAFT_PREPARE. Set it to 0 for cold and 1 for prepared, with a different HB_CARDS output directory for every fresh process. For each of five pairs run both modes, swapping version order each pair. The prepared fixture calls PrepareWindow on the UI thread and waits for PrepareScanner on a worker before timing the first hover. Record preparation separately. This models a completed warmup. A player opening a container during startup may still pay cold costs.
+
+Compare the first, third and fifth detailed samples for initial hover, different material and returning to the first material. ResourceInit is child time. CraftPaint inclusive bytes are managed allocations on the calling thread. They exclude native image storage. Compare the F6 fixture PNGs and run --resource-cycles to check steady resource counts after warmup. The isolated test has no live game frames.

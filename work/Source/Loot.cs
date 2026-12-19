@@ -2115,50 +2115,6 @@ partial class Loot : Form
             return r;
         }
     }
-    static void CardText(Graphics g, string text, float size, int x, int y, Color color, bool title = false)
-    {
-        using (var f = GameFace(size))
-        using (var ink = new SolidBrush(color))
-        using (var align = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-            FaceText(g,text,f,ink,new RectangleF(x,y,0,0),align);
-    }
-    static void CardMoney(Graphics g,long amount,int center,int y,int size,int limit,
-        StringAlignment align=StringAlignment.Center,Color? color=null,bool signed=false,bool coinFirst=false)
-    {
-        long value=Math.Abs(amount);
-        long[] parts={value/10000,value/100%100,value%100};
-        int coin=coinFirst?size:Math.Min(size,16),pad=4,gap=9,width=-gap;
-        string sign=signed && amount!=0?(amount>0?"+":"−"):"";
-        using var font=new Font("Segoe UI Semibold",size,GraphicsUnit.Pixel);
-        using var ink=new SolidBrush(color??AtlasPaper);
-        using var fmt=(StringFormat)StringFormat.GenericTypographic.Clone();
-        fmt.LineAlignment=StringAlignment.Center;
-        int prefix=coinFirst && sign!=""?(int)Math.Ceiling(g.MeasureString(sign,font,1000,fmt).Width)+pad:0;
-        width+=prefix;
-        var runs=new List<(int index,string text,int length)>();
-        for(int i=0;i<3;i++){
-            if(parts[i]==0 && (i!=2 || value!=0))continue;
-            string text=(coinFirst?"":sign)+parts[i];
-            if(!coinFirst)sign="";
-            int length=(int)Math.Ceiling(g.MeasureString(text,font,1000,fmt).Width);
-            runs.Add((i,text,length));
-            width+=length+pad+coin+gap;
-        }
-        var state=g.Save();
-        float fit=Math.Min(1,limit/(float)width);
-        float offset=align==StringAlignment.Near?0:align==StringAlignment.Far?1:.5f;
-        g.TranslateTransform(center-width*fit*offset,y);
-        g.ScaleTransform(fit,fit);
-        g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-        if(prefix>0)FaceText(g,sign,font,ink,new RectangleF(0,-1,0,0),fmt);
-        int x=prefix;
-        foreach(var run in runs){
-            FaceText(g,run.text,font,ink,new RectangleF(x+(coinFirst?coin+pad:0),-1,0,0),fmt);
-            g.DrawImage(CoinSprite(run.index,64),new Rectangle(x+(coinFirst?0:run.length+pad),-coin/2,coin,coin));
-            x+=coin+gap+run.length+pad;
-        }
-        g.Restore(state);
-    }
     sealed class FindValue
     {
         public string name;
@@ -2265,20 +2221,6 @@ partial class Loot : Form
             CardMoney(g,find.value,462,y,20,168);
         }
     }
-    static List<Expedition> ReadHistory(string path)
-    {
-        var runs=new List<Expedition>();
-        var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if(File.Exists(path)) foreach(string line in File.ReadLines(path)) {
-            var r=Expedition.Parse(line);
-            if(r==null || r.value<0 || r.pouch<0 || r.pouch>r.value || r.seconds<0 ||
-               (r.result!="Extracted" && r.result!="Died") ||
-               !System.Text.RegularExpressions.Regex.IsMatch(r.id,@"^Run-[0-9a-fA-F-]+$") || !seen.Add(r.id)) continue;
-            LoadGameTime(Path.GetDirectoryName(path),r);
-            runs.Add(r);
-        }
-        return runs;
-    }
     // Both screens use recorded successful extractions, including partial and zero-value runs.
     sealed class ExtractionStats
     {
@@ -2339,88 +2281,6 @@ partial class Loot : Form
             JournalText(g,stats.wins+(stats.wins==1?" extraction":" extractions"),774,630,13,Muted);
             CardMoney(g,stats.average.Value,1060,617,19,169);
         } else CardText(g,"No info yet",17,1060,617,Paper);
-    }
-    static Bitmap RunCard(Expedition run,List<Expedition> history)
-    {
-        var stats=new ExtractionStats(history);
-        bool success=run.result=="Extracted";
-        bool record=success && stats.best!=null && run.value>stats.best.value;
-        Color accent=success?Gold:Color.FromArgb(228,148,121);
-        var finds=SortedFinds(run);
-        var card=new Bitmap(1200,675);
-        using(var g=Graphics.FromImage(card))
-        using(var border=new Pen(Color.FromArgb(128,115,92)))
-        using(var divider=new Pen(Color.FromArgb(71,63,53)))
-        using(var icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath)) {
-            g.Clear(Color.FromArgb(21,19,17));
-            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-            ReportScene(g,success);
-            g.DrawRectangle(border,13,13,1173,648);
-            g.DrawRectangle(divider,17,17,1165,640);
-            DateTime stamp;
-            if(run.id!=null && run.id.Length>=19 && DateTime.TryParseExact(run.id.Substring(4,15),"yyyyMMdd-HHmmss",
-                System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out stamp))
-                CardText(g,stamp.ToString("dd MMM yyyy",System.Globalization.CultureInfo.InvariantCulture),16,106,47,Paper);
-            string title="E X P E D I T I O N    /    "+(history.Count+1).ToString("000");
-            if(run.map!=null) title+="    ·    "+run.map;
-            string group=PartyLabel(run.party);
-            if(group.Length>0) title+="    ·    "+group;
-            CardText(g,title,17,600,51,Paper);
-            CardText(g,success?"Extracted":"Fallen",71,600,111,success?Paper:accent);
-            Rule(g,448,163,304,accent);
-            CardText(g,success?"LOOT VALUE":"LAST OBSERVED VALUE",17,600,193,Muted);
-            CardMoney(g,run.value,600,256,66,796);
-            string badge=record?"NEW PERSONAL BEST":!success?"EXPEDITION LOST":stats.wins==0?"FIRST EXTRACTION":
-                stats.streak>0?(stats.streak+1)+" EXTRACTIONS IN A ROW":"SUCCESSFUL EXTRACTION";
-            if(record && stats.best.value>0) {
-                decimal change=(run.value-(decimal)stats.best.value)*100/stats.best.value;
-                if(change>=1 && change<10000) badge+="    +"+Math.Round(change)+"%";
-            }
-            if(!success && finds.Count>0 && run.value>0)
-                badge="TOP FIND    /    "+Math.Round(100m*finds[0].value/run.value)+"% OF LOOT VALUE";
-            if(run.cause!=null) badge="CAUSE OF DEATH    /    "+run.cause.ToUpperInvariant();
-            g.DrawLine(border,53,335,344,335);
-            g.DrawLine(border,856,335,1147,335);
-            SlotFrame(g,new Rectangle(351,309,498,52));
-            if(record) {
-                using(var crest=new SolidBrush(Gold))
-                foreach(int x in new[]{385,815}) {
-                    g.FillPolygon(crest,new[]{new Point(x-11,329),new Point(x-5,334),new Point(x,325),
-                        new Point(x+5,334),new Point(x+11,329),new Point(x+8,341),new Point(x-8,341)});
-                    g.FillRectangle(crest,x-8,343,16,2);
-                }
-            }
-            CardText(g,badge,21,600,335,accent);
-            JournalText(g,success?"Top finds":"Top finds before death",57,390,25,Paper);
-            JournalText(g,"Run breakdown",652,390,25,Paper);
-            g.DrawLine(divider,600,381,600,562);
-            for(int i=0;i<3;i++) {
-                int y=440+i*49;
-                g.DrawLine(divider,650,y-24,1144,y-24);
-                bool split=run.protectedLoot.HasValue;
-                string label=i==2?"Time in raid":split?(i==0?"Loot in lockbox":"Loot outside lockbox"):(i==0?"Item value":"Loose coins");
-                if(split && run.cachedSplit && i<2) label=i==0?"Last seen in lockbox":"Outside lockbox (est.)";
-                JournalText(g,label,650,y,19,Muted);
-                if(i==2) CardText(g,run.Duration,24,1039,y,Paper);
-                else if(split) CardMoney(g,i==0?run.protectedLoot.Value:run.value-run.protectedLoot.Value,1039,y,22,208);
-                else CardMoney(g,i==0?ReportCalculations.Gain(run.value,run.pouch):run.pouch,1039,y,22,208);
-            }
-            DrawFinds(g,finds,accent,divider);
-            if(run.finds.Count==0) {
-                bool unavailable=run.value>run.pouch;
-                JournalText(g,unavailable?"Item details unavailable":run.pouch>0?"All value came from coins":"No new items confirmed",56,452,21,Paper);
-                JournalText(g,unavailable?"The saved totals are shown on the right.":"Only items above your starting count appear here.",56,493,16,Muted);
-            }
-            g.DrawLine(border,54,578,1146,578);
-            g.DrawIcon(icon,new Rectangle(55,598,38,38));
-            JournalText(g,Brand,105,617,17,Muted);
-            DrawComparisons(g,stats);
-            var marks=ReportMarks(run,stats);
-            foreach(var mark in marks) mark.Draw(g);
-            card.Tag=marks;
-        }
-        return card;
     }
     class HoverProbe
     {
@@ -2562,50 +2422,6 @@ partial class Loot : Form
         return image.Width==1200 && image.Height==675 &&
             image.GetPixel(0,674).ToArgb()==Color.FromArgb(10,17,20).ToArgb() &&
             image.GetPixel(600,548).ToArgb()==Color.FromArgb(122,104,72).ToArgb();
-    }
-    static void RecoverFinds(Expedition run,string log)
-    {
-        if(run.value<=run.pouch || !File.Exists(log)) return;
-        var baseline=new Dictionary<string,int>();
-        var final=new Dictionary<string,FindValue>();
-        var slot=new System.Text.RegularExpressions.Regex(@"^  SLOT [^|]+ \| (.+) x (\d+) @ (\d+)c \|");
-        bool initial=false,started=false,complete=false,invalid=false;
-        try {
-            foreach(string line in File.ReadLines(log)) {
-                if(line.EndsWith("  REPORT "+run.Record(),StringComparison.Ordinal)) { complete=true; break; }
-                if(line.Contains("  inventory=") && line.Contains("  loot=")) {
-                    initial=line.Contains("  BASELINE  ");
-                    if(initial) { baseline.Clear(); started=true; }
-                    invalid=false;
-                    final.Clear();
-                }
-                if(!started || !line.StartsWith("  SLOT ")) continue;
-                // Partial runs exclude unpriced slots. The known items must still reconcile exactly.
-                if(run.partial && !initial && line.Contains(" | Unknown x ") && line.EndsWith(" @ ?c | Check")) continue;
-                var m=slot.Match(line);
-                int n,price;
-                if(!m.Success || !int.TryParse(m.Groups[2].Value,out n) || n>9999 ||
-                    !int.TryParse(m.Groups[3].Value,out price) || price>10000000) {
-                    if(initial) return;
-                    invalid=true;
-                    continue;
-                }
-                string name=m.Groups[1].Value;
-                int prior;
-                baseline.TryGetValue(name,out prior);
-                if(initial) { baseline[name]=prior+n; continue; }
-                FindValue item;
-                if(!final.TryGetValue(name,out item)) final[name]=item=new FindValue{name=name,quantity=-prior};
-                int added=Math.Max(0,n+Math.Min(0,item.quantity));
-                item.quantity+=n;
-                item.value+=(long)added*price;
-            }
-        } catch(IOException) { return; }
-          catch(UnauthorizedAccessException) { return; }
-        long sum=0;
-        foreach(var item in final.Values) sum+=item.value;
-        if(invalid || !complete || sum!=run.value-run.pouch) return;
-        foreach(var item in final.Values) if(item.value>0) run.finds.Add(item);
     }
     Bitmap ReportImage(string path,out bool rebuilt)
     {
@@ -3775,118 +3591,11 @@ partial class Loot : Form
     long priorCash, priorLoot;
     string origin = "EDIT";
     string lastNotice = "";
-    void WriteLog(string line)
-    {
-        long tick=System.Diagnostics.Stopwatch.GetTimestamp();
-        try
-        {
-            if (logFile == null)
-                return;
-            string path=logFile;
-            string message=DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss.fff zzz")+"  "+line+Environment.NewLine;
-            hubPerf.Enqueue(()=>File.AppendAllText(path,message));
-            if(hubPerf.Failed){
-                logLabel.Text="Some log entries could not be saved.";
-                logLabel.ForeColor=Color.Salmon;
-            }
-        } finally { if(scanning)cost.Io+=System.Diagnostics.Stopwatch.GetElapsedTime(tick).TotalMilliseconds; }
-    }
-    void BeginLog()
-    {
-        FlushPanels();
-        panelMeter.NewRaid();
-        if (logFile != null)
-            WriteLog("END  New run requested");
-        logFile = Path.Combine(Path.GetDirectoryName(positionFile), "Logs",
-                               "Run-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" +
-                                   Guid.NewGuid().ToString("N").Substring(0, 4) + ".txt");
-        lastHover = "";
-        ClearShots();
-        shotCount=0;
-        savedIssues.Clear();
-        misses.Clear();
-        autoCrops = 0;
-        reported = false;
-        timings.Clear();
-        scanWindow=default;
-        lastIssue.Clear();
-        visibleSlots.Clear();
-        captureFailed = false;
-        observed = null;
-        lastNotice = "";
-        logLabel.ForeColor = Muted;
-        logLabel.Text = "Ctrl + F10   Mark     ·     Ctrl + F11   End raid";
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(logFile));
-        }
-        catch
-        {
-        }
-        WriteLog("START  HUNGER 1.0.0-rc.170 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
-                 "observations, not " + "confirmed actions.");
-        WriteLog($"SCAN CONFIG dxgi={useDxgi} adaptive={useAdaptive} prepare={usePrepare} renderer={hud.Renderer}");
-    }
     void Notice(string reason)
     {
         if (reason != lastNotice)
             WriteLog(reason);
         lastNotice = reason;
-    }
-    void LogReading(int issues, bool estimated)
-    {
-        var s = new System.Text.StringBuilder();
-        s.Append(origin + "  " + summary.Text.Replace("\n", "  ").Replace("\r", "") + "  inventory=" + total +
-                 "  loot=" + (start == null ? "pending" : loot.ToString()) + "  unresolved=" + issues +
-                 (estimated ? "  estimated" : ""));
-        s.AppendLine().Append("  POUCH  " + money[0].Text + "g " + money[1].Text + "s " + money[2].Text + "c");
-        long pouchGain = waitingPouch ? 0 : Math.Max(0, cash - initialCash);
-        s.AppendLine().Append("  BREAKDOWN  items=" + (loot - pouchGain) + "c pouch=" + pouchGain + "c balance=" +
-                              cash + "c baseline=" + (waitingPouch ? "pending" : initialCash + "c") + " sling=" +
-                              (data.cachedSling    ? "cached"
-                               : data.slingVisible ? "full"
-                                                   : "unavailable"));
-        if(data.gearPartial) {
-            s.AppendLine().Append("  GEAR PARTIAL  Unreadable:");
-            for(int i=0;i<15;i++) if((data.unreadGear & (1<<i))!=0) s.Append(" "+GearLabel(i));
-        }
-        if (!pouchKnown)
-            s.AppendLine().Append("  POUCH HELD  " + cash + "c | items still active");
-        bool edit = origin == "EDIT" || origin == "FILE" || origin == "BASELINE";
-        if (issues == 0 && observed != null && !edit)
-        {
-            var names = new SortedSet<string>(observed.Keys);
-            names.UnionWith(counts.Keys);
-            foreach (string name in names)
-            {
-                int a, b;
-                observed.TryGetValue(name, out a);
-                counts.TryGetValue(name, out b);
-                if (a != b)
-                    s.AppendLine().Append("  " + (a < b ? "ADDED +" : "REMOVED -") + Math.Abs(b - a) + " " + name +
-                                          " (" + a + " -> " + b + ")");
-            }
-            s.AppendLine().Append("  CHANGE  pouch=" + (cash - priorCash) + "c  loot=" + (loot - priorLoot) + "c");
-        }
-        else if (issues > 0)
-            s.AppendLine().Append(
-                "  PARTIAL  No deltas inferred. Next complete scan compares against last complete reading.");
-        foreach (var row in lines)
-        {
-            s.AppendLine().Append("  SLOT " + row.Slot + " | " + row.Name + " x " +
-                                  row.Quantity + " @ " + row.Price + "c | " + row.Value);
-        }
-        if (origin == "FILE")
-            observed = null;
-        else if (issues == 0 && start != null)
-        {
-            observed = new Dictionary<string, int>(counts);
-            priorCash = cash;
-            priorLoot = loot;
-        }
-        WriteLog(s.ToString());
-        lastNotice = "";
-        origin = "EDIT";
     }
     void ResetRun()
     {
@@ -5075,27 +4784,6 @@ partial class Loot : Form
             g.Restore(state);
         }
     }
-    static void OverlayText(Graphics g, string text, Font font, Rectangle rect,bool embolden=false,Brush ink=null)
-    {
-        var state = g.Save();
-        // The composition bitmap supports smooth alpha edges. Legacy windows use a color key.
-        if(g.TextRenderingHint!=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit)
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
-        using (var format =
-                   new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center,
-                                      FormatFlags = StringFormatFlags.NoWrap })
-        {
-            // Reserve GDI+ overhang outside the measured column, including on two-digit values.
-            rect.Inflate(Math.Max(6,(int)Math.Ceiling(font.Size*.40f)),0);
-            ink??=Brushes.WhiteSmoke;
-            g.DrawString(text, font, ink, rect, format);
-            if(embolden) {
-                rect.Offset(1,0);
-                g.DrawString(text,font,ink,rect,format);
-            }
-        }
-        g.Restore(state);
-    }
     class HudStyle
     {
         public static readonly string[] Families = { "Segoe UI", "Tahoma", "Arial", "Georgia", "Verdana", "Cambria", "Constantia", "Palatino Linotype", "Bahnschrift", "Candara", "Trebuchet MS", "Sitka Display", Friz };
@@ -5171,11 +4859,6 @@ partial class Loot : Form
     }
     static readonly HudStyle standard = new HudStyle();
     static string StylePath { get { return Path.Combine(Path.GetDirectoryName(positionFile),"hud-style.txt"); } }
-    static void SaveStyle(HudStyle style)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(StylePath));
-        File.WriteAllText(StylePath,style.Encode());
-    }
     void ApplyStyle(HudStyle style)
     {
         gain.Stop();
@@ -5197,57 +4880,6 @@ partial class Loot : Form
             if (part > 0)
                 width += size + 7 + (int)Math.Ceiling(size*.72) * part.ToString().Length;
         return width - 6;
-    }
-    static void DrawMoney(Graphics g, long value, bool popup, int width, int height, HudStyle style = null)
-    {
-        style = style ?? standard;
-        int px = popup ? style.gains : style.counter;
-        bool loss=popup && value<0;
-        if(loss)value=-value;
-        Brush ink=loss?Brushes.LightSalmon:Brushes.WhiteSmoke;
-        long[] parts = { value / 10000, value / 100 % 100, value % 100 };
-        using (var font = style.Face(px))
-        {
-            int icon = popup ? px-2 : style.IconSize;
-            int digit = (int)Math.Ceiling(px*.72);
-            int[] widths=new int[3];
-            int gap=style.spacing;
-            int total=3*(icon+3)+2*gap;
-            if(!popup)
-            {
-                var state=g.Save();
-                g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
-                using(var format=StringFormat.GenericTypographic)
-                for(int i=0;i<3;i++)
-                {
-                    widths[i]=(int)Math.Ceiling(g.MeasureString(parts[i].ToString(),font,PointF.Empty,format).Width);
-                    total+=widths[i];
-                }
-                g.Restore(state);
-            }
-            var fit=g.Save();
-            if(!popup && total>width-80) {
-                g.TranslateTransform(width/2f,0);
-                g.ScaleTransform((width-80f)/total,1);
-                g.TranslateTransform(-width/2f,0);
-            }
-            int x = (width - (popup ? GainWidth(value,px) : total)) / 2;
-            if (popup)
-            {
-                OverlayText(g, loss?"−":"+", font, new Rectangle(x, 0, px, height),style.Embolden,ink);
-                x += px;
-            }
-            for (int i = 0; i < 3; i++)
-            {
-                if (popup && parts[i] == 0) continue;
-                string digits = parts[i].ToString();
-                int number = popup ? digit*digits.Length : widths[i];
-                OverlayText(g, digits, font, new Rectangle(x, 0, number, height),style.Embolden,ink);
-                Coin(g, i, x+number+3, (height - icon + 1) / 2, icon);
-                x += icon + number + (popup ? 9 : gap+3);
-            }
-            g.Restore(fit);
-        }
     }
     class Gain : Glass
     {
@@ -5892,10 +5524,6 @@ partial class Loot : Form
     long initialCash, cash, total, loot;
     string folder =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "HUNGER Loot Tracker");
-    static string FormatMoney(long amount)
-    {
-        return InventoryValuation.FormatMoney(amount);
-    }
     static readonly Font AtlasBody=new Font("Segoe UI",15,GraphicsUnit.Pixel);
     static readonly Color Gold = Color.FromArgb(229, 193, 128);
     static readonly Color Muted = Color.FromArgb(183,176,160);
@@ -5903,13 +5531,6 @@ partial class Loot : Form
     static readonly Color Rail = Color.FromArgb(31,29,27);
     static readonly Color Surface = Color.FromArgb(37,34,32);
     Label runState;
-    Label Heading(string text, int x, int y, int width)
-    {
-        var label = Caption(text, x, y, width, 22);
-        label.Font = new Font("Segoe UI",12,FontStyle.Bold,GraphicsUnit.Pixel);
-        label.ForeColor = Gold;
-        return label;
-    }
     Label Caption(string text, int x, int y, int width, int h)
     {
         var l = new Label { Text = text, ForeColor = Paper, BackColor = Color.Transparent, TextAlign = ContentAlignment.MiddleLeft };
@@ -6000,29 +5621,6 @@ partial class Loot : Form
         get {
             return Path.Combine(Path.GetDirectoryName(positionFile), "Digits");
         }
-    }
-    static void LoadDigits()
-    {
-        for (int i = 0; i < 10; i++)
-            try
-            {
-                string path = Path.Combine(CoinFolder, i + ".bin");
-                if (!File.Exists(path))
-                    continue;
-                byte[] raw = File.ReadAllBytes(path);
-                if (raw.Length < 40 || raw.Length > 700 || raw.Length % 2 != 0)
-                    continue;
-                var pts = new List<Point>();
-                for (int j = 0; j < raw.Length; j += 2)
-                    pts.Add(new Point(raw[j], raw[j + 1]));
-                glyphs[100 + i] = pts;
-            }
-            catch (IOException)
-            {
-            }
-            catch (UnauthorizedAccessException)
-            {
-            }
     }
     void LearnCoins()
     {
@@ -6500,48 +6098,8 @@ partial class Loot : Form
     ValueMark homeTip;
     ExtractionStats lifetime;
     // Keep history.txt compatible. The log stores the reason immediately before REPORT.
-    void ReadNote(Expedition r)
-    {
-        if(r==null || !r.partial || r.note!=null) return;
-        try {
-            string path=Path.Combine(Path.GetDirectoryName(reportFolder),"Logs",r.id+".txt");
-            if(!File.Exists(path)) return;
-            using(var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite)) {
-                file.Position=Math.Max(0,file.Length-8192);
-                using(var reader=new StreamReader(file)) {
-                    string line;
-                    while((line=reader.ReadLine())!=null) {
-                        int pos=line.IndexOf("  VALUE NOTE  ",StringComparison.Ordinal);
-                        if(pos>=0) r.note=line.Substring(pos+"  VALUE NOTE  ".Length);
-                    }
-                }
-            }
-        } catch(IOException) { }
-          catch(UnauthorizedAccessException) { }
-    }
-    void RefreshJournal()
-    {
-        journal.Clear();
-        journalError=false;
-        try { journal.AddRange(ReadHistory(Path.Combine(reportFolder,"history.txt"))); }
-        catch(IOException) { journalError=true; }
-        catch(UnauthorizedAccessException) { journalError=true; }
-        lifetime=new ExtractionStats(journal);
-        journal.Reverse();
-        foreach(var run in journal) ReadDetails(run);
-        ReadNote(lifetime.best);
-        for(int i=0;i<Math.Min(reports.Length,journal.Count);i++)ReadNote(journal[i]);
-        RefreshStats();
-    }
     Button helpButton;
     static string GuideFile { get { return Path.Combine(Path.GetDirectoryName(positionFile),"guide-seen.txt"); } }
-    static string DisplayLabel(Size size)
-    {
-        float s=DisplayScale(size);
-        string status=s==0?"Unsupported":size==new Size(2560,1440)?"Native":
-            size==new Size(1920,1080)||size==new Size(3840,2160)?"Beta":"Experimental";
-        return size.Width+" × "+size.Height+"   /   "+status;
-    }
     void BuildHelp()
     {
         ActiveControl=atlasMenu[0];
@@ -6601,18 +6159,7 @@ partial class Loot : Form
         dialog.CancelButton=done;
         return dialog;
     }
-    static string PartyLabel(int size)
-    {
-        return size==1?"Solo":size==2?"Duo":size==3?"Trio":"";
-    }
 
-    static string RunStamp(Expedition run,bool detailed=false)
-    {
-        DateTime date;
-        return run.id.Length>=19 && DateTime.TryParseExact(run.id.Substring(4,15),"yyyyMMdd-HHmmss",
-            System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out date)
-            ?date.ToString(detailed?"dd MMM yyyy   HH:mm:ss":"dd MMM   HH:mm",System.Globalization.CultureInfo.InvariantCulture):run.id;
-    }
     Form DeletePrompt(Expedition run)
     {
         var dialog=ReportWindow("Delete expedition",560,264);
@@ -6683,43 +6230,6 @@ partial class Loot : Form
         gain.Pop(hud,23,"Coins",true);
         gain.Pop(hud,50,"Shambler Hand",true);
     }
-    void ShowSettings()
-    {
-        using(var dialog=SettingsWindow()) {
-            if(dialog.ShowDialog(this)==DialogResult.Retry) SetDeveloper(true);
-        }
-    }
-    void UpdateOverview()
-    {
-        if(newRun==null)return;
-        endRaid.Visible=developerMode || (page==0 && (reported || start!=null));
-        newRun.Visible=developerMode;
-    }
-    void BuildHome()
-    {
-        foreach(Control c in Controls) advancedLayout.Add(c,c.Bounds);
-        foreach(Control c in Controls) {
-            if(!(c is Button || c is CheckBox)) continue;
-            switch(c.Text) {
-                case "End raid": homeLayout[c]=new Rectangle(531,120,125,38); break;
-                case "New run": newRun=(Button)c; homeLayout[c]=new Rectangle(666,120,106,38); break;
-            }
-        }
-        for(int i=0;i<reports.Length;i++) {
-            var button=new RunButton();
-            reports[i]=button;
-            button.Click+=delegate {OpenRun(button.run);};
-            Controls.Add(button);
-        }
-        modeButton=ActionButton("Developer options",618,603,174,delegate { SetDeveloper(!developerMode); });
-        CreateNavigation();
-        RefreshJournal();
-        SetDeveloper(false);
-        automatic.CheckedChanged+=delegate { Invalidate(); };
-        hud.VisibleChanged+=delegate { if(!IsDisposed) Invalidate(); };
-        runState.TextChanged+=delegate { UpdateOverview(); Invalidate(); };
-        status.TextChanged+=delegate { if(!developerMode) Invalidate(new Rectangle(0,ClientSize.Height-63,ClientSize.Width,63)); };
-    }
     void SetDeveloper(bool show)
     {
         SuspendLayout();
@@ -6763,13 +6273,6 @@ partial class Loot : Form
         ResumeLayout();
         if(!show) SelectPage(page);
         Invalidate();
-    }
-    static void JournalText(Graphics g,string value,int x,int y,int px,Color color)
-    {
-        using(var face=GameFace(px))
-        using(var ink=new SolidBrush(color))
-        using(var fmt=new StringFormat{LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap})
-            FaceText(g,value,face,ink,new RectangleF(x,y,0,0),fmt);
     }
     Loot()
     {
@@ -7196,69 +6699,5 @@ partial class Loot : Form
                 Toggle();
         }
         base.WndProc(ref m);
-    }
-    [STAThread]
-    static void Main(string[] args)
-    {
-        bootTick=System.Diagnostics.Stopwatch.GetTimestamp();
-        bootBytes=PrivateBytes();
-        TestPowerMode();
-        if(args.Length==1 && args[0]=="--runtime-probe") {
-            Init();
-            Environment.ExitCode=products.Count>0 && Environment.Is64BitProcess && typeof(Form).Assembly.GetName().Version.Major>=10 ? 62 : 1;
-            return;
-        }
-        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
-        Init();
-        if(Bench=="G" && args.Length==0){
-            using var guard=new System.Threading.Mutex(false,"Local\\HungerLootTracker.UI",out bool first);
-            if(!first){Environment.ExitCode=2;return;}
-            Application.EnableVisualStyles();
-            RunStaticHud();
-            return;
-        }
-        LoadDigits();
-        LoadSetup();
-        LoadWishlist(WishlistPath);
-        Application.EnableVisualStyles();
-        bool restarting=RestartRequested(args);
-        if (args.Length > 0 && !restarting)
-        {
-            using (var t = new Loot())
-            {
-                foreach (string f in args)
-                {
-                    t.Open(f);
-                    Console.WriteLine(t.summary.Text + " " + t.totals.Text + " " + t.status.Text);
-                    if (t.start == null)
-                        t.SetBase();
-                }
-            }
-            return;
-        }
-        if(restarting) {
-            using(var next=new Loot()) {
-                var handle=next.Handle;
-                try {
-                    using(var ready=System.Threading.EventWaitHandle.OpenExisting(ReadyPrefix+args[1])) ready.Set();
-                } catch(System.Threading.WaitHandleCannotBeOpenedException) { return; }
-                RunSingle(next);
-            }
-        } else RunSingle(null);
-    }
-    static void RunSingle(Loot next)
-    {
-        for(int i=0;i<300;i++) {
-            bool firstInstance;
-            using(var guard=new System.Threading.Mutex(false,"Local\\HungerLootTracker.UI",out firstInstance)) {
-                if(firstInstance) {
-                    Application.Run(next??new Loot());
-                    return;
-                }
-            }
-            if(next==null) break;
-            System.Threading.Thread.Sleep(100);
-        }
-        MessageBox.Show(Brand+" is already running. Check the taskbar.",Brand);
     }
 }

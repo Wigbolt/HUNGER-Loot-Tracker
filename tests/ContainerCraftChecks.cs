@@ -50,6 +50,20 @@ partial class Loot {
         }
         public void CheckCardCache(){
             var rows=Catalog.Hints["Polished Firing Pin"];
+            using(var sprite=new Bitmap(17,17)){
+                for(int i=0;i<289;i++)sprite.SetPixel(i%17,i/17,Color.FromArgb(i%256,i%80,i%60,i%40));
+                ApplyMatte(sprite);
+                for(int i=0;i<289;i++){
+                    int a=Math.Min(255,Math.Max(i%80,Math.Max(i%60,i%40))*4);
+                    if(sprite.GetPixel(i%17,i/17)!=Color.FromArgb(a*(i%256)/255,i%80,i%60,i%40))
+                        throw new Exception("Matte pixel "+i);
+                }
+            }
+            var key=new SpriteKey(Output(rows[0]),new Size(58,51));
+            var first=BorrowSprite(key);
+            if(first==null || first!=BorrowSprite(key))throw new Exception("Sprite reuse");
+            for(int i=0;i<24;i++)BorrowSprite(key with{Size=new Size(60+i,51)});
+            if(sprites.Count!=24 || sprites.ContainsKey(key))throw new Exception("Sprite eviction");
             var original=RecipeImage(rows,484,-1,false);
             var active=RecipeImage(rows,484,0,false);
             var detail=RecipeImage(rows,484,0,true);

@@ -26,7 +26,7 @@ partial class Loot {
             }
             Bitmap image;
             using(new PriceStep(Part.ResourceInit))
-                image=detail?MakeDetail(Output(rows[selected]),width):MakeStrip(rows,width,selected);
+                image=detail?MakeDetail(Output(rows[selected]),width,this):MakeStrip(rows,width,selected,this);
             cards[^1].Image?.Dispose();
             Array.Copy(cards,0,cards,1,cards.Length-1);
             cards[0]=new(rows,width,selected,detail,image);
@@ -73,6 +73,9 @@ partial class Loot {
                 ResetCraft();
                 foreach(var entry in cards)entry.Image?.Dispose();
                 Array.Clear(cards);
+                foreach(var sprite in sprites.Values)sprite.Dispose();
+                sprites.Clear();
+                spriteOrder.Clear();
                 motion.Dispose();
                 target?.Dispose();
             }
@@ -141,7 +144,7 @@ partial class Loot {
         static string Output(string row)=>row.Substring(0,row.LastIndexOf(" ×",StringComparison.Ordinal));
         const int Cell=66,Header=36;
         static int Center(int width,int count,int index)=>(width-count*Cell)/2+index*Cell+Cell/2;
-        static Bitmap MakeStrip(string[] rows,int width,int selected){
+        static Bitmap MakeStrip(string[] rows,int width,int selected,PriceLayer owner=null){
             var bmp=new Bitmap(width,116);
             using var g=Graphics.FromImage(bmp);
             SlotFrame(g,new Rectangle(Point.Empty,bmp.Size));
@@ -153,13 +156,13 @@ partial class Loot {
             for(int i=0;i<rows.Length;i++){
                 string name=Output(rows[i]);
                 int x=Center(width,rows.Length,i);
-                Tile(g,new Rectangle(x-29,Header,58,51),name);
+                Tile(g,new Rectangle(x-29,Header,58,51),name,owner);
                 FaceText(g,rows[i].Substring(name.Length+1),face,Brushes.WhiteSmoke,new Rectangle(x-30,87,60,23),format);
                 if(i==selected)g.DrawRectangle(pen,x-31,Header-2,62,76);
             }
             return bmp;
         }
-        static Bitmap MakeDetail(string name,int width){
+        static Bitmap MakeDetail(string name,int width,PriceLayer owner=null){
             var recipe=Catalog.Recipes[name];
             var bmp=new Bitmap(width,60+((recipe.Parts.Count+1)/2)*46);
             using var g=Graphics.FromImage(bmp);
@@ -176,7 +179,7 @@ partial class Loot {
             int i=0,col=(width-22)/2;
             foreach(var part in recipe.Parts){
                 int x=12+(i%2)*col,y=52+(i/2)*46;
-                Tile(g,new Rectangle(x,y,39,39),part.Key);
+                Tile(g,new Rectangle(x,y,39,39),part.Key,owner);
                 fmt.Alignment=StringAlignment.Near;
                 FaceText(g,part.Key,text,Brushes.WhiteSmoke,new Rectangle(x+45,y,col-92,39),fmt);
                 fmt.Alignment=StringAlignment.Far;

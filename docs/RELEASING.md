@@ -31,11 +31,13 @@ Use an isolated local checkout of the intended commit. Keep the public README li
 
 Update the build command, overlay test command, bundled README and current notes above the Previous releases heading. Keep LootTracker filenames, HUNGER Loot Tracker product identity and Wigbolt company metadata. Commit only in the temporary checkout and run the offline gates. Check the extracted launcher against the managed assembly of the clean source rebuild using the same SDK, then compare executable hashes. ZIP metadata may differ across packaging runs.
 
-From the RC177 checkout with historical tags available, run the following against the locally built, trusted 1.0.0 rehearsal ZIP. Supply the verified ZIP digest.
+From a checkout with the historical tags and RC177 commit available, run the following against the locally built, trusted 1.0.0 rehearsal ZIP. Supply the verified ZIP digest.
 
 ```powershell
 ./tests/UpgradeRehearsal.ps1 -Package $stableZip -Sha256 $verifiedDigest
 ```
+
+For RC181 add `-Target 1.0.0-rc.181` and supply the matching Windows ZIP and its SHA-256. The default target remains 1.0.0.
 
 This opt-in test compiles historical selector and installer source under .NET 10. It substitutes local transport and a launch callback. The runtime probe actually runs for clients that implement it. The rehearsal swaps disposable files and checks synthetic preferences. It does not exercise GitHub redirects, live process replacement, Windows account migration, or a full UI restart.
 

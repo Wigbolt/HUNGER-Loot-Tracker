@@ -1,3 +1,17 @@
+# HUNGER Buddy 1.0.0-rc.178
+
+Windows x64 · 1.0.0-rc.178 · Unsigned local test build
+
+- While the game is in the background, a generic HUD alone can no longer start a raid. Named spawns and match notifications remain available.
+- During a search, the container counter waits for confirmed labels while hidden slots are still visible.
+- A verified document title can follow the same unique inventory slot from Tab to the container view.
+
+Close the previous launcher and extract the full archive into a new folder. Verify the checksum before running LootTracker-1.0.0-rc.178.exe.
+
+---
+
+## Previous releases
+
 # HUNGER Buddy 1.0.0-rc.177
 
 Windows x64 · 1.0.0-rc.177 · Unsigned local rehearsal
@@ -5,10 +19,6 @@ Windows x64 · 1.0.0-rc.177 · Unsigned local rehearsal
 This build checks release packaging and update compatibility ahead of 1.0. It keeps the RC176 overlay, focus recovery, animations and loot tracking behavior.
 
 Compare the supplied ZIP with SHA256SUMS.txt. Extract the full archive into a new writable folder and run LootTracker-1.0.0-rc.177.exe after closing the previous launcher. Keep the previous folder and a backup of your data until you have checked settings, wishlist and reports.
-
----
-
-## Previous releases
 
 # HUNGER Buddy RC176
 

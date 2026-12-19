@@ -62,6 +62,16 @@ partial class Loot {
         app.RememberTitleLoot(direct,false);
         Frame("bag");
         if(app.loot!=2096)throw new Exception("Late inventory identification");
+        // RC177: a title was read on an obscured Tab grid and the next
+        // accepted view was the bag beside the container, at different coordinates.
+        Frame("before");
+        Frame("bag");
+        if(app.CountOf(item.name)!=0)throw new Exception("Stale title before layout change");
+        app.RememberTitleLoot(direct,false);
+        Frame("pickup1");
+        if(app.CountOf(item.name)!=1 || app.loot!=2096)
+            throw new Exception("Verified inventory title lost on transition to container");
+        Console.WriteLine("PASS verified inventory title across Tab to container");
         using var taken=new Bitmap(Path.Combine(root,"pickup1.png"));
         var dest=new Rectangle(1676,731,106,106);
         var previous=new Reading();

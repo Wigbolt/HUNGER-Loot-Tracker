@@ -848,6 +848,7 @@ partial class Loot
         CheckReportReference();
         CheckContainerCraft();
         CheckTradeContext();
+        CheckRecoveryCases();
         CheckRevealProgress();
         CheckPriceBreakdown();
         using(var layer=new PriceLayer())layer.CheckPriceViewport();

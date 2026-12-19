@@ -56,3 +56,24 @@ QuantityRules owns the ten catalog exceptions and three calculations previously 
 | Split, merge, transfer, pickup or drop | Count net change once across slots. Missing evidence can defer correction. An unknown lockbox remainder can stay -1. | Baseline, gear, lockbox, click evidence, capacity and pending receipts interact. Mutates raid state. | QuantityChecks, TransferChecks, BagStress and DropStress. Deferred. |
 
 The RC163 counts above remain historical. This phase removes no additional UI types and introduces no copies of slots. Recognition thresholds, capture and scheduling are unchanged.
+
+## RC171 combined audit
+
+Same compiler inventory and production filter as RC164. Counts include nested types. For a reproducible definition of independently testable rules, count method declarations in non-UI domain components compiled without the launcher. Properties and constructors are excluded. Existing helpers inside Loot are outside this metric.
+
+| Measure | RC164 | RC171 |
+|---|---:|---:|
+| Loot.cs lines | 7408 | 6705 |
+| Production C# files | 67 | 85 |
+| Files declaring Loot | 64 | 77 |
+| Standalone domain components | 0 | 5 |
+| Fields | 1269 | 1293 |
+| Empty catches | 27 | 23 |
+| Geometry constructions | 655 | 657 |
+| Independently compilable domain methods | 0 | 25 |
+
+MarketRules (3), QuantityRules (4), InventoryValuation (8), CraftingRules (3) and ReportCalculations (7) compile with the .NET base libraries. They accept numeric inputs, domain data or a price lookup. They do not read launcher controls, capture surfaces or the active raid. History owns aggregate counters, while the caller retains references to the previous and best reports. Dashboard and extraction averages intentionally retain different tie rules.
+
+The 25 method moves in 5945ba1 preserve dependencies. Run the audit tool at that commit with the extra arguments pointing to an extracted 37b7e43 tree and stage 171. The new files still share Loot state. Field and geometry counts increased. Capture and recognition still share display state, and raid transitions still update controls directly. See EXCEPTIONS.md and OWNERSHIP.md for remaining risks.
+
+Future work is grouped by risk. RC172 targets capture boundaries and geometry, RC173 lifecycle and UI ownership, RC174 persistence and recovery, RC175 profiling and CI, RC176 hardware and endurance validation. Do not infer frame delivery from scanner timings.

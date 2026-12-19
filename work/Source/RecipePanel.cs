@@ -8,7 +8,30 @@ partial class Loot {
         Product craftItem,focus;
         int focusX,focusY,selection=-1,dropFrom,dropTo;
         long started;
-        Bitmap strip,detail;
+        // Each layer owns its rendered cards. A filter refresh replaces the row arrays.
+        readonly record struct CardImage(string[] Rows,int Width,int Selected,bool Detail,Bitmap Image);
+        readonly CardImage[] cards=new CardImage[6];
+        Bitmap RecipeImage(string[] rows,int width,int selected,bool detail){
+            int index=0;
+            while(index<cards.Length){
+                var entry=cards[index];
+                if(entry.Rows==rows && entry.Width==width && entry.Selected==selected && entry.Detail==detail){
+                    if(index>0){
+                        Array.Copy(cards,0,cards,1,index);
+                        cards[0]=entry;
+                    }
+                    return entry.Image;
+                }
+                index++;
+            }
+            Bitmap image;
+            using(new PriceStep(Part.ResourceInit))
+                image=detail?MakeDetail(Output(rows[selected]),width):MakeStrip(rows,width,selected);
+            cards[^1].Image?.Dispose();
+            Array.Copy(cards,0,cards,1,cards.Length-1);
+            cards[0]=new(rows,width,selected,detail,image);
+            return image;
+        }
         Rectangle card,details;
         RecipeTarget target;
         readonly Timer motion=new(){Interval=16};
@@ -32,9 +55,6 @@ partial class Loot {
         }
         void ResetCraft(){
             target?.Hide();
-            strip?.Dispose();
-            detail?.Dispose();
-            strip=detail=null;
             craftItem=focus=null;
             card=details=Rectangle.Empty;
             selection=-1;
@@ -47,6 +67,8 @@ partial class Loot {
         protected override void Dispose(bool disposing){
             if(disposing){
                 ResetCraft();
+                foreach(var entry in cards)entry.Image?.Dispose();
+                Array.Clear(cards);
                 motion.Dispose();
                 target?.Dispose();
             }
@@ -152,9 +174,6 @@ partial class Loot {
             var rows=CraftRows(craftItem);
             if(rows==null || index<0 || index>=rows.Length)return;
             selection=selection==index ? -1 : index;
-            strip?.Dispose();
-            detail?.Dispose();
-            strip=detail=null;
             details=Rectangle.Empty;
             Invalidate();
         }
@@ -167,18 +186,12 @@ partial class Loot {
                 width=CardWidth(totalWidth,rows.Length);
                 card=new Rectangle(center-width/2,y,width,116);
             }
-            if(strip?.Width!=width){
-                strip?.Dispose();
-                using(new PriceStep(Part.ResourceInit))strip=MakeStrip(rows,width,selection);
-            }
+            var strip=RecipeImage(rows,width,selection,false);
             g.DrawImage(strip,card);
             if(selection>=0){
                 int x=card.Left+Center(width,rows.Length,selection);
                 using var line=new Pen(Gold,2);
-                if(detail?.Width!=width){
-                    detail?.Dispose();
-                    using(new PriceStep(Part.ResourceInit))detail=MakeDetail(Output(rows[selection]),width);
-                }
+                var detail=RecipeImage(rows,width,selection,true);
                 bool below=!above && card.Bottom+42+detail.Height<=1330;
                 details=new Rectangle(card.Left,below?card.Bottom+42:card.Top-detail.Height-(above?42:16),width,detail.Height);
                 g.DrawLine(line,x,below?card.Bottom-5:card.Top,x,below?details.Top:details.Bottom);

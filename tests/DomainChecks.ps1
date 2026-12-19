@@ -3,12 +3,26 @@
 $ErrorActionPreference='Stop'
 $stage=New-Item -ItemType Directory (Join-Path $env:TEMP ('hb-domain-'+[guid]::NewGuid().ToString('N')))
 try{
-    foreach($name in 'MarketRules','QuantityRules','InventoryValuation','CraftingRules','ReportCalculations'){
+    foreach($name in 'MarketRules','QuantityRules','InventoryValuation','CraftingRules','ReportCalculations','DisplayGeometry'){
         Copy-Item "$PSScriptRoot/../work/Source/$name.cs" $stage.FullName
     }
     '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup></Project>' | Set-Content "$stage/Domain.csproj"
     @'
 using System;
+foreach(var (w,h) in new[]{(1280,1024),(1920,1440),(2304,1440),(1920,1080),(2560,1440),(3440,1440),(5120,1440),(3840,2160)}){
+    var size=new System.Drawing.Size(w,h);
+    var s=Math.Min(w/2560f,h/1440f);
+    if(DisplayScale(size)!=s || ViewLeft(size,s)!=(w-(int)Math.Round(2560*s))/2 ||
+       ContainerOffset(size)!=(int)Math.Round((h/s-1440)/2))throw new Exception("View "+size);
+    for(int x=0;x<2400;x+=17){
+        int step=s==1?1:s==.9f?10:4;
+        int Edge(int n)=>(int)Math.Round(n*s);
+        var r=PhysicalBounds(new(x,127,36,25),s,new(9,3));
+        if(r.Left!=9+Edge(x/step*step) || r.Right!=9+Edge((x+35+step)/step*step) ||
+           r.Top!=3+Edge(127/step*step) || r.Bottom!=3+Edge((151+step)/step*step))
+            throw new Exception("Pixel phase "+size);
+    }
+}
 var now=DateTimeOffset.UnixEpoch;
 var bid=new Bid("A",20,1,now.AddMinutes(1),now);
 var history=new ReportCalculations.History();
@@ -19,7 +33,7 @@ if(!MarketRules.Fresh(bid,now) || QuantityRules.CheckedCount(3,4)!=-1 ||
    CraftingRules.Estimate(new(){{"A",2}},5,30,_=>7).Difference!=80 ||
    history.Average!=3 || history.PerMinute!=2 || ReportCalculations.DashboardAverage(5,2)!=2)
     throw new Exception("Domain check failed");
-Console.WriteLine("PASS five independent domain components on net10.0");
+Console.WriteLine("PASS five independent domain components and display geometry on net10.0");
 '@ | Set-Content "$stage/Program.cs"
     dotnet run --project "$stage/Domain.csproj" -c Release
     if($LASTEXITCODE){throw 'Standalone domain checks failed'}

@@ -16,7 +16,7 @@ partial class Loot
     static Point RaidOrigin(Size size,Rectangle r,int layout)
     {
         float s=DisplayScale(size);
-        int dx=size.Width-(int)Math.Round(2560*s),dy=size.Height-(int)Math.Round(1440*s);
+        int dx=size.Width-ViewWidth(s),dy=size.Height-ViewHeight(s);
         if(layout==0)return new(dx/2,0);
         if(layout==1)return new(dx/2,dy/2);
         bool left=r==ExtractionArea || r==LoadingArea;

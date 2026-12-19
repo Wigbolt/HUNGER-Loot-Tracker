@@ -24,21 +24,32 @@ static class Moves
 
     public static void Check(CSharpCompilation current,string root,int stage)
     {
-        if(stage<0 || stage>Groups.Length)throw new ArgumentOutOfRangeException(nameof(stage));
+        var selected=stage==171?new (string File,string Names)[]{
+            ("Loot.Startup.cs","Main RunSingle"),
+            ("Loot.ReportCards.cs","CardText CardMoney RunCard"),
+            ("Loot.History.cs","ReadHistory ReadNote RefreshJournal RecoverFinds"),
+            ("Loot.Preferences.cs","SaveStyle ShowSettings"),
+            ("Loot.Diagnostics.cs","WriteLog BeginLog LogReading"),
+            ("Loot.CatalogData.cs","LoadDigits"),
+            ("Loot.Formatting.cs","FormatMoney DisplayLabel PartyLabel RunStamp"),
+            ("Loot.Dashboard.cs","UpdateOverview BuildHome JournalText Heading"),
+            ("Loot.OverlayDrawing.cs","OverlayText DrawMoney"),
+        }:Groups.Take(stage).ToArray();
+        if(stage!=171 && (stage<0 || stage>Groups.Length))throw new ArgumentOutOfRangeException(nameof(stage));
         var original=Directory.GetFiles(Path.Combine(root,"work/Source"),"*.cs")
             .Order(StringComparer.Ordinal).Select(p=>CSharpSyntaxTree.ParseText(File.ReadAllText(p),path:Path.GetFileName(p))).ToArray();
         var baseline=current.RemoveAllSyntaxTrees().AddSyntaxTrees(original);
         var errors=baseline.GetDiagnostics().Where(d=>d.Severity==DiagnosticSeverity.Error).ToArray();
         if(errors.Length>0)throw new Exception(errors[0].ToString());
         var files=current.SyntaxTrees.ToDictionary(t=>Path.GetFileName(t.FilePath));
-        if(!files.Keys.Order().SequenceEqual(original.Select(t=>t.FilePath).Concat(Groups.Take(stage).Select(g=>g.File)).Order()))
+        if(!files.Keys.Order().SequenceEqual(original.Select(t=>t.FilePath).Concat(selected.Select(g=>g.File)).Order()))
             throw new Exception("Unexpected source file set");
         var oldTree=original.Single(t=>t.FilePath=="Loot.cs");
         var model=baseline.GetSemanticModel(oldTree);
         var unit=oldTree.GetCompilationUnitRoot();
         var source=unit.Members.OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.Text=="Loot");
         var removed=new List<MethodDeclarationSyntax>();
-        foreach(var group in Groups.Take(stage)){
+        foreach(var group in selected){
             var tree=files[group.File];
             var dest=tree.GetCompilationUnitRoot();
             var shell=SyntaxFactory.ParseCompilationUnit(unit.Usings.ToFullString()+"partial class Loot {}");

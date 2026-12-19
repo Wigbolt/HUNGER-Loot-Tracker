@@ -1522,9 +1522,12 @@ partial class Loot : Form
         lostFrames = 0;
         panelMode = "";
         lastContainer = "";
-        if (inContainer && (!changedInContainer || awaitingGain || possibleFinal) && start != null)
+        // A reveal or a lone visible item is not evidence of a transfer.
+        string reason=awaitingGain?"inventory-change":preview!=null?"preview":
+            possibleFinal?"item-click":retryingTransfer?"transfer":hud.pickup>0?"coins":null;
+        if(inContainer && start!=null && reason!=null)
         {
-            Notice("PENDING  Container closed without a confirmed update. Check inventory.");
+            Notice("PENDING  Container closed reason="+reason+" changed="+changedInContainer+" read="+containerRead);
             hud.pending = true;
             hud.Invalidate();
         }
@@ -3353,8 +3356,11 @@ partial class Loot : Form
             data = old;
             return;
         }
+        if(!full && !awaitingGain && preview==null && signature==previous && Control.MouseButtons==MouseButtons.None)
+            possibleFinal=false;
         if (hud.pending)
         {
+            WriteLog("PENDING CLEARED  verified inventory reading");
             hud.pending = false;
             hud.Invalidate();
         }
@@ -4956,8 +4962,6 @@ partial class Loot : Form
         WatchLast(scrollRow==0 && prices.SingleRepeated && prices.allItems==1 && !prices.shown[0].held ? prices.shown[0] : null);
         if (hiddenBefore && prices.Visible)
             WriteLog("PANEL restored hidden labels");
-        if (tags.Count == 1)
-            possibleFinal = true;
         using var logStep=new PriceStep(Part.Log);
         var text=containerText.Clear().Append(trace).Append(" | labels:");
         foreach(var t in prices.shown)

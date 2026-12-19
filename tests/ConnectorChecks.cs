@@ -5,6 +5,19 @@ using System.Drawing.Imaging;
 
 partial class Loot {
     partial class PriceLayer {
+        public void CheckTiming(){
+            using var tile=new Bitmap(1006,820);
+            using var g=Graphics.FromImage(tile);
+            using var args=new System.Windows.Forms.PaintEventArgs(g,new Rectangle(Point.Empty,tile.Size));
+            shown.Add(new TagPrice{x=451,y=533,width=106,qty=1,product=products.Find(p=>p.name=="Polished Firing Pin")});
+            paintTiming=new PaintTiming{Slide=true,Show=true,Prepare=1.5};
+            OnPaint(args);
+            if(tile.GetPixel(465,660).A==0 || !paintTiming.Slide || paintTiming.Draw!=0 || Visible)
+                throw new Exception("Offscreen price draw changed or nested timing leaked");
+            string line=paintTiming.Describe(false,true,1,2.25,0);
+            if(!line.Contains("path=slide") || !line.Contains("prepareMs=1.500") ||
+               !line.Contains("threadJitMs=2.250"))throw new Exception("Paint timing fields");
+        }
         // Compare the clipped compositor source with independently placed fallback bars.
         // This verifies the submitted pixels, not the presentation order of two HWNDs.
         public void CheckConnector(){
@@ -38,6 +51,15 @@ partial class Loot {
                 if(source.GetPixel(x-14,top+MaxSlide-offset).A<128)throw new Exception("Bar missing");
             }
         }
+    }
+    public static int CheckPaintTiming(){
+        Init();
+        scale=1;
+        using var panel=new PriceLayer();
+        panel.CheckTiming();
+        CheckRecoveryCases();
+        Console.WriteLine("PASS offscreen paint, nested timing isolation and invariant fields");
+        return 0;
     }
     public static int ConnectorChecks(){
         Init();

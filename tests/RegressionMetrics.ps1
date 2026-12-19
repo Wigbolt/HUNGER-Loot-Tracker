@@ -34,6 +34,14 @@ Write-Output 'PASS paired medians, spike tolerance, zero baseline, FPS direction
 $candidate='RC'+((Read-Candidate "$PSScriptRoot/..").FileVersion.Split('.')[-1])
 $dir=New-Item -ItemType Directory (Join-Path $env:TEMP ('hb-fps-'+[guid]::NewGuid().ToString('N')))
 try{
+    $fixture="$dir/inventory.log"
+    'BENCH 0 0.0002 0.4000 6.8123 2.1000 0.0010 48 37200 200 0' | Set-Content $fixture
+    Assert-Rejected {Read-FirstDisplay $fixture Next 1 3}
+    'DISPLAY 0 threadJitMs=2.2510 processPauseMs=0.0100' | Add-Content $fixture
+    $first=Read-FirstDisplay $fixture Next 1 3
+    if($first.FirstMs -ne 6.8123 -or $first.AllocatedBytes -ne 37200 -or
+        $first.ThreadJitMs -ne 2.251 -or $first.ProcessPauseMs -ne .01){throw 'First display fields'}
+    Write-Output 'PASS first display time, allocation and runtime counters'
     $pidValue=100
     foreach($build in 'Game','RC163','RC179',$candidate){
         $mode=if($build -eq 'Game'){'E'}else{'Tracker'}

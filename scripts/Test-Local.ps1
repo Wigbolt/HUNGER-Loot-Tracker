@@ -9,7 +9,11 @@ Set-StrictMode -Version Latest
 $root=(Resolve-Path "$PSScriptRoot/..").Path
 $version=(Read-Candidate $root).Version
 $next='RC'+($version -split '\.')[-1]
-$refs=[ordered]@{RC163='1bf3bfdb85ef8d5390a1b2f94b135337272cb5a6';RC179='0c9601ab410f3667ce5d2cbf19dd04e2aa195752'}
+$refs=[ordered]@{
+    RC163='1bf3bfdb85ef8d5390a1b2f94b135337272cb5a6'
+    RC179='0c9601ab410f3667ce5d2cbf19dd04e2aa195752'
+    RC180='421bd15f12c292ae13be0af19f313064802d1b63'
+}
 if($refs.Contains($next)){throw 'Candidate must differ from references'}
 function Assert-IdleDesktop {
     & "$root/tests/Require-IdleGame.ps1"
@@ -40,7 +44,7 @@ try{
     $sdkVersion=dotnet --version
     if($LASTEXITCODE){throw 'No working SDK'}
     $head=git rev-parse HEAD
-    if($LASTEXITCODE){throw 'Run in a Git checkout with both reference commits'}
+    if($LASTEXITCODE){throw 'Run in a Git checkout with all reference commits'}
     $meta=[ordered]@{candidate=$version;head=$head;changes=@(git status --porcelain);references=$refs
         sdk=$sdkVersion;rounds=$Rounds;windows=[Environment]::OSVersion.VersionString
         gpu=@(Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion,CurrentHorizontalResolution,CurrentVerticalResolution,CurrentRefreshRate)
@@ -56,6 +60,7 @@ try{
     Invoke-Checked raid "$raid/RaidChecks.exe" @()
     Invoke-Checked queue "$raid/RaidChecks.exe" @('--queue-replay')
     Invoke-Checked connector "$raid/RaidChecks.exe" @('--connector')
+    Invoke-Checked paint "$raid/RaidChecks.exe" @('--paint-check')
     Invoke-Checked empty "$raid/RaidChecks.exe" @('--empty-slot')
     Invoke-Checked stress "$raid/RaidChecks.exe" @('1','40')
     if($HoverImage){Invoke-Checked hover "$raid/RaidChecks.exe" @('--empty-hover',$HoverImage)}
@@ -68,7 +73,7 @@ try{
             $zip="$tmp/$build.zip"
             Invoke-Checked "export-$build" git @('archive','--format=zip',"--output=$zip",$refs[$build],'work/Source','tests')
             [IO.Compression.ZipFile]::ExtractToDirectory($zip,"$tmp/$build")
-            # Run the same inventory fixture and diagnostic assertions against all three builds.
+            # Use identical measurement boundaries and diagnostic assertions for every build.
             Copy-Item tests/InventoryBenchChecks.cs -Destination "$tmp/$build/tests" -Force
             Invoke-Checked "inventory-$build" dotnet @('build',"$src/Tracker.csproj",'-c','Release','-p:Harness=RaidChecks','-o',"$tmp/$build/raid",'-v:q')
             $inventory[$build]="$tmp/$build/raid/RaidChecks.exe"
@@ -84,9 +89,10 @@ try{
         $actual=(Get-Item "$tmp/$build/bin/LocalPerf.dll").VersionInfo.ProductVersion
         if($actual -cne "1.0.0-rc.$($build.Substring(2))"){throw "Unexpected version $actual for $build"}
     }
+    $firstDisplay=[Collections.Generic.List[object]]::new()
     $rows=foreach($round in 1..$Rounds){
-        foreach($offset in 0..2){
-            $build=$builds[($round-1+$offset)%3]
+        foreach($offset in 0..($builds.Count-1)){
+            $build=$builds[($round-1+$offset)%$builds.Count]
             Write-Host "Round $round/$Rounds $build"
             $file="$out/$build-$round.csv"
             & "$tmp/$build/bin/LocalPerf.exe" > $file 2> "$file.err"
@@ -96,12 +102,14 @@ try{
             Invoke-Checked $name $inventory[$build] @('--inventory-bench')
             Assert-IdleDesktop
             $samples=@(Read-LocalSamples $file)+@(Read-InventorySamples "$out/$name.log")
+            $firstDisplay.Add((Read-FirstDisplay "$out/$name.log" $build $round ($offset+1)))
             foreach($sample in $samples){
                 [pscustomobject]@{Build=$build;Round=$round;Order=$offset+1;Metric=$sample.Metric;Value=$sample.Value}
             }
         }
     }
     $rows | Export-Csv "$out/rounds.csv"
+    $firstDisplay | Export-Csv "$out/first-display.csv"
     $report=@(Compare-RegressionRuns $rows $next @($refs.Keys) $Rounds)
     $report | Export-Csv "$out/comparison.csv"
     $report | Format-Table -AutoSize | Out-String -Width 180 | Tee-Object "$out/summary.txt" | Out-Host

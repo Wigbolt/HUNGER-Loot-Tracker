@@ -60,8 +60,8 @@ partial class Loot {
                     slide.Render(this,area,g=>{
                         g.TranslateTransform(gridOffset.X,gridOffset.Y-inset-top);
                         g.ScaleTransform(scale,scale);
-                        PaintPrices(g);
-                    },(from-MaxSlide)*scale,(dropTo-MaxSlide)*scale,remaining/1000);
+                        DrawTimed(g);
+                    },(from-MaxSlide)*scale,(dropTo-MaxSlide)*scale,remaining/1000,ref paintTiming);
                 }finally{rasterSlide=false;lastDrop=prior;}
                 if(craftItem!=null)card.Offset(0,dropTo-MaxSlide);
                 target?.Hide();
@@ -70,6 +70,7 @@ partial class Loot {
                 motion.Interval=SlideMs+20;
                 return true;
             }catch(Exception ex){
+                paintTiming.Failed=true;
                 DisableSlide(ex);
                 return false;
             }
@@ -104,14 +105,27 @@ partial class Loot {
                     renderer=new CompositionHud(Handle,size,slide:true);
                 }
             }
-            public void Render(Form owner,Rectangle bounds,Action<Graphics> paint,float from,float to,double seconds){
+            public void Render(Form owner,Rectangle bounds,Action<Graphics> paint,float from,float to,double seconds,ref PaintTiming timing){
+                long start=Stopwatch.GetTimestamp();
+                timing.Slide=true;
+                timing.Cold=renderer==null || renderer.Size!=bounds.Size;
                 if(Bounds!=bounds)Bounds=bounds;
                 Prepare(bounds.Size);
+                timing.Prepare=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                start=Stopwatch.GetTimestamp();
                 renderer.Present(gpu=>{
                     gpu.Layer(0,Guid.NewGuid().ToString(),paint,1);
                     gpu.Slide(from,to,seconds);
                 });
-                if(!Visible)Show(owner);
+                timing.Present=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                timing.Upload=renderer.UploadMs;
+                timing.Commit=renderer.CommitMs;
+                if(!Visible){
+                    timing.Show=true;
+                    start=Stopwatch.GetTimestamp();
+                    Show(owner);
+                    timing.ShowWindow=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                }
             }
         }
     }

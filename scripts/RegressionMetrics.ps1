@@ -26,6 +26,19 @@ function Read-LocalSamples([string]$Path){
     }
 }
 
+function Read-FirstDisplay([string]$Path,[string]$Build,[int]$Round,[int]$Order){
+    $lines=Get-Content -LiteralPath $Path
+    $first=@($lines -cmatch '^BENCH 0 ')
+    $trace=@($lines -cmatch '^DISPLAY 0 ')
+    if($first.Count -ne 1 -or $trace.Count -ne 1 -or
+        $trace[0] -cnotmatch '^DISPLAY 0 threadJitMs=(\d+\.\d+) processPauseMs=(\d+\.\d+)$'){
+        throw "Missing or invalid first display counters in $Path"
+    }
+    $fields=$first[0].Split(' ')
+    [pscustomobject]@{Build=$Build;Round=$Round;Order=$Order;FirstMs=[double]$fields[4]
+        AllocatedBytes=[long]$fields[8];ThreadJitMs=[double]$Matches[1];ProcessPauseMs=[double]$Matches[2]}
+}
+
 function Read-InventorySamples([string]$Path){
     $lines=@(Get-Content -LiteralPath $Path | Where-Object {$_ -match '^BENCH '})
     if($lines.Count -ne 41){throw "Missing inventory iterations in $Path"}

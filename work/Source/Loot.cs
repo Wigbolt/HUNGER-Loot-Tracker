@@ -7,13 +7,13 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.180")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.181")]
 [assembly: System.Reflection.AssemblyTitle(Loot.Brand)]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 // Existing clients verify ProductName before installing an update.
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.180")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.181")]
 partial class Loot : Form
 {
     internal const string Brand="HUNGER Buddy";
@@ -4518,7 +4518,7 @@ partial class Loot : Form
             box.Inflate(4,4);
             Invalidate(box);
         }
-        public Action<long,double> SlowPaint;
+        public Action<long,double,string> SlowPaint;
         public double RefreshMs,PaintMs;
         void RefreshPrices(){
             long tick=System.Diagnostics.Stopwatch.GetTimestamp();
@@ -4526,22 +4526,34 @@ partial class Loot : Form
             finally{RefreshMs+=System.Diagnostics.Stopwatch.GetElapsedTime(tick).TotalMilliseconds;}
         }
         protected override void OnPaint(PaintEventArgs e){
+            var previous=paintTiming;
+            paintTiming=default;
+            var jit=System.Runtime.JitInfo.GetCompilationTime(currentThread:true);
+            var pause=GC.GetTotalPauseDuration();
             long tick=System.Diagnostics.Stopwatch.GetTimestamp();
             try{DrawLayer(e);}
             finally{
                 double ms=System.Diagnostics.Stopwatch.GetElapsedTime(tick).TotalMilliseconds;
                 PaintMs+=ms;
-                if(ms>=SlowMs)SlowPaint?.Invoke(tick,ms);
+                var timing=paintTiming;
+                paintTiming=previous;
+                if(ms>=SlowMs)SlowPaint?.Invoke(tick,ms,timing.Describe(craftItem!=null,motion.Enabled,
+                    (labels??shown).Count,(System.Runtime.JitInfo.GetCompilationTime(currentThread:true)-jit).TotalMilliseconds,
+                    (GC.GetTotalPauseDuration()-pause).TotalMilliseconds));
             }
         }
         void DrawLayer(PaintEventArgs e)
         {
             if(TrySlide())return;
-            slide?.Hide();
-            if(PaintHub(e.Graphics))return;
+            if(slide!=null){
+                long begin=System.Diagnostics.Stopwatch.GetTimestamp();
+                slide.Hide();
+                paintTiming.HideWindow=System.Diagnostics.Stopwatch.GetElapsedTime(begin).TotalMilliseconds;
+            }
+            if(PaintHub(e.Graphics)){paintTiming.Hub=true;return;}
             e.Graphics.TranslateTransform(gridOffset.X,gridOffset.Y-inset);
             e.Graphics.ScaleTransform(scale,scale);
-            PaintPrices(e.Graphics);
+            DrawTimed(e.Graphics);
         }
         public const int BarHeight=25;
         public static int ItemSize(float zoom)
@@ -6062,8 +6074,8 @@ partial class Loot : Form
         hud.TracePaint=line=>inventoryLog.Add(line);
         prices.SlotCache=pricing.slots;
         prices.PaintTrace=priceLog.Add;
-        prices.SlowPaint=(tick,ms)=>spikes.Add(FormattableString.Invariant(
-            $"PRICE PAINT qpc={tick} hz={System.Diagnostics.Stopwatch.Frequency} ms={ms:F3} duringScan={scanning}"));
+        prices.SlowPaint=(tick,ms,detail)=>spikes.Add(FormattableString.Invariant(
+            $"PRICE PAINT qpc={tick} hz={System.Diagnostics.Stopwatch.Frequency} ms={ms:F3} duringScan={scanning} {detail}"));
         MouseMove+=delegate(object sender,MouseEventArgs e) {
             var hit=developerMode?null:ValueMark.Hit(homeMarks,e.Location);
             if(hit!=homeTip) { homeTip=hit; Invalidate(); }

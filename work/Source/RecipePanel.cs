@@ -26,8 +26,10 @@ partial class Loot {
                 index++;
             }
             Bitmap image;
+            long start=Stopwatch.GetTimestamp();
             using(new PriceStep(Part.ResourceInit))
                 image=detail?MakeDetail(Output(rows[selected]),width,this):MakeStrip(rows,width,selected,this);
+            paintTiming.Card+=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             cards[^1].Image?.Dispose();
             Array.Copy(cards,0,cards,1,cards.Length-1);
             cards[0]=new(rows,width,selected,detail,image);

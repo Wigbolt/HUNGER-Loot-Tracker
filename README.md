@@ -10,14 +10,14 @@ HUNGER Buddy is a Windows overlay for HUNGER. It reads your inventory from the s
 
 ## Changes since RC163
 
-- **Crafting** — Buddy caches recently drawn recipe previews and reuses them when you switch back.
-- **Containers** — Hovering over a confirmed empty slot keeps the total visible. Closing a container only adds loot when Buddy detects a pickup.
-- **Inventory** — A verified Missive title carries over between panels when the slot match is unique.
-- **Alt+Tab** — Buddy checks the game window again on return. A background HUD alone can no longer trigger a raid.
+- **Faster crafting previews.** Switching back to a recipe took **96% less time** in our tests. Switching materials took **55% less time** once previews were ready.
+- **Inventory.** Fixed a bug that made some items appear unidentified when switching between inventory and loot screens.
+- **Loot.** Fixed false loot gains when closing containers and a bug that brought back the search counter over empty slots.
+- **Alt+Tab.** Fixed issues that could start raid tracking too early or leave Buddy stuck on “Searching for a raid” after switching back.
 
 ## Performance
 
-The largest gains were in crafting previews. Returning to a cached preview took **96% less time**. The first visit still took about 24 ms.
+In the crafting benchmark, the first preview took about 24 ms. Returning to it took **0.39 ms**, down from **10.44 ms**.
 
 | Crafting benchmark | Reduction | Before → after | Builds |
 | --- | ---: | ---: | --- |

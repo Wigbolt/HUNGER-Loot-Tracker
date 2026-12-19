@@ -1,41 +1,69 @@
 # RC181 performance and validation
 
-[Back to the README](../README.md#performance)
+[Back to the README](../README.md#crafting-performance)
 
-## What the public release comparison covers
+## Crafting previews against RC163
 
-Eight rounds on Windows 10.0.26300, GeForce RTX 5080, 2560 × 1440, .NET SDK 10.0.405. The desktop tests ran with HUNGER and the normal launcher closed. Each build occupied each position twice. The measured candidate was 2649b87. The release documentation changed afterwards.
+Ten pairs on the same desktop, alternating which build ran first. Each trial launched a fresh test process from the RC163 tag or RC181 commit b8ef0ea. Both used the same test entry point, with no changes to application logic. Window and scanner preparation finished before timing began.
 
-| Median across eight rounds, ms | RC163 | RC179 | RC180 | RC181 |
-| --- | ---: | ---: | ---: | ---: |
-| First inventory calculation | 6.443 | 7.103 | 7.044 | 6.923 |
-| Repeated calculation, P50 | 0.071 | 0.072 | 0.071 | 0.071 |
-| Reopen inventory buttons, P95 | 1.564 | 1.615 | 1.520 | 1.533 |
-| Recognize ten icons, P95 | 0.431 | 0.436 | 0.432 | 0.429 |
-| Draw six price bars, P95 | 0.339 | 0.319 | 0.312 | 0.316 |
-| Repeated calculation, P95 | 0.100 | 0.109 | 0.099 | 0.120 |
-| First inventory buttons | 2.266 | 2.398 | 2.314 | 2.275 |
-| Reopen inventory buttons, P50 | 1.050 | 1.105 | 1.063 | 1.085 |
-| Copy inventory image, P95 | 0.470 | 0.470 | 0.469 | 0.468 |
-| Recognize ten icons, P99 | 0.475 | 0.464 | 0.462 | 0.459 |
-| Draw six price bars, P99 | 0.416 | 0.410 | 0.386 | 0.392 |
+The four slots contained Polished Firing Pin, Sharp Screws, Silver Key and Sharp Screws. The test hovered the first slot twice, switched to the second, crossed the key (no preview), returned to the first, then moved away. It checked that the material previews appeared and cleared. Timing covered selection, setting the panel height, requesting paint and drawing to an in-memory bitmap. It excludes desktop presentation and the game frame rate.
+
+| Median | RC163 | RC181 | Reduction |
+| --- | ---: | ---: | ---: |
+| First preview | 16.576 ms | 14.353 ms | 13% |
+| Material switch | 2.308 ms | 1.043 ms | 55% |
+| Return to the first material | 11.718 ms | 1.299 ms | 89% |
+| Managed allocation on return | 17,744 B | 4,608 B | 74% |
+
+### Individual timings in milliseconds
+
+| Pair | First RC163 | First RC181 | Switch RC163 | Switch RC181 | Return RC163 | Return RC181 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 16.90060 | 14.08380 | 2.57230 | 1.24500 | 12.26390 | 1.69840 |
+| 2 | 16.71300 | 14.57100 | 2.55160 | 1.04570 | 12.62610 | 1.27120 |
+| 3 | 15.95590 | 13.94450 | 2.30910 | 1.02540 | 11.87050 | 1.75940 |
+| 4 | 16.75140 | 13.99250 | 2.29630 | 1.13230 | 11.48240 | 1.32070 |
+| 5 | 17.01800 | 14.29500 | 2.30450 | 1.02970 | 11.25030 | 1.25310 |
+| 6 | 16.54250 | 15.03080 | 2.29930 | 1.04820 | 11.57610 | 1.25130 |
+| 7 | 16.02390 | 14.44640 | 2.33180 | 1.03260 | 11.45250 | 1.27700 |
+| 8 | 16.60870 | 14.41020 | 2.29810 | 1.03980 | 11.86050 | 1.25860 |
+| 9 | 16.31690 | 14.97880 | 2.49030 | 1.19620 | 11.50200 | 1.99930 |
+| 10 | 16.29590 | 14.20260 | 2.30680 | 1.03390 | 11.86790 | 1.64870 |
+
+## Inventory and drawing against RC163
+
+Eight rounds on Windows 10.0.26300, GeForce RTX 5080, 2560 × 1440, .NET SDK 10.0.405. The desktop tests ran with HUNGER and the normal launcher closed. Each build occupied each position twice. The runner also measures internal builds, which are excluded from these tables. The measured candidate was 2649b87. The release documentation changed afterwards.
+
+| Median across eight rounds, ms | RC163 | RC181 |
+| --- | ---: | ---: |
+| First inventory calculation | 6.443 | 6.923 |
+| Repeated calculation, P50 | 0.071 | 0.071 |
+| Reopen inventory buttons, P95 | 1.564 | 1.533 |
+| Recognize ten icons, P95 | 0.431 | 0.429 |
+| Draw six price bars, P95 | 0.339 | 0.316 |
+| Repeated calculation, P95 | 0.100 | 0.120 |
+| First inventory buttons | 2.266 | 2.275 |
+| Reopen inventory buttons, P50 | 1.050 | 1.085 |
+| Copy inventory image, P95 | 0.470 | 0.468 |
+| Recognize ten icons, P99 | 0.475 | 0.459 |
+| Draw six price bars, P99 | 0.416 | 0.392 |
 
 The inventory harness supplies 16 items, times the initial calculation and measures 40 repeats in each process. Showing action buttons is timed separately. The other tests use 20 warmups and 200 measured samples per process. Drawing uses an in-memory surface. Each table cell is the median of eight round results, including the percentile rows. Lower times are better.
 
 ### First inventory calculation by round
 
-| Round | RC163 (ms) | RC179 (ms) | RC180 (ms) | RC181 (ms) |
-| --- | ---: | ---: | ---: | ---: |
-| 1 | 6.5162 | 7.6704 | 7.6013 | 6.8633 |
-| 2 | 6.3574 | 7.279 | 7.048 | 6.9536 |
-| 3 | 6.7518 | 7.0964 | 7.0551 | 7.0657 |
-| 4 | 6.4641 | 7.4214 | 8.2408 | 6.9357 |
-| 5 | 6.421 | 7.0752 | 7.0409 | 6.9097 |
-| 6 | 6.5166 | 7.1087 | 7.006 | 6.9152 |
-| 7 | 6.35 | 6.9643 | 7.0162 | 6.8671 |
-| 8 | 6.3391 | 6.9565 | 6.9584 | 6.9302 |
+| Round | RC163 (ms) | RC181 (ms) |
+| --- | ---: | ---: |
+| 1 | 6.5162 | 6.8633 |
+| 2 | 6.3574 | 6.9536 |
+| 3 | 6.7518 | 7.0657 |
+| 4 | 6.4641 | 6.9357 |
+| 5 | 6.421 | 6.9097 |
+| 6 | 6.5166 | 6.9152 |
+| 7 | 6.35 | 6.8671 |
+| 8 | 6.3391 | 6.9302 |
 
-RC181 was 7.45% slower than RC163 by the median of paired first-call differences. This was the only review flag across 54 comparisons. The gap was already present in RC179. Repeat P95 also rose by about 0.02 ms, exceeding the threshold in five of eight rounds. The suite flags a cost increase above 5% in at least 80% of rounds, with a 10% threshold for P99. Small samples and local desktop load limit precision.
+RC181 was 7.45% slower than RC163 by the median of paired first-call differences. This was the only review flag among the 18 RC163 comparisons. Repeat P95 also rose by about 0.02 ms, exceeding the threshold in five of eight rounds. The suite flags a cost increase above 5% in at least 80% of rounds, with a 10% threshold for P99. Small samples and local desktop load limit precision.
 
 To repeat the comparison, use a Windows checkout of the RC181 tag with full history, PowerShell 7.2+ and the .NET 10 SDK. Close Buddy and HUNGER. Keep the desktop idle while test windows appear.
 
@@ -44,20 +72,6 @@ To repeat the comparison, use a Windows checkout of the RC181 tag with full hist
 ~~~
 
 See [the runner](../scripts/Test-Local.ps1), [inventory harness](../tests/InventoryBenchChecks.cs) and [drawing and recognition harness](../tests/LocalPerf.cs). The runner writes individual samples, first-display.csv, rounds.csv and comparison.csv under outputs/regression.
-
-## How crafting changed during development
-
-Five alternating fresh-process pairs per condition used the same four-slot synthetic sequence. Between the RC171 hotfix (286134a) and RC172 (261a91d), revisiting a cached preview avoided a bitmap rebuild on all five returns. Median time fell from 10.4375 to 0.3941 ms. The first hover changed from 23.8241 to 23.6892 ms.
-
-RC173 reused scaled icons and prepared some work before the first hover. The trade-off is visible below. Preparation and hover were timed separately.
-
-| Median per operation | RC172 | RC173 |
-| --- | ---: | ---: |
-| Preparation | 37.5690 ms | 40.8225 ms |
-| Cold first hover | 22.9322 ms | 22.8808 ms |
-| First hover after preparation | 17.9532 ms | 14.5386 ms |
-| Material switch after preparation | 2.3609 ms | 1.0641 ms |
-| Managed bytes in first crafting draw after preparation | 109,536 | 15,752 |
 
 ## One live RC181 expedition
 

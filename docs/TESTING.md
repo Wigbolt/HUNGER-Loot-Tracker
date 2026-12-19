@@ -1,0 +1,65 @@
+# Reproducing the engineering baseline
+
+Use Windows x64, PowerShell 7, .NET SDK 10 (measured with 10.0.405) and the desktop runtime. Use an isolated Windows profile with a real desktop, no active game or launcher, and writable temporary storage. Some tests show temporary windows and use application log paths. Keep optional recordings and logs outside Git. Start in the repository root.
+
+## Repeatable checks
+
+```powershell
+./work/Source/build.cmd
+./tests/Smoke.ps1 -Exe ./work/Source/LootTracker-1.0.0-rc.163.exe
+./tests/Replay.ps1 -BuildOnly
+./tests/ReplayResourceChecks.ps1
+./tests/RaidChecks.ps1
+./tests/RaidChecks.ps1 -Stress -Seed 1 -Raids 40
+```
+
+Check external exit codes. Smoke compares the embedded managed assembly with the output from that exact build. A rebuild in another path can differ. The standalone tests compile the same sources with a different entry point. No GitHub token, private Worker or live market request is needed.
+
+| Contract | Existing fixture |
+| --- | --- |
+| Item identities, quantities, partial coverage | IconPixels, ScalePixels, HoverPixels, ContainerChecks, PriceChecks |
+| Starting equipment, pouch, sling, drops and transfers | RaidChecks, TransferChecks, BagStress, DropStress, InventoryStress, CoinStress |
+| Prices, slot changes and first hover | PriceChecks, ContainerCraftChecks, TradingChecks, HubChecks |
+| Synthetic orders, quantity selection and routes | TradingChecks, BuddyChecks. Keep --market-live separate. |
+| Setup and legacy preferences | WelcomeChecks, Smoke, RaidChecks |
+| End screens, duplicate results and history | RaidTimeChecks, ReportDetailChecks, DashboardChecks |
+| Geometry and lifecycle | LayoutChecks, WideChecks, WindowChecks, MatchToastChecks, StatusSlideChecks |
+| Updater version selection, verification and rollback | Smoke, BridgeChecks and the raid suite |
+
+Extra OCR fixtures use LOOT_CRAFT_TESTS and LOOT_TITLE_TESTS directories and BUDDY_GUNPOWDER pointing to the original PNG. OCR suggestions printed during simulation can differ. A green run means the assertions passed. Stress seed 1 includes 2,000 inventory, 2,016 replacement, 2,769 coin and 1,584 bag cases. Retain the 433 inconclusive icons and 32 unreadable stack probes as limitations.
+
+## Inventory and desktop probes
+
+```powershell
+$check = Join-Path $env:TEMP ('hb-check-' + [guid]::NewGuid())
+dotnet build work/Source/Tracker.csproj -c Release -p:Harness=RaidChecks -o $check
+& "$check/RaidChecks.exe" --composition
+1..5 | ForEach-Object {
+    & "$check/RaidChecks.exe" --inventory-bench > "$out/inventory-$_.log"
+    & "$check/RaidChecks.exe" --probe-bench > "$out/probe-$_.log"
+}
+```
+
+Create $out as an empty absolute results directory first. READY gives initialization ms, export reserve ms and private byte delta. BENCH gives index, cache, snapshot, display, action show and repeated show ms followed by the last four allocation counts. Probe columns are index, status, elapsed ms, queue ms, map ms, maps and bytes. For controls run --bench-controls with LOOT_BENCH=F and LOOT_DXGI=1 or G and 0 in separate shells. Retain normal defaults outside tests.
+
+## Local replay
+
+Set $clip to the authorized recording, $raw to a new temporary BGRA path, $control to the extracted public source archive and $out to the results directory. The private clip SHA-256 is 56128C4A2915803BD78691B37D93717EE509C05958AF466F7636D757E054CD5C. FFmpeg N-92722-gf22fcd4483 produced 15,659,827,200 bytes. Other decoders may round differently.
+
+```powershell
+ffmpeg -nostdin -loglevel error -i $clip -an -vf fps=8 -pix_fmt bgra -f rawvideo $raw
+./scripts/Measure-Baseline.ps1 -Raw $raw -Out "$out/replay" -Control $control -Candidate $PWD.Path
+./scripts/Summarize-Baseline.ps1 -Folder $out -Reference "$out/replay/ref-0-1" | Export-Csv "$out/summary.csv"
+```
+
+Use the saved RC164 benchmarks/expected prefix instead of the first control for subsequent checks. It holds normalized expected.tsv and expected.csv. Compare all fields except recognition microseconds and compare price index, change, visibility, label count and total. Exact pixels and live timing require additional testing. Omit Candidate for a baseline. Each run has a new process. Suffix 0 disables optional preparation and 1 enables it. Both include hidden price preparation. Only the staged harness replaces the clock, button and cursor inputs.
+
+## Semantic audit
+
+```powershell
+dotnet restore work/Source/Tracker.csproj
+dotnet msbuild work/Source/Tracker.csproj -nologo -t:ResolveReferences -p:Configuration=Release -getItem:ReferencePath > "$out/refs.json"
+dotnet run --project scripts/audit/Audit.csproj -c Release -- "$out/refs.json" "$out/audit"
+```
+
+The inventory uses compiler assemblies shipped with the SDK. It requires no additional package. Never commit the machine-specific reference JSON. See [architecture limitations](ARCHITECTURE.md).

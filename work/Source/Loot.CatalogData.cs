@@ -23,11 +23,9 @@ partial class Loot {
                     pts.Add(new Point(raw[j], raw[j + 1]));
                 glyphs[100 + i] = pts;
             }
-            catch (IOException)
+            catch(Exception e) when(e is IOException or UnauthorizedAccessException)
             {
-            }
-            catch (UnauthorizedAccessException)
-            {
+                WarnOnce("Optional digit override",e);
             }
     }
 }

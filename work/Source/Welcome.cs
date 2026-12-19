@@ -52,7 +52,9 @@ partial class Loot {
                 var saved=JsonSerializer.Deserialize<SetupOptions>(File.ReadAllText(SetupPath));
                 if(saved?.Hidden!=null)setup=saved;
             }
-        }catch(Exception e)when(e is IOException or UnauthorizedAccessException or JsonException){}
+        }catch(Exception e)when(e is IOException or UnauthorizedAccessException or JsonException){
+            WarnOnce("Setup preferences",e);
+        }
         visibleRecipes=FilterRecipes(setup);
     }
     static void StoreSetup(string path,SetupOptions options){

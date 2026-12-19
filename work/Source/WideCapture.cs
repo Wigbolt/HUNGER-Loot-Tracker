@@ -15,7 +15,7 @@ partial class Loot
     long wideStart,wideEnd;
 
     // One writer on the scan thread. The UI borrows the result only until this tick ends.
-    sealed class WideFrame : IDisposable
+    sealed class WideFrame : IDisposable, IPanelSamples
     {
         public readonly int[] Pixels;
         public readonly Bitmap Image;
@@ -84,10 +84,10 @@ partial class Loot
                 else foreach(var origin in RaidOrigins(Size,area))Add(area,origin);
             }
             Point mid=new(left,0);
-            Add(new(88,168,36,36),mid);
-            if(left!=0)Add(new(88,168,36,36),Point.Empty);
-            Add(new(1098,674,36,36),mid); // loot hover is also available in the hub
-            if((mode & CaptureMode.Hub)!=0)Add(new(50,201,112,44),mid);
+            Add(PanelRecognition.Inventory,mid);
+            if(left!=0)Add(PanelRecognition.Inventory,Point.Empty);
+            Add(PanelRecognition.Grid,mid); // loot hover is also available in the hub
+            if((mode & CaptureMode.Hub)!=0)Add(PanelRecognition.Stash,mid);
             if((mode & (CaptureMode.Queue|CaptureMode.Approach|CaptureMode.Death|CaptureMode.Extraction))!=0)Raid(QueueArea);
             if((mode & (CaptureMode.Queue|CaptureMode.Loading))!=0)Raid(LoadingArea);
             if((mode & (CaptureMode.Queue|CaptureMode.Spawn))!=0)Raid(SpawnArea);
@@ -102,7 +102,7 @@ partial class Loot
                 if(Size==new Size(2304,1440))Add(CountdownArea,Point.Empty);
             }
             if((mode & CaptureMode.Raid)!=0){
-                Add(new(1302,127,239,25),mid);
+                Add(PanelRecognition.Pouch,mid);
                 Add(new(52,984,440,52),mid);
             }
             if((mode & (CaptureMode.Death|CaptureMode.Extraction))!=0 && TallHud(Size)){
@@ -146,8 +146,9 @@ partial class Loot
             Select(mode);
         }
         // Use the scanner's pixel phase, including the 16:10 seam padding.
-        bool Match(int x,int y,int origin,int width=36,int height=36){
-            var r=Physical(new(x,y,width,height),new Point(origin,0));
+        (Bitmap,int,int) IPanelSamples.Sample(Rectangle area,int origin){
+            int x=area.X,y=area.Y;
+            var r=Physical(area,new Point(origin,0));
             int dx=r.X,dy=r.Y;
             if(ratio!=1){
                 using var g=Graphics.FromImage(probe);
@@ -157,8 +158,7 @@ partial class Loot
                 g.DrawImage(Image,new RectangleF((r.X-origin)/ratio-x,r.Y/ratio-y,r.Width/ratio,r.Height/ratio),r,GraphicsUnit.Pixel);
                 dx=dy=0;
             }
-            var b=probe??Image;
-            return width==36?Header(b,dx,dy):width==239?PouchAnchor(b,dx+12,dy+12):StashWidth(b,dx,dy)!=0;
+            return (probe??Image,dx,dy);
         }
         Rectangle HoverArea(Point p){
             int radius=(int)Math.Ceiling(320*ratio)+4;
@@ -176,14 +176,11 @@ partial class Loot
             return panel;
         }
         public Rectangle[] PanelRegions(Point cursor=default,bool inContainer=false){
-            bool raid=(Mode & CaptureMode.Raid)!=0;
-            bool grid=Match(1098,674,left);
-            bool full=!grid && Match(88,168,left);
-            bool split=!grid && !full && left!=0 && Match(88,168,0);
-            panel=null;
-            if(raid && (grid || ((!full && !split || inContainer) && Match(1302,127,left,239,25))))panel=loot;
-            else if(raid && (full || split))panel=split?splitBag:bag;
-            else if((Mode & CaptureMode.Hub)!=0 && (grid || full || split || Match(50,201,left,112,44))){
+            var kind=PanelRecognition.Detect(this,Mode,left,inContainer);
+            panel=kind switch {
+                PanelKind.LootGrid=>loot, PanelKind.Bag=>bag, PanelKind.SplitBag=>splitBag, _=>null
+            };
+            if(kind==PanelKind.Hover){
                 hoverCrop[0]=HoverArea(cursor);
                 if(!hoverCrop[0].IsEmpty)panel=hoverCrop;
             }

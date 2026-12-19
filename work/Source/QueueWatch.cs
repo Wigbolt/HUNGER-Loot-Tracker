@@ -266,6 +266,7 @@ partial class Loot
             hud.Invalidate();
             return;
         }
+        if(signal.Kind==ArrivalKind.RaidHud)FocusEvent("MISSED SPAWN RECOVERED");
         StartArrival(arrival.Map,signal.Kind);
     }
     void ProbeArrival(bool inventory){
@@ -319,11 +320,17 @@ partial class Loot
     Task watchTask=Task.CompletedTask;
     long resumeCaptureAt;
     bool WaitForCapture(long now){
-        if(!watchTask.IsCompleted)return true;
+        if(!watchTask.IsCompleted){
+            if(stoppingSince==0 || now-stoppingSince<3000)return true;
+            if(!captureQuarantined)FocusEvent("BACKGROUND TIMEOUT, DXGI QUARANTINED");
+            captureQuarantined=true;
+            return false;
+        }
+        captureQuarantined=false;
         if(resumeCaptureAt==0)return false;
         if(now<resumeCaptureAt)return true;
         resumeCaptureAt=0;
-        WriteLog("MATCH  Foreground capture resumed after background shutdown");
+        FocusEvent("FOREGROUND CAPTURE RESUMED");
         return false;
     }
     MatchToast toast;
@@ -333,7 +340,13 @@ partial class Loot
         InterruptLocation();
         queueWindow=gameWindow;
         GetWindowThreadProcessId(queueWindow,out queuePid);
+        processStamp=ProcessStamp(queuePid);
+        queueSize=preparedDisplay;
+        sessionGeneration++;
+        failures=0;
+        nextWatch=nextIdentityCheck=0;
         queuedAt=Environment.TickCount64;
+        FocusEvent("QUEUE CONFIRMED");
         nextBanner=queuedAt+900;
         foregroundEvidence=new();
         WriteLog("MATCH  Queue confirmed "+preparedDisplay+" alerts="+matchAlerts);
@@ -343,8 +356,11 @@ partial class Loot
     {
         arrival=null;
         queueWindow=0;
-        watch?.Cancel();
-        watch=null;
+        StopWatchCapture();
+        sessionGeneration++;
+        queuePid=0;
+        queuedAt=nextArrival=nextBanner=processStamp=0;
+        foregroundEvidence=new();
     }
 
     void SearchResult(bool found,bool notify)
@@ -356,7 +372,7 @@ partial class Loot
             cycle.Found(DateTime.UtcNow);
             arrival=new ArrivalEvidence(Environment.TickCount64);
             nextArrival=0;
-        }else ClearSearch();
+        }else {FocusEvent("QUEUE CANCELLED");ClearSearch();}
         hud.message=cycle.Status;
         hud.Invalidate();
         Invalidate();
@@ -387,6 +403,9 @@ partial class Loot
     static extern bool IsIconic(nint hwnd);
 
     void ResetLostSearch(){
+        toast?.Close();
+        toast=null;
+        FocusEvent("STALE SEARCH RESET");
         ClearSearch();
         cycle=new RaidCycle();
         InterruptLocation();
@@ -396,26 +415,33 @@ partial class Loot
 
     void UpdateWatch(bool focused)
     {
+        if(focused && (wasFocused!=true || liveWindow!=gameWindow))CheckGameSession();
+        if(wasFocused!=focused){
+            wasFocused=focused;
+            FocusEvent("FOCUS CHANGED");
+        }
         if(focused) {
             toast?.Close();
             toast=null;
             if(watch!=null){
-                watch.Cancel();
-                watch=null;
-                resumeCaptureAt=Environment.TickCount64+250;
-                WriteLog("MATCH  Focus returned, stopping background capture");
+                StopWatchCapture();
+                resumeCaptureAt=Environment.TickCount64;
             }
         }
         if(queueWindow==0)return;
+        if(!matchAlerts)StopWatchCapture();
+        long now=Environment.TickCount64;
+        bool valid=QueueIdentity(focused,now);
+        if(!valid)FocusEvent("GAME PROCESS CHANGED");
         GetWindowThreadProcessId(queueWindow,out var pid);
-        if(pid!=queuePid || pid==0 || !automatic.Checked || !AwaitingSpawn || ending ||
+        if(!valid || !automatic.Checked || !AwaitingSpawn || ending ||
            (focused && gameWindow!=queueWindow) || (arrival?.Expired(Environment.TickCount64) ?? (Environment.TickCount64-queuedAt>600000))) {
             WriteLog("MATCH  Reset search ageMs="+(Environment.TickCount64-queuedAt)+
                 " pidChanged="+(pid!=queuePid)+" windowChanged="+(focused && gameWindow!=queueWindow));
             ResetLostSearch();
             return;
         }
-        if(!focused && matchAlerts && watch==null && watchTask.IsCompleted && HungerFocused(queueWindow)) {
+        if(!focused && matchAlerts && pid==queuePid && pid!=0 && !displayDirty && preparedDisplay==queueSize && now>=nextWatch && watch==null && watchTask.IsCompleted && HungerFocused(queueWindow)) {
             watch=new();
             WriteLog("MATCH  Background check started minimized="+IsIconic(queueWindow));
             watchTask=WatchSearch(watch,queueWindow,pid,preparedDisplay,queuedAt);
@@ -425,24 +451,28 @@ partial class Loot
     async Task WatchSearch(CancellationTokenSource owner,nint hwnd,uint pid,Size size,long since)
     {
         var token=owner.Token;
+        long id=sessionGeneration;
+        stoppingSince=0;
         bool launched=arrival!=null;
         void Post(bool found,Arrival signal,long stamp){
             if(token.IsCancellationRequested)return;
             BeginInvoke((Action)(()=>{
-                if(token.IsCancellationRequested || watch!=owner || queueWindow!=hwnd || queuePid!=pid || IsDisposed || Disposing ||
-                   !automatic.Checked || !AwaitingSpawn || ending || !matchAlerts)return;
+                if(token.IsCancellationRequested || !CurrentWatch(owner,id,hwnd,pid))return;
                 if(found && arrival==null)SearchResult(true,GetForegroundWindow()!=hwnd);
                 ObserveArrival(signal,stamp);
             }));
         }
         try {
+            if(scanner!=null)await scanner.SuspendCapture();
+            if(token.IsCancellationRequested || !CurrentWatch(owner,id,hwnd,pid))return;
+            FocusEvent("FOREGROUND SUSPENDED");
             var result=await Task.Run(()=>{
                 var evidence=new QueueEvidence();
                 var regions=WatchRegions(size,launched);
                 Arrival prior=default;
                 long priorAt=0;
                 Duplication.WindowStream stream=null;
-                long lastFrame=Environment.TickCount64;
+                long lastFrame=Environment.TickCount64,lastPixels=lastFrame;
                 try {
                     while(!token.IsCancellationRequested && GetForegroundWindow()!=hwnd) {
                         GetWindowThreadProcessId(hwnd,out uint current);
@@ -452,6 +482,7 @@ partial class Loot
                         if(!IsIconic(hwnd)) {
                             stream??=new Duplication.WindowStream(hwnd,size);
                             stream.Read(frame=>{
+                                lastPixels=now;
                                 if(launched){
                                     var signal=WindowArrival(frame);
                                     Post(false,signal,now);
@@ -475,28 +506,32 @@ partial class Loot
                             },regions);
                         }
                         if(confirmed!=QueueView.Unknown)return confirmed;
+                        if(IsIconic(hwnd))lastPixels=now;
+                        else if(now-lastPixels>12000)throw new TimeoutException("No background frames");
                         if(!launched && now-since>=300000 && now-lastFrame>12000)return QueueView.Unknown;
                         if(token.WaitHandle.WaitOne(480))break;
                     }
                     return QueueView.Unknown;
                 } finally { stream?.Dispose(); }
             });
-            if(token.IsCancellationRequested)return;
+            if(token.IsCancellationRequested || !CurrentWatch(owner,id,hwnd,pid))return;
+            failures=0;
             bool away=GetForegroundWindow()!=hwnd;
             WriteLog("MATCH  Background result="+result+" away="+away);
+            if(!away)return;
             if(result==QueueView.Chateau)SearchResult(false,away);
             else if(!launched && away && Environment.TickCount64-since>=300000)CheckReminder();
         } catch(Exception ex) {
-            if(!token.IsCancellationRequested) {
-                WriteLog("MATCH  Window check unavailable: "+ex.Message);
+            if(!token.IsCancellationRequested && CurrentWatch(owner,id,hwnd,pid)) {
+                WriteLog("MATCH  Window check unavailable: "+ex.GetType().Name);
+                nextWatch=Environment.TickCount64+Math.Min(15000,500L<<Math.Min(5,failures++));
                 try {
-                    if(launched){await Task.Delay(3000,token);return;}
-                    await Task.Delay((int)Math.Max(0,300000-(Environment.TickCount64-since)),token);
-                    if(!token.IsCancellationRequested && GetForegroundWindow()!=hwnd)CheckReminder();
+                    if(!launched && Environment.TickCount64-since>=300000 && GetForegroundWindow()!=hwnd)CheckReminder();
                 } catch(OperationCanceledException) { }
             }
         } finally {
             if(watch==owner)watch=null;
+            if(!IsDisposed && !Disposing)FocusEvent("BACKGROUND CAPTURE DISPOSED");
             owner.Dispose();
         }
     }

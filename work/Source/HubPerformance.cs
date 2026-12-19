@@ -102,7 +102,7 @@ partial class Loot
                     bool reset=File.Exists(path) && new FileInfo(path).Length>=256*1024;
                     var session=Path.Combine(sessionDir.Value,Path.GetFileName(path));
                     bool rotate=!File.Exists(session) || new FileInfo(session).Length>=256*1024;
-                    string header=started && !reset && !rotate?"":$"--- {stamp} build={System.Windows.Forms.Application.ProductVersion} {DisplayTiming()} slowMs={SlowMs} profile={profile??"normal"} timings=Buddy-only ---\n";
+                    string header=started && !reset && !rotate?"":$"--- {stamp} build={BuildIdentity} {DisplayTiming()} slowMs={SlowMs} profile={profile??"normal"} timings=Buddy-only ---\n";
                     if(reset)File.WriteAllText(path,header+body);
                     else File.AppendAllText(path,header+body);
                     started=true;

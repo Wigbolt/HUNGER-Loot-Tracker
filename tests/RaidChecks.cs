@@ -834,6 +834,9 @@ partial class Loot
         CheckCatalogRules();
         CheckQuantityBehavior();
         CheckValuation();
+        if(!BuildIdentity.EndsWith(" mvid="+typeof(Loot).Module.ModuleVersionId.ToString("N")) ||
+           typeof(Loot).Module.ModuleVersionId==Guid.Empty)throw new Exception("Missing build identity");
+        Console.WriteLine("PASS test module "+BuildIdentity);
         CheckCraftingReference();
         CheckReportReference();
         CheckContainerCraft();

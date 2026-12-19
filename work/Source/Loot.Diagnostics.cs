@@ -15,6 +15,8 @@ partial class Loot {
         }
         System.Diagnostics.Trace.WriteLine(operation+" unavailable ("+error.GetType().Name+")");
     }
+    // Identifies compiled module contents across sessions, including same-version hotfixes.
+    internal static string BuildIdentity=>Application.ProductVersion+" mvid="+typeof(Loot).Module.ModuleVersionId.ToString("N");
     void WriteLog(string line)
     {
         long tick=System.Diagnostics.Stopwatch.GetTimestamp();
@@ -64,7 +66,7 @@ partial class Loot {
         {
             WarnOnce("Log directory",e);
         }
-        WriteLog("START  HUNGER 1.0.0-rc.171 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER "+BuildIdentity+" | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
         WriteLog($"SCAN CONFIG dxgi={useDxgi} adaptive={useAdaptive} prepare={usePrepare} renderer={hud.Renderer}");
     }

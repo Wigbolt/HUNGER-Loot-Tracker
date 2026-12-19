@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
+using static MarketRules;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -93,18 +94,6 @@ partial class Loot {
         }
         bool Compare=>Height>=490;
         int LevelCount=>Math.Max(1,(TotalY-SliderH-LevelY-SummaryGap)/LevelH);
-        static (long units,long total) QuoteOrders(IEnumerable<Bid> source,string side,long requested=1){
-            long units=0,total=0;
-            // The order book is sorted highest bid first, lowest ask first.
-            foreach(var o in source){
-                if(units>=requested)break;
-                if(o.Side!=side || o.Price<=0)continue;
-                long take=Math.Min(o.Quantity,requested-units);
-                units+=take;
-                total+=take*o.Price;
-            }
-            return (units,total);
-        }
         void Choose(Bid bid){
             bool reset=bid.Side!=chosen?.Side;
             chosen=bid;
@@ -113,8 +102,6 @@ partial class Loot {
             error=null;
             Invalidate();
         }
-        static bool Fresh(Bid b,DateTimeOffset now)=>b.Expires>now && b.Captured<=now &&
-            now-b.Captured<TimeSpan.FromMinutes(15);
         static bool Wanted(string name)=>needed.ContainsKey(name)||wishes.ContainsKey(name)||wishes.ContainsKey(Pin+name);
         static long? MarketVendor(string name)=>skins.TryGetValue(name,out var skin)
             ?skin.Items.FirstOrDefault(item=>item.Name==name)?.Price:ValueOf(name);

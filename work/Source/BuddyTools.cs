@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
+using static MarketRules;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -12,7 +13,6 @@ partial class Loot {
     bool stashVisible,tradeKey,tradeAttempted;
     BuddyPanel stashTools,market;
     readonly Lazy<Dictionary<string,List<Bid>>> localBids=new(ReadBids);
-    sealed record Bid(string Name,int Price,int Quantity,DateTimeOffset Expires,DateTimeOffset Captured,int Count=1,string ItemId=null,string Side="buy",bool Negotiable=false);
 
     // Optional private cache beside the test build. Never query the API from a hover.
     static Dictionary<string,List<Bid>> ReadBids(){
@@ -29,16 +29,6 @@ partial class Loot {
             result.Clear();
         }
         return result;
-    }
-    static (Bid best,int count) BestBid(List<Bid> bids,int vendor,DateTimeOffset now){
-        Bid best=null;
-        int n=0;
-        foreach(var b in bids){
-            if(b.Side!="buy" || b.Price<=0 || b.Expires<=now || b.Captured>now || now-b.Captured>=TimeSpan.FromMinutes(15))continue;
-            n+=b.Count;
-            if(b.Price>vendor && (best==null || b.Price>best.Price))best=b;
-        }
-        return (best,n);
     }
     sealed class BuddyPanel:Glass {
         public bool book,trade;

@@ -15,6 +15,39 @@ partial class Loot {
                     System.Windows.Forms.MouseButtons.Left,1,(int)((i+.5)*Cell*zoom),16,0));
             }
         }
+        public void CheckHoverDrop(){
+            using var frame=new Bitmap(1006,1000);
+            var cursor=new Point(490,560);
+            shown.Add(new TagPrice{x=451,y=533,width=106,qty=1,product=products.Find(p=>p.name=="Flour")});
+            void Rule(int pixels){
+                using var g=Graphics.FromImage(frame);
+                g.Clear(Color.Black);
+                if(pixels>0)g.DrawLine(Pens.White,573,627+pixels,751,627+pixels);
+            }
+            SetCanvas(new Rectangle(-25000,0,1006,1000));
+            Show();
+            foreach(int height in new[]{63,91}){
+                Rule(0);
+                SelectCraft(cursor,true,frame);
+                if(dropTo!=0)throw new Exception("Started movement before popup rule");
+                Rule(height);
+                SelectCraft(cursor,true,frame);
+                if(dropTo!=height)throw new Exception("Measured hover target");
+                Rule(0);
+                if(SelectCraft(cursor,true,frame) || dropTo!=height)throw new Exception("Lost tooltip during fade");
+                SelectCraft(Point.Empty,true,frame);
+                if(dropTo!=0)throw new Exception("Hover did not collapse");
+            }
+            SelectCraft(cursor,true,frame);
+            pendingSince=Environment.TickCount64-200;
+            SelectCraft(cursor,true,frame);
+            if(dropTo!=78)throw new Exception("Missing fallback");
+            Rule(63);
+            if(SelectCraft(cursor,true,frame) || dropTo!=78)throw new Exception("Late reverse movement");
+            Rule(251);
+            if(!SelectCraft(cursor,true,frame) || dropTo!=251)throw new Exception("Tall tooltip clearance");
+            Console.WriteLine("PASS single hover movement for late 63/91 px tooltip borders and fade");
+        }
         public void CheckCardCache(){
             var rows=Catalog.Hints["Polished Firing Pin"];
             var original=RecipeImage(rows,484,-1,false);
@@ -42,6 +75,7 @@ partial class Loot {
     }
     static void CheckContainerCraft(){
         using(var cache=new PriceLayer())cache.CheckCardCache();
+        using(var hoverLayer=new PriceLayer())hoverLayer.CheckHoverDrop();
         string folder=Environment.GetEnvironmentVariable("LOOT_CRAFT_TESTS");
         using(var layer=new PriceLayer{depth=56})
         using(var image=new Bitmap(1006,1000))

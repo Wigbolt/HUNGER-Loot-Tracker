@@ -55,8 +55,9 @@ partial class Loot {
             return (incoming-distance,incoming);
         }
 
+        public (int oldY,int newY) Position(int distance)=>Offsets(Environment.TickCount64-started,distance);
         public void Draw(Graphics g,Rectangle bounds,Action<Graphics,string> line){
-            var (oldY,newY)=Offsets(Environment.TickCount64-started,bounds.Height);
+            var (oldY,newY)=Position(bounds.Height);
             var state=g.Save();
             g.SetClip(bounds,CombineMode.Intersect);
             g.TranslateTransform(0,oldY);

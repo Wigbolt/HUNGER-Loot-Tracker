@@ -51,7 +51,7 @@ partial class Loot {
             };
             menu.Items.Add(item);
         }
-        Choice("Always",0);Choice("Inventory only",2);Choice("Inventory + loot",1);Choice("Off",-1);
+        Choice("Always",0);Choice("Raid + panels",3);Choice("Inventory only",2);Choice("Inventory + loot",1);Choice("Off",-1);
         menu.Closed+=delegate {if(IsHandleCreated)BeginInvoke(new Action(menu.Dispose));};
         var anchor=atlasMenu[3];
         menu.Show(anchor,new Point(anchor.Width,anchor.Height),ToolStripDropDownDirection.AboveRight);

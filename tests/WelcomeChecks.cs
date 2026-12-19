@@ -37,7 +37,7 @@ partial class Loot {
     }
     static void CheckVisibilityMenu(Form form){
         var button=form.Controls.OfType<Button>().Single(b=>b.Text.StartsWith("Overlay visibility"));
-        foreach(string choice in new[]{"Inventory + loot","Always","Inventory only","Off","Always"}){
+        foreach(string choice in new[]{"Inventory + loot","Always","Inventory only","Raid + panels","Off","Always"}){
             button.PerformClick();
             var menu=button.ContextMenuStrip;
             var item=menu.Items.Cast<ToolStripItem>().Single(i=>i.Text.EndsWith(choice));

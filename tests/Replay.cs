@@ -15,6 +15,7 @@ class Replay
     static void Main(string[] args)
     {
         System.Threading.Thread.CurrentThread.CurrentCulture=CultureInfo.InvariantCulture;
+        if(args.Length==3 && args[0]=="--prices"){Loot.PriceReplay(args[1],args[2]);return;}
         Loot.ReplayVideo(args[0],args[1],int.Parse(args[2]),args[3],args.Length>4?args[4]:"");
     }
 }
@@ -40,8 +41,10 @@ partial class Loot
     public static void ReplayVideo(string ffmpeg,string video,int fps,string output,string cursorFile)
     {
         Init();
+        using var worker=Environment.GetEnvironmentVariable("LOOT_REPLAY_WORKER")=="1"?new Scanner():null;
         var pixels=new byte[2560*1440*4];
-        var pin=GCHandle.Alloc(pixels,GCHandleType.Pinned);
+        var bound=worker==null?null:new int[2560*1440];
+        var pin=GCHandle.Alloc((object)bound??pixels,GCHandleType.Pinned);
         try {
             using(var app=new Loot())
             using(var frame=new Bitmap(2560,1440,2560*4,System.Drawing.Imaging.PixelFormat.Format32bppArgb,pin.AddrOfPinnedObject()))
@@ -55,6 +58,8 @@ partial class Loot
                 app.showGain.Checked=false;
                 app.hoverEnabled.Checked=false;
                 app.liveFrame=frame;
+                app.scanner=worker;
+                if(worker!=null)BindFrame(frame,bound);
                 rows.AutoFlush=true;
                 rows.WriteLine("ms\tpanel\tloot\tcoins\tkey\ttags\tunknown\tloading\tstacks\titems\thover\tmicros\tvalid");
                 var startInfo=new ProcessStartInfo(ffmpeg,"-nostdin -v error -xerror -threads 6 -i \""+video+
@@ -67,6 +72,7 @@ partial class Loot
                     counters.Start(process);
                     using(var pipe=process.StandardOutput.BaseStream) {
                         while(ReadFrame(pipe,pixels)) {
+                            if(bound!=null)Buffer.BlockCopy(pixels,0,bound,0,pixels.Length);
                             int ms=(int)((index++ +.5)*1000/fps);
                             if(outcomes!=null) ReplayResult(frame,ms,outcomes);
                             if(app.replayDuo && ms>=696000 && ms<699000) {
@@ -189,10 +195,8 @@ partial class Loot
                 var stowed=ScrolledSlingHover(frame,new Point(1250,990));
                 if(stowed!=null) hoverValue=stowed.item.name;
             }
-#if OPTIMIZED
             if((full || grid) && scanner!=null) Live(frame,scanner.Read(frame,full,generation).GetAwaiter().GetResult());
             else
-#endif
             if(full || grid) Live(frame);
             timer.Stop();
             string items="";

@@ -174,7 +174,9 @@ partial class Loot
     {
         pendingOffer=false;
         Activated-=ResumeOffer;
-        using(var dialog=ReportWindow(offer?Brand+"  /  Update available":Brand+"  /  Updates",612,offer?224:300)) {
+        bool highlights=!offer && Application.ProductVersion.Split('+')[0]=="1.0.0-rc.163";
+        int extra=highlights?164:0;
+        using(var dialog=ReportWindow(offer?Brand+"  /  Update available":Brand+"  /  Updates",612,offer?224:300+extra)) {
             dialog.BackColor=AtlasInk;
             if(offer) {
                 dialog.TopMost=false;
@@ -183,10 +185,10 @@ partial class Loot
             var automaticCheck=new PanelCheck { Text="Check GitHub at startup",Checked=!File.Exists(NoAutoCheck),
                 Bounds=new System.Drawing.Rectangle(26,121,490,30) };
             dialog.Controls.Add(automaticCheck);
-            var check=ReportButton(dialog,"Check now",26,236,112);
-            var open=ReportButton(dialog,"Open GitHub",148,236,130);
-            var install=ReportButton(dialog,"Update & Restart",288,236,182,true);
-            var close=ReportButton(dialog,"Close",480,236,106);
+            var check=ReportButton(dialog,"Check now",26,236+extra,112);
+            var open=ReportButton(dialog,"Open GitHub",148,236+extra,130);
+            var install=ReportButton(dialog,"Update & Restart",288,236+extra,182,true);
+            var close=ReportButton(dialog,"Close",480,236+extra,106);
             if(offer) {
                 automaticCheck.Visible=check.Visible=false;
                 open.SetBounds(26,160,154,38);
@@ -214,7 +216,7 @@ partial class Loot
                 var g=e.Graphics;
                 using var rule=new Pen(AtlasRule);
                 AtlasTitle(g,offer?"A new version is available":Brand+" updates",new(26,13,560,40),27);
-                g.DrawLine(rule,26,offer?137:220,586,offer?137:220);
+                g.DrawLine(rule,26,offer?137:220+extra,586,offer?137:220+extra);
                 if(offer) {
                     AtlasText(g,"Installed   "+Application.ProductVersion+"      /      New   "+available,new(26,55,560,28),16,AtlasGold);
                     string message=busyUpdate?progress:notice!=""?notice:
@@ -231,6 +233,15 @@ partial class Loot
                     "Updates replace this EXE and keep a backup in the same folder.";
                 DashText(g,hint,new(26,159,560,24),14,AtlasSoft);
                 DashText(g,notice==""?"Your saved settings and expedition history stay on this PC.":notice,new(26,186,560,24),14,notice==""?AtlasSoft:AtlasGold);
+                if(highlights){
+                    g.DrawLine(rule,26,220,586,220);
+                    AtlasText(g,"What’s new in RC163",new(26,230,560,30),20,AtlasGold);
+                    DashText(g,"Faster inventory and loot prices",new(26,265,560,21),15,AtlasPaper,true);
+                    DashText(g,"Buddy reuses inventory controls and skips unchanged price labels.",new(26,286,560,21),14,AtlasSoft);
+                    DashText(g,"First price drew 68% sooner in replay (RC161 vs RC162, median).",new(26,307,560,21),14,AtlasSoft);
+                    DashText(g,"Stretched displays and split inventory on 32:9",new(26,334,560,21),15,AtlasPaper,true);
+                    DashText(g,"4:3 and 16:10 tested in game. GPU stretching is still experimental.",new(26,355,560,21),14,AtlasSoft);
+                }
             };
             automaticCheck.Click+=delegate {
                 try {

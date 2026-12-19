@@ -169,19 +169,26 @@ partial class Loot {
         return end>=460?end:0;
     }
     long nextProbe;
+    Rectangle pendingBid,measuredBar;
+    long measuredAt;
     static int BidEdge(Bitmap image){
-        // A tooltip has a dark margin and a fine, nearly continuous lower rule.
-        for(int y=155;y<image.Height-1;y+=2){
+        // Stop at the first lower rule. A second hairline can follow two pixels
+        // below it. A later horizontal line may be the crafting panel itself.
+        int last=-1,limit=image.Height;
+        for(int y=155;y<limit;y++){
             int hits=0;
             for(int x=18;x<212;x+=11){
                 int bg=G(image,x,y-6);
-                if(bg<48 && Math.Max(G(image,x,y),G(image,x,y+1))>bg+22)hits++;
+                if(bg<48 && G(image,x,y)>bg+14)hits++;
             }
-            if(hits>=16)return y+4;
+            if(last<0 && hits>=16)limit=Math.Min(limit,y+3);
+            if(hits>=(last<0?16:12))last=y;
         }
+        if(last>=0)return last+1;
         return -1;
     }
     bool TryMarket(){
+        using var marketStep=new Measure(Stage.Market);
         if(!hoverEnabled.Checked || Control.MouseButtons!=MouseButtons.None)return false;
         var p=GridCursor;
         Product item=null;
@@ -200,10 +207,21 @@ partial class Loot {
         if(market.Visible && bidSlot==slot && market.bid==best && market.count==count &&
             market.trade==tradeKey && market.vendor==item.UnitPrice)return true;
         if(slot==bidSlot && Environment.TickCount64<nextProbe)return false;
-        bidSlot=slot;
-        nextProbe=Environment.TickCount64+250;
         int x=slot.Right+6,y=slot.Top-16;
         if(y<0 || y+156>=1440)return false;
+        // A new game's tooltip takes a tick to settle. Ask DXGI for its rule
+        // and likely body together, with a bounded fallback if capture stalls.
+        if(wideFrame!=null){
+            int leftEdge=Math.Max(0,slot.Left-1006),rightEdge=Math.Min(2560,x+1000);
+            bool ready=PlanHover(new Rectangle(leftEdge,y,rightEdge-leftEdge,16));
+            int body=x+552<=2560?x:slot.Left-558;
+            ready&=PlanHover(new Rectangle(body,y,224,Math.Min(540,1440-y)));
+            if(!ready && pendingBid!=slot){pendingBid=slot;return false;}
+        }
+        pendingBid=Rectangle.Empty;
+        if(bidSlot!=slot)measuredBar=Rectangle.Empty;
+        bidSlot=slot;
+        nextProbe=Environment.TickCount64+100;
         bidRule??=new Bitmap(1000,16);
         int width=0;
         try{
@@ -219,11 +237,9 @@ partial class Loot {
                 break;
             }
         }catch(System.ComponentModel.Win32Exception){return false;}
-        if(width==0){
-            width=552;
-            if(x+width>2560)x=slot.Left-6-width;
-            if(x<0)return false;
-        }
+        // During fade-in the body can be visible before the top rule. Never
+        // lock a guessed width or a line in the background to this slot.
+        if(width==0)return false;
         bidTile??=new Bitmap(224,540);
         int height=Math.Min(540,1440-y);
         try{
@@ -234,11 +250,19 @@ partial class Loot {
         if(!HasTooltipHeader(bidTile,0,16,224,true))return false;
         int drop=BidEdge(bidTile);
         if(drop<0 || drop+60>1440-y || !slot.Contains(GridCursor))return false;
+        var bar=new Rectangle(x,y+drop,width,60);
+        long now=Environment.TickCount64;
+        bool stable=now-measuredAt<=500 && Math.Abs(bar.Left-measuredBar.Left)<=2 &&
+            Math.Abs(bar.Right-measuredBar.Right)<=2 && Math.Abs(bar.Top-measuredBar.Top)<=2;
+        measuredAt=now;
+        measuredBar=bar;
+        if(!stable){nextProbe=now;return false;}
+        measuredBar=Rectangle.Empty;
         market.bid=best;
         market.vendor=item.UnitPrice;
         market.trade=tradeKey;
         market.count=count;
-        market.Place(new(x,y+drop,width,60));
+        market.Place(bar);
         market.Invalidate();
         return true;
     }

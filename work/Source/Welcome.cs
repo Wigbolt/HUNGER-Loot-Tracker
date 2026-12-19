@@ -140,7 +140,7 @@ partial class Loot {
             cycle=new RaidCycle();
             if(start==null){
                 readyForBag=false;
-                hud.message=AwaitingSpawn?cycle.status:"Open inventory to start tracking";
+                hud.message=AwaitingSpawn?cycle.status:"Open Tab or a loot panel";
                 hud.Invalidate();
             }
             UpdateOverview();
@@ -189,22 +189,22 @@ partial class Loot {
             pages.Add((b,page));
             return b;
         }
-        string[] modes={"Always","Inventory + loot","Inventory only","Off"};
-        string ModeLabel()=> "Overlay visibility     ·     "+modes[mode<0?3:mode]+"    ▾";
+        string[] modes=[..HudStyle.Modes,"Off"];
+        string ModeLabel()=> "Overlay visibility     ·     "+modes[mode<0?modes.Length-1:mode]+"    ▾";
         var visibility=ReportButton(form,ModeLabel(),32,225,476);
         pages.Add((visibility,0));
         // WinForms still uses the dropdown after Closed while processing a mouse click.
         var menu=visibility.ContextMenuStrip=QuickMenu();
         form.Disposed+=delegate{menu.Dispose();};
         for(int i=0;i<modes.Length;i++){
-            int m=i==3?-1:i;
+            int m=i==modes.Length-1?-1:i;
             menu.Items.Add(modes[i],null,delegate{
                 mode=m;visibility.Text=ModeLabel();form.Invalidate();
             });
         }
         menu.Opening+=delegate{
             for(int i=0;i<modes.Length;i++)
-                menu.Items[i].Text=(i==(mode<0?3:mode)?"✓   ":"     ")+modes[i];
+                menu.Items[i].Text=(i==(mode<0?modes.Length-1:mode)?"✓   ":"     ")+modes[i];
         };
         visibility.Click+=delegate{menu.Show(visibility,0,visibility.Height);};
         var containers=Option(0,1,"Container prices","Show values on items while looting.",showPrices.Checked);
@@ -291,7 +291,7 @@ partial class Loot {
         string[] titles={"Choose what you see","Crafting tools","Choose your professions","Market tools","Raid tracking"};
         string[] notes={"Use the English game UI for item recognition.","The launcher book stays available with F6 off.",
             "Only selected professions appear in the book and recipe hints.",
-            "Compare offers with the vendor before selling.","Open your inventory after spawning to confirm your loot."};
+            "Compare offers with the vendor before selling.","Open Tab or a loot panel after spawning to start tracking."};
         form.Paint+=(_,e)=>{
             var g=e.Graphics;
             g.TranslateTransform(form.AutoScrollPosition.X,form.AutoScrollPosition.Y);

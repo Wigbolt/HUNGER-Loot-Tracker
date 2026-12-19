@@ -13,17 +13,21 @@ try {
         if(!$code.Contains($from)){throw "Replay adapter mismatch in $file for $from"}
         [IO.File]::WriteAllText($path,$code.Replace($from,$to))
     }
+    # Keep the actual paint surface visible when the simulated game exceeds the physical display.
+    Replace-HubProbe Loot.cs 'hud.AlignDefault(area);' 'hud.AlignDefault(Screen.PrimaryScreen.Bounds);'
     Replace-HubProbe Loot.cs 'var area=Screen.PrimaryScreen.Bounds;' 'var area=simBounds;'
     Replace-HubProbe Loot.cs '!GameFits(gameWindow,area.Size)' 'area.Size!=simBounds.Size'
     Replace-HubProbe Loot.cs 'bool physical=PhysicalDisplayMatches(area.Size);' 'bool physical=true;'
     Replace-HubProbe Loot.cs 'bool focused=HungerFocused(gameWindow);' 'bool focused=true;'
-    Replace-HubProbe Loot.cs 'Cursor.Position-ScreenOffset' 'simMouse-ScreenOffset'
+    Replace-HubProbe Loot.cs 'PanelCursor(Cursor.Position)' 'PanelCursor(simMouse)'
+    Replace-HubProbe Loot.cs 'useDxgi && !ending' 'false && useDxgi && !ending'
+    Replace-HubProbe Loot.cs 'g.CopyFromScreen(offset.X+sx+delta.X,offset.Y+sy+delta.Y,0,0,visible);' 'SimCopy(g,offset.X+sx+delta.X,offset.Y+sy+delta.Y,0,0,visible.Width,visible.Height);'
     Replace-HubProbe HubHover.cs 'Control.MouseButtons' 'simButtons'
     Replace-HubProbe RaidCycle.cs 'GetForegroundWindow()!=gameWindow' 'gameWindow!=simFocus'
     Replace-HubProbe Loot.cs 'gameWindow=GetForegroundWindow();' 'gameWindow=simFocus;'
     Replace-HubProbe RaidCycle.cs 'DateTime.UtcNow' 'simTime'
     Replace-HubProbe Loot.cs 'target.CopyFromScreen(x+offset.X,y+offset.Y,local?0:x,local?0:y,new Size(width,height));' 'SimCopy(target,x+offset.X,y+offset.Y,local?0:x,local?0:y,width,height);'
-    Replace-HubProbe Loot.cs 'if(locked && Prompting)' 'simPaints++; if(locked && Prompting)'
+    Replace-HubProbe Loot.cs 'if(modern){PresentHud(text);return;}' 'simPaints++; if(modern){PresentHud(text);return;}'
     & dotnet build "$stage/Tracker.csproj" -p:Harness=HubPerf -c Release -o "$stage/out" -v:q
     if($LASTEXITCODE){throw 'Build failed'}
     & "$stage/out/HubPerf.exe" (Resolve-Path $Scene).Path $Ticks $OverSlot.IsPresent

@@ -25,15 +25,28 @@ partial class Loot
 
     static bool StartTitle(Bitmap tile,byte[] letters,int x,int y,int cols,int rows,int step,int threshold)
     {
+        // Below 720p downsampling softens white lettering. Compare relative luminance
+        // against the same binary mask, only on entry tiles with enough contrast.
+        bool small=tile.Tag is Size display && DisplayScale(display)<.5f && cols>=66;
+        double dot=0,sum=0,square=0,count=0,n=cols*rows;
         int overlap=0,total=0;
         for(int i=0;i<cols*rows;i++) {
             bool expected=(letters[i>>3] & (1<<(i%8)))!=0;
-            bool actual=tile.GetPixel(x+i%cols*step,y+i/cols*step).G>=threshold;
+            int green=tile.GetPixel(x+i%cols*step,y+i/cols*step).G;
+            if(small){
+                sum+=green;
+                square+=green*green;
+                if(expected){dot+=green;count++;}
+            }
+            bool actual=green>=threshold;
             if(expected) total++;
             if(actual) total++;
             if(expected && actual) overlap++;
         }
-        return 2*overlap>=.73*total;
+        if(2*overlap>=.73*total)return true;
+        if(!small || count<=0 || count>=n || dot/count-(sum-dot)/(n-count)<25)return false;
+        double deviation=Math.Sqrt(Math.Max(1,(square-sum*sum/n)*(count-count*count/n)));
+        return dot-sum*count/n >= (cols<=89?.45:.60)*deviation;
     }
 
     // At 16:10 an element can be positioned proportionally between the old anchors.

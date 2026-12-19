@@ -31,7 +31,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../../tests/*Checks.cs;../../tests/*Stress.cs;../../tests/*Pixels.cs" Condition="'$(Harness)'=='RaidChecks'"/>
-    <Compile Include="../../tests/Replay.cs;../../tests/ReplayPerformance.cs" Condition="'$(Harness)'=='Replay'"/>
+    <Compile Include="../../tests/Replay.cs;../../tests/ReplayPerformance.cs;../../tests/PriceReplay.cs" Condition="'$(Harness)'=='Replay'"/>
     <Compile Include="../../tests/Smoke.cs" Condition="'$(Harness)'=='Smoke'"/>
   </ItemGroup>
 </Project>

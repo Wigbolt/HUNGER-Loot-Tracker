@@ -2,11 +2,25 @@
 
 **HUNGER Loot Tracker is now HUNGER Buddy.** Compare bids with vendor prices, plan crafts in the Château and track what you bring home from each expedition.
 
-## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.140/LootTracker-1.0.0-rc.140-win-x64.zip)
+## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.163/LootTracker-1.0.0-rc.163-win-x64.zip)
 
-[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.140/SHA256SUMS.txt) · [Installation](#your-first-raid) · [RC140 release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.140)
+[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.163/SHA256SUMS.txt) · [Installation](#your-first-raid) · [RC163 release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.163)
 
 [Join Discord](https://discord.gg/RTkhmy8ZMt) · [☕ Support development on Ko-fi](https://ko-fi.com/wigbolt) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
+
+## RC163 · Performance, stretched resolutions and ultrawide support
+
+**Opening inventory and looting.** Buddy reuses inventory controls and skips unchanged price labels. In a five-run replay comparison during development, the first price appeared in 8.47 ms on RC162, down from 26.22 ms on RC161 (medians). RC163 also addresses a black flash when hovering over the first item. [See the measurements](docs/RELEASE-DRAFT.md#how-much-faster).
+
+**Playing stretched?** Buddy adjusts the centered loot grid separately from the top-aligned inventory. We checked 4:3 and 16:10 in game. GPU stretching is still experimental. [Find your resolution](#display-testing).
+
+**Playing at 5120 × 1440?** Buddy can now read the backpack at the far left and equipment at the far right while keeping the stash and loot grid centered. The default HUD sits at the right edge of the central 16:9 area. A position you saved takes priority.
+
+- **Less work between fights.** Buddy checks small parts of the screen for the HUD and menus. It reads a larger area when a panel opens. The new overlay reuses its last drawing while the numbers stay the same.
+- **Starting mid-raid?** With Auto raid start enabled, close Tab and leave the compass and health bar visible. When **In raid** appears, open Tab or a loot panel to set your starting inventory.
+- **Want a quieter HUD?** Choose **Overlay → Raid + panels** to hide the counter while walking around the Château and show it in raids or on inventory and loot screens.
+
+[Display testing and stretched resolutions](#display-testing) · [Full release notes](docs/RELEASE-DRAFT.md)
 
 ## Trading Post
 
@@ -24,14 +38,14 @@ Press **F7** without hovering to browse all items, or open **Trading Post** in t
 
 **Market prices are available to everyone.** No account or API key is needed to browse. Data comes from [HUNGER Companion](https://hunger-companion.com/community/trade) and refreshes every five minutes. Disable **Settings → Trading Post → Market data** to stop automatic checks.
 
-> **Already using Loot Tracker?** Finish your raid, then choose **Settings → Updates → Update & Restart**. RC140 keeps your saved reports and preferences. The ZIP and EXE still say `LootTracker` so older versions can install this update. Check the version below **Check for updates** in the sidebar.
+> **Already using Loot Tracker?** Finish your raid, then choose **Settings → Updates → Update & Restart**. RC163 keeps your saved reports and preferences. The ZIP and EXE still say `LootTracker` so older versions can install this update. Check the version below **Check for updates** in the sidebar.
 
 ## Your first raid
 
 1. Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Choose **.NET Desktop Runtime → Windows → x64**.
-2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.140/LootTracker-1.0.0-rc.140-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.140/SHA256SUMS.txt). [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
+2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.163/LootTracker-1.0.0-rc.163-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.163/SHA256SUMS.txt). [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
 3. Set HUNGER to **English**, borderless fullscreen and default UI scale on your primary display. Complete the five setup tabs and click **Save settings**. You can reopen any section directly from **Settings**.
-4. **Open Tab after spawning, before looting.** Move the cursor off your items and wait for the counter. This first stable reading tells Buddy what you brought in.
+4. **Set your starting inventory before looting.** Open Tab after spawn and wait for the counter. Opening a loot panel first also works, though hidden gear may be estimated. Items already in your bag at the first scan count as starting gear.
 5. Check Tab again after a bag swap or fast transfers. Before leaving, give Buddy one last look at your inventory and leave the XP screen visible briefly. If detection misses the ending, press **Ctrl + F11**.
 
 ## Plan a craft
@@ -59,14 +73,14 @@ The sidebar puts **Recipe Book** and **Trading Post** inside the launcher. In ga
 | Opening a chest | Prices beside revealed items and the value of the visible loot. Picking something up updates your haul separately. |
 | Looting a player | Labels follow the scrolling grid. If the pointer covers a count, Buddy can reuse the last confirmed quantity while the visible icon still matches. |
 | Inspecting your inventory | Stack value on hover. Hold **Alt** over a material for crafting hints. Leave shared icons highlighted until the English title appears. |
-| Waiting after Alt+Tab | A match alert with **Return to HUNGER**. Wait for the queue to be recognized before switching apps. A minimized game may stop sending frames. |
+| Waiting after Alt+Tab | Wait for **Searching for a raid** before switching apps. With match alerts enabled, Buddy can detect your spawn even if you ignore **Match found**. A minimized game may stop sending frames. |
 
 **Partial** means something could not be priced. **~** marks an estimate. A shared icon, unreadable count or quick transfer can leave a gap. Reinspect recipes and cosmetic schematics after restarting. Avoid switching builds mid-raid because a restart establishes a new starting inventory.
 
 <details>
-<summary>How RC139 handles player loot</summary>
+<summary>How Buddy handles player loot</summary>
 
-A rarity border could line up with the slot above and look like the edge of a tooltip. [The scanner](work/Source/Loot.cs) now checks the slot edges and reads the icon before suppressing a whole row of prices.
+A digit in a price label could look like a corner mark on an empty slot. [The scanner](work/Source/Loot.cs) now checks for the price label’s borders and visible texture on the item above it. This keeps stacks such as Leather Armour Plate visible without holding the old price after a pickup.
 
 When the cursor hides a count, [ContainerMemory](work/Source/ContainerMemory.cs) checks the uncovered part of the icon. A match can keep the label visible for another 200 ms. The next clear count takes priority. After scrolling, a returning stack needs a fresh quantity reading. These checks affect displayed prices only. They cannot add a pickup to your haul.
 
@@ -108,7 +122,11 @@ The launcher uses sample expeditions. The example report comes from an earlier b
 | 1920 × 1080 | In-game checks of stack prices and totals |
 | 2304 × 1440, 1920 × 1200, 1680 × 1050, 1920 × 1440 | Experimental 16:10 and 4:3 layouts checked in game |
 | 1600 × 900 and smaller | Small digits and thin icons can be missed. A recorded 1600 × 900 stack was corrected in screenshot testing. |
-| 3840 × 2160, 21:9 and 32:9 | Simulated layouts only. Ultrawide assumes a centered 16:9 interface. |
+| 5120 × 1440 (32:9) | Checked against player recordings of Château inventory, stash, matchmaking, Jacques Bridge spawn, loot and extraction. Hardware performance still needs field testing. |
+| 3840 × 2160, 21:9 and 3840 × 1080 | Simulated layouts. Please report any misplaced panels. |
+| GPU-stretched 4:3 or 5:4 | Experimental. Scaling in the driver can change what Windows captures. Native 4:3 checks do not establish compatibility with every stretched setup. |
+
+Use **English**, **borderless fullscreen**, **default UI scale** and the **primary display**. If detection fails, include both the game and desktop resolutions, GPU scaling mode and the screen where it happened. A short full-resolution recording with private details hidden is especially useful. For stutters, include the approximate time and the relevant section of `%LOCALAPPDATA%\\HungerLootTracker\\Logs\\Overlay-performance.txt`. It measures Buddy scan time, not game FPS.
 
 These are checks across development builds. A tested resolution can still miss a stack. If you see a mismatch, [report it](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose) with your resolution, display mode and a cropped screenshot with personal details removed.
 
@@ -116,15 +134,17 @@ At 2304 × 1440 the Sarlat Farm loading title can be missed. The tracker checks 
 
 ## Check your download
 
-RC140 is unsigned. Run this in PowerShell from your download folder and compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** from the same release.
+RC163 is unsigned. Run this in PowerShell from your download folder and compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** from the same release.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.140-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.163-win-x64.zip
 ```
 
 If they differ, stop. A matching hash checks integrity. It cannot verify the publisher independently. Keep Windows security protections enabled.
 
 ## What the tracker can see
+
+- With **Match alerts** enabled, Buddy checks the HUNGER window in the background after a confirmed queue. It can keep checking for up to three minutes after a match alert to recognize the map and spawn. Disable **Settings → Raids → Match alerts** to stop background capture.
 
 - Automatic scans sample the primary display, including full frames with DXGI, when a matching HUNGER window is in front. A manual scan can read the entire primary screen. Overlapping windows can appear in captures.
 - The tracker checks the foreground process name, cursor position, mouse buttons and shortcut keys. It uses standard Windows overlay windows. It does not inject code into the game, read game memory or automate gameplay.

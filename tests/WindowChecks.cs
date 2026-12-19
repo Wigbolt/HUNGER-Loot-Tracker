@@ -8,6 +8,72 @@ partial class Loot
 {
     static void CheckMatchEvidence()
     {
+        using(var app=new Loot{preparedDisplay=new Size(5120,1440),autoStart=true}){
+            void Launch(){
+                app.readyForBag=false;
+                app.queueWindow=1;
+                app.SearchResult(true,false);
+            }
+            Launch();
+            long clock=app.arrival.Since;
+            void Repeat(ArrivalKind kind,string map=null){
+                for(int i=0;i<2;i++)app.ObserveArrival(new(kind,map),clock+=480);
+            }
+            Repeat(ArrivalKind.None);
+            if(!app.AwaitingSpawn || app.queueWindow==0)throw new Exception("Match alone started a raid");
+            Repeat(ArrivalKind.None);
+            if(app.arrival==null)throw new Exception("Countdown interrupted launch");
+            Repeat(ArrivalKind.Loading,Farm);
+            Repeat(ArrivalKind.Chateau);
+            if(app.arrival!=null || app.readyForBag)throw new Exception("Cancelled launch started a run");
+            Launch();
+            Repeat(ArrivalKind.Queue);
+            if(app.arrival!=null || app.readyForBag)throw new Exception("Stale launch after requeue");
+            Launch();
+            Repeat(ArrivalKind.Loading,Bridge);
+            Repeat(ArrivalKind.Spawn,Bridge);
+            if(!app.readyForBag || app.raidLocation!=Bridge || app.queueWindow!=0)throw new Exception("Background spawn");
+            var log=app.logFile;
+            Repeat(ArrivalKind.Spawn,Farm);
+            if(log!=app.logFile || app.raidLocation!=Bridge)throw new Exception("Duplicate launch");
+            Launch();
+            Repeat(ArrivalKind.Loading,Forest);
+            for(int i=0;i<4;i++){app.nextArrival=0;app.ProbeArrival(true);}
+            if(app.readyForBag)throw new Exception("Inventory after missed return started a raid");
+            Repeat(ArrivalKind.None);
+            if(app.arrival==null || app.readyForBag)throw new Exception("Uncertain HUD should wait");
+            Repeat(ArrivalKind.Chateau);
+            Launch();
+            Repeat(ArrivalKind.Loading,Forest);
+            app.ObserveArrival(new(ArrivalKind.RaidHud),clock+=480);
+            app.ObserveArrival(default,clock+=480);
+            if(app.readyForBag)throw new Exception("Single compass frame started a raid");
+            Repeat(ArrivalKind.RaidHud);
+            if(!app.readyForBag || app.raidLocation!=Forest)throw new Exception("Missed spawn HUD recovery");
+            Launch();
+            Repeat(ArrivalKind.RaidHud);
+            if(!app.readyForBag || app.raidLocation!=null)throw new Exception("Missed load recovery");
+            Launch();
+            clock+=180000;
+            Repeat(ArrivalKind.Spawn,Farm);
+            if(app.readyForBag)throw new Exception("Expired launch");
+            app.ClearSearch();
+        }
+        Console.WriteLine("PASS background spawn, cancellation, duplicate, stale and late focus recovery");
+        using(var health=new Bitmap(HealthBand.Width,HealthBand.Height))
+        using(var compass=new Bitmap(CompassBand.Width,CompassBand.Height)){
+            using(var g=Graphics.FromImage(health))g.Clear(Color.Red);
+            using(var g=Graphics.FromImage(compass))g.DrawLine(Pens.White,0,44,599,44);
+            if(GameplayHud(health,compass)!=ArrivalKind.None)throw new Exception("Bare horizontal line matched compass");
+        }
+        using(var stash=new Bitmap(5120,1440)){
+            using(var g=Graphics.FromImage(stash)){
+                g.Clear(Color.Black);
+                g.FillRectangle(Brushes.White,1334,201,40,44);
+                g.FillRectangle(Brushes.Gray,1398,201,40,44);
+            }
+            if(WindowArrival(stash).Kind!=ArrivalKind.Chateau)throw new Exception("Stash did not cancel launch");
+        }
         var countdown=new QueueEvidence();
         if(countdown.Confirm(QueueView.Three,0) || countdown.Confirm(QueueView.Three,480) ||
             countdown.Confirm(QueueView.Four,960) || countdown.Confirm(QueueView.Two,1440) ||
@@ -61,6 +127,45 @@ partial class Loot
         }
     }
 
+    public static int CheckMatchWindow(string folder)
+    {
+        using var load=new Bitmap(System.IO.Path.Combine(folder,"farmLoad.png"));
+        using var spawn=new Bitmap(System.IO.Path.Combine(folder,"farmSpawn.png"));
+        var size=new Size(1280,720);
+        using var sample=new SampleWindow(Color.Black){Size=size,BackgroundImageLayout=ImageLayout.Stretch};
+        using var cover=new SampleWindow(Color.Black){Size=size};
+        using var app=new Loot{preparedDisplay=size,matchAlerts=true,autoStart=true};
+        _=app.Handle;
+        sample.Show();
+        cover.Show();
+        sample.BackgroundImage=load;
+        // A static covered window may not submit another compositor frame.
+        int tick=0;
+        sample.Paint+=(_,e)=>e.Graphics.FillRectangle((++tick&1)==0?Brushes.Black:Brushes.White,1,1,8,8);
+        app.gameWindow=sample.Handle;
+        app.ArmSearch();
+        app.SearchResult(true,false);
+        app.watch=new();
+        app.WatchSearch(app.watch,app.queueWindow,app.queuePid,size,app.queuedAt);
+        bool Wait(Func<bool> ready){
+            long until=Environment.TickCount64+4500;
+            while(!ready() && Environment.TickCount64<until){
+                Application.DoEvents();
+                sample.Refresh();
+                System.Threading.Thread.Sleep(60);
+            }
+            return ready();
+        }
+        try {
+            if(!Wait(()=>app.arrival?.Map==Farm) || app.readyForBag)throw new Exception("Background loading");
+            sample.BackgroundImage=spawn;
+            if(!Wait(()=>app.readyForBag) || app.raidLocation!=Farm || app.watch!=null || app.queueWindow!=0)
+                throw new Exception("Background spawn did not release watcher");
+            Console.WriteLine("PASS covered game window, map loading, auto-start, watcher shutdown");
+            return 0;
+        } finally {app.ClearSearch();}
+    }
+
     public static int CheckCapture()
     {
         foreach(string path in Environment.GetCommandLineArgs()[2..]) {
@@ -78,7 +183,7 @@ partial class Loot
             bool ok=false;
             for(int i=0;i<30 && !ok;i++) {
                 System.Threading.Thread.Sleep(120);
-                stream.Read(b=>{var p=b.GetPixel(160,90); ok=p.B>110 && p.R<100 && p.G<100;});
+                stream.Read(b=>{var p=b.GetPixel(160,90); ok=p.B>110 && p.R<100 && p.G<100;},new[]{new Rectangle(150,80,20,20)});
             }
             return ok;
         });

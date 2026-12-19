@@ -97,7 +97,7 @@ partial class Loot {
                 }
                 Shift(Math.Abs(shift));
             }
-            lastView="";
+            lastView=null;
             return true;
         }
 

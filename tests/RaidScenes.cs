@@ -46,6 +46,74 @@ partial class Loot {
                 autoReport=true,overlayEnabled=true};
             return app;
         }
+        using(var gameplay=Open("gameplay"))
+        using(var chateau=Open("queue"))
+        using(var reference=Open("farmSpawn"))
+        using(var load=Open("farmLoad"))
+        foreach(var (w,h) in new[]{(640,480),(1280,720),(1366,768),(1600,900),(1920,1080),(2560,1440),(3840,2160),
+            (1280,1024),(1440,1080),(1600,1200),(1920,1440),(1680,1050),(1728,1080),(1920,1200),(2304,1440),(2560,1600),
+            (2560,1080),(3440,1440),(3840,1600),(3840,1080),(5120,1440)}){
+            using var scaled=new Bitmap(w,h);
+            var s=DisplayScale(scaled.Size);
+            var regions=WatchRegions(scaled.Size,true);
+            Arrival Render(Bitmap image,Rectangle area){
+                using(var brush=Graphics.FromImage(scaled)){
+                    brush.Clear(Color.Black);
+                    brush.InterpolationMode=InterpolationMode.HighQualityBicubic;
+                    brush.PixelOffsetMode=PixelOffsetMode.Half;
+                    using var mask=new Region();
+                    mask.MakeEmpty();
+                    foreach(var r in regions)mask.Union(r);
+                    brush.Clip=mask;
+                    var p=RaidOrigin(scaled.Size,area,2);
+                    brush.DrawImage(image,new Rectangle(p.X,p.Y,(int)Math.Round(2560*s),(int)Math.Round(1440*s)));
+                }
+                return WindowArrival(scaled);
+            }
+            Arrival Hud(Bitmap source){
+                using var brush=Graphics.FromImage(scaled);
+                brush.Clear(Color.Black);
+                brush.InterpolationMode=InterpolationMode.HighQualityBicubic;
+                brush.PixelOffsetMode=PixelOffsetMode.Half;
+                int width=(int)Math.Round(2560*s),height=(int)Math.Round(720*s);
+                int left=ViewLeft(scaled.Size,s);
+                using var mask=new Region();
+                mask.MakeEmpty();
+                foreach(var r in regions)mask.Union(r);
+                mask.Intersect(new Rectangle(0,0,w,h));
+                mask.Exclude(new Rectangle(0,h/3,w,h/2));
+                brush.Clip=mask;
+                brush.DrawImage(source,new Rectangle(left,0,width,height),0,0,2304,648,GraphicsUnit.Pixel);
+                brush.DrawImage(source,new Rectangle(left,h-height,width,height),0,792,2304,648,GraphicsUnit.Pixel);
+                return WindowArrival(scaled);
+            }
+            var raid=Hud(gameplay);
+            Frame(scaled);
+            using(var cold=Session()){
+                void Tick(){sceneTime=sceneTime.AddMilliseconds(290);cold.ProbeEntry();}
+                Tick();Tick();
+                bool waited=cold.sceneStarts==0;
+                Tick();
+                Verify(waited && cold.sceneStarts==1 && cold.hud.Prompting && cold.raidLocation==null,
+                    $"cold start without queue {w}x{h}");
+            }
+            using(var saved=Session()){
+                saved.reported=true;
+                for(int i=0;i<4;i++){sceneTime=sceneTime.AddMilliseconds(290);saved.ProbeEntry();}
+                Verify(saved.sceneStarts==0,$"no duplicate after report {w}x{h}");
+            }
+            var hub=Hud(chateau);
+            using(var home=Session()){
+                for(int i=0;i<4;i++){sceneTime=sceneTime.AddMilliseconds(290);home.ProbeEntry();}
+                Verify(home.sceneStarts==0 && home.hud.message=="Likely Château",$"cold hub {w}x{h}");
+            }
+            Verify(raid.Kind==ArrivalKind.RaidHud && hub.Kind==ArrivalKind.None,
+                $"simulated {w}x{h} HUD raid={raid.Kind} hub={hub.Kind}");
+            var loading=Render(load,LoadingArea);
+            var spawning=Render(reference,SpawnArea);
+            Verify(loading==new Arrival(ArrivalKind.Loading,Farm) && spawning==new Arrival(ArrivalKind.Spawn,Farm),
+                $"simulated {w}x{h} background load={loading.Kind} spawn={spawning.Kind}");
+        }
         using(var q=Open("queue")){
             if(q.Size!=new Size(2304,1440))throw new Exception("Wrong queue fixture dimensions");
             Frame(q);
@@ -59,6 +127,7 @@ partial class Loot {
             if(b.Size!=new Size(2304,1440))throw new Exception("Wrong fixture dimensions "+name);
             using var app=Session();app.start=new();
             for(int j=0;j<20&&!app.hubPaused;j++){sceneTime=sceneTime.AddMilliseconds(200);app.ProbeResult();}
+            Verify(WindowArrival(b).Kind==ArrivalKind.Chateau,name+" blocked background start");
             bool hub=BackgroundScene(b) is not (QueueView.Launch or QueueView.Match);
             Verify(hub && app.hubPaused && app.manualPrompts==1 && app.results==0,name+" pauses without assuming a win");
         }
@@ -67,6 +136,8 @@ partial class Loot {
             if(b.Size!=new Size(2304,1440))throw new Exception("Wrong fixture dimensions "+name);
             using var app=Session();app.start=new();
             for(int j=0;j<16&&!app.reported;j++){sceneTime=sceneTime.AddMilliseconds(200);app.ProbeResult();}
+            if(name=="inventory")Verify(WindowArrival(b).Kind==ArrivalKind.None,"Tab alone never confirms a raid");
+            if(name=="gameplay")Verify(WindowArrival(b).Kind==ArrivalKind.RaidHud,"Native 16:10 compass, abilities and health");
             bool xp=name.StartsWith("xp");
             Verify(xp?app.results==1 && app.detectedOutcome==DialogResult.Yes && app.confirmedMinutes==8 &&
                 app.ReadDetail(PartyArea,ReadParty)==1 && app.ReadDetail(FooterArea,x=>FooterMap(x,false))==Farm:
@@ -96,6 +167,13 @@ partial class Loot {
                     for(int j=0;j<16&&!app.reported;j++){sceneTime=sceneTime.AddMilliseconds(200);app.ProbeResult();}
                     Verify(app.results==1 && app.detectedOutcome==DialogResult.No,label);
                     continue;
+                }
+                if(KnownMap(map)){
+                    var phase=id.EndsWith("Spawn")?ArrivalKind.Spawn:ArrivalKind.Loading;
+                    using var clipped=new Bitmap(b.Width,b.Height);
+                    using(var g=Graphics.FromImage(clipped))
+                        foreach(var region in WatchRegions(b.Size,true))g.DrawImage(b,region,region,GraphicsUnit.Pixel);
+                    Verify(WindowArrival(clipped)==new Arrival(phase,map),label+" background map");
                 }
                 var view=BackgroundScene(b);
                 var evidence=new QueueEvidence();

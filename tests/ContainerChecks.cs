@@ -52,8 +52,36 @@ partial class Loot
         return 0;
     }
 
+    static void CheckInlineCorners()
+    {
+        using var tile=new Bitmap(106,106);
+        using var g=Graphics.FromImage(tile);
+        void Mark(int x,int y){
+            g.FillRectangle(Brushes.White,x,y,5,4);
+        }
+        Mark(8,8);
+        Mark(92,12);
+        Mark(92,91);
+        Mark(12,91);
+        if(!EmptyCorners(tile,0,0,106))throw new Exception("Missing empty slot");
+        // Recreate a lower-left price digit plus the two right-hand marks.
+        g.DrawLine(Pens.Gray,5,77,68,77);
+        g.DrawLine(Pens.Gray,5,99,68,99);
+        if(!EmptyCorners(tile,0,0,106))throw new Exception("Price alone kept a removed stack");
+        for(int x=27;x<=69;x+=9)g.FillRectangle(Brushes.Silver,x,25,4,43);
+        if(EmptyCorners(tile,0,0,106))throw new Exception("Price obscured a textured stack");
+        g.DrawLine(Pens.Gold,5,76,68,76);
+        g.DrawLine(Pens.Gold,5,100,68,100);
+        if(EmptyCorners(tile,0,0,106))throw new Exception("Hovered price obscured a stack");
+        g.FillRectangle(Brushes.Black,20,20,60,55);
+        Mark(12,12);
+        if(!EmptyCorners(tile,0,0,106))throw new Exception("Cleared slot retained an item");
+        Console.WriteLine("PASS inline price overlap, removal and empty marks");
+    }
+
     static void CheckContainerMemory()
     {
+        CheckInlineCorners();
         using var frame=new Bitmap(2560,1440);
         var memory=new ContainerMemory();
         var a=TestItem("Thin Gruel",1,1).item;

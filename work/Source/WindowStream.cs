@@ -78,7 +78,7 @@ internal sealed unsafe partial class Duplication
             finally { Drop(ref statics); Drop(ref wrapper); Drop(ref dxgi); Drop(ref interop); }
         }
 
-        public void Read(Action<Bitmap> inspect)
+        public void Read(Action<Bitmap> inspect,Rectangle[] regions=null)
         {
             nint frame=0,surface=0,access=0,tex=0;
             Check(((delegate* unmanaged[Stdcall]<nint,nint*,int>)Method(pool,7))(pool,&frame));
@@ -91,7 +91,7 @@ internal sealed unsafe partial class Duplication
                 access=Query(surface,new("a9b3d012-3df2-4ee3-b8d1-8695f457d3c1"));
                 Guid iid=new("6f15aaf2-d208-4e89-9ab4-489535d34f9c");
                 Check(((delegate* unmanaged[Stdcall]<nint,Guid*,nint*,int>)Method(access,3))(access,&iid,&tex));
-                ((delegate* unmanaged[Stdcall]<nint,nint,nint,void>)Method(ctx,47))(ctx,stage,tex);
+                CopyRegions(ctx,stage,tex,size,regions);
                 Mapped data;
                 Check(((delegate* unmanaged[Stdcall]<nint,nint,uint,uint,uint,Mapped*,int>)Method(ctx,14))(ctx,stage,0,1,0,&data));
                 try {

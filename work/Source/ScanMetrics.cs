@@ -16,19 +16,36 @@ partial class Loot {
         long start=Stopwatch.GetTimestamp();
         string result;
         try {
-            await System.Threading.Tasks.Task.Run(PrepareScanner);
+            var reserve=await System.Threading.Tasks.Task.Run(()=>{
+                PrepareScanner();
+                return PrepareExport();
+            });
+            if(IsDisposed || Disposing || last!=null)reserve.Dispose();
+            else reservedExport=reserve;
             result="ready";
         } catch(Exception e){ result="skipped "+e.GetType().Name; }
         if(!IsDisposed && !Disposing)
-            WriteLog($"WARMUP {result} elapsed={Stopwatch.GetElapsedTime(start).TotalMilliseconds:F2}ms");
+            WriteLog(FormattableString.Invariant($"WARMUP {result} elapsed={Stopwatch.GetElapsedTime(start).TotalMilliseconds:F2}ms mainToReadyMs={Stopwatch.GetElapsedTime(bootTick).TotalMilliseconds:F2} privateDelta={PrivateBytes()-bootBytes} reservedBytes={(reservedExport==null?0:2560*1440*4)}"));
     }
 
     struct ScanSample {
         public long Begin,BeforeCapture,AfterRead;
+        public bool Wide;
+        public CaptureMode Plan;
+        public Duplication.CaptureStats Device;
+        public uint CpuStart,CpuEnd;
         public double Capture,Read;
+        public double DeviceOpen,Allocation,Queue,Worker,Resume,Acquire,Map,Rows,Prices,Live,Tools,Result;
+        public string Spike(double total,HubPerformance perf){
+            if(Path==null)Path=perf.Source??"gdi";
+            var end=DateTimeOffset.Now;
+            var start=end.AddMilliseconds(-total);
+            return FormattableString.Invariant($"SCAN SPIKE start={start:O} total={total:F2}ms {Describe(total)} queue={Queue:F2} worker={Worker:F2} resume={Resume:F2} acquire={Acquire:F2} map={Map:F2} rows={Rows:F2} prices={Prices:F2} live={Live:F2} tools={Tools:F2} result={Result:F2} gdiCalls={perf.Calls} gdiMs={perf.Milliseconds:F2} maps={perf.Maps} bytes={perf.Bytes}");
+        }
         public string Path;
         public bool Slowed,Opened;
         public string Describe(double total){
+            if(BeforeCapture==0 || AfterRead<BeforeCapture)return $"path={Path} open={Opened}";
             double probe=Stopwatch.GetElapsedTime(Begin,BeforeCapture).TotalMilliseconds;
             double wait=Stopwatch.GetElapsedTime(BeforeCapture,AfterRead).TotalMilliseconds;
             return $"path={Path} open={Opened} pre={probe:F2} capture={Capture:F2} read={Read:F2} dispatch={Math.Max(0,wait-Capture-Read):F2} post={Math.Max(0,total-probe-wait):F2}";

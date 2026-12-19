@@ -25,7 +25,7 @@ partial class Loot {
     bool scanning;
     int generation;
     Scanner scanner;
-    sealed record PanelResult(bool Full,string Label,Reading Reading);
+    sealed record PanelResult(bool Full,string Label,Reading Reading,GearScan Gear=null);
     [ThreadStatic] static Dictionary<int,Tuple<ulong,Product>> localMatches;
     [ThreadStatic] static Dictionary<(int,int,bool),Counter> counters;
     sealed record Counter(uint[] Columns,int Amount);
@@ -46,29 +46,21 @@ partial class Loot {
     }
 
     // One owner for the GPU context and frame. No UI callbacks on this thread.
-    sealed class Scanner : IDisposable {
+    sealed partial class Scanner : IDisposable {
         readonly BlockingCollection<Action> work=new(1);
         readonly Thread thread;
-        Duplication gpu;
-        bool enable=useDxgi;
-        public double CaptureMs,ReadMs;
-        public bool Opened;
-        public bool Copied,Reused;
-        volatile Bitmap lastFrame;
-        bool lastFull;
+        public double ReadMs;
         volatile bool release;
-        public void Invalidate(bool close=false){
-            lastFrame=null;
+        int discardFrame;
+        public void Invalidate(bool close=true){
+            Interlocked.Exchange(ref discardFrame,1);
             if(close)release=true;
         }
         void ReleaseDevice(){
-            gpu?.Dispose();
-            gpu=null;
-            lastFrame=null;
+            CloseWide();
             release=false;
         }
-        public string Error;
-        int epoch=-1,lastVersion;
+        int epoch=-1;
         public Scanner(){
             thread=new Thread(Run){IsBackground=true,Name="Loot panels"};
             thread.Start();
@@ -80,55 +72,50 @@ partial class Loot {
                 long lastJob=Environment.TickCount64;
                 while(!work.IsCompleted){
                     bool received=work.TryTake(out var job,1000);
+                    if(received)woke=Stopwatch.GetTimestamp();
                     // Reopening D3D for every brief inventory gap cost over 100ms.
                     // Keep the device warm, never the old panel image.
                     if(release || Environment.TickCount64-lastJob>=20000)ReleaseDevice();
-                    if(received){job();lastJob=Environment.TickCount64;}
-                    else lastFrame=null;
+                    if(received){job();finished=Stopwatch.GetTimestamp();lastJob=Environment.TickCount64;}
                 }
             }
-            finally { gpu?.Dispose(); }
+            finally { CloseWide(); wide?.Dispose(); }
         }
-        bool Copy(Bitmap frame,bool mayReuse) {
-            if(!enable || !ReferenceEquals(frame,boundFrame))return false;
-            try {
-                Opened=gpu==null;
-                gpu??=new Duplication(new Size(2560,1440));
-                var state=gpu.Capture(boundPixels);
-                if(state==Duplication.Status.Protected) throw new InvalidOperationException("Protected frame");
-                Reused=mayReuse && (state==Duplication.Status.Unchanged || state==Duplication.Status.PointerOnly);
-                return state==Duplication.Status.Copied;
-            } catch(Exception e) {
-                Error=e.Message;
-                gpu?.Dispose(); gpu=null; enable=false;
-                return false;
-            }
-        }
-        public Task<PanelResult> Read(Bitmap frame,bool full,int version,Action fallback=null,bool native=false){
+        public double CacheMs,PanelCpu;
+        public Task<PanelResult> Read(Bitmap frame,bool full,int version){
             var done=new TaskCompletionSource<PanelResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var timing=Queued();
             work.Add(()=>{
+                StartJob(ref timing);
+                glyphWait=panelRead=gearRead=0;
+                recognition=new RecognitionCost{active=true};
                 PanelResult result=null;
                 try {
                     if(epoch!=version){localMatches.Clear();counters.Clear();epoch=version;}
-                    long captureStart=Stopwatch.GetTimestamp();
-                    Opened=Reused=false;
-                    bool reusable=ReferenceEquals(lastFrame,frame) && lastFull==full && lastVersion==version;
-                    lastFrame=null;
-                    Copied=native && Copy(frame,reusable);
-                    if(Copied || Reused){lastFrame=frame;lastFull=full;lastVersion=version;}
-                    else fallback?.Invoke();
+                    long cpu=ThreadCpu();
                     long readStart=Stopwatch.GetTimestamp();
-                    CaptureMs=Stopwatch.GetElapsedTime(captureStart,readStart).TotalMilliseconds;
                     CachePixels(frame);
+                    CacheMs=Stopwatch.GetElapsedTime(readStart).TotalMilliseconds;
                     if(Header(frame,full?88:1098,full?168:674)){
                         string label;
                         Reading reading;
-                        lock(glyphs)label=ReadPanel(frame,full?12:10,out reading);
-                        result=new(full,label,reading);
+                        long request=Stopwatch.GetTimestamp();
+                        lock(glyphs){
+                            long entered=Stopwatch.GetTimestamp();
+                            glyphWait=Stopwatch.GetElapsedTime(request,entered).TotalMilliseconds;
+                            label=ReadPanel(frame,full?12:10,out reading);
+                            long gear=Stopwatch.GetTimestamp();
+                            panelRead=Stopwatch.GetElapsedTime(entered,gear).TotalMilliseconds;
+                            // Ownership of the result passes to the UI exactly once via done.
+                            result=new(full,label,reading,full && reading.valid?InspectGear(frame,true):null);
+                            gearRead=Stopwatch.GetElapsedTime(gear).TotalMilliseconds;
+                        }
                     }
                     ReadMs=Stopwatch.GetElapsedTime(readStart).TotalMilliseconds;
-                } catch(Exception e){lastFrame=null;done.SetException(e);return;}
-                finally { cachedFrame=null;scanPixels=null; }
+                    PanelCpu=CpuDelta(cpu);
+                } catch(Exception e){done.SetException(e);return;}
+                finally { lastRead=recognition;recognition.active=false;cachedFrame=null;scanPixels=null; }
+                timing.Cpu=PanelCpu;timing.End=Stopwatch.GetTimestamp();readJob=timing;
                 done.SetResult(result);
             });
             return done.Task;

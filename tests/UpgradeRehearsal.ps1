@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Supply only the trusted local rehearsal package. The real runtime probe executes.
 param([Parameter(Mandatory)][string]$Package,[Parameter(Mandatory)][string]$Sha256,
-      [int[]]$Clients=@(61,66,70,76,84,100,101,139,140,163,177))
+      [int[]]$Clients=@(61,66,70,76,84,100,101,139,140,163,177),
+      [ValidatePattern('^1\.0\.0(-rc\.[1-9][0-9]*)?$')][string]$Target='1.0.0')
 $ErrorActionPreference='Stop'
 $zip=(Resolve-Path -LiteralPath $Package).Path
 if((Get-FileHash $zip).Hash -ne $Sha256){throw 'Rehearsal package hash mismatch'}
@@ -9,7 +10,7 @@ Push-Location "$PSScriptRoot/.."
 try{
     foreach($n in $Clients){
         & ./tests/Require-IdleGame.ps1
-        $ref=if($n -eq 177){'HEAD'}else{"v1.0.0-rc.$n"}
+        $ref=if($n -eq 177){'b344f411868f7937a5fde0ea033977d0d1b87200'}else{"v1.0.0-rc.$n"}
         $commit=git rev-parse --verify "$ref^{commit}"
         if($LASTEXITCODE){throw "Missing $ref"}
         $stage=New-Item -ItemType Directory (Join-Path $env:TEMP ('hb-upgrade-'+[guid]::NewGuid().ToString('N')))
@@ -56,6 +57,7 @@ try{
             foreach($key in 'USERPROFILE','LOCALAPPDATA','APPDATA','TEMP','TMP'){$process.Environment[$key]=$profile.FullName}
             $process.ArgumentList.Add($zip)
             $process.ArgumentList.Add($version)
+            $process.ArgumentList.Add($Target)
             $child=[Diagnostics.Process]::Start($process)
             try{
                 $output=$child.StandardOutput.ReadToEndAsync()

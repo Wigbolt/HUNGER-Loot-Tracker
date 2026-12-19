@@ -10,6 +10,7 @@ using System.Windows.Forms;
 
 partial class Loot {
     static readonly string positionFile=Path.Combine(Environment.CurrentDirectory,"position.txt");
+    static string target;
     static byte[] payload;
     static bool failStart,started;
     static string Digest(byte[] bytes)=>"sha256:"+Convert.ToHexStringLower(SHA256.HashData(bytes));
@@ -21,7 +22,7 @@ partial class Loot {
         throw new Exception("Invalid update accepted");
     }
     static void LocalDownload(Uri uri,Stream output,Action<string> progress){
-        Check(uri.Host=="github.com" && uri.AbsolutePath.EndsWith("/LootTracker-1.0.0-win-x64.zip"),"Asset path");
+        Check(uri.Host=="github.com" && uri.AbsolutePath.EndsWith("/LootTracker-"+target+"-win-x64.zip"),"Asset path");
         CopyBounded(new MemoryStream(payload),output,payload.Length,progress);
     }
     static void LocalStart(string path){
@@ -32,10 +33,10 @@ partial class Loot {
         object ReleaseRow(string tag,bool draft=false){
             var name="LootTracker-"+tag.Substring(1)+"-win-x64.zip";
             var url="https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/"+tag+"/"+name;
-            return new {tag_name=tag,draft,assets=new[]{new{name,state="uploaded",digest,browser_download_url=url}}};
+            return new {tag_name=tag,draft,prerelease=tag.Contains("-rc."),assets=new[]{new{name,state="uploaded",digest,browser_download_url=url}}};
         }
         return new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(new[]{
-            ReleaseRow("v1.0.1",true),ReleaseRow("v1.0.0-rc.60"),ReleaseRow("v1.0.0")}));
+            ReleaseRow("v1.0.1",true),ReleaseRow("v"+target),ReleaseRow("v1.0.0-rc.163"),ReleaseRow("v1.0.0-rc.140")}));
     }
     static void Bounds(){
         const int mib=1024*1024;
@@ -57,6 +58,7 @@ partial class Loot {
     static void Main(string[] args){
         Check(Path.GetFileName(Environment.CurrentDirectory)=="isolated-profile" &&
             !Directory.EnumerateFileSystemEntries(Environment.CurrentDirectory).Any(),"Expected empty scratch profile");
+        target=args[2];
         var current=Application.ProductVersion;
         Check(current==args[1],"Installed metadata "+current);
         var original=File.ReadAllBytes(args[0]);
@@ -69,8 +71,8 @@ partial class Loot {
         var tag=SelectUpdate(feed,current,out var digest);
         void Install(string version,string sha)=>InstallUpdate(version,sha,path,_=>{});
 #endif
-        Check(tag=="v1.0.0" && digest==hash,"Feed selection");
-        Check(FindUpdate(FixtureFeed(hash),"1.0.0")==null && FindUpdate(FixtureFeed(hash),"1.0.1")==null,"Downgrade feed");
+        Check(tag=="v"+target && digest==hash,"Feed selection");
+        Check(FindUpdate(FixtureFeed(hash),target)==null && FindUpdate(FixtureFeed(hash),"1.0.1")==null,"Downgrade feed");
         File.WriteAllText(path,"previous");
         Directory.CreateDirectory("Reports");
         File.WriteAllText("Reports/history.txt","Run-20261219-171647-509-7374|Died|3044|29|317|True");
@@ -98,7 +100,7 @@ partial class Loot {
         failStart=false;
         Install(tag,digest);
         using var archive=ZipFile.OpenRead(args[0]);
-        using var exe=archive.GetEntry("LootTracker-1.0.0.exe").Open();
+        using var exe=archive.GetEntry("LootTracker-"+target+".exe").Open();
         Check(started && SHA256.HashData(exe).SequenceEqual(SHA256.HashData(File.ReadAllBytes(path))),"Swap");
         Unchanged();
         Console.WriteLine($"PASS {current} to {tag} limit={PackageLimit} equal/older, corrupt, digest, rollback, swap, four file hashes");

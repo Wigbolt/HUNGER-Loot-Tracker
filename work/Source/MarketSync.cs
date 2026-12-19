@@ -8,7 +8,6 @@ using System.Threading;
 using System.Threading.Tasks;
 
 partial class Loot {
-    const string MarketEndpoint="https://hunger-buddy-market.hunger-buddy-market.workers.dev/v1/market";
     Dictionary<string,List<Bid>> marketSnapshot;
     CancellationTokenSource marketStop;
 
@@ -23,25 +22,11 @@ partial class Loot {
         marketStop?.Dispose();
         marketStop=null;
     }
-    static async Task<Dictionary<string,List<Bid>>> DownloadMarket(HttpClient http,CancellationToken cancel){
-        using var response=await http.GetAsync(MarketEndpoint,cancel).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        var rows=JsonSerializer.Deserialize<Bid[]>(await response.Content.ReadAsByteArrayAsync(cancel).ConfigureAwait(false));
-        var fresh=new Dictionary<string,List<Bid>>(StringComparer.OrdinalIgnoreCase);
-        foreach(var b in rows??throw new JsonException()){
-            if(b==null || string.IsNullOrWhiteSpace(b.Name) || b.Quantity<=0 || b.Price<0 || b.Count<=0 ||
-                string.IsNullOrEmpty(b.ItemId) || b.Side is not ("buy" or "sell"))throw new JsonException();
-            if(!fresh.TryGetValue(b.Name,out var group))fresh[b.Name]=group=new();
-            group.Add(b);
-        }
-        return fresh;
-    }
     async Task SyncMarket(CancellationToken cancel){
-        using var http=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false}){
-            Timeout=TimeSpan.FromSeconds(12),MaxResponseContentBufferSize=1_000_000};
+        using var http=MarketClient.CreateClient();
         while(!cancel.IsCancellationRequested){
             try{
-                var next=await DownloadMarket(http,cancel);
+                var next=await MarketClient.Download(http,cancel);
                 if(cancel.IsCancellationRequested)return;
                 marketSnapshot=next;
                 RefreshTrading();

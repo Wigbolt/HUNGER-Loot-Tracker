@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.Windows.Forms;
+
+partial class Loot {
+    partial class PriceLayer {
+        const int MaxSlide=350,SlideMs=150;
+        bool composed,rasterSlide;
+        bool allowSlide=DefaultOn("LOOT_COMPOSITION") && DefaultOn("LOOT_SLIDE");
+        SlideWindow slide;
+        int SlidePosition {
+            get {
+                double left=Math.Max(0,1-Stopwatch.GetElapsedTime(started).TotalMilliseconds/SlideMs);
+                return dropTo+(int)Math.Round((dropFrom-dropTo)*left*left);
+            }
+        }
+        int SlideHeight=>(int)Math.Ceiling((MaxSlide+230)*scale);
+        void PrepareSlide(){
+            if(!allowSlide || Width<=0 || SlideHeight<=0)return;
+            try{
+                slide??=new SlideWindow();
+                slide.Prepare(new Size(Width,SlideHeight));
+            }catch(Exception ex){DisableSlide(ex);}
+        }
+        void DisableSlide(Exception ex){
+            Console.Error.WriteLine(ex);
+            allowSlide=false;
+            slide?.Dispose();
+            slide=null;
+            composed=false;
+            motion.Interval=16;
+        }
+        bool TrySlide(){
+            var rows=labels??shown;
+            if(!allowSlide || !motion.Enabled || !Visible || rows.Count==0 || depth!=0 ||
+               viewportRow!=0 || selection>=0 || !hubSource.IsEmpty || dropFrom==dropTo)return false;
+            int edge=639+rows[0].panelOffset;
+            foreach(var tag in rows)if(tag.y+106!=edge)return false;
+            int top=gridOffset.Y-inset+(int)Math.Round(edge*scale);
+            if(top<0 || top>=Height)return false;
+            try{
+                slide??=new SlideWindow();
+                var area=new Rectangle(Left,Top+top,Width,SlideHeight);
+                // A scan during the slide can change prices. Preserve the original deadline.
+                double remaining=composed?SlideMs-Stopwatch.GetElapsedTime(started).TotalMilliseconds:SlideMs;
+                if(remaining<1)return false;
+                int from=composed?SlidePosition:dropFrom;
+                int prior=lastDrop;
+                try{
+                    rasterSlide=true;
+                    slide.Render(this,area,g=>{
+                        g.TranslateTransform(gridOffset.X,gridOffset.Y-inset-top);
+                        g.ScaleTransform(scale,scale);
+                        PaintPrices(g);
+                    },(from-MaxSlide)*scale,(dropTo-MaxSlide)*scale,remaining/1000);
+                }finally{rasterSlide=false;lastDrop=prior;}
+                if(craftItem!=null)card.Offset(0,dropTo-MaxSlide);
+                target?.Hide();
+                if(!composed)started=Stopwatch.GetTimestamp();
+                composed=true;
+                motion.Interval=SlideMs+20;
+                return true;
+            }catch(Exception ex){
+                DisableSlide(ex);
+                return false;
+            }
+        }
+
+        // Clip the moving connector at the item edge. Never activate or take input.
+        sealed class SlideWindow : Form {
+            CompositionHud renderer;
+            public SlideWindow(){
+                FormBorderStyle=FormBorderStyle.None;
+                ShowInTaskbar=false;
+                StartPosition=FormStartPosition.Manual;
+                TopMost=true;
+                AutoScaleMode=AutoScaleMode.None;
+                SetStyle(ControlStyles.Opaque,true);
+            }
+            protected override bool ShowWithoutActivation=>true;
+            protected override CreateParams CreateParams{
+                get{var p=base.CreateParams;p.ExStyle|=0x082800A0;return p;}
+            }
+            [System.Runtime.InteropServices.DllImport("user32.dll",SetLastError=true)]
+            static extern bool SetLayeredWindowAttributes(nint hwnd,uint key,byte alpha,uint flags);
+            protected override void OnHandleDestroyed(EventArgs e){
+                renderer?.Dispose();
+                renderer=null;
+                base.OnHandleDestroyed(e);
+            }
+            public void Prepare(Size size){
+                if(renderer==null || renderer.Size!=size){
+                    renderer?.Dispose();
+                    if(!SetLayeredWindowAttributes(Handle,0,255,2))throw new System.ComponentModel.Win32Exception();
+                    renderer=new CompositionHud(Handle,size);
+                }
+            }
+            public void Render(Form owner,Rectangle bounds,Action<Graphics> paint,float from,float to,double seconds){
+                if(Bounds!=bounds)Bounds=bounds;
+                Prepare(bounds.Size);
+                renderer.Present(gpu=>{
+                    gpu.Layer(0,Guid.NewGuid().ToString(),paint,1);
+                    gpu.Slide(from,to,seconds);
+                });
+                if(!Visible)Show(owner);
+            }
+        }
+    }
+}

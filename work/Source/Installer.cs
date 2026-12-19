@@ -104,7 +104,7 @@ partial class Loot
             progress("Checking desktop runtime…");
             CheckRuntime(staged);
             progress("Starting "+tag+"…");
-            ReplaceAndStart(exe,staged,StartUpdated);
+            LauncherSwap.ReplaceAndStart(exe,staged,StartUpdated);
         } finally { if(File.Exists(staged)) File.Delete(staged); }
     }
     // Invoke only on a verified, staged candidate before swapping either file.
@@ -122,20 +122,6 @@ partial class Loot
                 throw new TimeoutException();
             }
             if(probe.ExitCode!=62)throw new NotSupportedException("Startup check failed");
-        }
-    }
-    static void ReplaceAndStart(string exe,string staged,Action<string> launch)
-    {
-        string backup=exe+".previous-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N").Substring(0,8)+".bak";
-        File.Replace(staged,exe,backup);
-        try { launch(exe); }
-        catch {
-            // The backup can still be mapped by this process. Restore from a copy.
-            string restore=exe+"."+Guid.NewGuid().ToString("N")+".restore";
-            File.Copy(backup,restore,false);
-            try { File.Replace(restore,exe,null); }
-            finally { if(File.Exists(restore)) File.Delete(restore); }
-            throw;
         }
     }
     const string ReadyPrefix=@"Local\HungerLootTracker.Ready.";

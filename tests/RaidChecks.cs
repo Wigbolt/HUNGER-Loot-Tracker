@@ -15,7 +15,10 @@ class RaidChecks
         if(args.Length==1 && args[0]=="--probe-bench")return Loot.ProbeBench();
         if(args.Length==1 && args[0]=="--inventory-bench")return Loot.InventoryBench();
         if(args.Length==1 && args[0]=="--bench-controls")return Loot.CheckControls();
+        if(args.Length==1 && args[0]=="--slide")return Loot.MotionBench(true);
+        if(args.Length==1 && args[0]=="--motion-bench")return Loot.MotionBench();
         if(args.Length==1 && args[0]=="--craft-bench")return Loot.CraftBench();
+        if(args.Length==1 && args[0]=="--resource-soak")return Loot.ResourceCycles(60);
         if(args.Length==1 && args[0]=="--resource-cycles")return Loot.ResourceCycles();
         if(args.Length==1 && args[0]=="--composition")return Loot.CheckComposition();
         if(args.Length==1 && args[0]=="--market-live")return Loot.CheckMarketLive();
@@ -298,6 +301,7 @@ partial class Loot
     static void CheckSettingsPaint()
     {
         CheckWelcome();
+        ServiceChecks.Run();
         using(var app=new Loot())
         using(var dialog=app.SettingsWindow()) {
             int count=0;
@@ -374,7 +378,7 @@ partial class Loot
         File.WriteAllText(path,"original");
         File.WriteAllText(path+".new","update");
         try {
-            ReplaceAndStart(path,path+".new",delegate(string installed) {
+            LauncherSwap.ReplaceAndStart(path,path+".new",delegate(string installed) {
                 if(File.ReadAllText(installed)!="update") throw new Exception("Replacement failed");
                 throw new InvalidOperationException("Simulated startup failure");
             });

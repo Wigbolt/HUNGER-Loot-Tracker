@@ -55,13 +55,14 @@ partial class Loot {
     static bool MarkedMaterial(string name)=>setup.WishlistMarks && needed.ContainsKey(name);
     static void LoadWishlist(string path){
         try{
-            var saved=File.Exists(path)?JsonSerializer.Deserialize<Dictionary<string,Plan>>(File.ReadAllText(path)):new();
+            var saved=File.Exists(path)?UserData.ReadJson<Dictionary<string,Plan>>(path):new();
             if(saved==null || saved.Values.Any(p=>p==null || p.Crafts is <1 or >999))
                 throw new JsonException();
             wishes=saved;
             wishReadError=false;
             RefreshNeeded();
         }catch(Exception e)when(e is IOException or UnauthorizedAccessException or JsonException){
+            WarnOnce("Wishlist load",e);
             wishReadError=true;
         }
     }
@@ -70,10 +71,11 @@ partial class Loot {
         var next=new Dictionary<string,Plan>(wishes);
         if(plan==null)next.Remove(name);else next[name]=plan;
         try{
-            Directory.CreateDirectory(Path.GetDirectoryName(path));
-            File.WriteAllText(path+".tmp",JsonSerializer.Serialize(next));
-            File.Move(path+".tmp",path,true);
-        }catch(Exception e)when(e is IOException or UnauthorizedAccessException){return false;}
+            UserData.SaveJson(path,next);
+        }catch(Exception e)when(e is IOException or UnauthorizedAccessException){
+            WarnOnce("Wishlist save",e);
+            return false;
+        }
         wishes=next;
         RefreshNeeded();
         return true;

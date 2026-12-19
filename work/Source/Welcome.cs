@@ -10,26 +10,6 @@ using System.Windows.Forms;
 partial class Loot {
     // Change this key only for a new feature tour, not for each patch.
     const string Tour="setup-v3";
-    sealed class SetupOptions {
-        public bool ContainerPrices {get;set;}=true;
-        public bool Gains {get;set;}=true;
-        public bool Hover {get;set;}=true;
-        public bool WishlistMarks {get;set;}=true;
-        public bool Shortcuts {get;set;}=true;
-        public bool Market {get;set;}=true;
-        public bool TradeKey {get;set;}=true;
-        public bool BidHints {get;set;}=true;
-        public bool? AutoStart {get;set;}
-        public bool? AutoEnd {get;set;}
-        public bool? MatchAlerts {get;set;}
-        public bool? RecipeKey {get;set;}
-        [System.Text.Json.Serialization.JsonIgnore]
-        public bool BookEnabled=>RecipeKey??Recipes;
-        public bool Recipes {get;set;}=true;
-        public bool Sound {get;set;}=true;
-        public string[] Hidden {get;set;}=Array.Empty<string>();
-        public string Seen {get;set;}="";
-    }
     static SetupOptions setup=new();
     static Dictionary<string,string[]> visibleRecipes;
     static string SetupPath=>Path.Combine(Path.GetDirectoryName(positionFile),"quick-setup.json");
@@ -48,20 +28,11 @@ partial class Loot {
     }
     static void LoadSetup(){
         try{
-            if(File.Exists(SetupPath)){
-                var saved=JsonSerializer.Deserialize<SetupOptions>(File.ReadAllText(SetupPath));
-                if(saved?.Hidden!=null)setup=saved;
-            }
+            setup=SetupStore.Load(SetupPath);
         }catch(Exception e)when(e is IOException or UnauthorizedAccessException or JsonException){
             WarnOnce("Setup preferences",e);
         }
         visibleRecipes=FilterRecipes(setup);
-    }
-    static void StoreSetup(string path,SetupOptions options){
-        Directory.CreateDirectory(Path.GetDirectoryName(path));
-        var tmp=path+".tmp";
-        File.WriteAllText(tmp,JsonSerializer.Serialize(options));
-        File.Move(tmp,path,true);
     }
     enum WelcomeKind { None,First,Returning }
     static WelcomeKind WelcomeFor(string seen,bool guide,int runs,bool configured)=>
@@ -269,7 +240,7 @@ partial class Loot {
                     var style=HudStyle.Parse(hud.style.Encode());
                     style.mode=mode;SaveStyle(style);ApplyStyle(style);
                 }
-                StoreSetup(preferencesPath??SetupPath,options);
+                SetupStore.Save(preferencesPath??SetupPath,options);
                 if(preferencesPath==null)ApplyPreferences(options,mode,editing);
                 form.DialogResult=DialogResult.OK;
             }catch(Exception ex)when(ex is IOException or UnauthorizedAccessException){

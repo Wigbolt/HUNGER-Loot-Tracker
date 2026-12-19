@@ -13,7 +13,7 @@ partial class Loot {
     void RememberVisibility(){
         try{
             if(overlayEnabled)File.Delete(HiddenOverlayPath);
-            else {Directory.CreateDirectory(Path.GetDirectoryName(positionFile));File.WriteAllText(HiddenOverlayPath,"off");}
+            else UserData.Write(HiddenOverlayPath,"off");
         }catch(Exception e)when(e is IOException or UnauthorizedAccessException){WriteLog("Overlay visibility could not be saved");}
     }
     sealed class MenuColors:ProfessionalColorTable {

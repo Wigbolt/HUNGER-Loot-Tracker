@@ -24,7 +24,12 @@ static class Moves
 
     public static void Check(CSharpCompilation current,string root,int stage)
     {
-        var selected=stage==171?new (string File,string Names)[]{
+        var selected=stage==173?new (string File,string Names)[]{
+            ("Loot.OverlayActions.cs","SnapAxis HudPosition MoveCounter EndMove ToggleFrame PrepareActions ShowActions LayoutActions RaidClick"),
+            ("Loot.OverlayVisibility.cs","SyncOverlay Toggle"),
+            ("Loot.Help.cs","BuildHelp GuideWindow OpenLocalFolder"),
+            ("Loot.ReportDialogs.cs","DeletePrompt DeleteExpedition PreviewGains"),
+        }:stage==171?new (string File,string Names)[]{
             ("Loot.Startup.cs","Main RunSingle"),
             ("Loot.ReportCards.cs","CardText CardMoney RunCard"),
             ("Loot.History.cs","ReadHistory ReadNote RefreshJournal RecoverFinds"),
@@ -35,7 +40,7 @@ static class Moves
             ("Loot.Dashboard.cs","UpdateOverview BuildHome JournalText Heading"),
             ("Loot.OverlayDrawing.cs","OverlayText DrawMoney"),
         }:Groups.Take(stage).ToArray();
-        if(stage!=171 && (stage<0 || stage>Groups.Length))throw new ArgumentOutOfRangeException(nameof(stage));
+        if(stage!=173 && stage!=171 && (stage<0 || stage>Groups.Length))throw new ArgumentOutOfRangeException(nameof(stage));
         var original=Directory.GetFiles(Path.Combine(root,"work/Source"),"*.cs")
             .Order(StringComparer.Ordinal).Select(p=>CSharpSyntaxTree.ParseText(File.ReadAllText(p),path:Path.GetFileName(p))).ToArray();
         var baseline=current.RemoveAllSyntaxTrees().AddSyntaxTrees(original);

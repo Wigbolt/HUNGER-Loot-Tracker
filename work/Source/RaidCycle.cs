@@ -79,8 +79,10 @@ partial class Loot
     DateTime nextLocationCheck,lastLocationCheck;
     int compassHits,hubLooks;
     string locationLabel="Detecting…";
-    bool LocationDue(DateTime now)=>AwaitingSpawn && !hubPaused && arrival==null && queueWindow==0 &&
-        cycle.Phase==EntryPhase.Waiting && now>=nextLocationCheck;
+    // A missed launch banner must not block live HUD evidence until queue expiry.
+    bool LocationDue(DateTime now)=>AwaitingSpawn && !hubPaused && arrival==null &&
+        cycle.Phase is EntryPhase.Waiting or EntryPhase.Searching or EntryPhase.Loading &&
+        now>=nextLocationCheck;
     void InterruptLocation(){
         compassHits=hubLooks=0;
         nextLocationCheck=lastLocationCheck=default;
@@ -116,13 +118,17 @@ partial class Loot
         int red=HealthSamples(bar);
         bool compass=red>=15 && HasCompass(Tile(4,CompassBand,mid));
         if(GetForegroundWindow()!=gameWindow){InterruptLocation();return false;}
+        return ConfirmLocation(now,compass,red);
+    }
+    bool ConfirmLocation(DateTime now,bool compass,int red){
         if((now-lastLocationCheck).TotalMilliseconds is <90 or >1600)compassHits=hubLooks=0;
         lastLocationCheck=now;
         compassHits=compass?compassHits+1:0;
         hubLooks=!compass && red>=22?Math.Min(3,hubLooks+1):0;
         nextLocationCheck=now.AddMilliseconds(compassHits is 1 or 2 || hubLooks is 1 or 2?200:1000);
-        if(compassHits>=3 && !reported){
-            StartArrival(null,ArrivalKind.RaidHud);
+        if(compassHits>=3 && (!reported || cycle.Searching || cycle.Phase==EntryPhase.Loading)){
+            WriteLog("MATCH  Foreground HUD confirmed phase="+cycle.Phase);
+            StartArrival(cycle.Phase==EntryPhase.Loading?cycle.LoadingMap:null,ArrivalKind.RaidHud);
             return true;
         }
         if(hubLooks>=3)locationLabel="Likely Château";

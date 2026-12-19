@@ -316,6 +316,16 @@ partial class Loot
     long queuedAt,nextBanner;
     QueueEvidence foregroundEvidence=new();
     CancellationTokenSource watch;
+    Task watchTask=Task.CompletedTask;
+    long resumeCaptureAt;
+    bool WaitForCapture(long now){
+        if(!watchTask.IsCompleted)return true;
+        if(resumeCaptureAt==0)return false;
+        if(now<resumeCaptureAt)return true;
+        resumeCaptureAt=0;
+        WriteLog("MATCH  Foreground capture resumed after background shutdown");
+        return false;
+    }
     MatchToast toast;
 
     void ArmSearch()
@@ -376,35 +386,43 @@ partial class Loot
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool IsIconic(nint hwnd);
 
+    void ResetLostSearch(){
+        ClearSearch();
+        cycle=new RaidCycle();
+        InterruptLocation();
+        nextEntryCheck=default;
+        if(AwaitingSpawn && !ending)ShowWaitingStatus();
+    }
+
     void UpdateWatch(bool focused)
     {
         if(focused) {
             toast?.Close();
             toast=null;
-            watch?.Cancel();
-            watch=null;
+            if(watch!=null){
+                watch.Cancel();
+                watch=null;
+                resumeCaptureAt=Environment.TickCount64+250;
+                WriteLog("MATCH  Focus returned, stopping background capture");
+            }
         }
         if(queueWindow==0)return;
         GetWindowThreadProcessId(queueWindow,out var pid);
         if(pid!=queuePid || pid==0 || !automatic.Checked || !AwaitingSpawn || ending ||
            (focused && gameWindow!=queueWindow) || (arrival?.Expired(Environment.TickCount64) ?? (Environment.TickCount64-queuedAt>600000))) {
-            if(arrival!=null){
-                cycle=new RaidCycle();
-                hud.message=cycle.Status;
-                hud.Invalidate();
-                WriteLog("MATCH  Stopped waiting for spawn");
-            }
-            ClearSearch();
+            WriteLog("MATCH  Reset search ageMs="+(Environment.TickCount64-queuedAt)+
+                " pidChanged="+(pid!=queuePid)+" windowChanged="+(focused && gameWindow!=queueWindow));
+            ResetLostSearch();
             return;
         }
-        if(!focused && matchAlerts && watch==null && HungerFocused(queueWindow)) {
+        if(!focused && matchAlerts && watch==null && watchTask.IsCompleted && HungerFocused(queueWindow)) {
             watch=new();
             WriteLog("MATCH  Background check started minimized="+IsIconic(queueWindow));
-            WatchSearch(watch,queueWindow,pid,preparedDisplay,queuedAt);
+            watchTask=WatchSearch(watch,queueWindow,pid,preparedDisplay,queuedAt);
         }
     }
 
-    async void WatchSearch(CancellationTokenSource owner,nint hwnd,uint pid,Size size,long since)
+    async Task WatchSearch(CancellationTokenSource owner,nint hwnd,uint pid,Size size,long since)
     {
         var token=owner.Token;
         bool launched=arrival!=null;

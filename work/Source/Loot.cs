@@ -7,13 +7,13 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.174")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.175")]
 [assembly: System.Reflection.AssemblyTitle(Loot.Brand)]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 // Existing clients verify ProductName before installing an update.
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.174")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.175")]
 partial class Loot : Form
 {
     internal const string Brand="HUNGER Buddy";
@@ -2636,6 +2636,7 @@ partial class Loot : Form
         gameWindow=GetForegroundWindow();
         bool focused=HungerFocused(gameWindow);
         UpdateWatch(focused);
+        if(focused && WaitForCapture(Environment.TickCount64))return;
         if(!focused || !hud.locked || !automatic.Checked || !Enabled || busy || ending)
             SyncOverlay(focused);
         if(!focused || !hud.locked || !automatic.Checked || !Enabled || busy || ending) resultSequence.Clear();

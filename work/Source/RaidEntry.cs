@@ -13,7 +13,9 @@ internal sealed class RaidCycle
 {
     public EntryPhase Phase { get; private set; }
     public string Status { get; private set; }="Waiting for spawn";
+    public string LoadingMap {get;private set;}
     public void ShowLoading(string map){
+        LoadingMap=map;
         Phase=EntryPhase.Loading;
         Status="Loading "+map;
     }

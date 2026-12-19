@@ -13,6 +13,7 @@ try {
     $exe="$prefix-$version.exe"
     foreach($path in 'work/Source/build.cmd','scripts/Overlay-test.cmd','work/Source/README.md','work/Source/RELEASE_NOTES.md'){
         $text=Get-Content -LiteralPath $path -Raw
+        if($path.EndsWith("RELEASE_NOTES.md")){$text=($text -split "(?m)^## Previous releases",2)[0]}
         if(!$text.Contains($exe)){throw "Expected $exe in $path"}
         foreach($m in [regex]::Matches($text,'(?:LootTracker|HungerBuddy)-[\d.]+-rc\.\d+\.exe')){
             if($m.Value -cne $exe){throw "Stale executable name in $path"}

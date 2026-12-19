@@ -3,15 +3,15 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Threading;
-using System.Threading.Tasks;
 
 partial class Loot {
     readonly TraceRing focusTrace=new(HubPerformance.TraceName("focus"));
+    bool backgroundActive;
     long sessionGeneration,processStamp,nextIdentityCheck,nextWatch,stoppingSince;
     int failures;
     bool? wasFocused;
     bool captureQuarantined;
-    Size queueSize;
+    Size queueSize,queueDisplay;
     EntryPhase previousPhase;
     static long ProcessStamp(uint pid){
         try{
@@ -22,7 +22,7 @@ partial class Loot {
     }
     void FocusEvent(string reason,double openMs=0){
         long now=Environment.TickCount64;
-        focusTrace.Add($"{DateTimeOffset.Now:O} qpc={Stopwatch.GetTimestamp()} build={BuildIdentity} sessionGeneration={sessionGeneration} foreground={wasFocused} minimized={queueWindow!=0 && IsIconic(queueWindow)} previousPhase={previousPhase} currentPhase={cycle.Phase} queueAgeMs={(queueWindow==0?0:now-queuedAt)} arrivalAgeMs={(arrival==null?0:now-arrival.Since)} backgroundTask={!watchTask.IsCompleted} dxgiOpenMs={openMs:F3} gameplayEvidence={compassHits} reason={reason}");
+        focusTrace.Add($"{DateTimeOffset.Now:O} qpc={Stopwatch.GetTimestamp()} build={BuildIdentity} sessionGeneration={sessionGeneration} foreground={wasFocused} minimized={queueWindow!=0 && IsIconic(queueWindow)} previousPhase={previousPhase} currentPhase={cycle.Phase} queueAgeMs={(queueWindow==0?0:now-queuedAt)} arrivalAgeMs={(arrival==null?0:now-arrival.Since)} backgroundTask={!watchTask.IsCompleted} backgroundCaptureActive={backgroundActive} backgroundCancellationRequested={stoppingSince!=0} dxgiOpenMs={openMs:F3} gameplayEvidence={compassHits} reason={reason}");
         previousPhase=cycle.Phase;
     }
     void StopWatchCapture(){
@@ -37,7 +37,7 @@ partial class Loot {
         if(watch!=owner || sessionGeneration!=id || queueWindow!=hwnd || queuePid!=pid ||
            IsDisposed || Disposing || !automatic.Checked || !AwaitingSpawn || ending || !matchAlerts)return false;
         GetWindowThreadProcessId(hwnd,out uint current);
-        if(current!=pid || pid==0 || (pid!=Environment.ProcessId && System.Windows.Forms.Screen.PrimaryScreen.Bounds.Size!=queueSize))return false;
+        if(current!=pid || pid==0 || System.Windows.Forms.Screen.PrimaryScreen.Bounds.Size!=queueDisplay)return false;
         long stamp=ProcessStamp(pid);
         return stamp>=0 && (processStamp<=0 || stamp==0 || processStamp==stamp);
     }
@@ -79,7 +79,7 @@ partial class Loot {
             StopWatchCapture();
             sessionGeneration++;
             if(replaced)queueWindow=gameWindow;
-            queueSize=size;
+            queueDisplay=queueSize=size;
             foregroundEvidence=new();
             InterruptLocation();
             FocusEvent(replaced?"WINDOW RECREATED":"DISPLAY CHANGED");

@@ -97,6 +97,14 @@ partial class Loot {
                 Verify(waited && cold.sceneStarts==1 && cold.hud.Prompting && cold.raidLocation==null,
                     $"cold start without queue {w}x{h}");
             }
+            using(var missed=Session()){
+                missed.matchAlerts=false;
+                missed.cycle.Observe(EntrySignal.Queue,true,sceneTime.AddSeconds(-120));
+                missed.cycle.Observe(EntrySignal.Queue,true,sceneTime.AddMilliseconds(-119800));
+                missed.queueWindow=sceneFocus;
+                for(int i=0;i<3;i++){sceneTime=sceneTime.AddMilliseconds(290);missed.ProbeEntry();}
+                Verify(missed.sceneStarts==1,$"missed transition from queue in 870 ms {w}x{h}");
+            }
             using(var saved=Session()){
                 saved.reported=true;
                 for(int i=0;i<4;i++){sceneTime=sceneTime.AddMilliseconds(290);saved.ProbeEntry();}

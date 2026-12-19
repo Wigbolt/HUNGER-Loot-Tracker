@@ -259,6 +259,7 @@ partial class Loot
             return;
         }
         if(signal.Kind is ArrivalKind.Chateau or ArrivalKind.Queue){
+            FocusEvent("QUEUE CANCELLED");
             WriteLog("MATCH  Launch cancelled "+signal.Kind);
             ClearSearch();
             cycle=new RaidCycle();
@@ -342,6 +343,7 @@ partial class Loot
         GetWindowThreadProcessId(queueWindow,out queuePid);
         processStamp=ProcessStamp(queuePid);
         queueSize=preparedDisplay;
+        queueDisplay=Screen.PrimaryScreen.Bounds.Size;
         sessionGeneration++;
         failures=0;
         nextWatch=nextIdentityCheck=0;
@@ -415,6 +417,7 @@ partial class Loot
 
     void UpdateWatch(bool focused)
     {
+        focusTrace.Pump();
         if(focused && (wasFocused!=true || liveWindow!=gameWindow))CheckGameSession();
         if(wasFocused!=focused){
             wasFocused=focused;
@@ -458,7 +461,8 @@ partial class Loot
             if(token.IsCancellationRequested)return;
             BeginInvoke((Action)(()=>{
                 if(token.IsCancellationRequested || !CurrentWatch(owner,id,hwnd,pid))return;
-                if(found && arrival==null)SearchResult(true,GetForegroundWindow()!=hwnd);
+                if(GetForegroundWindow()==hwnd)return;
+                if(found && arrival==null)SearchResult(true,true);
                 ObserveArrival(signal,stamp);
             }));
         }
@@ -480,7 +484,16 @@ partial class Loot
                         long now=Environment.TickCount64;
                         QueueView confirmed=QueueView.Unknown;
                         if(!IsIconic(hwnd)) {
-                            stream??=new Duplication.WindowStream(hwnd,size);
+                            if(stream==null){
+                                if(token.IsCancellationRequested || GetForegroundWindow()==hwnd)return QueueView.Unknown;
+                                stream=new Duplication.WindowStream(hwnd,size);
+                                BeginInvoke((Action)(()=>{
+                                    if(watch==owner && sessionGeneration==id){
+                                        backgroundActive=true;
+                                        FocusEvent("BACKGROUND CAPTURE STARTED");
+                                    }
+                                }));
+                            }
                             stream.Read(frame=>{
                                 lastPixels=now;
                                 if(launched){
@@ -525,13 +538,13 @@ partial class Loot
             if(!token.IsCancellationRequested && CurrentWatch(owner,id,hwnd,pid)) {
                 WriteLog("MATCH  Window check unavailable: "+ex.GetType().Name);
                 nextWatch=Environment.TickCount64+Math.Min(15000,500L<<Math.Min(5,failures++));
-                try {
-                    if(!launched && Environment.TickCount64-since>=300000 && GetForegroundWindow()!=hwnd)CheckReminder();
-                } catch(OperationCanceledException) { }
+                if(!launched && Environment.TickCount64-since>=300000 && GetForegroundWindow()!=hwnd)CheckReminder();
             }
         } finally {
             if(watch==owner)watch=null;
+            backgroundActive=false;
             if(!IsDisposed && !Disposing)FocusEvent("BACKGROUND CAPTURE DISPOSED");
+            stoppingSince=0;
             owner.Dispose();
         }
     }

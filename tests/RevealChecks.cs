@@ -46,6 +46,19 @@ partial class Loot {
         Check(2900,one,1,2,false,1,3,false);
         Check(2965,new(),0,0,false,0,0,false);
         Check(3030,one,1,0,false,1,1,false);
+        // RC171 Clove Bud: the last slot appears before its count stabilizes.
+        var unread=Item(507,"B",15);
+        unread.qty=-1;
+        var covered=new List<TagPrice>{first,unread};
+        Check(4000,one,1,1,false,1,2,false);
+        Check(4080,one,2,0,true,1,2,false);
+        Check(4233,covered,2,0,true,1,2,false);
+        Check(4627,one,2,0,true,1,2,false);
+        Check(4701,two,2,0,false,2,2,false);
+        Check(4800,one,1,1,false,1,2,false);
+        Check(4880,covered,2,0,true,1,2,false);
+        Check(5280,covered,2,0,true,1,2,false);
+        Check(5680,covered,2,0,true,2,2,true);
         // Drive the real confirmation and rendering path, including the last slot's
         // raw-but-unconfirmed frame. Compare the entire summary, not just its text.
         var saved=(gridDepth,gridHalfWidth,scrollRow,unknownCount,hiddenCount,scale,gridOffset);

@@ -106,7 +106,8 @@ partial class Loot {
         if(tradeKey)UnregisterHotKey(Handle,TradeKeyId);
         tradeKey=tradeAttempted=stashVisible=false;
     }
-    bool TradeContext=>HubOnly || inventoryOpen || (inContainer && prices.Visible);
+    // The right inventory remains usable after the last left-hand price disappears.
+    bool TradeContext=>HubOnly || inventoryOpen || (inContainer && lostFrames==0 && panelMode!="");
     string TradeSelection(){
         var p=GridCursor;
         if(stashVisible && stashItem!=null && stashItem.bounds.Contains(p))return stashItem.item.name;

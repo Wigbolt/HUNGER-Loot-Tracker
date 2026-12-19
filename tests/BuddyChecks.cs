@@ -5,6 +5,22 @@ using System.Drawing;
 using System.IO;
 
 partial class Loot {
+    static void CheckTradeContext(){
+        using var app=new Loot{autoStart=false,inContainer=true,panelMode="grid"};
+        using var layer=app.prices;
+        using var hint=app.hover;
+        if(layer.Visible || !app.TradeContext)throw new Exception("F7 lost after emptying left container");
+        app.panelMode="pouch";
+        if(!app.TradeContext)throw new Exception("F7 lost in split inventory");
+        app.lostFrames=1;
+        if(app.TradeContext)throw new Exception("F7 survived panel loss");
+        app.inContainer=false;
+        app.inventoryOpen=true;
+        if(!app.TradeContext)throw new Exception("F7 lost in Tab inventory");
+        app.inventoryOpen=false;
+        if(app.TradeContext)throw new Exception("F7 active in gameplay");
+        Console.WriteLine("PASS F7 empty container, right inventory, Tab and panel loss");
+    }
     // Opt-in only. Exercise the same anonymous request and JSON path as the launcher.
     public static int CheckMarketLive(){
         using var http=new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler{AllowAutoRedirect=false}){

@@ -8,7 +8,7 @@ partial class Loot {
         TagPrice anchor;
         int expected,half,depth,confirmed;
         long last,uncertainSince;
-        bool pending;
+        bool pending,waitingForCount;
 
         public RevealSummary Read(List<TagPrice> labels,int raw,int hidden,bool partial,
             int width,int rows,int scroll,bool pressed,long now){
@@ -33,10 +33,18 @@ partial class Loot {
                 this=default;
                 return current;
             }
+            // An unpriced last icon can appear, disappear and return with a count.
+            // Keep the previous reveal step until confirmation, with a fixed deadline.
+            bool lastPending=partial && confirmed>0 && confirmed<expected && labels.Count>=expected;
+            int next=lastPending?confirmed:labels.Count;
             if(partial || total<expected){
-                if(!pending || labels.Count>confirmed)uncertainSince=now;
+                if(!pending || next>confirmed){
+                    uncertainSince=now;
+                    waitingForCount=false;
+                }
                 pending=true;
-                if(now-uncertainSince>=450){
+                if(lastPending && labels.Exists(t=>t.qty<0))waitingForCount=true;
+                if(now-uncertainSince>=(waitingForCount?700:450)){
                     this=default;
                     return current;
                 }
@@ -45,7 +53,7 @@ partial class Loot {
             anchor=first;
             last=now;
             depth=rows;
-            confirmed=labels.Count;
+            confirmed=next;
             half=System.Math.Max(half,width);
             return new RevealSummary(confirmed,expected,partial && confirmed>=expected,half);
         }

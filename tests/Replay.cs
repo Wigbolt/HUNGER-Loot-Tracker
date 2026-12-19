@@ -14,6 +14,7 @@ class Replay
     [STAThread]
     static void Main(string[] args)
     {
+        FixtureInput.GuardBenchmark();
         System.Threading.Thread.CurrentThread.CurrentCulture=CultureInfo.InvariantCulture;
         if(args.Length==3 && args[0]=="--prices"){Loot.PriceReplay(args[1],args[2]);return;}
         Loot.ReplayVideo(args[0],args[1],int.Parse(args[2]),args[3],args.Length>4?args[4]:"");

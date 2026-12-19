@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 param([switch]$Stress, [string]$Screens, [ValidateRange(0,2000000000)][int]$Seed=1, [ValidateRange(1,10000)][int]$Raids=40)
 $ErrorActionPreference = 'Stop'
+if($Stress){& "$PSScriptRoot/../tests/Require-IdleGame.ps1"}
 if ($Screens -and $Stress) { throw "Run -Screens and -Stress separately." }
 if ($Screens) { $Screens=(Resolve-Path -LiteralPath $Screens -ErrorAction Stop).Path }
 $stage = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ('raid-check-' + [guid]::NewGuid().ToString('N')))

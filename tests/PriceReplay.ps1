@@ -7,7 +7,7 @@ $out=(New-Item -ItemType Directory -Path $Stage).FullName
 $src=(New-Item -ItemType Directory -Path "$out/work/Source").FullName
 New-Item -ItemType Directory "$out/tests" | Out-Null
 Get-ChildItem "$root/work/Source" -File | Where-Object Extension -ne '.exe' | Copy-Item -Destination $src
-Copy-Item "$PSScriptRoot/Replay.cs","$PSScriptRoot/ReplayPerformance.cs","$PSScriptRoot/PriceReplay.cs" "$out/tests"
+Copy-Item "$PSScriptRoot/Stage-Input.ps1","$PSScriptRoot/FixtureInput.cs","$PSScriptRoot/Replay.cs","$PSScriptRoot/ReplayPerformance.cs","$PSScriptRoot/PriceReplay.cs" "$out/tests"
 Copy-Item "$PSScriptRoot/../work/Source/Tracker.csproj" $src
 dotnet run --project "$PSScriptRoot/../scripts/audit/Audit.csproj" -c Release -- --stage-replay $src
 if($LASTEXITCODE){throw "Replay input validation failed"}

@@ -3,9 +3,11 @@
 param([Parameter(Mandatory)][string]$Scene,[ValidateRange(60,3000)][int]$Ticks=300,
     [switch]$OverSlot)
 $ErrorActionPreference='Stop'
+& "$PSScriptRoot/../tests/Require-IdleGame.ps1"
 $root=(Resolve-Path "$PSScriptRoot/../work/Source").Path
 $stage=New-Item -ItemType Directory -Path (Join-Path $env:TEMP ('hub-perf-'+[guid]::NewGuid().ToString('N')))
 try {
+    Copy-Item "$PSScriptRoot/Stage-Input.ps1","$PSScriptRoot/FixtureInput.cs" $stage.FullName
     Copy-Item "$root/*.cs","$root/*.png","$root/chateau.jpg","$root/*.dat","$root/notification.wav","$root/Tracker.csproj","$root/*.json","$PSScriptRoot/HubPerf.cs" $stage.FullName
     function Replace-HubProbe($file,$from,$to){
         $path=Join-Path $stage.FullName $file

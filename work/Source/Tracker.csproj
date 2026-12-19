@@ -34,4 +34,18 @@
     <Compile Include="../../tests/Replay.cs;../../tests/ReplayPerformance.cs;../../tests/PriceReplay.cs" Condition="'$(Harness)'=='Replay'"/>
     <Compile Include="../../tests/Smoke.cs" Condition="'$(Harness)'=='Smoke'"/>
   </ItemGroup>
+  <Target Name="FixtureInputs" BeforeTargets="CoreCompile" Condition="'$(Harness)'=='RaidChecks' Or '$(Harness)'=='Replay' Or '$(Harness)'=='Scenes' Or '$(Harness)'=='HubPerf'">
+    <PropertyGroup>
+      <FixtureDir>$(IntermediateOutputPath)sim-$(Harness)</FixtureDir>
+      <FixtureRoot>../../tests</FixtureRoot>
+      <FixtureRoot Condition="'$(Harness)'=='Scenes' Or '$(Harness)'=='HubPerf'">.</FixtureRoot>
+    </PropertyGroup>
+    <Exec Command="pwsh -NoProfile -NonInteractive -File &quot;$(FixtureRoot)/Stage-Input.ps1&quot; &quot;$(FixtureDir)&quot;" />
+    <ItemGroup>
+      <SimSource Include="*.cs"/>
+      <Compile Remove="@(SimSource)"/>
+      <Compile Include="@(SimSource->'$(FixtureDir)/%(Filename)%(Extension)')"/>
+      <Compile Include="../../tests/FixtureInput.cs" Condition="'$(FixtureRoot)'!='.'"/>
+    </ItemGroup>
+  </Target>
 </Project>

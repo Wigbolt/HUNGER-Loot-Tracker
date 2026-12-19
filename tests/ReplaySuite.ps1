@@ -14,6 +14,7 @@ param(
     [string]$Duo=$env:HUNGER_DUO
 )
 $ErrorActionPreference='Stop'
+if(!$CheckInputsOnly){& "$PSScriptRoot/../tests/Require-IdleGame.ps1"}
 $ff=(Get-Command $FFmpegPath -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 $videos=[ordered]@{Raid009=$Raid009; GoldCoin=$GoldCoin}
 $hashes=@{

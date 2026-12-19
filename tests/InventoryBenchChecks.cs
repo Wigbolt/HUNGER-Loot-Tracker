@@ -35,8 +35,10 @@ partial class Loot {
         moveAction.MouseMove=(_,_)=>dragged++;
         Send(0x201,moveAction);Send(0x200,hideAction);
         ShowActions(false);
-        if(actions.Visible || actions.Capture || dragged!=1 || focus!=GetForegroundWindow())
-            throw new Exception("Drag, focus or hide");
+        if(actions.Visible || actions.Capture || dragged!=1)
+            throw new Exception($"Action host visible={actions.Visible} captured={actions.Capture} moves={dragged}");
+        if(focus!=GetForegroundWindow())
+            throw new Exception("Foreground window changed during button test. Repeat on an idle desktop.");
         ShowActions(true);
         if(window!=actions.Handle)throw new Exception("Host recreated");
         ShowActions(false);

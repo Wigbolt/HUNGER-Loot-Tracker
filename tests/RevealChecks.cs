@@ -1,9 +1,47 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 
 partial class Loot {
     partial class PriceLayer { public int TestTotal=>displayTotal; }
+    // RC179. Generate a slot without depending on a private game screenshot.
+    public static int CheckEmptySlot(){
+        Init();
+        using var frame=new Bitmap(2560,1440);
+        using var layer=new PriceLayer();
+        var slot=new Rectangle(563,533,106,106);
+        void Draw(bool highlighted){
+            using var g=Graphics.FromImage(frame);
+            g.Clear(Color.FromArgb(25,25,25));
+            g.DrawRectangle(Pens.White,slot.X,slot.Y,105,105);
+            foreach(int x in new[]{571,649})foreach(int y in new[]{541,619}){
+                if(highlighted)g.FillRectangle(Brushes.Gold,x,y,12,12);
+                else g.FillRectangle(Brushes.White,x+4,y+4,5,4);
+            }
+        }
+        void Read(int hidden,bool remembered){
+            Inspect(frame,layer.shown,cursor:new Point(600,588),emptySlots:layer.EmptySlots);
+            if(hiddenCount!=hidden || layer.EmptySlots.Contains(slot)!=remembered)
+                throw new Exception($"Expected hidden={hidden} empty={remembered}, got {trace}");
+        }
+        Draw(false);
+        Read(0,true);
+        Draw(true);
+        Read(0,true);
+        layer.ClearAll();
+        Read(1,false);
+        Draw(false);
+        Read(0,true);
+        Draw(true);
+        for(int i=0;i<256;i++){
+            int v=eyes[0][i];
+            frame.SetPixel(584+4*(i%16),554+4*(i/16),Color.FromArgb(v,v,v));
+        }
+        Read(1,false);
+        Console.WriteLine("PASS empty slot survives hover, clears on close and yields to a real search eye");
+        return 0;
+    }
     public static int CheckEmptyHover(string path){
         Init();
         using var frame=new System.Drawing.Bitmap(path);

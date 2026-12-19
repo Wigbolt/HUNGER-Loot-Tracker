@@ -1,3 +1,15 @@
+# HUNGER Buddy 1.0.0-rc.180
+
+Windows x64 · 1.0.0-rc.180 · Unsigned local test build
+
+- Engineering release for local regression and performance comparisons. Gameplay, recognition and overlay behavior remain unchanged.
+
+Verify the checksum before running LootTracker-1.0.0-rc.180.exe.
+
+---
+
+## Previous releases
+
 # HUNGER Buddy 1.0.0-rc.179
 
 Windows x64 · 1.0.0-rc.179 · Unsigned local test build
@@ -7,8 +19,6 @@ Windows x64 · 1.0.0-rc.179 · Unsigned local test build
 Close the previous launcher and extract the full archive into a new folder. Verify the checksum before running LootTracker-1.0.0-rc.179.exe.
 
 ---
-
-## Previous releases
 
 # HUNGER Buddy 1.0.0-rc.178
 

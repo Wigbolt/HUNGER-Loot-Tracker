@@ -9,14 +9,8 @@ New-Item -ItemType Directory "$out/tests" | Out-Null
 Get-ChildItem "$root/work/Source" -File | Where-Object Extension -ne '.exe' | Copy-Item -Destination $src
 Copy-Item "$PSScriptRoot/Replay.cs","$PSScriptRoot/ReplayPerformance.cs","$PSScriptRoot/PriceReplay.cs" "$out/tests"
 Copy-Item "$PSScriptRoot/../work/Source/Tracker.csproj" $src
-$path="$src/Loot.cs"
-$text=[IO.File]::ReadAllText($path).Replace('static Point GridCursor => PanelCursor(Cursor.Position);','static Point GridCursor => new Point(-500,-500);')
-$text=$text.Replace('Control.MouseButtons','FixtureButtons')
-$a=$text.IndexOf('        public void RefreshTags(')
-$b=$text.IndexOf('    void ExportLabels()',$a)
-if($a -lt 0 -or $b -lt $a){throw "Unexpected price implementation"}
-$text=$text.Substring(0,$a)+$text.Substring($a,$b-$a).Replace('Environment.TickCount64','FixtureClock')+$text.Substring($b)
-[IO.File]::WriteAllText($path,$text)
+dotnet run --project "$PSScriptRoot/../scripts/audit/Audit.csproj" -c Release -- --stage-replay $src
+if($LASTEXITCODE){throw "Replay input validation failed"}
 $project="$src/Tracker.csproj"
 if(Test-Path "$src/PriceProbe.cs"){
     $xml=[IO.File]::ReadAllText($project).Replace('<DebugType>','<DefineConstants>$(DefineConstants);PRICE_TRACE</DefineConstants><DebugType>')

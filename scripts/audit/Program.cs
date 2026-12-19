@@ -5,6 +5,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using System.Text.Json;
 
+if(args.Length==2 && args[0]=="--stage-replay"){ ReplayInputs.Stage(args[1]); return; }
 var output = Directory.CreateDirectory(args[1]).FullName;
 using var doc = JsonDocument.Parse(File.ReadAllText(args[0]));
 var refs = doc.RootElement.GetProperty("Items").GetProperty("ReferencePath").EnumerateArray()

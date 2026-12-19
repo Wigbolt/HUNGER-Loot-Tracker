@@ -13,6 +13,12 @@ try {
     if ($Screens) { & $exe $Screens }
     elseif ($Stress) { & $exe $Seed $Raids } else { & $exe }
     if ($LASTEXITCODE) { throw 'Raid check failed' }
+    if(!$Stress -and !$Screens){
+        foreach($mode in '--queue-replay','--connector'){
+            & $exe $mode
+            if($LASTEXITCODE){throw "Failed offline check $mode"}
+        }
+    }
 } finally {
     Pop-Location
     if ($stage.Parent.FullName -eq (Resolve-Path $env:TEMP).Path -and $stage.Name -match '^raid-check-[0-9a-f]{32}$' -and

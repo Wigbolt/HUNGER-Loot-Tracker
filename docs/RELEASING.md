@@ -1,17 +1,29 @@
-# RC163 release checklist
+# Local candidate verification
 
-## Local review
+Run from a clean Git checkout on Windows x64 with PowerShell 7 and .NET 10. Keep HUNGER closed for stress tests. Keep private recordings, credentials, Worker files and diagnostics outside the source tree.
 
-1. Follow the [transition plan](REBRAND.md). Verify that the client source includes crafting.json, skins.json, currency.dat and wordmark.dat. Exclude private API exports, provisioned credentials, Worker configuration, recordings and diagnostic files.
-2. Run `tests/RaidChecks.ps1` and `tests/RaidChecks.ps1 -Stress`. Build a clean committed checkout with `scripts/Package.ps1`. The output folder contains the Windows ZIP, source ZIP and SHA256SUMS.txt.
-3. Extract the source archive separately, build with `work/Source/build.cmd` and run `tests/Smoke.ps1 -Exe <path>`. Compare the packaged EXE and archives to the published hashes. Separate builds may have different hashes.
-4. Have the maintainer test the packaged RC163 EXE before uploading. Check the five setup tabs, old reports, F6, wishlist, ordinary containers and the first stack on a player. Test an ignored match alert, mid-raid startup, a return to the Château and one end-of-raid report. Confirm the game and desktop resolutions for any stretched setup. Verify Trading Post on a standard installation without credentials. Check the Market data switch and the offline state.
-5. Check upgrade and rollback with the previous client. Confirm both archive and executable are within 32 MiB.
+## Before packaging
 
-## Publication after approval
+1. Confirm the intended commit and review the diff against the previous test build. Check the [rebrand plan](REBRAND.md) before changing any product or asset names.
+2. Run the same offline gates as the Windows workflow.
 
-Update the direct Windows and checksum links in both READMEs and the release notes for the new tag. Verify the filenames against the package before publishing.
+```powershell
+./scripts/Check-Candidate.ps1
+./tests/Replay.ps1 -BuildOnly
+./tests/ReplayResourceChecks.ps1
+./tests/RaidChecks.ps1
+./tests/RaidChecks.ps1 -Stress
+./scripts/Package.ps1
+```
 
-Push the reviewed commit and verify the Windows workflow. Use tag `v1.0.0-rc.163` at the commit in BUILD.txt. Create a GitHub pre-release with [these notes](RELEASE-DRAFT.md). Attach all three files from the same package build. Keep the repository name unchanged.
+The candidate check rejects mismatched executable names, version drift and selected sensitive paths. Manually inspect the source archive for unexpected content. The historical Check-Engineering.ps1 compares frozen milestones against RC163 and has a different purpose.
 
-Verify the uploaded SHA-256 digests, the Windows download, the source ZIP and update discovery from an older client. The workflow only builds and tests. It does not publish releases.
+## Package verification
+
+Find the commit-specific directory under outputs. Verify SHA256SUMS.txt against both archives and the extracted EXE. Check BUILD.txt against the intended commit. Rebuild the extracted source separately and run tests/Smoke.ps1 against that build. Separate builds can have different hashes. Keep the existing LootTracker naming and 32 MiB compatibility ceiling until the updater transition is validated.
+
+Have the maintainer test the extracted package in a fresh folder. Preserve settings, reports and a previous executable for rollback. Use the [release checklist](RELEASE_CHECKLIST.md) and [test guide](TESTING.md). Include an upgrade and failed-start rollback with a previous client.
+
+## Publication boundary
+
+Packaging and CI do not publish a release. Keep public download links pointed to the current public version until the maintainer approves publication. Before any approved release, reconcile the tag, BUILD.txt revision, public notes, links and artifact names. Verify the uploaded digests, direct download and discovery by an older client.

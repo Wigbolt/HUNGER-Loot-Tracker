@@ -2,11 +2,20 @@
 
 Use Windows x64, PowerShell 7, .NET SDK 10 (measured with 10.0.405) and the desktop runtime. Use an isolated Windows profile with a real desktop, no active game or launcher, and writable temporary storage. Some tests show temporary windows and use application log paths. Keep optional recordings and logs outside Git. Start in the repository root.
 
+## RC176 recovery and overlay checks
+
+Run scripts/Check-Candidate.ps1 and tests/RaidChecks.ps1 on the Windows runner. The default raid suite also invokes --queue-replay and --connector. The latter compares the center of the connector and its bar at 13 integer offsets using cold and warm caches. It checks the source pixels submitted for composition. It cannot observe exact monitor presentation times or compositing order.
+
+On an interactive Windows test desktop, build Tracker.csproj with -p:Harness=RaidChecks and run RaidChecks.exe --slide with the game closed. This requires a working GPU compositor. Check first presentation from the trimmed viewport, mid-flight repaint, switching focus, reopening and fallback. Keep this hardware check separate from hosted CI.
+
+For the live check, hover a crafting material in the first newly opened container, then move between slots and reopen it. Watch the line from the item to its individual price. Record the first occurrence at native resolution if possible. Note display refresh, scale, overlay mode and local time. Check an ignored match alert, a missed spawn, and a return after normal game restart. Retain the matching run and focus logs privately.
+
 ## Repeatable checks
 
 ```powershell
 ./work/Source/build.cmd
-./tests/Smoke.ps1 -Exe ./work/Source/LootTracker-1.0.0-rc.163.exe
+$exe = Get-ChildItem ./work/Source/LootTracker-*.exe | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+./tests/Smoke.ps1 -Exe $exe.FullName
 ./tests/Replay.ps1 -BuildOnly
 ./tests/ReplayResourceChecks.ps1
 ./tests/RaidChecks.ps1

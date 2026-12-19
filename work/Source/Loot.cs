@@ -1864,118 +1864,11 @@ partial class Loot : Form
     readonly ActionButtonView eyeAction = new ActionButtonView { eye=true,Size=new Size(24,22),AccessibleName="Toggle coin frame" };
     readonly ActionButtonView moveAction = new ActionButtonView { move=true,Size=new Size(24,22),AccessibleName="Drag to move HUD",Cursor=Cursors.SizeAll };
     Point? dragOffset;
-    static int SnapAxis(int value,int min,int max)
-    {
-        int center=min+(max-min)/2;
-        if(value<=min+10) return min;
-        if(value>=max-10) return max;
-        return Math.Abs(value-center)<=10 ? center : value;
-    }
-    static Point HudPosition(Point p,Size size,Rectangle screen)
-    {
-        return new Point(SnapAxis(p.X,screen.Left,screen.Right-size.Width),
-                         SnapAxis(p.Y,screen.Top,screen.Bottom-size.Height));
-    }
-    void MoveCounter(Point cursor)
-    {
-        if(!dragOffset.HasValue) return;
-        hud.Location=HudPosition(cursor-new Size(dragOffset.Value),hud.Size,Screen.PrimaryScreen.Bounds);
-        ShowActions(inventoryOpen);
-        if(gain.Visible) gain.Align(hud);
-    }
-    void EndMove()
-    {
-        if(!dragOffset.HasValue) return;
-        dragOffset=null;
-        moveAction.Capture=false;
-        hud.SavePosition();
-    }
-    void ToggleFrame()
-    {
-        var next=HudStyle.Parse(hud.style.Encode());
-        next.frame=!next.frame;
-        hud.style=gain.style=next;
-        hud.Invalidate();
-        moveAction.active=next.frame;
-        moveAction.Invalidate();
-        eyeAction.active=next.frame;
-        eyeAction.Invalidate();
-        try { SaveStyle(next); }
-        catch(Exception ex) { WriteLog("HUD frame preference could not be saved: "+ex.Message); }
-    }
     readonly ActionHost actions=new(){Cursor=Cursors.Default};
     (Rectangle,Point,bool,bool)? actionLayout;
     (Point,Point,Point,bool)? actionShape;
     bool inventoryOpen;
     IntPtr gameWindow;
-    void PrepareActions(){
-        // Create one hidden HWND before the timer starts, without activating it.
-        long begin=System.Diagnostics.Stopwatch.GetTimestamp();
-        _=actions.Handle;
-        long host=System.Diagnostics.Stopwatch.GetTimestamp();
-        LayoutActions(true);
-        long layout=System.Diagnostics.Stopwatch.GetTimestamp();
-        inventoryLog.Add(FormattableString.Invariant($"actionWarmQpc={begin} hostHandleMs={System.Diagnostics.Stopwatch.GetElapsedTime(begin,host).TotalMilliseconds:F4} layoutMs={System.Diagnostics.Stopwatch.GetElapsedTime(host,layout).TotalMilliseconds:F4} childHandles=0"));
-    }
-    void ShowActions(bool open)
-    {
-        using var actionTiming=new Measure(Stage.Actions);
-        if(open && !ending && hud.locked && !overlayEnabled)
-            using(new Measure(Stage.Restore))restoreAction.Place("Show overlay",hud.Left+(hud.Width-restoreAction.Width)/2,hud.Top+(hud.Height-restoreAction.Height)/2);
-        else if(restoreAction.Visible) restoreAction.Hide();
-        bool full=start!=null;
-        if(!OverlayPolicy.Actions(open,ending,overlayEnabled,hud.Visible,hud.locked,full,!full && open && AwaitingSpawn)){
-            EndMove();
-            if(actions.Visible)using(new Measure(Stage.Host))actions.Hide();
-            return;
-        }
-        if(!full)EndMove();
-        using(new Measure(Stage.Layout))LayoutActions(full);
-        if(!actions.Visible)using(new Measure(Stage.Host))actions.Show();
-    }
-    void LayoutActions(bool full){
-        if (eyeAction.active!=hud.style.frame) { eyeAction.active=hud.style.frame; eyeAction.Invalidate(); }
-        if (moveAction.active!=hud.style.frame) { moveAction.active=hud.style.frame; moveAction.Invalidate(); }
-        var pos=hud.style.Buttons(hud.Bounds,Screen.PrimaryScreen.Bounds);
-        var layout=(hud.Bounds,pos,full,reported);
-        if(actionLayout!=layout){
-            if(actionLayout is { } old && old.Item3!=full)actions.CancelPress();
-            var bounds=new Rectangle(pos,full?new Size(238,30):resetAction.Size);
-            if(full)bounds=Rectangle.Union(bounds,new Rectangle(hud.Left+14,hud.Top+3,hud.Width-28,22));
-            actions.SuspendLayout();
-            try {
-                int x=pos.X-bounds.X,y=pos.Y-bounds.Y;
-                using(new Measure(Stage.Move))moveAction.Arrange("Drag to move HUD",hud.Left+14-bounds.X,hud.Top+3-bounds.Y,full);
-                using(new Measure(Stage.Eye))eyeAction.Arrange("Toggle coin frame",hud.Right-eyeAction.Width-14-bounds.X,hud.Top+3-bounds.Y,full);
-                using(new Measure(Stage.Finish))finishAction.Arrange(reported?"View report":"End raid",x,y,full);
-                using(new Measure(Stage.Reset))resetAction.Arrange("New run",full?x+100:x,y,true);
-                using(new Measure(Stage.Hide))hideAction.Arrange("Hide",x+184,y,full);
-                // Only button pixels belong to the window. All gaps pass through to the game.
-                var geometry=(resetAction.Location,moveAction.Location,eyeAction.Location,full);
-                if(actionShape!=geometry){
-                    var shape=new Region(resetAction.Bounds);
-                    if(full){
-                        shape.Union(moveAction.Bounds);
-                        shape.Union(eyeAction.Bounds);
-                        shape.Union(finishAction.Bounds);
-                        shape.Union(hideAction.Bounds);
-                    }
-                    using(new Measure(Stage.Region))actions.Region=shape;
-                    actionShape=geometry;
-                }
-                if(actions.Bounds!=bounds)using(new Measure(Stage.Bounds))actions.Bounds=bounds;
-                actionLayout=layout;
-            } finally {actions.ResumeLayout(false);}
-        }
-    }
-    void RaidClick(bool finish)
-    {
-        if (ending || !inventoryOpen || !hud.Visible || !hud.locked ||
-            GetForegroundWindow()!=gameWindow || !Probe(88,168)) return;
-        ShowActions(false);
-        if (finish) SaveReport();
-        else ResetRun();
-    }
 
     async void ScanTick()
     {
@@ -6061,38 +5954,6 @@ partial class Loot : Form
         }
     }
     bool overlayEnabled=!File.Exists(HiddenOverlayPath);
-    void SyncOverlay(bool focused,bool inventory=false,bool container=false)
-    {
-        if(!focused || !overlayEnabled)CloseBuddyTools();
-        // Explicit launcher previews and unlocked positioning work outside the game.
-        bool tracking=focused && overlayEnabled && hud.locked && !HubOnly && (readyForBag || start!=null);
-        bool visible=OverlayPolicy.Visible(new(inventory,container),hud.style.mode,focused,
-            overlayEnabled,hud.locked,!focused && gain.IsDemo,tracking);
-        if(visible && !hud.Visible && Bench!="F") hud.Show();
-        if(!visible && hud.Visible) {
-            gain.Stop();
-            hover.Clear();
-            prices.ClearAll();
-            ShowActions(false);
-            hud.Hide();
-        }
-    }
-    void Toggle()
-    {
-        if(raidReport!=null) raidReport.Close();
-        overlayEnabled=!overlayEnabled;
-        RememberVisibility();
-        if(!overlayEnabled) {
-            gain.Stop();
-            DismissPrices();
-        }
-        bool focused=HungerFocused(GetForegroundWindow());
-        SyncOverlay(focused,inventoryOpen,inContainer);
-        ShowActions(inventoryOpen && focused);
-        UpdateOverview();
-        WriteLog("OVERLAY "+(overlayEnabled?"enabled":"hidden"));
-        Invalidate();
-    }
     bool developerMode, journalError;
     readonly Dictionary<Control,Rectangle> advancedLayout=new Dictionary<Control,Rectangle>();
     readonly Dictionary<Control,Rectangle> homeLayout=new Dictionary<Control,Rectangle>();
@@ -6106,95 +5967,7 @@ partial class Loot : Form
     // Keep history.txt compatible. The log stores the reason immediately before REPORT.
     Button helpButton;
     static string GuideFile { get { return Path.Combine(Path.GetDirectoryName(positionFile),"guide-seen.txt"); } }
-    void BuildHelp()
-    {
-        ActiveControl=atlasMenu[0];
-        helpButton=ActionButton("Help",544,25,104,delegate { using var guide=GuideWindow();guide.ShowDialog(this); });
-        WriteLog("DISPLAY "+DisplayLabel(Screen.PrimaryScreen.Bounds.Size));
-        if(DisplayScale(Screen.PrimaryScreen.Bounds.Size)==0)
-            DisplayWarning(SupportedDisplays);
-    }
-    Form GuideWindow()
-    {
-        var dialog=ReportWindow(Brand+"   /   Help and support",710,512);
-        var display=DisplayLabel(Screen.PrimaryScreen.Bounds.Size);
-        string info=Brand+" "+Application.ProductVersion+Environment.NewLine+
-            "Primary display: "+display+Environment.NewLine+"Auto scan: "+automatic.Checked+
-            "   HUD: "+hud.Visible+Environment.NewLine+"Status: "+(displayWarning.Length>0?displayWarning:
-            shortcutWarning.Length>0?shortcutWarning:hoverReason=="scan-error"?"Scan error":"No display warning")+
-            Environment.NewLine+"What happened: ";
-        string feedback="Copy setup includes only the version, display and tracker status.";
-        dialog.Paint+=delegate(object sender,PaintEventArgs e) {
-            var g=e.Graphics;
-            using var rule=new Pen(AtlasRule);
-            AtlasTitle(g,"Help and support",new(26,15,335,45),30);
-            DashText(g,Brand+"   /   "+Application.ProductVersion,new(363,20,321,32),14,AtlasSoft,false,false,true);
-            DashBox(g,new(26,74,658,74),AtlasRail,AtlasRule);
-            AtlasText(g,display,new(43,83,625,28),17,AtlasGold);
-            DashText(g,"Use borderless fullscreen on your primary display with the English UI.",new(43,110,625,27),15,AtlasPaper);
-            string[] headings={"Start tracking","Check your loot","Finish the run"};
-            string[] notes={"Open Tab or a loot panel. If needed, choose New run on the overlay.",
-                "Hover for prices in raids and at the Château. Ctrl + F9 toggles the overlay.",
-                "Results save automatically. Press Ctrl + F11 if a result is missed."};
-            for(int i=0;i<3;i++) {
-                int y=161+i*65;
-                AtlasLabel(g,"0"+(i+1),new(30,y,40,28),13,AtlasGold,1.5f);
-                AtlasText(g,headings[i],new(75,y,609,28),17,AtlasPaper);
-                DashText(g,notes[i],new(75,y+26,609,23),15,AtlasSoft);
-                g.DrawLine(rule,26,y+58,684,y+58);
-            }
-            string warning=displayWarning.Length>0?displayWarning:shortcutWarning.Length>0?shortcutWarning:
-                "If a value looks wrong, reopen your inventory and wait for a fresh scan.";
-            TextRenderer.DrawText(g,warning,dialog.Font,new Rectangle(26,362,658,48),AtlasGold,
-                TextFormatFlags.WordBreak|TextFormatFlags.NoPadding|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix);
-            DashText(g,feedback,new(26,411,658,25),14,AtlasSoft);
-        };
-        ReportButton(dialog,"Copy setup",26,451,143).Click+=delegate {
-            try { Clipboard.SetText(info); feedback="Copied. Add what happened before sharing. No files are attached."; }
-            catch { feedback="Clipboard busy. Try again."; }
-            dialog.Invalidate();
-        };
-        ReportButton(dialog,"Copy GitHub link",180,451,190).Click+=delegate {
-            try { Clipboard.SetText("https://github.com/Wigbolt"); feedback="Copied github.com/Wigbolt. Paste the link into your browser."; }
-            catch { feedback="Open github.com/Wigbolt in your browser."; }
-            dialog.Invalidate();
-        };
-        var done=ReportButton(dialog,"Close",524,451,160,true);
-        done.DialogResult=DialogResult.OK;
-        dialog.AcceptButton=done;
-        dialog.CancelButton=done;
-        return dialog;
-    }
 
-    Form DeletePrompt(Expedition run)
-    {
-        var dialog=ReportWindow("Delete expedition",560,264);
-        dialog.Paint+=delegate(object sender,PaintEventArgs e) {
-            var g=e.Graphics;
-            AtlasTitle(g,"Delete this expedition?",new(24,16,512,41),28);
-            DashBox(g,new(24,68,512,54),AtlasRail,AtlasRule);
-            AtlasText(g,RunStamp(run,true)+"   ·   "+run.result,new(38,68,275,54),15,AtlasPaper);
-            AtlasMoney(g,run.value,new(315,68,205,54),17,true);
-            DashText(g,"This permanently removes the raid and its PNG report.",new(24,134,512,26),16,AtlasPaper);
-            DashText(g,"Stats will update. Diagnostic logs stay on disk.",new(24,160,512,25),15,AtlasSoft);
-        };
-        var cancel=ReportButton(dialog,"Cancel",209,205,145,true);
-        cancel.DialogResult=DialogResult.Cancel;
-        dialog.CancelButton=cancel;
-        dialog.AcceptButton=cancel;
-        dialog.ActiveControl=cancel;
-        ReportButton(dialog,"Delete raid",366,205,170).DialogResult=DialogResult.Yes;
-        return dialog;
-    }
-    void DeleteExpedition(Form owner,Expedition run)
-    {
-        if(ending || journalError || !journal.Contains(run)) return;
-        using(var prompt=DeletePrompt(run))
-            if(prompt.ShowDialog(owner)!=DialogResult.Yes) return;
-        try { RemoveSavedRun(run); }
-        catch(Exception ex) { MessageBox.Show(owner,ex.Message,"Could not delete expedition"); }
-        finally { RefreshJournal(); }
-    }
     void RemoveSavedRun(Expedition run)
     {
         string path=Path.Combine(reportFolder,"history.txt");
@@ -6222,20 +5995,6 @@ partial class Loot : Form
     }
     void OpenReports() { OpenLocalFolder(reportFolder); }
     void OpenDiagnostics() { OpenLocalFolder(IssueFolder); }
-    void OpenLocalFolder(string folder)
-    {
-        try {
-            Directory.CreateDirectory(folder);
-            System.Diagnostics.Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"), "\""+folder+"\"");
-        } catch { MessageBox.Show(this,"Could not open the folder.",Brand); }
-    }
-    void PreviewGains()
-    {
-        if(!hud.Visible) hud.Show();
-        gain.Stop();
-        gain.Pop(hud,23,"Coins",true);
-        gain.Pop(hud,50,"Shambler Hand",true);
-    }
     void SetDeveloper(bool show)
     {
         SuspendLayout();

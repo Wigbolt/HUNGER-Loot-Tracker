@@ -53,12 +53,16 @@ partial class Loot {
             if(Visible)motion.Start();
             else dropFrom=pixels;
         }
-        void ResetCraft(){
+        long? pendingSince;
+        bool usedFallback;
+        void ResetCraft(bool retract=true){
+            pendingSince=null;
+            usedFallback=false;
             target?.Hide();
             craftItem=focus=null;
             card=details=Rectangle.Empty;
             selection=-1;
-            Shift(0);
+            if(retract)Shift(0);
         }
         protected override void OnVisibleChanged(EventArgs e){
             if(!Visible)target?.Hide();
@@ -109,15 +113,26 @@ partial class Loot {
             }else{
                 bool same=IsFocus(hit);
                 int shift=depth==0 && viewportRow==0 ? PopupDrop(frame,hit) : 0;
-                if(same && (shift<0 || Math.Abs(shift-dropTo)<8))return false;
                 if(!same){
-                    ResetCraft();
+                    // Switch directly from the current height, without a trip through zero.
+                    ResetCraft(retract:false);
                     focus=hit.product;
                     focusX=hit.x;
                     focusY=hit.y;
-                    if(CraftRows(focus)!=null)craftItem=focus;
+                    if(shift<0 && Visible)pendingSince=Environment.TickCount64;
+                }else if(!pendingSince.HasValue){
+                    if(shift<0 || Math.Abs(shift-dropTo)<(usedFallback?20:8))return false;
                 }
-                Shift(Math.Abs(shift));
+                // During fade-in the missing border is not a measured destination.
+                // Keep an upper bound for tooltips whose border never becomes readable.
+                if(shift<0 && pendingSince.HasValue && Environment.TickCount64-pendingSince.Value<150){
+                    if(same)return false;
+                }else{
+                    pendingSince=null;
+                    usedFallback=shift<0;
+                    if(CraftRows(focus)!=null)craftItem=focus;
+                    Shift(Math.Abs(shift));
+                }
             }
             lastView=null;
             return true;

@@ -83,3 +83,9 @@ Run tests/RaidChecks.ps1 for RC168 valuation compatibility, including held stack
 RaidChecks compares the catalog at 1, 3, 15, 50 and 999 crafts with RC169 arithmetic. It checks unknown inputs, zero output, large amounts, hidden professions and overlapping pins. Run RaidChecks.exe --book with a PNG destination in an empty folder to compare the recipe screens.
 
 Overlay-prices keeps the latest 128 rows plus up to 64 older detailed price updates at or above the existing price threshold (default 5 ms). Older peaks are ranked by duration, with earlier entries winning ties. The file stays chronological. This is a biased sample, so use the existing aggregate metrics for percentiles. Other traces retain their 128-row window.
+
+## RC172 comparison
+
+Use the RC171 stable subtotal commit 286134a as control with the same private BGRA input and alternating pairs. Run tests/DomainChecks.ps1 for the independent geometry and arithmetic checks. RaidChecks includes an in-memory panel source to verify probe count and order. The existing wide-frame tests verify actual pixels and coverage.
+
+For the isolated crafting comparison set HB_CARDS to an existing empty directory and run RaidChecks.exe --craft-bench. For the control, stage only the same entry point calling its unchanged CheckPriceBreakdown. Compare rows 1 and 5 in hover.txt separately. These exercise the first render and a later return after a different material and a non-material. The replay harness disables hover, so its general scan timings cannot measure this cache. Close HUNGER before benchmarking.

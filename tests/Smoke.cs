@@ -33,17 +33,19 @@ class Smoke
                 throw new Exception("Embedded resource mismatch " + file);
         }
         var tracker = asm.GetType("Loot",true);
-        object Call(string method, params object[] values) =>
-            tracker.GetMethod(method,BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,values);
+        var geometry = asm.GetType("DisplayGeometry",true);
+        object Call(Type owner,string method,params object[] values) =>
+            (owner.GetMethod(method,BindingFlags.Static|BindingFlags.NonPublic) ??
+             throw new MissingMethodException(owner.Name,method)).Invoke(null,values);
         foreach (var (w,h,zoom,left,offset) in new[]{
             (1920,1080,.75,0,0),(2304,1440,.9,0,80),(1920,1440,.75,0,240),
             (1280,1024,.5,0,304),(1680,1050,.65625,0,80),(3440,1440,1.0,440,0),
             (3840,1080,.75,960,0),(5120,1440,1.0,1280,0),(3840,2160,1.5,0,0)})
         {
             var size = new Size(w,h);
-            var scale = Call("DisplayScale",size);
-            if (Math.Abs(Convert.ToDouble(scale)-zoom)>.00001 || (int)Call("ViewLeft",size,scale)!=left ||
-                (int)Call("ContainerOffset",size)!=offset) throw new Exception("Layout " + size);
+            var scale = Call(geometry,"DisplayScale",size);
+            if (Math.Abs(Convert.ToDouble(scale)-zoom)>.00001 || (int)Call(geometry,"ViewLeft",size,scale)!=left ||
+                (int)Call(geometry,"ContainerOffset",size)!=offset) throw new Exception("Layout " + size);
         }
         var parse = asm.GetType("Loot+HudStyle",true).GetMethod("Parse");
         object Style(string value) => parse.Invoke(null,new object[]{value});
@@ -68,7 +70,7 @@ class Smoke
             Add("v8.0.0",false,"Source-8.0.0.zip","uploaded");
             Add("v7.0.0",false,"LootTracker-7.0.0-win-x64.zip","starter");
             using var input = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(data));
-            if ((string)Call("FindUpdate",input,installed)!=expected) throw new Exception("Update selection "+installed);
+            if ((string)Call(tracker,"FindUpdate",input,installed)!=expected) throw new Exception("Update selection "+installed);
         }
         Updates("1.0.0-rc.139","v2.0.0","v2.0.0");
         Updates("1.0.0-rc.9","v1.0.0-rc.10","v1.0.0-rc.10","v1.0.0-rc.8","v2.0.0/elsewhere");

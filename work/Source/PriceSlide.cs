@@ -17,6 +17,12 @@ partial class Loot {
             }
         }
         int SlideHeight=>(int)Math.Ceiling((MaxSlide+230)*scale);
+        public void ResetSlide(){
+            slide?.Dispose();
+            slide=null;
+            CompositionHud.ResetSlideDevice();
+            allowSlide=DefaultOn("LOOT_COMPOSITION") && DefaultOn("LOOT_SLIDE");
+        }
         void PrepareSlide(){
             if(!allowSlide || Width<=0 || SlideHeight<=0)return;
             try{
@@ -26,6 +32,7 @@ partial class Loot {
         }
         void DisableSlide(Exception ex){
             Console.Error.WriteLine(ex);
+            CompositionHud.ResetSlideDevice();
             allowSlide=false;
             slide?.Dispose();
             slide=null;
@@ -94,7 +101,7 @@ partial class Loot {
                 if(renderer==null || renderer.Size!=size){
                     renderer?.Dispose();
                     if(!SetLayeredWindowAttributes(Handle,0,255,2))throw new System.ComponentModel.Win32Exception();
-                    renderer=new CompositionHud(Handle,size);
+                    renderer=new CompositionHud(Handle,size,slide:true);
                 }
             }
             public void Render(Form owner,Rectangle bounds,Action<Graphics> paint,float from,float to,double seconds){

@@ -990,6 +990,7 @@ partial class Loot : Form
         DisplayWarning("");
         if(next!=scale || LayoutChanged(area.Size,gameWindow,monitorDpi)) {
             ResetDisplayReads();
+            if(preparedDisplay!=area.Size || displayDirty)prices.ResetSlide();
             preparedDisplay=area.Size;
             preparedWindow=gameWindow;
             preparedDpi=monitorDpi;
@@ -6383,6 +6384,7 @@ partial class Loot : Form
             inventoryLog.Flush(true);
             priceLog.Flush(true);
             captureLog.Flush(true);
+            CompositionHud.ResetSlideDevice();
             spikes.Flush(true);
             fallbacks.Flush(true);
             FlushTimings(timingMode);

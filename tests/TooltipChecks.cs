@@ -7,9 +7,11 @@ using System.Threading.Tasks;
 
 partial class Loot {
     static void CheckCatalogRules(){
-        foreach(var name in FiveStacks){
+        foreach(var name in new[]{"Cloth Armour Plate","Leather Armour Plate","Ceramic Armour Plate",
+            "Steel Armour Plate","Damascus Armour Plate","Crude Ampoule","Basic Ampoule",
+            "Robust Ampoule","Ambrosia","Empusa's Tonic"}){
             var p=products.Single(x=>x.name==name);
-            if(p.max!=5 || CatalogLimit(name,10)!=10 || CheckedCount(p,6)!=-1)
+            if(p.max!=5 || QuantityRules.CatalogLimit(name,10)!=10 || CheckedCount(p,6)!=-1)
                 throw new Exception("Invalid stack rule "+name);
             using var app=new Loot();
             app.CheckReading("empty",true,0,0,Array.Empty<Entry>());

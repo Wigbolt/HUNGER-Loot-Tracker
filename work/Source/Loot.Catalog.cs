@@ -52,7 +52,7 @@ partial class Loot
                                       name = System.Text.Encoding.UTF8.GetString(r.ReadBytes(len)) };
                 for (int s = 0; s < 3; s++)
                     p.variants.Add(Features(r.ReadBytes(400)));
-                p.max=CatalogLimit(p.name,p.max);
+                p.max=QuantityRules.CatalogLimit(p.name,p.max);
                 products.Add(p);
             }
         }

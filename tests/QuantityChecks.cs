@@ -13,7 +13,7 @@ partial class Loot {
         void Observe(string name,int max,int count,bool missing){
             item.max=max;
             tag.qty=count;
-            int limit=CatalogLimit(name,max);
+            int limit=QuantityRules.CatalogLimit(name,max);
             int checkedCount=CheckedCount(missing?null:item,count);
             long display=tag.price;
             hash.AppendData(BitConverter.GetBytes(limit));

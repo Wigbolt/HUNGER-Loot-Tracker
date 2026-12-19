@@ -50,17 +50,17 @@ partial class Loot {
                 tag.x+=112;Accept(false);tag.behindTooltip=true;Accept(false);
                 labels.Clear();Accept(false);Accept(true);
                 // Exercise a live layered HWND offscreen, including the first hover.
-                scale=1;gridOffset=Point.Empty;depth=0;
-                SetCanvas(new Rectangle(-25000,0,1006,1000));
+                scale=.5f;gridOffset=Point.Empty;depth=0;
+                SetCanvas(new Rectangle(-25000,0,503,440));
                 labels.Clear();labels.Add(tag);
                 FitLayer(0);
                 Show();RefreshPrices();
                 bool exposed=false;
                 SizeChanged+=(_,_)=>exposed|=Visible && Opacity>0;
                 double before=PaintMs;
-                ExpandLayer();
+                if(!ExpandLayer())throw new Exception("Expected a cropped window before hover");
                 if(exposed || !Visible || Opacity!=1 || Bounds!=canvas || PaintMs<=before)
-                    throw new Exception("Price expansion exposed an unpainted surface");
+                    throw new Exception($"Hover resize exposed={exposed} visible={Visible} opacity={Opacity} actual={Bounds} expected={canvas} paintMs={PaintMs-before}");
                 Hide();
                 Console.WriteLine("PASS first hover repainted before reveal");
             }finally{(scale,gridOffset)=previous;}

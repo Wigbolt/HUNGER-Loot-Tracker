@@ -40,3 +40,19 @@ flowchart TD
 ## Evidence
 
 Run the SDK-only inventory described in TESTING. Files and members tables cover production and test C# declarations. References resolves named source symbols in the production compilation. Filter Field rows by target file for shared dependencies. Partial symbols can resolve to their first declaration. The table counts uses, including multiple uses on one line. It cannot infer runtime event order, aliases, implicit calls, reflection, native lifetimes or whether a reference writes. Review rows locate catches, locks and candidate geometry. The audit directory also includes the tracked tag manifest and a script/test index. Keep raw diagnostic and replay files local.
+
+## RC168 update since the RC163 audit
+
+QuantityRules owns the ten catalog exceptions and three calculations previously embedded in Loot. CatalogLimit and CheckedCount came from CatalogRules.cs. DisplayPrice came from the TagPrice.price getter. IsFiveStack is the ordinal lookup shared by the cap policy and the existing pointer guard. These four callable decisions require only System and collections. No Form, Product, bitmap, user settings or raid instance is needed. The private static name set is initialized once and never exposed. The remaining CheckedCount(Product, int) adapter supplies zero for a missing maximum.
+
+| Candidate and input | Output and exceptions | Dependencies, effects and cost | Tests and decision |
+| --- | --- | --- | --- |
+| Item name and catalog max | Upgrade 1 to 5 only for the ten exact names. Preserve a new catalog cap, null or other spelling. | One ordinal lookup on load, also used in a pointer correction. No mutation. | QuantityChecks, TooltipChecks. Extracted. |
+| Observed count and item max | Reject nonpositive and over-limit counts as -1. A missing product or a nonpositive maximum imposes no upper bound. An empty slot normally has no entry. | Hot path, integer comparisons. No allocations per call. | QuantityChecks boundaries, unreadable stress probes. Extracted. |
+| Tag quantity and unit price | At least one unit for the label, multiply as Int64. Never turn -1 into a confirmed unit. | Arithmetic only. PaintPrices sums positive quantities only and independently marks uncertainty. | QuantityChecks, RevealChecks. Extracted. |
+| No ink, wide slots, singletons | Some readers supply one for a 218 px slot or max one. ReadAmount can return one under four points for items. Coin zero is valid, unreadable coins can be -1. | Pixel evidence, glyph templates, cached counts and badge rules vary by reader. Hot path. | CoinStress, ScalePixels, TooltipChecks. Keep in readers. |
+| Covered quantity and prior entry | HoverQuantity may reuse a positive count for the same item, slot and bounds near the counter. PointerQuantity has a narrow false suffix rule. | Requires cursor position, art, timing and on some paths mutation of held flags or maskedReads. | QuantityChecks, HoverContinuityChecks and ContainerChecks. Keep in recognition. |
+| Partial slot and confirmed labels | Raw quantity zero can mean no cached read. Confirmed and shown values can differ. The summary tolerates transient uncertainty for up to 450 ms. | ContainerMemory, RevealProgress and prior scan order. Updates display history only. | RevealChecks, last removal and scroll. Keep stateful. |
+| Split, merge, transfer, pickup or drop | Count net change once across slots. Missing evidence can defer correction. An unknown lockbox remainder can stay -1. | Baseline, gear, lockbox, click evidence, capacity and pending receipts interact. Mutates raid state. | QuantityChecks, TransferChecks, BagStress and DropStress. Deferred. |
+
+The RC163 counts above remain historical. This phase removes no additional UI types and introduces no copies of slots. Recognition thresholds, capture and scheduling are unchanged.

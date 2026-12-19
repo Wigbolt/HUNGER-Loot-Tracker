@@ -1,0 +1,26 @@
+root = true
+
+[*]
+charset = utf-8
+insert_final_newline = true
+indent_style = space
+indent_size = 4
+
+[*.{cs,csproj,ps1}]
+end_of_line = lf
+
+[*.{json,yml,yaml,csproj}]
+indent_size = 2
+
+[*.cmd]
+end_of_line = crlf
+
+[*.cs]
+dotnet_naming_rule.types_pascal.severity = suggestion
+dotnet_naming_rule.types_pascal.symbols = named_types
+dotnet_naming_rule.types_pascal.style = pascal
+dotnet_naming_symbols.named_types.applicable_kinds = class, struct, enum, delegate
+dotnet_naming_style.pascal.capitalization = pascal_case
+dotnet_diagnostic.CA2000.severity = suggestion
+dotnet_diagnostic.CA2213.severity = suggestion
+dotnet_diagnostic.CA2016.severity = suggestion

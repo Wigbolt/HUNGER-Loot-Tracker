@@ -92,3 +92,15 @@ Use the Intel PresentMon console executable with v1 metrics support (tested CSV 
 ```
 
 Replace the last two paths with the printed CSV paths under `%LOCALAPPDATA%\HungerLootTracker\Benchmarks`. The script uses the busiest HUNGER swap chain. The 1% low is 1000 divided by the mean of the slowest 1% of frame intervals in milliseconds. Repeat both captures to check for scene variation.
+
+## Engineering branch
+
+Start with [the architecture audit](docs/ARCHITECTURE.md), [test instructions](docs/TESTING.md)
+and [release gates](docs/RELEASE_CHECKLIST.md). Run scripts/Check-Engineering.ps1 on the
+RC164 and RC165 engineering snapshots after fetching the RC163 tag. The scope check
+intentionally rejects production changes. Replace that gate with the reviewed move
+manifest before RC166. The SDK build treats emitted warnings as errors for this check.
+Disposal and cancellation suggestions are review prompts. Review existing NoWarn
+entries separately. Keep formatting local to edited lines. Use PascalCase for new
+types and methods and camelCase for parameters and local variables. Never rename
+a persisted key, a reflection target or a resource as a style-only change.

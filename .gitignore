@@ -31,3 +31,19 @@
 .env*
 !/work/Source/Tracker.csproj
 !/work/Source/notification.wav
+
+# Developer tools and source resources. Keep the root allowlist.
+!/.editorconfig
+!/work/Source/crafting.json
+!/work/Source/skins.json
+**/bin/
+**/obj/
+**/TestResults/
+**/.vs/
+*.user
+*.suo
+*.bgra
+*.mp4
+*.dmp
+*.pfx
+*.key

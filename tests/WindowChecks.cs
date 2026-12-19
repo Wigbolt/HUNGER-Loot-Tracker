@@ -10,6 +10,17 @@ partial class Loot
     {
         using(var app=new Loot{preparedDisplay=new Size(5120,1440),autoStart=true}){
             app.readyForBag=false;
+            using(var owner=new System.Threading.CancellationTokenSource()){
+                app.watch=owner;
+                app.queueWindow=app.Handle;
+                app.queuePid=(uint)Environment.ProcessId;
+                app.sessionGeneration++;
+                if(app.CurrentWatch(owner,app.sessionGeneration-1,app.Handle,app.queuePid))
+                    throw new Exception("Stale callback");
+                app.ClearSearch();
+                if(!owner.IsCancellationRequested)throw new Exception("Watcher not cancelled");
+                app.ClearSearch();
+            }
             var queueTime=DateTime.UtcNow;
             void Queue(){
                 app.cycle.Observe(EntrySignal.Queue,true,queueTime);
@@ -39,6 +50,21 @@ partial class Loot
             for(int i=0;i<3;i++)app.ConfirmLocation(queueTime.AddSeconds(3).AddMilliseconds(i*300),true,25);
             if(!app.readyForBag || app.raidLocation!=Bridge)throw new Exception("Lost map during HUD recovery");
             Console.WriteLine("PASS stale game reset, focus handoff and queued compass recovery");
+            app.start=new();
+            var baseline=app.start;
+            app.matchAlerts=false;
+            app.UpdateWatch(false);
+            if(app.start!=baseline || app.watch!=null)throw new Exception("Focus lost active baseline");
+            app.inContainer=true;
+            app.EndContainer();
+            if(app.hud.pending || app.loot!=0)throw new Exception("Reveal-only close invented pickup");
+            app.inContainer=app.possibleFinal=true;
+            app.EndContainer();
+            if(!app.hud.pending || app.loot!=0 || !app.EndNote().Contains("unconfirmed"))
+                throw new Exception("Unverified close lost evidence or added value");
+            app.start=null;
+            app.hud.pending=false;
+            Console.WriteLine("PASS stale callback, repeated cancellation, alerts off, preserved baseline and pickup close");
             void Launch(){
                 app.readyForBag=false;
                 app.queueWindow=1;

@@ -829,6 +829,7 @@ partial class Loot
     {
         Init();
         CheckCatalogRules();
+        CheckQuantityBehavior();
         CheckContainerCraft();
         CheckRevealProgress();
         using(var layer=new PriceLayer())layer.CheckPriceViewport();

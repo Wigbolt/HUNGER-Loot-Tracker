@@ -3,7 +3,7 @@
 $ErrorActionPreference='Stop'
 $stage=New-Item -ItemType Directory (Join-Path $env:TEMP ('hb-domain-'+[guid]::NewGuid().ToString('N')))
 try{
-    foreach($name in 'MarketRules','QuantityRules','InventoryValuation','CraftingRules','ReportCalculations','DisplayGeometry','RaidEntry'){
+    foreach($name in 'MarketRules','QuantityRules','InventoryValuation','CraftingRules','ReportCalculations','DisplayGeometry','RaidEntry','OverlayPolicy'){
         Copy-Item "$PSScriptRoot/../work/Source/$name.cs" $stage.FullName
     }
     '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup></Project>' | Set-Content "$stage/Domain.csproj"
@@ -22,6 +22,17 @@ foreach(var (w,h) in new[]{(1280,1024),(1920,1440),(2304,1440),(1920,1080),(2560
            r.Top!=3+Edge(127/step*step) || r.Bottom!=3+Edge((151+step)/step*step))
             throw new Exception("Pixel phase "+size);
     }
+}
+for(int mode=0;mode<4;mode++)for(int mask=0;mask<256;mask++){
+    bool Bit(int n)=>(mask & (1<<n))!=0;
+    var panel=new PanelState(Bit(0),Bit(1));
+    bool show=mode==0 || Bit(0) || (mode!=2 && Bit(1)) || mode==3 && (!Bit(4) || Bit(6));
+    if(OverlayPolicy.Visible(panel,mode,Bit(2),Bit(3),Bit(4),Bit(5),Bit(6))!=
+        (Bit(2)?Bit(3)&&show:!Bit(4)||Bit(5)) ||
+       panel.SupportsTrade(Bit(7))!=(Bit(0)||Bit(1)||Bit(7)) ||
+       OverlayPolicy.Actions(Bit(0),Bit(1),Bit(2),Bit(3),Bit(4),Bit(5),Bit(6))!=
+        (Bit(0)&&!Bit(1)&&Bit(2)&&Bit(3)&&Bit(4)&&(Bit(5)||Bit(6))))
+        throw new Exception("Panel visibility "+mask);
 }
 var now=DateTime.UnixEpoch;
 var cycle=new RaidCycle();
@@ -46,7 +57,7 @@ if(!MarketRules.Fresh(bid,now) || QuantityRules.CheckedCount(3,4)!=-1 ||
    CraftingRules.Estimate(new(){{"A",2}},5,30,_=>7).Difference!=80 ||
    history.Average!=3 || history.PerMinute!=2 || ReportCalculations.DashboardAverage(5,2)!=2)
     throw new Exception("Domain check failed");
-Console.WriteLine("PASS five independent domain components and display geometry on net10.0");
+Console.WriteLine("PASS domain calculations, geometry, raid entry and 1024 panel states on net10.0");
 '@ | Set-Content "$stage/Program.cs"
     dotnet run --project "$stage/Domain.csproj" -c Release
     if($LASTEXITCODE){throw 'Standalone domain checks failed'}

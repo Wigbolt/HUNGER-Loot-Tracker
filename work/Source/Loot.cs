@@ -1924,7 +1924,7 @@ partial class Loot : Form
             using(new Measure(Stage.Restore))restoreAction.Place("Show overlay",hud.Left+(hud.Width-restoreAction.Width)/2,hud.Top+(hud.Height-restoreAction.Height)/2);
         else if(restoreAction.Visible) restoreAction.Hide();
         bool full=start!=null;
-        if(!open || ending || !overlayEnabled || !hud.Visible || !hud.locked || (!full && !AwaitingSpawn)){
+        if(!OverlayPolicy.Actions(open,ending,overlayEnabled,hud.Visible,hud.locked,full,!full && open && AwaitingSpawn)){
             EndMove();
             if(actions.Visible)using(new Measure(Stage.Host))actions.Hide();
             return;
@@ -4798,10 +4798,10 @@ partial class Loot : Form
         public bool names=true;
         public bool ShowIn(bool inventory,bool container)
         {
-            return mode==0 || inventory || (mode!=2 && container);
+            return new PanelState(inventory,container).ShowsPanel(mode);
         }
         public bool ShowHud(bool inventory,bool container,bool raid) =>
-            ShowIn(inventory,container) || (mode==3 && raid);
+            new PanelState(inventory,container).ShowsHud(mode,raid);
         public Font Face(int size)
         {
             if(family!=Friz) return new Font(family,size,Weight,GraphicsUnit.Pixel);
@@ -6065,7 +6065,9 @@ partial class Loot : Form
     {
         if(!focused || !overlayEnabled)CloseBuddyTools();
         // Explicit launcher previews and unlocked positioning work outside the game.
-        bool visible=focused ? overlayEnabled && hud.style.ShowHud(inventory,container,!hud.locked || (!HubOnly && (readyForBag || start!=null))) : !hud.locked || gain.IsDemo;
+        bool tracking=focused && overlayEnabled && hud.locked && !HubOnly && (readyForBag || start!=null);
+        bool visible=OverlayPolicy.Visible(new(inventory,container),hud.style.mode,focused,
+            overlayEnabled,hud.locked,!focused && gain.IsDemo,tracking);
         if(visible && !hud.Visible && Bench!="F") hud.Show();
         if(!visible && hud.Visible) {
             gain.Stop();

@@ -107,7 +107,8 @@ partial class Loot {
         tradeKey=tradeAttempted=stashVisible=false;
     }
     // The right inventory remains usable after the last left-hand price disappears.
-    bool TradeContext=>HubOnly || inventoryOpen || (inContainer && lostFrames==0 && panelMode!="");
+    PanelState ActivePanels=>new(inventoryOpen,inContainer && lostFrames==0 && panelMode!="");
+    bool TradeContext=>ActivePanels.SupportsTrade(HubOnly);
     string TradeSelection(){
         var p=GridCursor;
         if(stashVisible && stashItem!=null && stashItem.bounds.Contains(p))return stashItem.item.name;

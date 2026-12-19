@@ -7,6 +7,14 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 partial class Loot {
+    // Startup and preference failures only. Never include a path or contents.
+    static readonly HashSet<string> reportedFailures=new();
+    static void WarnOnce(string operation,Exception error){
+        lock(reportedFailures){
+            if(!reportedFailures.Add(operation))return;
+        }
+        System.Diagnostics.Trace.WriteLine(operation+" unavailable ("+error.GetType().Name+")");
+    }
     void WriteLog(string line)
     {
         long tick=System.Diagnostics.Stopwatch.GetTimestamp();
@@ -52,8 +60,9 @@ partial class Loot {
         {
             Directory.CreateDirectory(Path.GetDirectoryName(logFile));
         }
-        catch
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
+            WarnOnce("Log directory",e);
         }
         WriteLog("START  HUNGER 1.0.0-rc.170 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");

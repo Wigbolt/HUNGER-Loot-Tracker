@@ -5,6 +5,10 @@ using System.Collections.Generic;
 
 partial class Loot {
     static void CheckReportReference(){
+        int prior=reportedFailures.Count;
+        for(int i=0;i<10;i++)WarnOnce("Test fixture",new IOException());
+        if(reportedFailures.Count!=prior+1)throw new Exception("Unbounded diagnostics");
+        reportedFailures.Remove("Test fixture");
         foreach(long n in new[]{long.MinValue,-1L,0,1,99,100,9999,10000,long.MaxValue})
             if(FormatMoney(n)!=string.Format("{0}g {1:00}s {2:00}c",n/10000,n/100%100,n%100))
                 throw new Exception("Currency rounding");

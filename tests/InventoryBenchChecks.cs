@@ -76,7 +76,13 @@ partial class Loot {
             for(int i=0;i<41;i++){
                 double cache=Run(()=>CachePixels(frame),out _);
                 double copy=Run(()=>CopySnapshot(frame,ref snapshot),out long cb);
+                // Counters sit outside the historical BENCH interval. First use includes
+                // Sections, Display and SetBase (which calls Calculate a second time).
+                var jit=System.Runtime.JitInfo.GetCompilationTime(currentThread:true);
+                var pause=GC.GetTotalPauseDuration();
                 double display=Run(()=>a.CheckReading("bench",true,0,0,bag),out long db);
+                var compiled=System.Runtime.JitInfo.GetCompilationTime(currentThread:true)-jit;
+                var paused=GC.GetTotalPauseDuration()-pause;
                 double show=Run(()=>a.ShowActions(true),out long sb);
                 if(!a.finishAction.Visible || !a.moveAction.Visible || a.start==null)throw new Exception("fixture");
                 double repeat=Run(()=>a.ShowActions(true),out long rb);
@@ -87,6 +93,7 @@ partial class Loot {
                 a.ShowActions(false);
                 if(a.actions.Visible || a.moveAction.Visible)throw new Exception("Failed to hide");
                 Console.WriteLine(FormattableString.Invariant($"BENCH {i} {cache:F4} {copy:F4} {display:F4} {show:F4} {repeat:F4} {cb} {db} {sb} {rb}"));
+                if(i<2) Console.WriteLine(FormattableString.Invariant($"DISPLAY {i} threadJitMs={compiled.TotalMilliseconds:F4} processPauseMs={paused.TotalMilliseconds:F4}"));
             }
             a.CheckButtons();
             var saved=snapshot.GetPixel(0,0);

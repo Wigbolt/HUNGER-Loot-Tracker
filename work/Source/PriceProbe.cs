@@ -79,6 +79,22 @@ partial class Loot {
     }
     readonly Samples priceSamples=new("prices"),stableSamples=new("prices-stable");
     partial class PriceLayer {
+        // OnPaint can run after PriceProbe.End, or re-enter through an HWND operation.
+        // Times are inclusive. Format only on the existing slow-paint path.
+        struct PaintTiming {
+            public bool Slide,Cold,Show,Hub,Failed;
+            public double Prepare,Present,Upload,Commit,ShowWindow,HideWindow,Draw,Card;
+            public readonly string Describe(bool craft,bool motion,int rows,double jit,double pause){
+                string path=Failed?"fallback":Slide?"slide":Hub?"hub":"raster";
+                return FormattableString.Invariant($"path={path} rows={rows} craft={craft} motion={motion} coldSlide={Cold} showSlide={Show} prepareMs={Prepare:F3} presentMs={Present:F3} uploadMs={Upload:F3} commitMs={Commit:F3} showMs={ShowWindow:F3} hideMs={HideWindow:F3} drawMs={Draw:F3} cardMs={Card:F3} threadJitMs={jit:F3} processPauseMs={pause:F3}");
+            }
+        }
+        PaintTiming paintTiming;
+        void DrawTimed(Graphics g){
+            long start=Stopwatch.GetTimestamp();
+            PaintPrices(g);
+            paintTiming.Draw+=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        }
         public Action<string> PaintTrace;
         long requested;
         public void RequestPaint(bool partial){

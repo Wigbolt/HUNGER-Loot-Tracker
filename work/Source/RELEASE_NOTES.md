@@ -1,3 +1,16 @@
+# HUNGER Buddy 1.0.0-rc.181
+
+Windows x64 · 1.0.0-rc.181 · Unsigned local test build
+
+- Slow price paints now record the rendering path and timing breakdown in the local slow log. Inventory benchmarks also report first-use JIT time.
+- The overlay, animation settings and scan intervals are unchanged.
+
+Verify the checksum before running LootTracker-1.0.0-rc.181.exe.
+
+---
+
+## Previous releases
+
 # HUNGER Buddy 1.0.0-rc.180
 
 Windows x64 · 1.0.0-rc.180 · Unsigned local test build
@@ -7,8 +20,6 @@ Windows x64 · 1.0.0-rc.180 · Unsigned local test build
 Verify the checksum before running LootTracker-1.0.0-rc.180.exe.
 
 ---
-
-## Previous releases
 
 # HUNGER Buddy 1.0.0-rc.179
 

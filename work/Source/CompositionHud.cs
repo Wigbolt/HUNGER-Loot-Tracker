@@ -36,15 +36,35 @@ internal sealed unsafe class CompositionHud : IDisposable
     public int Uploads {get;private set;}
 
     public string Adapter {get;}
-    public CompositionHud(nint hwnd,Size size){
+    // One cached D3D device per Slide UI thread. Every constructor retains its
+    // own reference. Targets, visuals and surfaces remain window-owned.
+    [ThreadStatic] static nint slideDevice;
+    [ThreadStatic] static string slideAdapter;
+    internal static void ResetSlideDevice(){
+        Drop(ref slideDevice);
+        slideAdapter=null;
+    }
+    public CompositionHud(nint hwnd,Size size,bool slide=false){
         this.size=size;
         nint d3d=0,dxgi=0,d2d=0,d=0,t=0,v=0,s=0;
         try {
-            Adapter=Duplication.WithPrimary(Size.Empty,(adapter,output)=>{
-                nint created=0;
-                Check(D3D11CreateDevice(adapter,0,0,0x20,0,0,7,&created,0,null));
-                d3d=created;
-            });
+            if(slide && slideDevice!=0 && Call(slideDevice,39)>=0){
+                Adapter=slideAdapter;
+                d3d=slideDevice;
+                Marshal.AddRef(d3d);
+            }else{
+                Adapter=Duplication.WithPrimary(Size.Empty,(adapter,output)=>{
+                    nint created=0;
+                    Check(D3D11CreateDevice(adapter,0,0,0x20,0,0,7,&created,0,null));
+                    d3d=created;
+                });
+                if(slide){
+                    ResetSlideDevice();
+                    Marshal.AddRef(d3d);
+                    slideDevice=d3d;
+                    slideAdapter=Adapter;
+                }
+            }
             Guid iid=new("54ec77fa-1377-44e6-8c32-88fd5f44c84c");
             Check(Marshal.QueryInterface(d3d,in iid,out dxgi));
             Check(D2D1CreateDevice(dxgi,0,&d2d));

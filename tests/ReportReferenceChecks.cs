@@ -5,6 +5,13 @@ using System.Collections.Generic;
 
 partial class Loot {
     static void CheckReportReference(){
+        foreach(long n in new[]{long.MinValue,-1L,0,1,99,100,9999,10000,long.MaxValue})
+            if(FormatMoney(n)!=string.Format("{0}g {1:00}s {2:00}c",n/10000,n/100%100,n%100))
+                throw new Exception("Currency rounding");
+        if(ReportCalculations.DashboardAverage(5,2)!=2 || ReportCalculations.DashboardAverage(7,2)!=4 ||
+           ReportCalculations.Protected(4,1,3,300,300)!=300 || ReportCalculations.Protected(4,1,3,299,300)!=null ||
+           ReportCalculations.Protected(1,1,null,0,0)!=0 || ReportCalculations.Protected(1,0,null,0,0)!=null)
+            throw new Exception("Dashboard or lockbox");
         var history=new List<Expedition>();
         var random=new Random(171);
         decimal sum=0,timed=0,seconds=0;

@@ -271,7 +271,7 @@ partial class Loot {
         }
         long? amount=i switch{
             1=>stats.total,
-            2=>stats.count>0?(long)Math.Round((decimal)stats.total/stats.count):null,
+            2=>stats.count>0?ReportCalculations.DashboardAverage(stats.total,stats.count):null,
             _=>stats.best?.value
         };
         if(amount.HasValue)AtlasMoney(g,amount.Value,new(x,r.Y+34,w,41),30);

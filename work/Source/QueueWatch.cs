@@ -91,13 +91,198 @@ partial class Loot
         return result;
     }
 
-    static QueueView BackgroundScene(Bitmap frame)=>SearchLayouts(frame.Size,(r,origin)=>{
+    enum ArrivalKind { None, Loading, Spawn, Chateau, Queue, RaidHud }
+    readonly record struct Arrival(ArrivalKind Kind,string Map=null);
+    sealed class ArrivalEvidence
+    {
+        public readonly long Since;
+        public string Map { get; private set; }
+        Arrival last;
+        long previous;
+        public ArrivalEvidence(long now)=>Since=now;
+        public bool Expired(long now)=>now-Since>=180000;
+        public bool Confirm(Arrival signal,long now)
+        {
+            if(Expired(now))return false;
+            bool repeated=signal==last && now-previous is >=90 and <=1600;
+            last=signal;
+            previous=now;
+            if(signal.Kind==ArrivalKind.Chateau)return true;
+            if(!repeated)return false;
+            switch(signal.Kind){
+                case ArrivalKind.Loading:
+                    if(KnownMap(signal.Map))Map=signal.Map;
+                    return false;
+                case ArrivalKind.Spawn:
+                    if(!KnownMap(signal.Map))return false;
+                    Map=signal.Map;
+                    return true;
+                case ArrivalKind.Queue:return now-Since>=3000;
+                case ArrivalKind.RaidHud:return true;
+                default:return false;
+            }
+        }
+    }
+    ArrivalEvidence arrival;
+    long nextArrival;
+    static Bitmap WindowTile(Bitmap frame,Rectangle r,Point origin){
         var tile=new Bitmap(r.Width,r.Height);
         using var g=Graphics.FromImage(tile);
         float s=DisplayScale(frame.Size);
+        if(s<.5f)tile.Tag=frame.Size;
         g.DrawImage(frame,new Rectangle(0,0,r.Width,r.Height),r.X*s+origin.X,r.Y*s+origin.Y,r.Width*s,r.Height*s,GraphicsUnit.Pixel);
         return tile;
-    });
+    }
+    // Include a guard pixel for the scaled crop's bilinear filter.
+    static Rectangle[] WatchRegions(Size size,bool launched){
+        var regions=new System.Collections.Generic.List<Rectangle>();
+        float scale=DisplayScale(size);
+        void Add(Rectangle r,Point p){
+            var box=Rectangle.FromLTRB(p.X+(int)Math.Floor(r.Left*scale)-1,p.Y+(int)Math.Floor(r.Top*scale)-1,
+                p.X+(int)Math.Ceiling(r.Right*scale)+1,p.Y+(int)Math.Ceiling(r.Bottom*scale)+1);
+            box.Intersect(new Rectangle(Point.Empty,size));
+            if(!box.IsEmpty && !regions.Contains(box))regions.Add(box);
+        }
+        foreach(var r in launched?new[]{LoadingArea,SpawnArea,QueueArea}:new[]{LoadingArea,SpawnArea,QueueArea,LaunchArea,BarArea}){
+            var area=EntryArea(size,r);
+            if(area!=r)Add(area,Point.Empty);
+            else foreach(var origin in RaidOrigins(size,r))Add(area,origin);
+        }
+        if(launched){
+            Point mid=new(ViewLeft(size,scale),0);
+            Add(StashBand,mid);
+            Add(CompassBand,mid);
+            Add(HealthBand,RaidOrigin(size,BarArea,2));
+            foreach(var p in RaidOrigins(size,ReturnBand))Add(ReturnBand,p);
+        }
+        if(!launched && size==new Size(2304,1440))Add(CountdownArea,Point.Empty);
+        return regions.ToArray();
+    }
+    // Used at startup and after a confirmed launch. The health bar is shared
+    // by both scenes. Detect the compass rule and bearings, independent of keybinds.
+    static readonly Rectangle CompassBand=new(980,60,600,58), HealthBand=new(1028,1348,510,24), StashBand=new(50,201,112,44),
+        ReturnBand=new(1150,633,260,34);
+    static bool HasCompass(Bitmap tile){
+        // A thin bright rule crosses the screen below the compass bearings.
+        // Ignore the central marker and tolerate breaks at quest icons.
+        bool small=tile.Tag is Size s && DisplayScale(s)<.5f;
+        int minimum=small?19:12;
+        for(int y=40;y<=49;y++){
+            int left=0,right=0;
+            for(int x=6;x<596;x+=6){
+                int line=tile.GetPixel(x,y).G;
+                if(line<(small?55:85) || line-Math.Max(tile.GetPixel(x,y-6).G,tile.GetPixel(x,y+6).G)<(small?9:18))continue;
+                if(x<285)left++;
+                if(x>315)right++;
+            }
+            if(left>=minimum && right>=minimum)return HasBearings(tile);
+        }
+        return false;
+    }
+    // Compass letters move together as the player turns. Require two distinct
+    // bright strokes at the observed spacing of adjacent cardinal directions.
+    static bool HasBearings(Bitmap tile){
+        Span<byte> strokes=stackalloc byte[200];
+        strokes.Clear();
+        for(int i=0;i<strokes.Length;i++){
+            int x=3*i;
+            for(int y=14;y<=31;y+=2){
+                int v=tile.GetPixel(x,y).G;
+                if(v<145 || v-Math.Min(tile.GetPixel(x,6).G,tile.GetPixel(x,37).G)<35)continue;
+                strokes[i]=1;
+                break;
+            }
+        }
+        for(int i=0;i<140;i++){
+            if(strokes[i]+strokes[i+1]+strokes[i+2]<2)continue;
+            for(int j=i+51;j<=i+57;j++)
+                if(strokes[j]+strokes[j+1]+strokes[j+2]>=2)return true;
+        }
+        return false;
+    }
+    static int HealthSamples(Bitmap bar){
+        int red=0;
+        for(int x=0;x<bar.Width;x+=20){
+            var c=bar.GetPixel(x,10);
+            if(c.R>130 && c.R>c.G+75 && c.R>c.B+65)red++;
+        }
+        return red;
+    }
+    static ArrivalKind GameplayHud(Bitmap bar,Bitmap compass){
+        int red=HealthSamples(bar);
+        // Missing compass pixels can also mean a transient effect. Keep waiting.
+        return red>=15 && HasCompass(compass)?ArrivalKind.RaidHud:ArrivalKind.None;
+    }
+    static Arrival Surroundings(Size size,Func<Rectangle,Point,Bitmap> crop){
+        var mid=new Point(ViewLeft(size,DisplayScale(size)),0);
+        using(var stash=crop(StashBand,mid))
+            if(StashWidth(stash)>0)return new(ArrivalKind.Chateau);
+        foreach(var p in RaidOrigins(size,ReturnBand)){
+            using var back=crop(ReturnBand,p);
+            if(StartTitle(back,returningTitle,4,4,84,9,3,118) || StartTitle(back,tallReturn,4,4,84,9,3,118))
+                return new(ArrivalKind.Chateau);
+        }
+        using var bar=crop(HealthBand,RaidOrigin(size,BarArea,2));
+        using var compass=crop(CompassBand,mid);
+        return new(GameplayHud(bar,compass));
+    }
+    static Arrival ReadArrival(Size size,Func<Rectangle,Point,Bitmap> crop,bool surroundings=true){
+        foreach(var r in new[]{SpawnArea,LoadingArea,QueueArea}){
+            var area=EntryArea(size,r);
+            foreach(var origin in RaidOrigins(size,r)){
+                using var tile=crop(area,area==r?origin:Point.Empty);
+                if(r==SpawnArea){
+                    if(ArrivingChateau(tile))return new(ArrivalKind.Chateau);
+                    if(SpawnMap(tile) is string map)return new(ArrivalKind.Spawn,map);
+                }else if(r==LoadingArea){
+                    if(EnteringTitle(tile) && LoadingChateau(tile))return new(ArrivalKind.Chateau);
+                    if(LoadingMap(tile) is string map)return new(ArrivalKind.Loading,map);
+                }else if(IsQueue(tile))return new(ArrivalKind.Queue);
+                if(area!=r)break;
+            }
+        }
+        return surroundings?Surroundings(size,crop):default;
+    }
+    static Arrival WindowArrival(Bitmap frame,bool surroundings=true)=>
+        ReadArrival(frame.Size,(r,p)=>WindowTile(frame,r,p),surroundings);
+    void ObserveArrival(Arrival signal,long now){
+        if(arrival==null || !AwaitingSpawn || ending)return;
+        var old=arrival.Map;
+        bool confirmed=arrival.Confirm(signal,now);
+        if(!confirmed){
+            if(old!=arrival.Map){
+                hud.message=cycle.status="Loading "+arrival.Map;
+                hud.Invalidate();
+                WriteLog("MATCH  Loading confirmed "+arrival.Map);
+            }
+            return;
+        }
+        if(signal.Kind is ArrivalKind.Chateau or ArrivalKind.Queue){
+            WriteLog("MATCH  Launch cancelled "+signal.Kind);
+            ClearSearch();
+            cycle=new RaidCycle();
+            hud.message=cycle.status;
+            hud.Invalidate();
+            return;
+        }
+        StartArrival(arrival.Map,signal.Kind);
+    }
+    void ProbeArrival(bool inventory){
+        long now=Environment.TickCount64;
+        if(now<nextArrival)return;
+        nextArrival=now+180;
+        // The same Tab screen is available in both locations. Wait for live HUD pixels.
+        if(inventory){ObserveArrival(default,now);return;}
+        var signal=ReadArrival(preparedDisplay,(r,p)=>{
+            var tile=new Bitmap(r.Width,r.Height);
+            if(scale<.5f)tile.Tag=preparedDisplay;
+            using var g=Graphics.FromImage(tile);
+            CaptureRegion(g,r.X,r.Y,r.Width,r.Height,true,origin:p);
+            return tile;
+        });
+        if(GetForegroundWindow()==queueWindow)ObserveArrival(signal,now);
+    }
+    static QueueView BackgroundScene(Bitmap frame)=>SearchLayouts(frame.Size,(r,origin)=>WindowTile(frame,r,origin));
 
     sealed class QueueEvidence
     {
@@ -134,6 +319,7 @@ partial class Loot
 
     void ArmSearch()
     {
+        InterruptLocation();
         queueWindow=gameWindow;
         GetWindowThreadProcessId(queueWindow,out queuePid);
         queuedAt=Environment.TickCount64;
@@ -144,6 +330,7 @@ partial class Loot
 
     void ClearSearch()
     {
+        arrival=null;
         queueWindow=0;
         watch?.Cancel();
         watch=null;
@@ -153,9 +340,12 @@ partial class Loot
     {
         var target=queueWindow;
         var pid=queuePid;
-        ClearSearch();
         cycle=new RaidCycle();
-        if(found)cycle.Found(DateTime.UtcNow);
+        if(found){
+            cycle.Found(DateTime.UtcNow);
+            arrival=new ArrivalEvidence(Environment.TickCount64);
+            nextArrival=0;
+        }else ClearSearch();
         hud.message=cycle.status;
         hud.Invalidate();
         Invalidate();
@@ -167,10 +357,11 @@ partial class Loot
     void CheckBanner()
     {
         long now=Environment.TickCount64;
-        if(queueWindow==0 || now<nextBanner)return;
+        if(queueWindow==0 || arrival!=null || now<nextBanner)return;
         nextBanner=now+800;
         var scene=SearchLayouts(preparedDisplay,(r,origin)=>{
             var tile=new Bitmap(r.Width,r.Height);
+            if(scale<.5f)tile.Tag=preparedDisplay;
             using var g=Graphics.FromImage(tile);
             CaptureRegion(g,r.X,r.Y,r.Width,r.Height,true,origin:origin);
             return tile;
@@ -195,7 +386,13 @@ partial class Loot
         if(queueWindow==0)return;
         GetWindowThreadProcessId(queueWindow,out var pid);
         if(pid!=queuePid || pid==0 || !automatic.Checked || !AwaitingSpawn || ending ||
-           (focused && gameWindow!=queueWindow) || Environment.TickCount64-queuedAt>600000) {
+           (focused && gameWindow!=queueWindow) || (arrival?.Expired(Environment.TickCount64) ?? (Environment.TickCount64-queuedAt>600000))) {
+            if(arrival!=null){
+                cycle=new RaidCycle();
+                hud.message=cycle.status;
+                hud.Invalidate();
+                WriteLog("MATCH  Stopped waiting for spawn");
+            }
             ClearSearch();
             return;
         }
@@ -209,9 +406,22 @@ partial class Loot
     async void WatchSearch(CancellationTokenSource owner,nint hwnd,uint pid,Size size,long since)
     {
         var token=owner.Token;
+        bool launched=arrival!=null;
+        void Post(bool found,Arrival signal,long stamp){
+            if(token.IsCancellationRequested)return;
+            BeginInvoke((Action)(()=>{
+                if(token.IsCancellationRequested || watch!=owner || queueWindow!=hwnd || queuePid!=pid || IsDisposed || Disposing ||
+                   !automatic.Checked || !AwaitingSpawn || ending || !matchAlerts)return;
+                if(found && arrival==null)SearchResult(true,GetForegroundWindow()!=hwnd);
+                ObserveArrival(signal,stamp);
+            }));
+        }
         try {
             var result=await Task.Run(()=>{
                 var evidence=new QueueEvidence();
+                var regions=WatchRegions(size,launched);
+                Arrival prior=default;
+                long priorAt=0;
                 Duplication.WindowStream stream=null;
                 long lastFrame=Environment.TickCount64;
                 try {
@@ -223,13 +433,30 @@ partial class Loot
                         if(!IsIconic(hwnd)) {
                             stream??=new Duplication.WindowStream(hwnd,size);
                             stream.Read(frame=>{
+                                if(launched){
+                                    var signal=WindowArrival(frame);
+                                    Post(false,signal,now);
+                                    return;
+                                }
                                 var view=BackgroundScene(frame);
                                 if(view!=QueueView.Unknown)lastFrame=now;
-                                if(evidence.Confirm(view,now))confirmed=view;
-                            });
+                                var observed=view==QueueView.Match?WindowArrival(frame,false):default;
+                                if(evidence.Confirm(view,now)){
+                                    if(view==QueueView.Chateau){confirmed=view;return;}
+                                    launched=true;
+                                    regions=WatchRegions(size,true);
+                                    // The alert itself can be triggered by the last two spawn frames.
+                                    if(prior.Kind!=ArrivalKind.None && now-priorAt<=1600){
+                                        Post(true,prior,priorAt);
+                                        Post(false,observed,now);
+                                    }else Post(true,observed,now);
+                                }
+                                prior=observed;
+                                priorAt=now;
+                            },regions);
                         }
                         if(confirmed!=QueueView.Unknown)return confirmed;
-                        if(now-since>=300000 && now-lastFrame>12000)return QueueView.Unknown;
+                        if(!launched && now-since>=300000 && now-lastFrame>12000)return QueueView.Unknown;
                         if(token.WaitHandle.WaitOne(480))break;
                     }
                     return QueueView.Unknown;
@@ -238,12 +465,13 @@ partial class Loot
             if(token.IsCancellationRequested)return;
             bool away=GetForegroundWindow()!=hwnd;
             WriteLog("MATCH  Background result="+result+" away="+away);
-            if(result!=QueueView.Unknown)SearchResult(result!=QueueView.Chateau,away);
-            else if(away && Environment.TickCount64-since>=300000)CheckReminder();
+            if(result==QueueView.Chateau)SearchResult(false,away);
+            else if(!launched && away && Environment.TickCount64-since>=300000)CheckReminder();
         } catch(Exception ex) {
             if(!token.IsCancellationRequested) {
                 WriteLog("MATCH  Window check unavailable: "+ex.Message);
                 try {
+                    if(launched){await Task.Delay(3000,token);return;}
                     await Task.Delay((int)Math.Max(0,300000-(Environment.TickCount64-since)),token);
                     if(!token.IsCancellationRequested && GetForegroundWindow()!=hwnd)CheckReminder();
                 } catch(OperationCanceledException) { }

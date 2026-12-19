@@ -10,6 +10,7 @@ partial class Loot {
         [FieldOffset(68)] public ushort size;
         [FieldOffset(172)] public int width;
         [FieldOffset(176)] public int height;
+        [FieldOffset(184)] public int frequency;
     }
     [DllImport("user32.dll",ExactSpelling=true)]
     static extern bool EnumDisplaySettingsW(nint device,int index,ref DesktopMode mode);
@@ -18,6 +19,15 @@ partial class Loot {
     [DllImport("shcore.dll")]
     static extern int GetDpiForMonitor(nint monitor,int type,out uint x,out uint y);
 
+    static string DisplayTiming(){
+        var mode=new DesktopMode{size=220};
+        string hz=EnumDisplaySettingsW(0,-1,ref mode) && mode.frequency>1?mode.frequency.ToString():"unknown";
+        // A refresh rate or DXGI tearing support does not establish active VRR.
+        string vrr=Environment.GetEnvironmentVariable("LOOT_VRR") switch {
+            "on"=>"user-on","off"=>"user-off",_=>"unknown"
+        };
+        return $"refreshHz={hz} vrr={vrr}";
+    }
     nint preparedWindow;
     uint monitorDpi,preparedDpi;
     bool displayDirty;

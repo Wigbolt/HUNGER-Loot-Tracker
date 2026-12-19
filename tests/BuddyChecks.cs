@@ -114,7 +114,30 @@ partial class Loot {
             if(BidEdge(tile)!=-1)throw new Exception("Blank card");
             g.DrawLine(Pens.Gray,0,326,223,326);
         }
-        if(BidEdge(tile)!=329 && BidEdge(tile)!=330)throw new Exception("Price ribbon placement");
+        if(BidEdge(tile)!=327)throw new Exception("Price ribbon must touch lower rule");
+        using(var g=Graphics.FromImage(tile)){
+            g.Clear(Color.Black);
+            g.DrawLine(Pens.DimGray,0,171,223,171);
+            g.DrawLine(Pens.Gray,0,173,223,173);
+            g.DrawLine(Pens.White,0,283,223,283);
+        }
+        if(BidEdge(tile)!=174)throw new Exception("Ribbon overlapped craft panel");
+        if(Environment.GetEnvironmentVariable("BUDDY_GUNPOWDER") is string shot){
+            using var image=new Bitmap(shot);
+            using var rule=image.Clone(new Rectangle(563,517,1000,16),image.PixelFormat);
+            using var body=image.Clone(new Rectangle(563,517,224,540),image.PixelFormat);
+            if(BidWidth(rule,1000,false)!=534 || BidEdge(body)!=174)
+                throw new Exception("Gunpowder tooltip mismatch");
+            foreach(float z in new[]{.75f,.9f,1.5f}){
+                using var resized=new Bitmap(image,(int)(image.Width*z),(int)(image.Height*z));
+                using var normalized=new Bitmap(resized,image.Size);
+                using var line=normalized.Clone(new Rectangle(563,517,1000,16),normalized.PixelFormat);
+                using var card=normalized.Clone(new Rectangle(563,517,224,540),normalized.PixelFormat);
+                if(Math.Abs(BidWidth(line,1000,false)-534)>2 || Math.Abs(BidEdge(card)-174)>1)
+                    throw new Exception("Scaled Gunpowder tooltip mismatch "+z);
+            }
+            Console.WriteLine("PASS Fresh Gunpowder x12 ribbon at 563,691 width 534 and scaled");
+        }
         if(Environment.GetEnvironmentVariable("BUDDY_PREVIEW") is string dir){
             using var tools=new BuddyPanel{book=true,trade=true,ClientSize=new Size(562,54)};
             using var bitmap=new Bitmap(562,54);

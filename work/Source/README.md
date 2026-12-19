@@ -2,7 +2,7 @@
 
 Previously HUNGER Loot Tracker. The download and executable still use the LootTracker name so existing clients can update. Settings, raid history and your wishlist stay in the same folder.
 
-**1.0.0-rc.140** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.163** · Windows x64 release candidate by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. Loot tracking runs locally and works offline.
 
@@ -10,7 +10,7 @@ A standalone desktop overlay that estimates the value of loot from visible inven
 
 ## Updates
 
-**Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC140 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
+**Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching RC163 or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
 
 The launcher checks GitHub once at startup for a newer Windows ZIP, including pre-releases. **Settings → Updates** shows your installed version and lets you check manually or turn startup checks off. **Update available** opens the same dialog. Select **Open GitHub** to review the release. Once your raid is finished, select **Update & Restart** to download the Windows ZIP, verify its SHA-256 against GitHub release metadata and start the new version. This requires a writable folder and a published ZIP digest. Without a digest, use Open GitHub for a manual download.
 
@@ -20,15 +20,15 @@ GitHub receives a standard request with the app name and your IP address. No gam
 
 ## Download and verify
 
-Download the [RC140 Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.140/LootTracker-1.0.0-rc.140-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.140/SHA256SUMS.txt).
+Download the [RC163 Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.163/LootTracker-1.0.0-rc.163-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.163/SHA256SUMS.txt).
 
 This candidate is unsigned. Use PowerShell from the download folder to check the archive.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.140-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.163-win-x64.zip
 ```
 
-Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.140.exe as a standard user.
+Check the full hash against the ZIP entry on the release page before extracting. If they differ, stop. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.163.exe as a standard user.
 
 ## Setup and preferences
 
@@ -68,7 +68,7 @@ Set the number of crafts to compare total vendor sale value with the ingredients
 - **Bag swaps.** The tracker can confirm a larger inventory from the capacity badges even when one bag is unidentified. Other loot can keep updating while the bag itself remains unpriced.
 - **Price feedback.** Verified losses from drops or consumption appear in soft red. Improved recognition for Club and Longboy reduces flicker when the overlay covers part of the icon.
 
-**Background capture.** Match alerts are on by default with automatic scanning and Auto raid start. After a confirmed queue, Windows Graphics Capture checks the game window locally while you are away. These frames are neither saved nor uploaded. Disable **Settings → Raids → Match alerts** to opt out. Minimized games may stop sending frames. Return before spawn for automatic raid tracking. Use the English interface at default scale.
+**Background capture.** Match alerts are on by default with automatic scanning and Auto raid start. After a confirmed queue, Windows Graphics Capture checks the game window locally while you are away. These frames are neither saved nor uploaded. Disable **Settings → Raids → Match alerts** to opt out. Minimized games may stop sending frames. After a match alert, Buddy can keep checking for the map and spawn for up to three minutes without a click. Use the English interface at default scale.
 
 ## HUNGER Buddy launcher
 
@@ -78,13 +78,15 @@ Use the sidebar to open Recipe Book or Trading Post inside the launcher. Overvie
 
 Help and support shows the primary display and any shortcut conflicts. Copy setup puts a brief technical summary on the clipboard, without account details, paths, screenshots or logs. Nothing is sent automatically.
 
-2560 × 1440 is the reference resolution. 1920 × 1080 and 4K UHD are beta. Other landscape resolutions from 640 × 480 with an aspect ratio of 5:4 or wider are experimental. The tracker automatically scales the UI and assumes a centered 16:9 interface on ultrawide monitors. Native 1920 × 1440 and 2304 × 1440 inventory screenshots have been checked. Ultrawide layouts still need live validation. Lower resolutions may miss items or misread quantities. Use the default interface scale, borderless fullscreen, and the primary monitor. Unsupported displays and mismatched game windows pause automatic scanning. Close older versions before starting the tracker.
+Use English, default UI scale and borderless fullscreen on the primary display. 2560 × 1440 is the reference layout. The 5120 × 1440 scanner supports a split inventory and centered stash. We tested player recordings at that resolution. Other ultrawide layouts, 4K and GPU-stretched modes still need field testing. Automatic scanning requires a matching game window and a landscape display at least 640 × 480 and 5:4 or wider. Small digits can be missed.
+
+The default HUD sits near the right edge of the central 16:9 area on ultrawide monitors. Existing custom positions are preserved. For display issues, include game and desktop resolutions, GPU scaling mode and the relevant time in `%LOCALAPPDATA%\\HungerLootTracker\\Logs\\Overlay-performance.txt`. The timing log measures Buddy scans.
 
 ## Start a run
 
 1. Close any previous tracker. Use Windows x64 and borderless fullscreen HUNGER with the English UI on your primary display. Check the display notes above for experimental layouts.
-2. On supported displays **Settings → Raids → Auto raid start** waits for Sarlat Farm, Jacques Bridge or Sombre Forest at spawn. While waiting, use **Hover prices** in the Château to check your inventory without changing raid totals.
-3. After spawning, open Tab before picking anything up. Wait for the coin counter. The first stable inventory sets your starting gear. If the title was missed, you joined mid-raid or you play a different map, click **New run** in Tab before looting. Other resolutions without automatic raid detection keep the inventory-based start.
+2. **Settings → Raids → Auto raid start** recognizes Sarlat Farm, Jacques Bridge and Sombre Forest at spawn. If you launch Buddy mid-raid, close Tab so the compass and health bar are visible. **Likely Château** is an estimate. Opening inventory alone cannot start a raid while Buddy waits for a spawn.
+3. When **In raid** appears, open Tab before picking anything up. A loot panel can also provide the first reading, with estimates for hidden gear. Items already held at that point count as starting gear. If detection fails, use **New run** in Tab.
 4. Check your inventory before leaving. Let Auto raid end read the result or use End raid manually. If the tracker sees a return to the Château or another queue with an unfinished run, it pauses and asks for the outcome. Use **Ctrl + F11** if needed. After saving, the next recognized spawn starts a fresh run. Keep HUNGER focused during transitions. A missed return can leave the tracker active until you end the raid manually.
 
 | Shortcut | Action |
@@ -148,7 +150,7 @@ HOVER entries in the local run log record visibility transitions, cursor coordin
 
 ## Settings → Customize HUD
 
-Use **Overlay** on the dashboard for **Always**, **Inventory + loot**, **Inventory only** or **Off**. Inventory only also hides container prices. Ctrl + F9 toggles visibility. Automatic inventory tracking continues while hidden.
+Use **Overlay** on the dashboard for **Always**, **Inventory + loot**, **Inventory only**, **Raid + panels** or **Off**. Raid + panels hides the HUD while walking in the Château. Inventory only also hides container prices. Ctrl + F9 toggles visibility. Automatic inventory tracking continues while hidden.
 
 Preview the counter (10–48 px), coin size and spacing, opacity, font, frame and bold weight. Adjust gain text (10–40 px), duration (1–6 seconds), item names and placement. Reset defaults restores the preview. Save HUD writes preferences to hud-style.txt next to position.txt.
 

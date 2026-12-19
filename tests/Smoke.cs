@@ -51,7 +51,7 @@ class Smoke
         var old = Style("Georgia|21|20|True|Left|False|True");
         if ((int)old.GetType().GetField("counter").GetValue(old)!=21 || !(bool)old.GetType().GetField("frame").GetValue(old) ||
             !Show(old,false,false)) throw new Exception("Legacy preferences");
-        for (int mode=0;mode<3;mode++)
+        for (int mode=0;mode<4;mode++)
         {
             string encoded = $"Georgia|48|40|True|Right|True|True|{mode}|28|140|40|6000|False";
             var style = Style(encoded);

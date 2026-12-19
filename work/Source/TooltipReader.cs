@@ -178,6 +178,7 @@ partial class Loot {
         if(region.Right>2560 || region.Bottom>1440)return null;
         if(!slot.Contains(GridCursor) || Control.MouseButtons!=MouseButtons.None ||
             GetForegroundWindow()!=gameWindow)return null;
+        PlanHover(region); // Preserve immediate title recognition. Rechecks use DXGI.
         using var tile=new Bitmap(TitleWidth,TitleHeight);
         try {
             using var g=Graphics.FromImage(tile);

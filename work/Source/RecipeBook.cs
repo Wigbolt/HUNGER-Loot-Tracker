@@ -45,6 +45,7 @@ partial class Loot {
         stashItem=lastHubItem=null;
         ShowActions(false);
         SyncOverlay(false);
+        hubPerf.Stop();
         var book=new RecipeBook(source,trade:panel);
         var veil=new BookShade();
         recipeBook=book;
@@ -54,7 +55,7 @@ partial class Loot {
             veil.Dispose();
             recipeBook=null;
             if(restore)ReturnToGame(game,pid);
-            WriteLog("BOOK closed "+book.CloseReasonText);
+            WriteLog("BOOK closed "+book.CloseReasonText+(panel==null?" F6":" F7"));
         };
         try{
             if(GetForegroundWindow()!=game){
@@ -70,7 +71,7 @@ partial class Loot {
                 book.Close();
                 return;
             }
-            WriteLog("BOOK open, keyboard focus verified");
+            WriteLog("BOOK open, keyboard focus verified"+(panel==null?" F6":" F7"));
         }catch(Exception ex){
             book.Dispose();
             veil.Dispose();

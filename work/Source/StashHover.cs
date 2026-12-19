@@ -12,16 +12,17 @@ partial class Loot {
     static Rectangle StorageArea(bool tall)=>tall?new Rectangle(67,275,1114,1165):StashGrid;
 
     // Selected storage tab has an ivory rim, the other a muted grey one.
-    static int StashWidth(Bitmap tabs){
+    static int StashWidth(Bitmap tabs,int dx=0,int dy=0){
+        int At(int x,int y)=>G(tabs,x+dx,y+dy);
         int Rim(int x){
             int sum=0;
             for(int i=5;i<36;i+=5)
-                sum+=G(tabs,x+i,5)+G(tabs,x+i,38)+G(tabs,x+3,i+2)+G(tabs,x+36,i+2);
+                sum+=At(x+i,5)+At(x+i,38)+At(x+3,i+2)+At(x+36,i+2);
             return sum/28;
         }
         int a=Rim(4),b=Rim(68);
         if(Math.Max(a,b)<166 || Math.Min(a,b) is <35 or >135 || Math.Abs(a-b)<85)return 0;
-        for(int x=49;x<=62;x+=4)if(G(tabs,x,22)>65)return 0;
+        for(int x=49;x<=62;x+=4)if(At(x,22)>65)return 0;
         return a>b?106:218;
     }
 
@@ -110,13 +111,33 @@ partial class Loot {
         return reader.ResolveHubHover(tile,bounds,2+side,row,entry,recent,title);
     }
 
-    bool ProbeStashHover(){
+    // At 5120x1440 the two possible bag headers and the stash tabs share a
+    // 77-pixel band. Read them together to avoid separate desktop syncs.
+    Bitmap wideHubStrip;
+    bool ProbeWideHub(out int width){
+        wideHubStrip??=new Bitmap(1392,77);
+        using(var g=Graphics.FromImage(wideHubStrip))
+            CaptureRegion(g,50,168,1392,77,true,origin:Point.Empty);
+        inventorySpan=0;
+        width=0;
+        if(Header(wideHubStrip,38+viewLeft,0))return true;
+        if(Header(wideHubStrip,38,0)){
+            inventorySpan=preparedDisplay.Width-2560;
+            return true;
+        }
+        width=StashWidth(wideHubStrip,viewLeft,33);
+        return false;
+    }
+
+    bool ProbeStashHover(int width=-1){
         var p=GridCursor;
         bool tall=TallHud(preparedDisplay);
         if(!CanPriceInHub || !hud.style.ShowIn(true,false))return false;
-        stashTabs??=new Bitmap(112,44);
-        using(var g=Graphics.FromImage(stashTabs))CaptureRegion(g,50,201,112,44,true);
-        int width=StashWidth(stashTabs);
+        if(width<0){
+            stashTabs??=new Bitmap(112,44);
+            using(var g=Graphics.FromImage(stashTabs))CaptureRegion(g,50,201,112,44,true);
+            width=StashWidth(stashTabs);
+        }
         if(width==0)return false;
         stashVisible=true;
         if(!StorageArea(tall).Contains(p) && !StashBag(tall).Contains(p) && stashItem==null)return true;

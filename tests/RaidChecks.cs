@@ -10,6 +10,10 @@ class RaidChecks
     [STAThread]
     static int Main(string[] args)
     {
+        if(args.Length==1 && args[0]=="--probe-bench")return Loot.ProbeBench();
+        if(args.Length==1 && args[0]=="--inventory-bench")return Loot.InventoryBench();
+        if(args.Length==1 && args[0]=="--bench-controls")return Loot.CheckControls();
+        if(args.Length==1 && args[0]=="--composition")return Loot.CheckComposition();
         if(args.Length==1 && args[0]=="--market-live")return Loot.CheckMarketLive();
         if(args.Length==2 && args[0]=="--atlas")return Loot.AtlasPreview(args[1]);
         if(args.Length==2 && args[0]=="--book")return Loot.CheckBook(args[1]);
@@ -19,6 +23,7 @@ class RaidChecks
         if(args.Length==2 && args[0]=="--title-loot")return Loot.CheckTitleLoot(args[1]);
         if(args.Length==2 && args[0]=="--continuity")return Loot.CheckContinuity(args[1]);
         if(args.Length==2 && args[0]=="--stability")return Loot.CheckStability(args[1]);
+        if(args.Length==2 && args[0]=="--match-window")return Loot.CheckMatchWindow(args[1]);
         if(args.Length>=1 && args[0]=="--window-test")return Loot.CheckCapture();
         if(args.Length==2 && args[0]=="--welcome")return Loot.PreviewWelcome(args[1]);
         if(args.Length==2 && args[0]=="--wide-clip")return Loot.CheckWideClip(args[1]);
@@ -267,7 +272,7 @@ partial class Loot
             if(!RaidOrigins(app.preparedDisplay,QueueArea).SequenceEqual(new[]{Point.Empty,new Point(0,72),new Point(0,144)}))
                 throw new Exception("16:10 queue offsets");
             app.preparedDisplay=new Size(1280,1024);
-            if(app.AwaitingSpawn) throw new Exception("Untested layout blocked");
+            if(!app.AwaitingSpawn) throw new Exception("5:4 auto start disabled");
             if(app.Returning(true,now) || !app.Returning(true,now.AddMilliseconds(145)) ||
                app.Returning(false,now.AddMilliseconds(300)) || app.Returning(true,now.AddSeconds(3)))
                 throw new Exception("Hub confirmation");
@@ -561,15 +566,337 @@ partial class Loot
         Console.WriteLine("PASS provisional pickups, pouch reconciliation and wide container confirmation");
     }
 
+    static void CheckCaptureSizes()
+    {
+        var cycle=new RaidCycle();
+        var now=DateTime.UtcNow;
+        foreach(var expected in new[]{EntrySignal.Queue,EntrySignal.Spawn,EntrySignal.Queue,EntrySignal.Loading})
+            if(cycle.Next(now,false)!=expected || cycle.Next(now)!=expected)throw new Exception("Capture advanced queue");
+        foreach(var (w,h) in new[]{(640,480),(1280,720),(1366,768),(1600,900),(1920,1080),(2560,1440),(3840,2160),
+            (1280,1024),(1440,1080),(1600,1200),(1920,1440),(1680,1050),(1728,1080),(1920,1200),(2304,1440),(2560,1600),
+            (2560,1080),(3440,1440),(3840,1600),(3840,1080),(5120,1440)}){
+            Size size=new(w,h);
+            var bounds=new Rectangle(Point.Empty,size);
+            using var f=new WideFrame(size,CaptureMode.Hub);
+            using var output=new Bitmap(36,36);
+            using var g=Graphics.FromImage(output);
+            int idle=f.Regions.Sum(r=>r.Width*r.Height);
+            var active=f.Plan(CaptureMode.Hub|CaptureMode.Approach);
+            if(f.Regions==active || active.Length<=f.Regions.Length)throw new Exception("Uncommitted capture plan");
+            foreach(var mode in new[]{CaptureMode.Hub|CaptureMode.Queue,CaptureMode.Hub|CaptureMode.Report,
+                CaptureMode.Raid,CaptureMode.Raid|CaptureMode.Death,CaptureMode.Raid|CaptureMode.Extraction,CaptureMode.All}){
+                f.Select(mode);
+                if(f.Regions.Any(r=>!bounds.Contains(r) || r.IsEmpty))throw new Exception("Offscreen capture "+size+" "+mode);
+            }
+            if(idle>=f.Regions.Sum(r=>r.Width*r.Height)/2)throw new Exception("Idle capture too large "+size);
+            float ratio=DisplayScale(size);
+            int left=ViewLeft(size,ratio);
+            foreach(bool bag in new[]{false,true}){
+                int x=bag?88:1098, y=bag?168:674;
+                f.Select(CaptureMode.Raid);
+                using(var brush=Graphics.FromImage(f.Image)){
+                    brush.Clear(Color.Black);
+                    foreach(var (dx,dy) in new[]{(5,5),(17,5),(29,5),(17,17),(5,29)})
+                        brush.FillRectangle(Brushes.White,(bag?0:left)+(x+dx-4)*ratio,(y+dy-4)*ratio,9*ratio,9*ratio);
+                }
+                var panel=f.PanelRegions();
+                if(panel?.Length!=5 || panel.Any(r=>!bounds.Contains(r)) ||
+                   panel.Sum(r=>r.Width*r.Height)>=2560*1440*ratio*ratio*.7 ||
+                   !ReferenceEquals(panel,f.Predict(CaptureMode.Raid,Point.Empty)) ||
+                   f.Predict(CaptureMode.Hub,Point.Empty)!=null)
+                    throw new Exception("Missing DXGI panel "+size+" bag="+bag);
+                f.Select(CaptureMode.Hub);
+                if(f.HasPanel || f.Copy(g,new Rectangle(w/2,h/2,1,1),0,0))
+                    throw new Exception("Stale panel "+size);
+            }
+            if(w==5120 || w==3840 || w==2560)Console.WriteLine($"Hub {size} pixels={idle}");
+        }
+        Console.WriteLine("PASS 21 capture sizes, hub/queue/report/raid plans and panel isolation");
+    }
+
+    public static int CheckControls(){
+        System.Windows.Forms.Application.SetHighDpiMode(System.Windows.Forms.HighDpiMode.PerMonitorV2);
+        Init();
+        if(Bench=="G"){
+            RunStaticHud(()=>true,1200);
+            string file=Path.Combine(Path.GetDirectoryName(positionFile),"Logs","Overlay-test-G.txt");
+            var end=File.ReadLines(file).Last();
+            Console.WriteLine(end);
+            if(Environment.ExitCode!=0 || !end.Contains("finished source=off scans=0 hud=True renderer=dcomp") ||
+               !end.Contains("commits=1 uploads=1"))throw new Exception("Static control changed");
+        }else if(Bench=="F"){
+            using var panel=new Hud();
+            panel.Show();
+            System.Windows.Forms.Application.DoEvents();
+            if(panel.Visible || panel.Commits!=0 || !useDxgi)throw new Exception("Hidden HUD control");
+            using var scanner=new Scanner();
+            var size=System.Windows.Forms.Screen.PrimaryScreen.Bounds.Size;
+            for(int i=0;i<10;i++){
+                var result=scanner.ReadWide(1,size,CaptureMode.Hub,Point.Empty,false).GetAwaiter().GetResult();
+                if(result.frame!=null && scanner.Maps>0){
+                    Console.WriteLine($"PASS hidden HUD, DXGI maps={scanner.Maps} bytes={scanner.Bytes}");
+                    return 0;
+                }
+                System.Threading.Thread.Sleep(25);
+            }
+            throw new Exception("No DXGI capture in F");
+        }else throw new Exception("Run with LOOT_BENCH=F or G");
+        return 0;
+    }
+    static void CheckStackCover(){
+        using var frame=new Bitmap(2560,1440);
+        using var brush=Graphics.FromImage(frame);
+        var item=new Product{name="Test stack",max=20};
+        Rectangle box=new(1340,731,106,106);
+        var old=new Reading{valid=true,capacity=10};
+        var entry=new Entry{slot=3,item=item,count=14,bounds=box};
+        old.slots.Add(entry);
+        brush.FillRectangle(Brushes.White,1420,819,4,12);
+        brush.FillRectangle(Brushes.White,1432,819,4,12);
+        entry.counter=StackFoot(frame,box);
+        var now=new Reading{valid=true,capacity=10};
+        RestoreCoveredStacks(frame,old,now);
+        if(now.slots.Count!=1 || now.slots[0].count!=14)throw new Exception("Lost covered stack");
+        now.slots.Clear();
+        now.slots.Add(new Entry{slot=4,item=item,count=14});
+        RestoreCoveredStacks(frame,old,now);
+        if(now.slots.Count!=1)throw new Exception("Duplicated move");
+        now.slots[0]=new Entry{slot=3,item=item,count=9};
+        RestoreCoveredStacks(frame,old,now);
+        if(now.slots.Count!=1 || now.slots[0].count!=9)throw new Exception("Ignored new count");
+        now.slots.Clear();
+        brush.Clear(Color.Black);
+        RestoreCoveredStacks(frame,old,now);
+        if(now.slots.Count!=0)throw new Exception("Kept removed stack");
+        Console.WriteLine("PASS covered counter, move, quantity change and removal");
+    }
+    static void CheckWideRegions()
+    {
+        using var snapshot=new WideFrame(new Size(5120,1440),CaptureMode.All);
+        using var target=new Bitmap(2560,1440);
+        using var g=Graphics.FromImage(target);
+        var bounds=new Rectangle(Point.Empty,snapshot.Size);
+        long area=0;
+        foreach(var region in snapshot.Regions){
+            if(!bounds.Contains(region) || !snapshot.Copy(g,region,0,0))
+                throw new Exception("Probe outside captured regions "+region);
+            area+=region.Width*region.Height;
+        }
+        if(snapshot.PanelRegions()!=null || snapshot.Copy(g,new Rectangle(2400,800,100,100),0,0))
+            throw new Exception("Idle capture exposed an old panel");
+        void HeaderAt(int x,int y){
+            using var brush=Graphics.FromImage(snapshot.Image);
+            brush.Clear(Color.Black);
+            foreach(var p in new[]{new Point(5,5),new Point(17,5),new Point(29,5),new Point(17,17),new Point(5,29)})
+                brush.FillRectangle(Brushes.White,x+p.X-2,y+p.Y-2,5,5);
+        }
+        HeaderAt(88,168);
+        snapshot.Image.SetPixel(4333,224,Color.Red);
+        if(snapshot.PanelRegions()?.Length!=5 ||
+           !snapshot.Copy(g,new Rectangle(78,155,1380,1040),78,155) ||
+           !snapshot.Copy(g,new Rectangle(4328,220,116,500),1768,220) ||
+           target.GetPixel(1773,224).R!=255 || !Header(target,88,168) ||
+           snapshot.Copy(g,new Rectangle(2396,731,106,106),0,0))
+            throw new Exception("Split DXGI inventory");
+        var native=new int[2560*1440];
+        if(!snapshot.CopyNative(native,true) || native[224*2560+1773]!=snapshot.Pixels[224*5120+4333] ||
+           snapshot.CopyNative(native,false))throw new Exception("Native split panel");
+        HeaderAt(2378,674);
+        if(snapshot.PanelRegions()?.Length!=5 ||
+           !snapshot.Copy(g,new Rectangle(2360,655,1160,785),1080,655) ||
+           !Header(target,1098,674) || snapshot.Copy(g,new Rectangle(4328,220,116,500),0,0))
+            throw new Exception("Centered DXGI container");
+        using(var brush=Graphics.FromImage(snapshot.Image)){
+            brush.Clear(Color.Black);
+            brush.FillRectangle(Brushes.White,1334,201,40,44);
+            brush.FillRectangle(Brushes.Gray,1398,201,40,44);
+        }
+        var stash=snapshot.PanelRegions(new Point(1780,520));
+        if(stash?.Length!=1 || !stash[0].Contains(new Rectangle(1680,420,210,210)) ||
+           stash[0].Width>660 || snapshot.Copy(g,new Rectangle(2360,655,1160,785),0,0))
+            throw new Exception("DXGI stash");
+        snapshot.Select(CaptureMode.Hub);
+        snapshot.PanelRegions(new Point(1780,520));
+        var moved=snapshot.Predict(CaptureMode.Hub,new Point(2400,600));
+        if(!moved[0].Contains(2400,600) || snapshot.Copy(g,new Rectangle(2400,600,1,1),0,0))
+            throw new Exception("Prediction leaked uncommitted hover pixels");
+        var predicted=snapshot.NextPlan(CaptureMode.Hub,true,new Point(1780,520));
+        if(!Array.Exists(predicted,a=>a.Contains(new Rectangle(1860,492,582,38))))
+            throw new Exception("Missing first title prediction");
+        var title=new Rectangle(840,510,582,38);
+        var origin=new Point(1280,0);
+        if(snapshot.Request(title,origin))throw new Exception("Stale tooltip");
+        var plan=snapshot.NextPlan(CaptureMode.Hub,true);
+        title.Offset(origin);
+        if(snapshot.Copy(g,title,0,0))throw new Exception("Uncommitted tooltip");
+        snapshot.Select(CaptureMode.Hub,plan);
+        if(!snapshot.Copy(g,title,0,0))throw new Exception("Missing DXGI tooltip");
+        snapshot.Select(CaptureMode.Hub);
+        if(snapshot.Copy(g,title,0,0))throw new Exception("Expired tooltip");
+        if(!new[]{0,250,1000,3000,10000,30000,30000}.SequenceEqual(
+            Enumerable.Range(0,7).Select(i=>Scanner.RetryDelay(i,true))) ||
+            Scanner.RetryDelay(0,false)!=250)throw new Exception("DXGI retry");
+        Console.WriteLine($"PASS wide DXGI idle pixels={area}, stash, split bag and centered loot");
+    }
+
+    static void CheckContainerStart()
+    {
+        using var frame=new Bitmap(2560,1440);
+        // Synthetic right-hand header, stowed header and empty toolbelt.
+        using(var g=Graphics.FromImage(frame)){
+            foreach(var p in new[]{new Point(5,5),new Point(17,5),new Point(29,5),new Point(17,17),new Point(5,29)})
+                g.FillRectangle(Brushes.White,1098+p.X-2,674+p.Y-2,5,5);
+            for(int i=0;i<15;i++){
+                var r=GearBounds(false,i);
+                g.DrawRectangle(Pens.White,r.X,r.Y,r.Width-1,r.Height-1);
+            }
+        }
+        for(int i=0;i<400;i++)
+            if((slingHeader[i>>3]&(1<<(i&7)))!=0)frame.SetPixel(1098+i%20*2,907+i/20*2,Color.White);
+        Reading Bag(params Entry[] items){
+            var r=new Reading{valid=true,capacity=5,coins=new[]{0,4,11}};
+            r.slots.AddRange(items);
+            return r;
+        }
+        void Feed(Loot app,Reading r)=>app.Live(frame,new PanelResult(false,"Container",r));
+        var food=TestItem("Thin Gruel",1,1);
+        var key=TestItem("Bronze Key",2,1);
+        using var app=new Loot();
+        app.showGain.Checked=false;
+        data=null;
+        var bad=Bag(food);
+        bad.capacity=21;
+        Feed(app,bad);
+        if(app.start!=null || app.acceptedCapacity!=0)throw new Exception("Truncated start");
+        Feed(app,Bag(food));
+        if(app.start!=null)throw new Exception("Single frame baseline");
+        Feed(app,Bag(food,key));
+        if(app.start==null || app.initialCash!=411 || app.loot!=key.item.price)
+            throw new Exception("First transfer");
+        app.CheckReading("first Tab",true,420,key.item.price+9,new[]{food,key,
+            TestItem("White Pearl",100,1),TestItem("Longsword",101,1)});
+        app.CheckReading("later transfer",true,420,key.item.price+9,new[]{food,
+            TestItem("Bronze Key",100,1),TestItem("Longsword",101,1)});
+        using var regular=new Loot();
+        data=null;
+        Feed(regular,Bag(food));
+        Feed(regular,Bag(food));
+        if(!regular.containerStart || regular.start==null || regular.loot!=0)
+            throw new Exception("Repeated loot panel");
+        regular.CheckReading("first lockbox move",true,411,0,new[]{TestItem("Thin Gruel",100,1)});
+        if(regular.start[food.item.name]!=1)throw new Exception("Duplicate baseline after move");
+        if(EarlyTransfer(Bag(TestItem("Grape Must",1,2)),Bag(TestItem("Grape Must",1,12),key)))
+            throw new Exception("Unstable count");
+        Console.WriteLine("PASS container start, early transfer, hidden gear, pouch and Tab reconciliation");
+    }
+
+    static void CheckSplitInventory()
+    {
+        var old=(scale,viewLeft,inventorySpan,gridOffset);
+        try {
+            gridOffset=Point.Empty;
+            foreach(int width in new[]{5120,3840}){
+                using var shot=new Bitmap(width,width*9/32);
+                scale=DisplayScale(shot.Size);
+                viewLeft=ViewLeft(shot.Size,scale);
+                inventorySpan=width-(int)Math.Round(2560*scale);
+                int Px(int x)=>(int)Math.Round(x*scale);
+                using(var g=Graphics.FromImage(shot)){
+                    g.ScaleTransform(scale,scale);
+                    foreach(var p in new[]{new Point(5,5),new Point(17,5),new Point(29,5),new Point(17,17),new Point(5,29)})
+                        g.FillRectangle(Brushes.White,88+p.X-3,168+p.Y-3,7,7);
+                    g.FillRectangle(Brushes.Red,4340,232,16,16);
+                    g.FillRectangle(Brushes.Blue,2480,740,16,16);
+                }
+                using(var frame=NormalizeShot(shot))
+                    if(!Header(frame,88,168) || frame.GetPixel(1788,240).R<220 ||
+                       PanelOrigin(78)!=0 || PanelOrigin(1768)!=inventorySpan ||
+                       PanelCursor(new Point(Px(4348),Px(240)))!=new Point(1788,240) ||
+                       PanelCursor(new Point(width/2,Px(240))).X>=0)
+                        throw new Exception("Split inventory "+width);
+                inventorySpan=0;
+                using(var g=Graphics.FromImage(shot))g.FillRectangle(Brushes.Black,0,0,Px(130),Px(210));
+                using var loot=NormalizeShot(shot);
+                if(loot.GetPixel(1208,748).B<220 || PanelOrigin(1112)!=viewLeft ||
+                   PanelCursor(new Point(Px(2488),Px(748)))!=new Point(1208,748))
+                    throw new Exception("Centered loot "+width);
+            }
+        } finally { (scale,viewLeft,inventorySpan,gridOffset)=old; }
+        Console.WriteLine("PASS 32:9 edge inventory, equipment, cursor and centered loot");
+    }
+
     public static void CheckRaid()
     {
         Init();
         CheckCatalogRules();
         CheckContainerCraft();
+        using(var layer=new PriceLayer())layer.CheckPriceViewport();
         CheckInstaller();
         CheckCoinStacks();
         CheckPickups();
         CheckWidePairs();
+        CheckSplitInventory();
+        CheckContainerStart();
+        CheckWideRegions();
+        CheckStackCover();
+        if(TraceLimit(null,"8")!=25 || TraceLimit("A",null)!=8 || TraceLimit("F","12")!=12 ||
+           TraceLimit("B","0")!=8 || CaptureSource(true,"reuse")!="reuse" ||
+           CaptureSource(true,"regions")!="dxgi" || CaptureSource(false,"waiting")!="waiting" ||
+           CaptureSource(false,null)!="gdi")throw new Exception("Invalid benchmark settings or source");
+        Console.WriteLine("PASS benchmark thresholds and fresh/reuse/fallback classification");
+        var records=new TraceRing("check-spikes.txt");
+        for(int i=0;i<140;i++)records.Add(i.ToString());
+        records.Flush(true);
+        var saved=File.ReadAllLines(Path.Combine(Path.GetDirectoryName(positionFile),"Logs","check-spikes.txt"));
+        if(saved.Length!=128 || saved[0]!="12" || saved[^1]!="139")throw new Exception("Trace history");
+        var trace=new ScanSample{Begin=1}.Spike(31,new HubPerformance{Source="waiting"});
+        if(!trace.Contains("path=waiting") || trace.Contains("pre=-"))throw new Exception("Incomplete scan timing");
+        Console.WriteLine("PASS 128-entry trace history and waiting timings");
+        CheckCaptureSizes();
+        var perf=new HubPerformance();
+        var perfFile=Path.Combine(Path.GetDirectoryName(positionFile),"Logs","Overlay-performance.txt");
+        long tick=System.Diagnostics.Stopwatch.Frequency;
+        for(int i=1;i<=35;i++){
+            perf.Begin();
+            perf.Calls=2;
+            perf.Milliseconds=i;
+            perf.Add("mode=[Always] hud=True",i*tick,i+1);
+        }
+        perf.Begin();
+        perf.Add("mode=[Raid + panels] hud=False",40*tick,2);
+        perf.Add("mode=[Off] hud=False",41*tick,3);
+        perf.Stop();
+        perf.Drain();
+        var lines=File.ReadAllLines(perfFile);
+        if(!lines[^3].Contains("scans=35 gdiCalls=70 gdiP95Ms=34.00 gdiMaxMs=35.00") ||
+           !lines[^2].Contains("mode=[Raid + panels] hud=False scans=1 gdiCalls=0") ||
+           !lines[^1].Contains("mode=[Off] hud=False scans=1"))
+            throw new Exception("Performance log grouping");
+        Console.WriteLine("PASS isolated performance log, percentiles and mode switches");
+        if(!lines[^4].Contains("refreshHz=") || !lines[^4].Contains("vrr="))
+            throw new Exception("Missing display metadata");
+        perf.Begin();
+        perf.Add("same panel",tick,1);
+        perf.Stop();
+        perf.Begin();
+        perf.Add("same panel",9*tick,1);
+        if(!perf.Summary().Contains("maxScanGapMs=0.00"))throw new Exception("Book pause counted as stall");
+        perf.Stop();
+        perf.Drain();
+        var raidHud=new HudStyle{mode=3};
+        if(raidHud.ShowHud(false,false,false) || !raidHud.ShowHud(true,false,false) ||
+           !raidHud.ShowHud(false,true,false) || !raidHud.ShowHud(false,false,true) ||
+           !new HudStyle{mode=0}.ShowHud(false,false,false))
+            throw new Exception("Raid + panels visibility");
+        using(var strip=new Bitmap(1392,77)){
+            using(var g=Graphics.FromImage(strip)){
+                g.FillRectangle(Brushes.White,1284,33,40,44);
+                g.FillRectangle(Brushes.Gray,1348,33,40,44);
+            }
+            if(StashWidth(strip,1280,33)!=106 || StashWidth(strip)!=0)
+                throw new Exception("Wide stash origin");
+        }
+        Console.WriteLine("PASS Raid + panels visibility and batched stash tabs");
         CheckContainerMemory();
         CheckBagSwap();
         CheckPurse();

@@ -7,7 +7,7 @@ partial class Loot {
     // Prepare recognition methods in the background. No raid state, image data or user settings are touched.
     internal static void PrepareScanner(){
         var names=new HashSet<string>{
-            "Live","Scan","ReadPanel","CachedAmount","ReadGear","Sections","Identify","Inspect","Display","Calculate",
+            "Live","Scan","ReadPanel","CachedAmount","ReadGear","InspectGear","ReadPrices","UpdatePrices","PrepareLines","PresentLines","Sections","Identify","Inspect","Display","Calculate",
             "SetBase","ConfirmGain","ReadItems","ReadAmount","Recognize","StackDigits","ReadPair",
             "CachedMatch","IconFeatures","CachePixels","CopySnapshot","Match","Searching",
             "Row","WriteLog","ReconcileBox","Accept","RetryBagIcon","AddFind","SlotDetails",

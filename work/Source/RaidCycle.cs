@@ -22,15 +22,17 @@ partial class Loot
             status="Match found";
             matchUntil=now.AddMinutes(2);
         }
-        public EntrySignal Next(DateTime now)
+        public EntrySignal Next(DateTime now,bool advance=true)
         {
             if(hits>0 && (now-seen).TotalSeconds<1) return candidate;
             if((now-loading).TotalSeconds<90) return EntrySignal.Spawn;
+            int next=turn+1;
+            if(advance)turn=next;
             if(now<matchUntil || (now-queued).TotalMinutes<10)
-                return ++turn%2==0?EntrySignal.Loading:EntrySignal.Spawn;
-            status="Waiting for spawn";
+                return next%2==0?EntrySignal.Loading:EntrySignal.Spawn;
+            if(advance)status="Waiting for spawn";
             // Check the queue first, then alternate it with spawn and loading.
-            return (++turn%4) switch { 2=>EntrySignal.Spawn,0=>EntrySignal.Loading,_=>EntrySignal.Queue };
+            return (next%4) switch { 2=>EntrySignal.Spawn,0=>EntrySignal.Loading,_=>EntrySignal.Queue };
         }
         public bool Observe(EntrySignal signal,bool match,DateTime now,string map=null)
         {
@@ -57,7 +59,7 @@ partial class Loot
     bool autoStart=setup.AutoStart??!File.Exists(ManualStartFile),readyForBag;
     RaidCycle cycle=new RaidCycle();
     DateTime nextEntryCheck;
-    readonly Bitmap[] entryTiles=new Bitmap[3];
+    readonly Bitmap[] entryTiles=new Bitmap[5];
     Bitmap EntryTile(int index,Rectangle area)
     {
         var old=entryTiles[index];
@@ -68,6 +70,7 @@ partial class Loot
 
     T ReadEntry<T>(Rectangle area,Bitmap tile,Func<Bitmap,T> read)
     {
+        tile.Tag=scale<.5f?preparedDisplay:null;
         if(!TallHud(preparedDisplay) || area==LoadingArea)return ReadRaidTile(area,tile,read);
         using(var g=Graphics.FromImage(tile))CaptureRegion(g,area.X,area.Y,area.Width,area.Height,true);
         return read(tile);
@@ -75,7 +78,7 @@ partial class Loot
     bool AwaitingSpawn {
         get {
             var size=preparedDisplay.IsEmpty?Screen.PrimaryScreen.Bounds.Size:preparedDisplay;
-            return autoStart && RaidDisplay(size) && (reported || (start==null && !readyForBag));
+            return autoStart && DisplayScale(size)>0 && (reported || (start==null && !readyForBag));
         }
     }
 
@@ -127,11 +130,75 @@ partial class Loot
         if(autoReport && overlayEnabled) ShowRaidOverlay(gameWindow);
     }
 
+    DateTime nextLocationCheck,lastLocationCheck;
+    int compassHits,hubLooks;
+    string locationLabel="Detecting…";
+    bool LocationDue(DateTime now)=>AwaitingSpawn && !hubPaused && arrival==null && queueWindow==0 &&
+        cycle.status=="Waiting for spawn" && now>=nextLocationCheck;
+    void InterruptLocation(){
+        compassHits=hubLooks=0;
+        nextLocationCheck=lastLocationCheck=default;
+        locationLabel="Detecting…";
+    }
+    void ShowWaitingStatus(){
+        string text=cycle.status=="Waiting for spawn"?locationLabel:cycle.status;
+        if(hud.message==text)return;
+        hud.message=text;
+        hud.Invalidate();
+        if(!developerMode && page==0)Invalidate(new Rectangle(0,69,ClientSize.Width,78));
+        WriteLog("RAID WAIT  "+text);
+        Invalidate();
+    }
+    void AtStash(){
+        InterruptLocation();
+        locationLabel="In Château";
+        if(AwaitingSpawn && !hubPaused)ShowWaitingStatus();
+    }
+    // A cold start has no queue history. Require consecutive foreground samples,
+    // and never resurrect a raid after its report has already been saved.
+    bool ProbeLocation(DateTime now){
+        if(!LocationDue(now))return false;
+        Bitmap Tile(int index,Rectangle area,Point origin){
+            var tile=EntryTile(index,area);
+            tile.Tag=scale<.5f?preparedDisplay:null;
+            using var g=Graphics.FromImage(tile);
+            CaptureRegion(g,area.X,area.Y,area.Width,area.Height,true,origin:origin);
+            return tile;
+        }
+        var mid=new Point(viewLeft,0);
+        var bar=Tile(3,HealthBand,RaidOrigin(preparedDisplay,BarArea,2));
+        int red=HealthSamples(bar);
+        bool compass=red>=15 && HasCompass(Tile(4,CompassBand,mid));
+        if(GetForegroundWindow()!=gameWindow){InterruptLocation();return false;}
+        if((now-lastLocationCheck).TotalMilliseconds is <90 or >1600)compassHits=hubLooks=0;
+        lastLocationCheck=now;
+        compassHits=compass?compassHits+1:0;
+        hubLooks=!compass && red>=22?Math.Min(3,hubLooks+1):0;
+        nextLocationCheck=now.AddMilliseconds(compassHits is 1 or 2 || hubLooks is 1 or 2?200:1000);
+        if(compassHits>=3 && !reported){
+            StartArrival(null,ArrivalKind.RaidHud);
+            return true;
+        }
+        if(hubLooks>=3)locationLabel="Likely Château";
+        else if(compass || red<15)locationLabel="Detecting…";
+        return false;
+    }
+
+    void StartArrival(string map,ArrivalKind kind){
+        if(!AwaitingSpawn || ending)return;
+        ResetRun();
+        raidLocation=map;
+        hud.PromptAtSpawn();
+        WriteLog("AUTO START  "+(map??"unknown map")+" via "+kind+". Awaiting starting gear.");
+    }
+
     void ProbeEntry()
     {
         CheckBanner();
+        if(arrival!=null){ProbeArrival(false);return;}
         DateTime now=DateTime.UtcNow;
-        if(now<nextEntryCheck) return;
+        if(ProbeLocation(now))return;
+        if(now<nextEntryCheck){ShowWaitingStatus();return;}
         EntrySignal signal=cycle.Next(now);
         var area=EntryArea(preparedDisplay,signal==EntrySignal.Queue?QueueArea:signal==EntrySignal.Loading?LoadingArea:SpawnArea);
         int index=(int)signal;
@@ -146,17 +213,7 @@ partial class Loot
         if(cycle.Searching && signal==EntrySignal.Queue && match && queueWindow==0)ArmSearch();
         if(!cycle.Searching && queueWindow!=0)ClearSearch();
         if(spawn) {
-            if(!AwaitingSpawn || ending) return;
-            ResetRun();
-            raidLocation=map;
-            hud.PromptAtSpawn();
-            WriteLog("AUTO START  "+map+" spawn confirmed. Awaiting starting gear.");
-        } else if(hud.message!=cycle.status) {
-            hud.message=cycle.status;
-            hud.Invalidate();
-            if(!developerMode && page==0)Invalidate(new Rectangle(0,69,ClientSize.Width,78));
-            WriteLog("RAID WAIT  "+cycle.status);
-            Invalidate();
-        }
+            StartArrival(map,ArrivalKind.Spawn);
+        } else ShowWaitingStatus();
     }
 }

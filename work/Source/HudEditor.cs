@@ -178,9 +178,9 @@ partial class Loot {
         Range(1,"Display time",85,1000,6000,()=>draft.duration,v=>draft.duration=v,"",100);
         Choices(1,"Position relative to counter",164,["Below","Above"],()=>draft.above?1:0,v=>draft.above=v==1);
         Choices(1,"Show in each gain",252,["Value only","Value and item"],()=>draft.names?1:0,v=>draft.names=v==1);
-        Choices(2,"Show overlay",8,["Always","Tab + loot","Tab only"],()=>draft.mode,v=>draft.mode=v);
+        Choices(2,"Show overlay",8,["Always","Tab + loot","Tab only","Raid +"],()=>draft.mode,v=>draft.mode=v);
         Choices(2,"Raid buttons",104,HudStyle.Sides,()=>Array.IndexOf(HudStyle.Sides,draft.side),v=>draft.side=HudStyle.Sides[v]);
-        LabelAt(pages[2],"Tab only hides container prices. Buttons move to fit the available space near screen edges.",0,181,345,normal,AtlasSoft,70);
+        LabelAt(pages[2],"Raid + shows the HUD in raids and on panels, hiding it while walking in the Château. Tab only hides container prices.",0,181,345,normal,AtlasSoft,70);
         var cancel=ButtonAt(form,"Cancel",right-254,544,106,()=>form.DialogResult=DialogResult.Cancel);
         form.CancelButton=cancel;
         ButtonAt(form,"Reset defaults",26,544,136,()=>{draft=new HudStyle();RefreshSample();});

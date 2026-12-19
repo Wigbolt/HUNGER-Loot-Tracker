@@ -6,7 +6,7 @@ Changes since RC163
 
 ## In game
 
-- **Faster crafting previews.** Switching back to a recipe took **96% less time** in our tests. Switching materials took **55% less time** once previews were ready.
+- **Faster crafting previews.** Compared with RC163, returning to a preview took **89% less time** and switching materials took **55% less time** in our benchmark.
 - **Inventory.** Fixed a bug that made some items appear unidentified when switching between inventory and loot screens.
 - **Loot.** Fixed false loot gains when closing containers and a bug that brought back the search counter over empty slots.
 - **Alt+Tab.** Fixed issues that could start raid tracking too early or leave Buddy stuck on “Searching for a raid” after switching back.

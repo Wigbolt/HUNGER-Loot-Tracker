@@ -10,25 +10,20 @@ HUNGER Buddy is a Windows overlay for HUNGER. It reads your inventory from the s
 
 ## Changes since RC163
 
-- **Faster crafting previews.** Switching back to a recipe took **96% less time** in our tests. Switching materials took **55% less time** once previews were ready.
+- **Faster crafting previews.** Compared with RC163, returning to a preview took **89% less time** and switching materials took **55% less time** in our benchmark.
 - **Inventory.** Fixed a bug that made some items appear unidentified when switching between inventory and loot screens.
 - **Loot.** Fixed false loot gains when closing containers and a bug that brought back the search counter over empty slots.
 - **Alt+Tab.** Fixed issues that could start raid tracking too early or leave Buddy stuck on “Searching for a raid” after switching back.
 
-## Performance
+## Crafting performance
 
-In the crafting benchmark, the first preview took about 24 ms. Returning to it took **0.39 ms**, down from **10.44 ms**.
+| Preview time | RC163 | RC181 | Reduction |
+| --- | ---: | ---: | ---: |
+| Return to a previous material | 11.72 ms | **1.30 ms** | **89%** |
+| Switch to another material | 2.31 ms | **1.04 ms** | **55%** |
+| Open the first preview after setup | 16.58 ms | **14.35 ms** | **13%** |
 
-| Crafting benchmark | Reduction | Before → after | Builds |
-| --- | ---: | ---: | --- |
-| Time to show a cached preview | **96.2%** | 10.44 → 0.39 ms | RC171 hotfix → RC172 |
-| Memory allocated on return | **98.0%** | 13,400 → 264 B | RC171 hotfix → RC172 |
-| Time to switch materials after setup | **54.9%** | 2.36 → 1.06 ms | RC172 → RC173 |
-| Memory allocated on first draw after setup | **85.6%** | 109,536 → 15,752 B | RC172 → RC173 |
-
-**RC163 vs. RC181** · Across eight rounds on an RTX 5080, the first inventory calculation rose from 6.44 to 6.92 ms. Repeat calculations stayed at 0.07 ms. These timings measure Buddy’s work. Game FPS and Radeon frame pacing need separate testing.
-
-[All benchmarks, live raid results and test method](docs/RC181-performance.md)
+Median time to select and draw a preview in ten paired tests. [Test method and full results](docs/RC181-performance.md)
 
 ![Container loot with individual prices and a total](docs/loot-prices.png)
 

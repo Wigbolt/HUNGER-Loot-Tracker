@@ -23,10 +23,10 @@ try{
         foreach($path in $paths){
             $text=Get-Content "$root/$path" -Raw
             $parts=$text -split '## Previous releases',2
-            $parts[0]=$parts[0].Replace($original.Version,$version)
             if($path.EndsWith('Loot.cs')){
+                $parts[0]=$parts[0].Replace('AssemblyInformationalVersion("'+$original.Version+'"','AssemblyInformationalVersion("'+$version+'"')
                 $parts[0]=$parts[0].Replace('AssemblyFileVersion("'+$original.FileVersion+'"','AssemblyFileVersion("'+$fileVersion+'"').Replace('AssemblyVersion("'+$original.Version.Split('-')[0]+'.0"','AssemblyVersion("'+$core+'.0"')
-            }
+            }else{$parts[0]=$parts[0].Replace($original.Version,$version)}
             Set-Content "$stage/$path" -NoNewline ($parts -join '## Previous releases')
         }
         $candidate=Read-Candidate $stage

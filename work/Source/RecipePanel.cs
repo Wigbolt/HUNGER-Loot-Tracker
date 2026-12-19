@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
 using System.Drawing;
+using System.Diagnostics;
 using System.Windows.Forms;
 
 partial class Loot {
@@ -35,21 +36,50 @@ partial class Loot {
         Rectangle card,details;
         RecipeTarget target;
         readonly Timer motion=new(){Interval=16};
+        int lastDrop;
         int Drop {
             get {
-                double remaining=Math.Clamp(1-(Environment.TickCount64-started)/160d,0,1);
-                return dropTo+(int)Math.Round((dropFrom-dropTo)*remaining*remaining);
+                if(dropFrom==dropTo)return dropTo;
+                double t=Math.Clamp(Stopwatch.GetElapsedTime(started).TotalMilliseconds/160d,0,1);
+                // Keep some initial velocity and ease into the resting position.
+                double progress=t<0.8 ? t/0.9 : 1-(1-t)*(1-t)/0.36;
+                return dropFrom+(int)Math.Round((dropTo-dropFrom)*progress);
             }
         }
         void Animate(object sender,EventArgs e){
-            if(Drop==dropTo || !Visible)motion.Stop();
-            Invalidate();
+            if(composed){
+                if(Stopwatch.GetElapsedTime(started).TotalMilliseconds<SlideMs)return;
+                motion.Stop();
+                lastDrop=dropFrom=dropTo;
+                composed=false;
+                if(craftItem!=null && Visible && !card.IsEmpty){
+                    target??=new RecipeTarget(this);
+                    target.Place(card,CraftRows(craftItem).Length);
+                }
+                return;
+            }
+            int next=Drop;
+            if(next==dropTo || !Visible){
+                motion.Stop();
+                dropFrom=dropTo;
+            }
+            if(!Visible || next==lastDrop)return;
+            if(selection>=0 || depth!=0 || viewportRow>0 || shown.Count==0 || !hubSource.IsEmpty){
+                Invalidate();
+                return;
+            }
+            // Cover the connector, both bar positions, total and optional recipe strip.
+            int top=639+shown[0].panelOffset;
+            int bottom=top+12+43+(craftItem==null?46:53+116)+Math.Max(lastDrop,Math.Max(next,dropTo));
+            InvalidatePrice(Rectangle.FromLTRB(0,top,1120,bottom));
         }
         void Shift(int pixels){
             if(dropTo==pixels)return;
-            dropFrom=Drop;
+            dropFrom=composed?SlidePosition:lastDrop;
+            composed=false;
+            motion.Interval=16;
             dropTo=pixels;
-            started=Environment.TickCount64;
+            started=Stopwatch.GetTimestamp();
             if(Visible)motion.Start();
             else dropFrom=pixels;
         }
@@ -65,7 +95,13 @@ partial class Loot {
             if(retract)Shift(0);
         }
         protected override void OnVisibleChanged(EventArgs e){
-            if(!Visible)target?.Hide();
+            if(!Visible){
+                slide?.Hide();
+                composed=false;
+                motion.Stop();
+                lastDrop=dropFrom=dropTo;
+                target?.Hide();
+            }
             base.OnVisibleChanged(e);
         }
         protected override void Dispose(bool disposing){
@@ -77,6 +113,7 @@ partial class Loot {
                 sprites.Clear();
                 spriteOrder.Clear();
                 motion.Dispose();
+                slide?.Dispose();
                 target?.Dispose();
             }
             base.Dispose(disposing);
@@ -219,7 +256,7 @@ partial class Loot {
                 g.DrawLine(line,x,below?card.Bottom-5:card.Top,x,below?details.Top:details.Bottom);
                 g.DrawImage(detail,details);
             }
-            if(Visible && IsHandleCreated){
+            if(Visible && IsHandleCreated && !rasterSlide){
                 target??=new RecipeTarget(this);
                 target.Place(card,rows.Length);
             }

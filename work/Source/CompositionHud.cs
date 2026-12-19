@@ -65,6 +65,20 @@ internal sealed unsafe class CompositionHud : IDisposable
         finally {Drop(ref d2d);Drop(ref dxgi);Drop(ref d3d);}
     }
 
+    // IDCompositionDevice2::CreateAnimation and IDCompositionVisual::SetOffsetY(animation).
+    // One segment, initial velocity 2 * distance / duration, zero velocity at rest.
+    public void Slide(float from,float to,double seconds){
+        nint animation=0;
+        try{
+            Check(((delegate* unmanaged[Stdcall]<nint,nint*,int>)Method(device,23))(device,&animation));
+            float rate=(to-from)/(float)seconds;
+            Check(((delegate* unmanaged[Stdcall]<nint,double,float,float,float,float,int>)Method(animation,5))
+                (animation,0,from,2*rate,-rate/(float)seconds,0));
+            Check(((delegate* unmanaged[Stdcall]<nint,double,float,int>)Method(animation,8))(animation,seconds,to));
+            Set(visual,5,animation);
+        }finally{Drop(ref animation);}
+    }
+
     // Only the surface owns BeginDraw/EndDraw. Its D2D context is borrowed for this update.
     public void Present(Action<CompositionHud> paint){
         Guid iid=new("e8f7fe7a-191c-466d-ad95-975678bda998");

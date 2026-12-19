@@ -25,7 +25,7 @@ partial class Loot {
     public static int CheckMarketLive(){
         using var http=new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler{AllowAutoRedirect=false}){
             Timeout=TimeSpan.FromSeconds(15),MaxResponseContentBufferSize=1_000_000};
-        var bids=DownloadMarket(http,default).GetAwaiter().GetResult();
+        var bids=MarketClient.Download(http,default).GetAwaiter().GetResult();
         Init();
         int offers=0,matches=0,premiums=0;
         foreach(var pair in bids){

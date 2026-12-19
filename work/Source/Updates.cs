@@ -246,12 +246,10 @@ partial class Loot
             automaticCheck.Click+=delegate {
                 try {
                     if(automaticCheck.Checked) File.Delete(NoAutoCheck);
-                    else {
-                        Directory.CreateDirectory(Path.GetDirectoryName(NoAutoCheck));
-                        File.WriteAllText(NoAutoCheck,"off");
-                    }
+                    else UserData.Write(NoAutoCheck,"off");
                     notice="Saved for the next launch.";
-                } catch(Exception) {
+                } catch(Exception e)when(e is IOException or UnauthorizedAccessException) {
+                    WarnOnce("Update preference",e);
                     automaticCheck.Checked=!File.Exists(NoAutoCheck);
                     notice="Could not save your preference.";
                 }
@@ -274,12 +272,14 @@ partial class Loot
                             dialog.BeginInvoke(new Action(delegate { progress=message; dialog.Invalidate(); }));
                         });
                     } catch(Exception ex) {
-                        error=ex is NotSupportedException?"Startup check failed. Check .NET 10 Desktop x64.":
+                        error=ex is LauncherSwap.RollbackFailure?"Restore failed. See the log for the backup filename.":
+                            ex is NotSupportedException?"Startup check failed. Check .NET 10 Desktop x64.":
                               ex is InvalidDataException?"Verification failed. Check the release on GitHub.":
                             ex is WebException?"Download failed. Check your connection and retry.":
                             ex is UnauthorizedAccessException?"Use a writable folder or update manually from GitHub.":
                             "Update failed. Check the local log or use Open GitHub.";
                         failure=ex.GetType().Name+" "+ex.HResult;
+                        if(ex is LauncherSwap.RollbackFailure rollback)failure+=" backup="+rollback.Backup;
                     }
                     try {
                         dialog.BeginInvoke(new Action(delegate {

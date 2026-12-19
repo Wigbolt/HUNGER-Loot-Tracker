@@ -56,6 +56,7 @@ partial class Loot {
             if(Visible || IsHandleCreated)return;
             Opacity=0;
             _=Handle;
+            PrepareSlide();
             // Prime the UI-thread coin sprites and text path without making an HWND visible.
             using var scratch=new Bitmap(320,96);
             using var g=Graphics.FromImage(scratch);

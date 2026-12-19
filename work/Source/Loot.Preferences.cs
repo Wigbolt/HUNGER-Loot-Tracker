@@ -9,8 +9,7 @@ using System.Collections.Generic;
 partial class Loot {
     static void SaveStyle(HudStyle style)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(StylePath));
-        File.WriteAllText(StylePath,style.Encode());
+        UserData.Write(StylePath,style.Encode());
     }
     void ShowSettings()
     {

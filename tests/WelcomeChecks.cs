@@ -21,7 +21,7 @@ partial class Loot {
         try{
             var legacy=System.Text.Json.JsonSerializer.Deserialize<SetupOptions>("{\"Recipes\":false}");
             if(legacy.BookEnabled || !legacy.Market || legacy.AutoStart!=null)throw new Exception("Legacy defaults");
-            StoreSetup(path,opt);
+            SetupStore.Save(path,opt);
             var saved=System.Text.Json.JsonSerializer.Deserialize<SetupOptions>(File.ReadAllText(path));
             if(saved.Sound || saved.Seen!=Tour || saved.Hidden.Single()!="Cook")throw new Exception("Setup round trip");
             var filtered=FilterRecipes(saved);

@@ -7,14 +7,14 @@ using System.Windows.Forms;
 
 partial class Loot {
     [DllImport("user32.dll")] static extern uint GetGuiResources(nint handle,uint flag);
-    public static int ResourceCycles(){
+    public static int ResourceCycles(int batches=6){
         FixtureInput.GuardBenchmark();
         Init();
         using var proc=Process.GetCurrentProcess();
         using var canvas=new Bitmap(1006,1150);
         using var graphics=Graphics.FromImage(canvas);
         Console.WriteLine("cycles,handles,user,gdi,private,managed");
-        for(int batch=0;batch<=5;batch++){
+        for(int batch=0;batch<batches;batch++){
             for(int i=0;i<20;i++){
                 using var layer=new PriceLayer();
                 layer.SetCanvas(new Rectangle(SystemInformation.VirtualScreen.Left-2000,0,1006,950));

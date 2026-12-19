@@ -7,13 +7,13 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.173")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.174")]
 [assembly: System.Reflection.AssemblyTitle(Loot.Brand)]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 // Existing clients verify ProductName before installing an update.
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.173")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.174")]
 partial class Loot : Form
 {
     internal const string Brand="HUNGER Buddy";
@@ -3583,8 +3583,7 @@ partial class Loot : Form
         Invalidate();
         hud.Invalidate();
     }
-    static readonly string positionFile = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HungerLootTracker", "position.txt");
+    static readonly string positionFile=UserData.PositionPath;
     static readonly Dictionary<int,Bitmap> coinSizes=new();
     static readonly Lazy<Bitmap> coinStrip=new(()=>{
         using var stream=Resource("currency");
@@ -4517,6 +4516,8 @@ partial class Loot : Form
         }
         void DrawLayer(PaintEventArgs e)
         {
+            if(TrySlide())return;
+            slide?.Hide();
             if(PaintHub(e.Graphics))return;
             e.Graphics.TranslateTransform(gridOffset.X,gridOffset.Y-inset);
             e.Graphics.ScaleTransform(scale,scale);
@@ -4631,7 +4632,8 @@ partial class Loot : Form
                 int itemSize;
                 using(var transform=g.Transform)
                     itemSize=ItemSize(transform.Elements[0]);
-                int pricesTop=gridBottom+12+(inline?0:Drop);
+                lastDrop=inline?0:rasterSlide?MaxSlide:Drop;
+                int pricesTop=gridBottom+12+lastDrop;
                 using var thread=new Pen(Gold,2);
                 foreach (var t in shown)
                 {
@@ -5218,11 +5220,9 @@ partial class Loot : Form
             defaultPosition=false;
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(positionFile));
-                File.WriteAllLines(positionFile, new[] { Left.ToString(), Top.ToString() });
+                UserData.Write(positionFile,Left+Environment.NewLine+Top+Environment.NewLine);
             }
-            catch(IOException) { }
-            catch(UnauthorizedAccessException) { }
+            catch(Exception e)when(e is IOException or UnauthorizedAccessException){WarnOnce("HUD position",e);}
         }
         public Hud()
         {

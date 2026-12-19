@@ -4770,12 +4770,12 @@ partial class Loot : Form
                 using(new PriceStep(Part.TotalFrame))SlotFrame(g,new Rectangle(x,y,w,46));
                 bool loading=revealed<displayTotal;
                 string caption=loading ? revealed+" of "+displayTotal+" revealed" :
-                    scrolling ? "Visible value" : w<220 ? "Value" : "Known value";
+                    w<220 && shown.Count==1 ? "" : "Total value";
                 int split=Math.Min(w/2,Math.Max(76,w-184));
                 if(w>=220) split=Math.Max(126,split);
                 if(loading && w<220) caption=revealed+" / "+displayTotal;
                 using(new PriceStep(Part.TotalCaption))FaceText(g,caption,title,muted,new RectangleF(x+6,y,split-6,46),center);
-                var moneyBounds=new Rectangle(x+split,y,w-split-8,46);
+                var moneyBounds=caption.Length==0?new Rectangle(x+8,y,w-16,46):new Rectangle(x+split,y,w-split-8,46);
                 using(new PriceStep(Part.TotalMoney))
                 if (shown.Exists(t => t.qty > 0))
                     Money(g,moneyBounds,sum,true,estimate ? "~" : "","");
@@ -5295,14 +5295,14 @@ partial class Loot : Form
         Point drag;
         public HudStyle style = standard;
         bool defaultPosition;
-        public static Point DefaultAnchor(Rectangle screen,Size size)
+        public static Point DefaultAnchor(Rectangle screen,Size size,bool status=false)
         {
-            // Keep the entire HUD on one anchor as status turns into the counter.
+            // Leave room for trader currency while displaying status text.
             int inset=Math.Max(0,(screen.Width-(int)Math.Round(screen.Height*16.0/9))/2);
-            return new Point(Math.Max(screen.Left,screen.Right-inset-size.Width-44),screen.Top+85);
+            return new Point(Math.Max(screen.Left,screen.Right-inset-size.Width-44),screen.Top+(status?(int)Math.Round(screen.Height*145d/1440):85));
         }
         public void AlignDefault(Rectangle screen){
-            if(defaultPosition)Location=DefaultAnchor(screen,Size);
+            if(defaultPosition)Location=DefaultAnchor(screen,Size,line.Length!=0);
         }
         public void RestorePosition()
         {
@@ -5376,7 +5376,9 @@ partial class Loot : Form
                     beacon.Stop();
                     slide.Reset();
                 }
+                bool reposition=defaultPosition && (line.Length==0)!=(value.Length==0);
                 line=value;
+                if(reposition)AlignDefault(Screen.PrimaryScreen.Bounds);
             }
         }
         public bool Prompting=>message==SpawnPrompt;

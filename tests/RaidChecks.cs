@@ -15,6 +15,7 @@ class RaidChecks
         if(args.Length==1 && args[0]=="--probe-bench")return Loot.ProbeBench();
         if(args.Length==1 && args[0]=="--inventory-bench")return Loot.InventoryBench();
         if(args.Length==1 && args[0]=="--bench-controls")return Loot.CheckControls();
+        if(args.Length==1 && args[0]=="--resource-cycles")return Loot.ResourceCycles();
         if(args.Length==1 && args[0]=="--composition")return Loot.CheckComposition();
         if(args.Length==1 && args[0]=="--market-live")return Loot.CheckMarketLive();
         if(args.Length==2 && args[0]=="--atlas")return Loot.AtlasPreview(args[1]);

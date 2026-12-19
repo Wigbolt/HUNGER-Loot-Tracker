@@ -1,5 +1,7 @@
 # Engineering and release gates
 
+For the 1.0 transition, record the candidate and rehearsal revisions separately. Verify the current notes, archive names, version ordering, file sizes and rollback using the [stable transition rehearsal](RELEASING.md#stable-transition-rehearsal). Do not publish a simulated build. Confirm a real Windows client restart, an ignored match alert, crash recovery, long-session resource behavior, a physical display change and Radeon 5120×1440 with FreeSync and PresentMon before final sign-off.
+
 1. Start a local branch at a verified tag. Record its full commit and the hashes of the published ZIPs. Keep a clean copy of v1.0.0-rc.163. Engineering milestones 164 and 165 retain the RC163 product version and are unsuitable for updater distribution.
 2. Review git diff --check and git status including ignored outputs. Compare work/Source, tests, scripts, resources, workflows and licensing separately. Exclude private API exports, provisioned credentials, personal recordings, logs, build caches and diagnostic images.
 3. Use [the repeatable tests](TESTING.md). Check build warnings, the clean archive build, every public resource and exact executable metadata. Confirm the price window is transparent through resize, final removal clears labels, HUD drag works, and focus changes do not create an extra run.

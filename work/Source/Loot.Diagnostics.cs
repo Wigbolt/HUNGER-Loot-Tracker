@@ -64,7 +64,7 @@ partial class Loot {
         {
             WarnOnce("Log directory",e);
         }
-        WriteLog("START  HUNGER 1.0.0-rc.170 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.171 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
         WriteLog($"SCAN CONFIG dxgi={useDxgi} adaptive={useAdaptive} prepare={usePrepare} renderer={hud.Renderer}");
     }

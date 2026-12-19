@@ -77,3 +77,9 @@ Use PowerShell 7 (pwsh on PATH). RaidChecks, Replay, HubPerf and Scenes compile 
 Close HUNGER before benchmarking. Replay, paired price runs, HubPerf and stress tests defer during gameplay. Their test executables check again every second and exit 75 on game detection. Discard interrupted runs and rerun manually. Process monitoring itself adds some overhead. Use the same harness for both sides.
 
 Run tests/RaidChecks.ps1 for RC168 valuation compatibility, including held stacks, unknowns, price limits, partial gear and pouch recovery. Save an uncontended gameplay run before collecting new timing comparisons.
+
+## RC170 crafting and price history
+
+RaidChecks compares the catalog at 1, 3, 15, 50 and 999 crafts with RC169 arithmetic. It checks unknown inputs, zero output, large amounts, hidden professions and overlapping pins. Run RaidChecks.exe --book with a PNG destination in an empty folder to compare the recipe screens.
+
+Overlay-prices keeps the latest 128 rows plus up to 64 older detailed price updates at or above the existing price threshold (default 5 ms). Older peaks are ranked by duration, with earlier entries winning ties. The file stays chronological. This is a biased sample, so use the existing aggregate metrics for percentiles. Other traces retain their 128-row window.

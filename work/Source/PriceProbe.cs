@@ -11,7 +11,7 @@ partial class Loot {
     static readonly double priceLimit=Limit("PRICE",5),repeatLimit=Limit("REPEAT",8),
         containerLimit=Limit("CONTAINER",10),idleLimit=Limit("IDLE",8),
         mapLimit=Limit("MAP",5),queueLimit=Limit("QUEUE",3);
-    readonly TraceRing priceLog=new(HubPerformance.TraceName("prices"));
+    readonly TraceRing priceLog=new(HubPerformance.TraceName("prices"),keepPeaks:64);
     readonly TraceRing captureLog=new(HubPerformance.TraceName("capture"));
     readonly PriceProbe pricing=new();
     [ThreadStatic] static PriceProbe pp;
@@ -71,7 +71,7 @@ partial class Loot {
             s.Append(FormattableString.Invariant($"qpc={begin} hz={Stopwatch.Frequency} totalMs={ms:F4} visibleSlots={visible} recognizedSlots={recognized} changedSlots={changed} unchangedSlots={same} newSlots={added} removedSlots={removed} occludedSlots={occluded} priceCacheHits={hits} priceCacheMisses={misses} fullRepaint={full} partialRepaint={partial} windowShown={!shown && layer.Visible} windowHidden={shown && !layer.Visible} windowMoved={bounds.Location!=layer.Location} windowResized={bounds.Size!=layer.Size} exclusiveMs/inclusiveMs/bytes"));
             for(int j=0;j<ticks.Length;j++)if(ticks[j]>0)
                 s.Append(FormattableString.Invariant($" {(Part)j}={ticks[j]*1000d/Stopwatch.Frequency:F4}/{(j==0?ms:inclusive[j]*1000d/Stopwatch.Frequency):F4}/{memory[j]}"));
-            app.priceLog.Add(s.ToString());
+            app.priceLog.Add(s.ToString(),ms>=priceLimit?ms:0);
         }
     }
     readonly Samples priceSamples=new("prices"),stableSamples=new("prices-stable");

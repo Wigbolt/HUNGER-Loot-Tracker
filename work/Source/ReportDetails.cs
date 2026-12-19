@@ -165,11 +165,7 @@ partial class Loot
         int original;
         initial.TryGetValue(box.item.name,out original);
         var find=run.finds.Find(f=>f.name==box.item.name);
-        if(find==null) return original>=box.count ? (long?)0 : null;
-        if(original>0 && find.quantity+original!=box.count) return null;
-        if(find.quantity<1 || find.value%find.quantity!=0) return null;
-        long value=find.value/find.quantity*Math.Min(find.quantity,box.count);
-        return value>=0 && value<=run.value-run.pouch ? (long?)value : null;
+        return ReportCalculations.Protected(box.count,original,find?.quantity,find?.value??0,run.value-run.pouch);
     }
 
     void SaveDetails(Expedition run)

@@ -2095,8 +2095,8 @@ partial class Loot : Form
         public bool cachedSplit;
         public string cause;
         public long? protectedLoot;
-        public int TimedSeconds { get { return minutes>=0?minutes*60:seconds; } }
-        public string Duration { get { return minutes>=0?minutes+"m":"~"+(seconds/60)+":"+(seconds%60).ToString("00"); } }
+        public int TimedSeconds { get { return ReportCalculations.TimedSeconds(minutes,seconds); } }
+        public string Duration { get { return ReportCalculations.Duration(minutes,seconds); } }
         public string result, id;
         public bool partial;
         public string note;
@@ -2288,20 +2288,14 @@ partial class Loot : Form
         public long? average;
         public ExtractionStats(IEnumerable<Expedition> chronological)
         {
-            decimal total=0,timedLoot=0,timedSeconds=0;
-            foreach(var r in chronological) {
-                if(r.result!="Extracted") { streak=0; continue; }
-                wins++;
-                streak++;
-                longest=Math.Max(longest,streak);
-                if(!r.partial && r.TimedSeconds>0) { timedLoot+=r.value; timedSeconds+=r.TimedSeconds; }
-                if(r.partial) partial++;
-                previous=r;
-                total+=r.value;
-                if(best==null || r.value>best.value || (r.value==best.value && best.partial && !r.partial)) best=r;
+            var stats=new ReportCalculations.History();
+            foreach(var r in chronological){
+                bool extracted=r.result=="Extracted";
+                if(stats.Add(extracted,r.value,r.partial,r.TimedSeconds))best=r;
+                if(extracted)previous=r;
             }
-            if(timedSeconds>0) perMinute=(long)Math.Round(timedLoot*60/timedSeconds,MidpointRounding.AwayFromZero);
-            if(wins>0) average=(long)Math.Round(total/wins,MidpointRounding.AwayFromZero);
+            wins=stats.Wins;streak=stats.Streak;longest=stats.Longest;
+            partial=stats.Partial;perMinute=stats.PerMinute;average=stats.Average;
         }
     }
     sealed class ValueMark
@@ -2410,7 +2404,7 @@ partial class Loot : Form
                 JournalText(g,label,650,y,19,Muted);
                 if(i==2) CardText(g,run.Duration,24,1039,y,Paper);
                 else if(split) CardMoney(g,i==0?run.protectedLoot.Value:run.value-run.protectedLoot.Value,1039,y,22,208);
-                else CardMoney(g,i==0?Math.Max(0,run.value-run.pouch):run.pouch,1039,y,22,208);
+                else CardMoney(g,i==0?ReportCalculations.Gain(run.value,run.pouch):run.pouch,1039,y,22,208);
             }
             DrawFinds(g,finds,accent,divider);
             if(run.finds.Count==0) {
@@ -2905,8 +2899,8 @@ partial class Loot : Form
         var history=ReadHistory(path);
         var run = new Expedition { id = Path.GetFileNameWithoutExtension(logFile),
             result = choice == DialogResult.Yes ? "Extracted" : "Died", value = loot,
-            pouch = waitingPouch ? 0 : Math.Max(0, cash-initialCash),
-            seconds = (int)Math.Max(0,(ended-runStarted).TotalSeconds),
+            pouch = waitingPouch ? 0 : ReportCalculations.Gain(cash,initialCash),
+            seconds = ReportCalculations.Elapsed(ended-runStarted),
             partial = EndNote().Length>0 };
         run.finds.AddRange(netFinds.Values);
         run.map=raidLocation; run.party=party; run.cause=run.result=="Died"?cause:null;

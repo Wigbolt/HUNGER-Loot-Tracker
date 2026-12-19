@@ -9,3 +9,9 @@
 | CompositionHud and Duplication | Constructors unwind on failure. Native releases clear owned pointers. Wide capture closes the GPU device and disposes frame bitmaps on replacement. Exercise physical device loss separately from simulated fallback. Timer and handler retention outside the tested window is still possible. |
 
 Run RaidChecks.exe --resource-cycles on an idle desktop. Twenty warm-up windows precede five batches of twenty. Each has six hover states with size changes. The test samples handles, USER and GDI objects, private bytes and managed heap after cleanup. This is a bounded diagnostic, not proof of leak-free operation over long sessions.
+
+## RC173 recipe panel
+
+Each layer retains up to six complete cards and 24 scaled icon bitmaps. The sprite key is the catalog name and requested tile dimensions. Current container tiles are 58 by 51 or 39 by 39. Artwork is fixed for the process. Filtered rows and selections belong to the card key, not the sprite key. FIFO eviction and layer disposal release owned sprites. Other UI callers own a temporary sprite for one draw. No dictionary or bitmap is shared across UI threads.
+
+The transparency pass locks only a newly allocated 32-bit ARGB sprite and unlocks in finally. It changes only alpha using the existing brightness formula. Exceptions while drawing release incomplete bitmaps. Tests compare all channels of 289 synthetic pixels and check disposed images after eviction and shutdown.

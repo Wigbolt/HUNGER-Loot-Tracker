@@ -14,6 +14,12 @@ partial class Loot {
     static void CheckPriceBreakdown(){
         using var app=new Loot();
         using var panel=app.prices;
+        if(Environment.GetEnvironmentVariable("HB_CRAFT_PREPARE")=="1"){
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            panel.PrepareWindow();
+            System.Threading.Tasks.Task.Run(PrepareScanner).GetAwaiter().GetResult();
+            Console.WriteLine("Preparation ms "+clock.Elapsed.TotalMilliseconds);
+        }
         using var bitmap=new Bitmap(1006,1100);
         using var g=Graphics.FromImage(bitmap);
         foreach(string name in new[]{"Polished Firing Pin","Sharp Screws","Silver Key","Sharp Screws"})

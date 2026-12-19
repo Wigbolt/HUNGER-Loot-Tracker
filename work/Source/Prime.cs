@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Reflection;
 using System.Collections.Generic;
 partial class Loot {
-    // Prepare recognition methods in the background. No raid state, image data or user settings are touched.
+    // Compile hot methods and read the embedded icon index on the existing background task.
     internal static void PrepareScanner(){
         var names=new HashSet<string>{
             "Live","Scan","ReadPanel","CachedAmount","ReadGear","InspectGear","ReadPrices","UpdatePrices","PrepareLines","PresentLines","Sections","Identify","Inspect","Display","Calculate",
@@ -17,5 +17,14 @@ partial class Loot {
             if(names.Contains(m.Name) && !m.ContainsGenericParameters)
                 RuntimeHelpers.PrepareMethod(m.MethodHandle);
         Batch.Evaluate(new float[400]);
+        // No HWND, Graphics or mutable sprite cache crosses threads.
+        _=findOffsets.Value;
+        foreach(var method in typeof(PriceLayer).GetMethods(BindingFlags.Instance | BindingFlags.Static |
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)){
+            if(method.Name is "SelectCraft" or "PopupDrop" or "DrawCraft" or "RecipeImage" or
+                "MakeStrip" or "MakeDetail" or "Tile" or "BorrowSprite" or "BuildSprite" or
+                "ApplyMatte" or "PaintPrices")
+                RuntimeHelpers.PrepareMethod(method.MethodHandle);
+        }
     }
 }

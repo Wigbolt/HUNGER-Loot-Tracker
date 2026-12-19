@@ -71,15 +71,7 @@ partial class Loot
             panel=null;
             Regions=captured??Plan(mode);
         }
-        Rectangle Physical(Rectangle area,Point origin){
-            if(ratio!=1){
-                var r=CaptureBounds(area.X,area.Y,area.Width,area.Height,ratio);
-                int Pixel(int x)=>(int)Math.Round(x*ratio);
-                area=Rectangle.FromLTRB(Pixel(r.Left),Pixel(r.Top),Pixel(r.Right),Pixel(r.Bottom));
-            }
-            area.Offset(origin);
-            return area;
-        }
+        Rectangle Physical(Rectangle area,Point origin)=>PhysicalBounds(area,ratio,origin);
         Rectangle[] BuildRegions(CaptureMode mode){
             var list=new List<Rectangle>();
             void Add(Rectangle area,Point origin){
@@ -134,7 +126,7 @@ partial class Loot
             Size=size;
             ratio=DisplayScale(size);
             left=ViewLeft(size,ratio);
-            int span=size.Width-(int)Math.Round(2560*ratio);
+            int span=size.Width-ViewWidth(ratio);
             Rectangle Tile(int x,int y,int w,int h,bool split=false){
                 int dx=split?(x<InventorySplit?0:span):left;
                 var r=Physical(new(x,y,w,h),new Point(dx,0));

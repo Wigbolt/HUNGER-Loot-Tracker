@@ -880,7 +880,7 @@ partial class Loot : Form
         float ratio=DisplayScale(shot.Size);
         result.Tag=shot.Size;
         int height=ratio>0 ? (int)Math.Round(1440*ratio) : shot.Height;
-        int width=ratio>0 ? (int)Math.Round(2560*ratio) : shot.Width;
+        int width=ratio>0 ? ViewWidth(ratio) : shot.Width;
         using(var crop=height==shot.Height && width==shot.Width ? null : shot.Clone(new Rectangle(ViewLeft(shot.Size,ratio),0,width,height),shot.PixelFormat))
         using(var g=Graphics.FromImage(result)) {
             Resample(g,crop ?? shot,new Rectangle(0,0,2560,1440));
@@ -926,16 +926,15 @@ partial class Loot : Form
             hubPerf.Milliseconds+=System.Diagnostics.Stopwatch.GetElapsedTime(stamp).TotalMilliseconds;
             return default;
         }
-        var rect=CaptureBounds(x,y,width,height,scale);
-        int left=rect.Left,top=rect.Top;
-        int sx=(int)Math.Round(left*scale),sy=(int)Math.Round(top*scale);
-        var size=new Size((int)Math.Round(rect.Right*scale)-sx,(int)Math.Round(rect.Bottom*scale)-sy);
+        var rect=PhysicalBounds(new Rectangle(x,y,width,height),scale,Point.Empty);
+        int sx=rect.Left,sy=rect.Top;
+        var size=rect.Size;
         Bitmap tile;
         if(!captureTiles.TryGetValue(size,out tile))
             captureTiles[size]=tile=new Bitmap(size.Width,size.Height,System.Drawing.Imaging.PixelFormat.Format32bppRgb);
         Point delta=local && !alignGrid ? Point.Empty : gridOffset;
-        Size visible=new Size(Math.Min(size.Width,(int)Math.Round(2560*scale)-sx-delta.X),
-                              Math.Min(size.Height,(int)Math.Round(1440*scale)-sy-delta.Y));
+        Size visible=new Size(Math.Min(size.Width,ViewWidth(scale)-sx-delta.X),
+                              Math.Min(size.Height,ViewHeight(scale)-sy-delta.Y));
         using(var g=Graphics.FromImage(tile)) {
             if(visible!=size) g.Clear(Color.Black);
             var source=new Rectangle(new Point(offset.X+sx+delta.X,offset.Y+sy+delta.Y),visible);
@@ -1021,7 +1020,7 @@ partial class Loot : Form
         if(x!=88 || y!=168 || viewLeft==0)return false;
         CaptureRegion(g,x,y,36,36,true,origin:Point.Empty);
         if(!Header(tile,0,0))return false;
-        inventorySpan=preparedDisplay.Width-(int)Math.Round(2560*scale);
+        inventorySpan=preparedDisplay.Width-ViewWidth(scale);
         return true;
     }
     Entry savedBox;

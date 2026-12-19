@@ -2,6 +2,9 @@
 using System;
 
 internal static class InventoryValuation {
+    internal static string FormatMoney(long amount)=>
+        string.Format("{0}g {1:00}s {2:00}c",amount/10000,amount/100%100,amount%100);
+
     internal static int CoinValue(string name)=>name switch {
         "Gold Coin"=>10000, "Silver Coin"=>100, "Copper Coin"=>1, _=>0
     };

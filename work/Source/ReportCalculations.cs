@@ -5,6 +5,8 @@ internal static class ReportCalculations {
     internal static int TimedSeconds(int minutes,int seconds)=>minutes>=0?minutes*60:seconds;
     internal static string Duration(int minutes,int seconds)=>minutes>=0?minutes+"m":"~"+seconds/60+":"+(seconds%60).ToString("00");
     internal static int Elapsed(TimeSpan time)=>(int)Math.Max(0,time.TotalSeconds);
+    // Dashboard uses midpoint-to-even. Historical extraction cards round away from zero.
+    internal static long DashboardAverage(decimal total,int count)=>(long)Math.Round(total/count);
     internal static long Gain(long current,long baseline)=>Math.Max(0,current-baseline);
     internal static long? Protected(int count,int original,int? units,long amount,long items){
         if(units is not int n)return original>=count?(long?)0:null;

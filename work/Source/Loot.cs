@@ -2169,7 +2169,7 @@ partial class Loot : Form
     void AddFind(string name,int quantity,int price)
     {
         if(quantity<=0) return;
-        long value=(long)quantity*price;
+        long value=InventoryValuation.Copper(quantity,price);
         loot+=value;
         if(value==0) return;
         FindValue find;
@@ -5894,7 +5894,7 @@ partial class Loot : Form
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "HUNGER Loot Tracker");
     static string FormatMoney(long amount)
     {
-        return String.Format("{0}g {1:00}s {2:00}c", amount / 10000, amount / 100 % 100, amount % 100);
+        return InventoryValuation.FormatMoney(amount);
     }
     static readonly Font AtlasBody=new Font("Segoe UI",15,GraphicsUnit.Pixel);
     static readonly Color Gold = Color.FromArgb(229, 193, 128);

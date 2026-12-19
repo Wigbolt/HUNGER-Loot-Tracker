@@ -180,7 +180,7 @@ partial class Loot {
         int avgY=bottom-(int)(span*(total/n/peak));
         g.DrawLine(dashed,x+16,avgY,x+w-16,avgY);
         DashText(g,"Average · last "+n,new(x+17,bottom+24,w-34,30),13,DashMuted);
-        AtlasMoney(g,(long)Math.Round(total/n),new(x+139,bottom+22,w-156,34),17,true);
+        AtlasMoney(g,ReportCalculations.DashboardAverage(total,n),new(x+139,bottom+22,w-156,34),17,true);
         int top=height+288,space=h-60-top;
         if(space<102)return;
         DashBox(g,new Rectangle(x,top,w,space),AtlasRail,AtlasRule);

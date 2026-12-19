@@ -226,10 +226,6 @@ partial class Loot : Form
                "    Lockbox " + box;
     }
 
-    static Stream Resource(string name)
-    {
-        return typeof(Loot).Assembly.GetManifestResourceStream(name);
-    }
     class Product
     {
         public string name;
@@ -254,88 +250,9 @@ partial class Loot : Form
     }
     static List<Product> products = new List<Product>();
     static Dictionary<int, List<Point>> glyphs = new Dictionary<int, List<Point>>();
-    static float[] Features(byte[] v)
-    {
-        float[] a = new float[400];
-        float sum = 0;
-        int n = 0;
-        for (int i = 0; i < 400; i++)
-        {
-            int x = i % 20, y = i / 20;
-            if (x < 1 || x > 18 || y < 1 || y > 18 || ((x < 6 || x > 13) && (y < 6 || y > 13)))
-                continue;
-            sum += v[i];
-            n++;
-        }
-        float norm = 0;
-        for (int i = 0; i < 400; i++)
-        {
-            int x = i % 20, y = i / 20;
-            if (x < 1 || x > 18 || y < 1 || y > 18 || ((x < 6 || x > 13) && (y < 6 || y > 13)))
-                continue;
-            a[i] = v[i] - sum / n;
-            norm += a[i] * a[i];
-        }
-        norm = (float)Math.Sqrt(norm + 1);
-        for (int i = 0; i < 400; i++)
-            a[i] /= norm;
-        return a;
-    }
-    static void Init()
-    {
-        LoadEyes();
-        using (var r = new BinaryReader(Resource("catalog")))
-        {
-            while (r.BaseStream.Position < r.BaseStream.Length)
-            {
-                int len = r.ReadInt32();
-                var p = new Product { price = r.ReadInt32(), max = r.ReadInt32(),
-                                      name = System.Text.Encoding.UTF8.GetString(r.ReadBytes(len)) };
-                for (int s = 0; s < 3; s++)
-                    p.variants.Add(Features(r.ReadBytes(400)));
-                p.max=CatalogLimit(p.name,p.max);
-                products.Add(p);
-            }
-        }
-        // Build 52195 lists the Saffron artwork again under the Striker name.
-        // Ignore only that exact duplicate when both canonical records are present.
-        var flower=products.Find(p=>p.name=="Saffron Flower" && p.price==74 && p.max==15);
-        if(flower!=null && products.Exists(p=>p.name=="Blackened Striker" && p.price==530 && p.max==10))
-            products.RemoveAll(p=>p.name=="Blackened Striker" && p.price==74 && p.max==15 &&
-                p.variants[0].AsSpan().SequenceEqual(flower.variants[0]) &&
-                p.variants[1].AsSpan().SequenceEqual(flower.variants[1]) &&
-                p.variants[2].AsSpan().SequenceEqual(flower.variants[2]));
-        LoadSkins();
-        IndexArt();
-        using (var r = new BinaryReader(Resource("digits")))
-        {
-            while (r.BaseStream.Position < r.BaseStream.Length)
-            {
-                int id = r.ReadByte(), n = r.ReadByte();
-                var pts = new List<Point>();
-                glyphs[id] = pts;
-                for (int i = 0; i < n; i++)
-                    pts.Add(new Point(r.ReadByte(), r.ReadByte()));
-            }
-        }
-        glyphs[0] = glyphs[30].FindAll(p => p.X >= 12).ConvertAll(p => new Point(p.X - 12, p.Y));
-    }
     const string KeyLabel = "Epic Key (average)";
     static readonly HashSet<string> EpicKeys =
         new HashSet<string> { "The Pit Key", "Jacques Folly Key", "Undercroft Key" };
-    static Product AverageKey()
-    {
-        int sum = 0, count = 0;
-        foreach (var p in products)
-            if (EpicKeys.Contains(p.name))
-            {
-                sum += p.price;
-                count++;
-            }
-        return count == EpicKeys.Count
-                   ? new Product { name = KeyLabel, price = (int)Math.Round((double)sum / count), max = 1 }
-                   : null;
-    }
     static Product Match(Bitmap b, int x, int y, bool wide = false, bool container = false)
     {
         var a = IconFeatures(b, x, y, wide);

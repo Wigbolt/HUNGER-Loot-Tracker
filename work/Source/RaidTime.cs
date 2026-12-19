@@ -101,7 +101,8 @@ partial class Loot
         int hits=0;
         for(int x=20;x<500;x+=40) {
             var c=tile.GetPixel(x,18);
-            if(c.R>75 && c.R>c.G+35 && c.R>c.B+35) hits++;
+            // Allow dark red (74-76 in 32:9 footage). Still require red dominance and the failed glyphs.
+            if(c.R>=68 && c.R>c.G+35 && c.R>c.B+35) hits++;
         }
         return hits>=10 && (MatchesEndText(tile,failedLetters,21,37,125,5,3,false) ||
             MatchesEndText(tile,tallFailed,21,37,132,5,3,false));

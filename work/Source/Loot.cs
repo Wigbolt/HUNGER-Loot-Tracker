@@ -2653,7 +2653,7 @@ partial class Loot : Form
             candidate="";
             return;
         }
-        if(useDxgi && !ending && !busy &&
+        if(useDxgi && !captureQuarantined && !ending && !busy &&
            automatic.Checked && Enabled && hud.locked && !captureIssues.Checked && recipeBook==null){
             try {
                 if(!PrepareDisplay()){SyncOverlay(true);return;}
@@ -2699,6 +2699,7 @@ partial class Loot : Form
                     gpuTimes.Add(FormattableString.Invariant($"presentQpc={c.Presented} hz={System.Diagnostics.Stopwatch.Frequency} pass={c.Pass} gpuCopyMs={c.Ms:F6}"));
             sample.Device=scanner.Stats;
             sample.DeviceOpen=scanner.DeviceOpenMs;
+            if(scanner.Opened)FocusEvent("FOREGROUND CAPTURE STARTED",sample.DeviceOpen);
             sample.Allocation=scanner.AllocationMs;
             sample.CpuStart=scanner.CpuStart;
             sample.CpuEnd=scanner.CpuEnd;
@@ -6385,6 +6386,7 @@ partial class Loot : Form
             priceLog.Flush(true);
             captureLog.Flush(true);
             CompositionHud.ResetSlideDevice();
+            focusTrace.Flush(true);
             spikes.Flush(true);
             fallbacks.Flush(true);
             FlushTimings(timingMode);

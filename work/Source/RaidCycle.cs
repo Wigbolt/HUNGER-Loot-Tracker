@@ -127,6 +127,7 @@ partial class Loot
         hubLooks=!compass && red>=22?Math.Min(3,hubLooks+1):0;
         nextLocationCheck=now.AddMilliseconds(compassHits is 1 or 2 || hubLooks is 1 or 2?200:1000);
         if(compassHits>=3 && (!reported || cycle.Searching || cycle.Phase==EntryPhase.Loading)){
+            FocusEvent("GAMEPLAY RECOVERED VIA HUD");
             WriteLog("MATCH  Foreground HUD confirmed phase="+cycle.Phase);
             StartArrival(cycle.Phase==EntryPhase.Loading?cycle.LoadingMap:null,ArrivalKind.RaidHud);
             return true;

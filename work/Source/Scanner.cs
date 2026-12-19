@@ -56,6 +56,14 @@ partial class Loot {
             Interlocked.Exchange(ref discardFrame,1);
             if(close)release=true;
         }
+        public Task SuspendCapture(){
+            var done=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            if(!work.TryAdd(()=>{
+                try{ReleaseDevice();done.SetResult();}
+                catch(Exception e){done.SetException(e);}
+            }))done.SetException(new InvalidOperationException("Scanner busy"));
+            return done.Task;
+        }
         void ReleaseDevice(){
             CloseWide();
             release=false;

@@ -6,6 +6,28 @@ partial class Loot
 {
     static void CheckMinuteReading()
     {
+        // A 5120x1440 recording has R=74..76 across the failed XP footer.
+        using(var banner=new Bitmap(ExtractionArea.Width,ExtractionArea.Height)){
+            using var g=Graphics.FromImage(banner);
+            g.Clear(Color.FromArgb(75,13,20));
+            if(FailedBanner(banner))throw new Exception("Red footer without failed text");
+            for(int i=0;i<125*5;i++)
+                if((failedLetters[i>>3]&(1<<(i&7)))!=0)
+                    banner.SetPixel(21+3*(i%125),37+3*(i/125),Color.White);
+            void Stripe(int red,int green,int blue,int hits,bool expected){
+                for(int i=0;i<12;i++)
+                    banner.SetPixel(20+40*i,18,i<hits?Color.FromArgb(red,green,blue):Color.Black);
+                if(FailedBanner(banner)!=expected || IsExtractionScreen(banner))
+                    throw new Exception($"Failed XP banner R={red} G={green} B={blue} hits={hits}");
+            }
+            Stripe(74,12,19,12,true);
+            Stripe(75,13,20,10,true);
+            Stripe(125,22,32,12,true);
+            Stripe(75,13,20,9,false);
+            Stripe(75,50,52,12,false);
+            Stripe(50,5,5,12,false);
+            Console.WriteLine("PASS dim failed XP banner, contrast, text and coverage");
+        }
         // Independent, upright glyphs at footer scale. Low bit is leftmost.
         int[] one={24,31,12,12,12,12,12,12,28,63};
         int[] eight={12,26,51,51,51,30,12,30,63,51,51,51,51,30};

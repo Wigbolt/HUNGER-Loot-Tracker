@@ -106,8 +106,6 @@ partial class Loot
              StartTitle(tile,smallPlottingTitle,16,17,89,5,3,98));
     }
 
-    const string Farm="Sarlat Farm",Bridge="Jacques Bridge",Forest="Sombre Forest";
-    static bool KnownMap(string name)=>name==Farm || name==Bridge || name==Forest;
     static readonly byte[] spawnForestTitle=Convert.FromBase64String(
         "AAAAAAAAAAAAAAAAAAAAAAAQbIDBADbgA7ABALgANsAHMAMkxgDDADJABhABABABMYAEIAIkwgDjADJABJAAAFCAYYAMIAEMwwDnAB5ABvAAAHCAYYAE4AEYwwDVADLAA5AAABCAYYAHIAAwRgDdACJABhAAABgAIYAEIAAgbIDLADJADDADABgAM4AMcAY2GADAAADgDAAAADgADMAZAAAI");
     // Reuse the same two capture regions across maps. Masks sampled from the 1440p recording.

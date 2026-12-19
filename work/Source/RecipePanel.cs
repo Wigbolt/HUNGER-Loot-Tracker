@@ -146,47 +146,51 @@ partial class Loot {
         static int Center(int width,int count,int index)=>(width-count*Cell)/2+index*Cell+Cell/2;
         static Bitmap MakeStrip(string[] rows,int width,int selected,PriceLayer owner=null){
             var bmp=new Bitmap(width,116);
-            using var g=Graphics.FromImage(bmp);
-            SlotFrame(g,new Rectangle(Point.Empty,bmp.Size));
-            using var gold=new SolidBrush(Gold);
-            using var face=GameFace(16);
-            using var pen=new Pen(Gold,2);
-            using var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
-            FaceText(g,"USED IN CRAFTING",face,gold,new Rectangle(0,0,width,Header),format);
-            for(int i=0;i<rows.Length;i++){
-                string name=Output(rows[i]);
-                int x=Center(width,rows.Length,i);
-                Tile(g,new Rectangle(x-29,Header,58,51),name,owner);
-                FaceText(g,rows[i].Substring(name.Length+1),face,Brushes.WhiteSmoke,new Rectangle(x-30,87,60,23),format);
-                if(i==selected)g.DrawRectangle(pen,x-31,Header-2,62,76);
-            }
-            return bmp;
+            try{
+                using var g=Graphics.FromImage(bmp);
+                SlotFrame(g,new Rectangle(Point.Empty,bmp.Size));
+                using var gold=new SolidBrush(Gold);
+                using var face=GameFace(16);
+                using var pen=new Pen(Gold,2);
+                using var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
+                FaceText(g,"USED IN CRAFTING",face,gold,new Rectangle(0,0,width,Header),format);
+                for(int i=0;i<rows.Length;i++){
+                    string name=Output(rows[i]);
+                    int x=Center(width,rows.Length,i);
+                    Tile(g,new Rectangle(x-29,Header,58,51),name,owner);
+                    FaceText(g,rows[i].Substring(name.Length+1),face,Brushes.WhiteSmoke,new Rectangle(x-30,87,60,23),format);
+                    if(i==selected)g.DrawRectangle(pen,x-31,Header-2,62,76);
+                }
+                return bmp;
+            }catch{bmp.Dispose();throw;}
         }
         static Bitmap MakeDetail(string name,int width,PriceLayer owner=null){
             var recipe=Catalog.Recipes[name];
             var bmp=new Bitmap(width,60+((recipe.Parts.Count+1)/2)*46);
-            using var g=Graphics.FromImage(bmp);
-            SlotFrame(g,new Rectangle(Point.Empty,bmp.Size));
-            using var title=GameFace(20);
-            using var text=GameFace(16);
-            using var gold=new SolidBrush(Gold);
-            using var fmt=new StringFormat{LineAlignment=StringAlignment.Center,
-                FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter};
-            FaceText(g,name,title,Brushes.WhiteSmoke,new Rectangle(16,3,width-200,42),fmt);
-            fmt.Alignment=StringAlignment.Far;
-            FaceText(g,recipe.Job+" · Lv. "+recipe.Level,text,gold,new Rectangle(width-188,3,171,42),fmt);
-            g.DrawLine(Pens.DimGray,15,45,width-15,45);
-            int i=0,col=(width-22)/2;
-            foreach(var part in recipe.Parts){
-                int x=12+(i%2)*col,y=52+(i/2)*46;
-                Tile(g,new Rectangle(x,y,39,39),part.Key,owner);
-                fmt.Alignment=StringAlignment.Near;
-                FaceText(g,part.Key,text,Brushes.WhiteSmoke,new Rectangle(x+45,y,col-92,39),fmt);
+            try{
+                using var g=Graphics.FromImage(bmp);
+                SlotFrame(g,new Rectangle(Point.Empty,bmp.Size));
+                using var title=GameFace(20);
+                using var text=GameFace(16);
+                using var gold=new SolidBrush(Gold);
+                using var fmt=new StringFormat{LineAlignment=StringAlignment.Center,
+                    FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter};
+                FaceText(g,name,title,Brushes.WhiteSmoke,new Rectangle(16,3,width-200,42),fmt);
                 fmt.Alignment=StringAlignment.Far;
-                FaceText(g,"×"+part.Value,text,gold,new Rectangle(x+col-47,y,40,39),fmt);
-                i++;
-            }
-            return bmp;
+                FaceText(g,recipe.Job+" · Lv. "+recipe.Level,text,gold,new Rectangle(width-188,3,171,42),fmt);
+                g.DrawLine(Pens.DimGray,15,45,width-15,45);
+                int i=0,col=(width-22)/2;
+                foreach(var part in recipe.Parts){
+                    int x=12+(i%2)*col,y=52+(i/2)*46;
+                    Tile(g,new Rectangle(x,y,39,39),part.Key,owner);
+                    fmt.Alignment=StringAlignment.Near;
+                    FaceText(g,part.Key,text,Brushes.WhiteSmoke,new Rectangle(x+45,y,col-92,39),fmt);
+                    fmt.Alignment=StringAlignment.Far;
+                    FaceText(g,"×"+part.Value,text,gold,new Rectangle(x+col-47,y,40,39),fmt);
+                    i++;
+                }
+                return bmp;
+            }catch{bmp.Dispose();throw;}
         }
         public void ToggleRecipe(int index){
             var rows=CraftRows(craftItem);

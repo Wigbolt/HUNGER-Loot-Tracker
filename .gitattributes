@@ -8,5 +8,4 @@
 *.jpg binary
 *.gif binary
 *.wav binary
-*.csproj text eol=lf
 .editorconfig text eol=lf

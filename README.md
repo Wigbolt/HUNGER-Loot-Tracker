@@ -1,8 +1,6 @@
 # HUNGER Buddy
 
-**See what a stack is worth before you take it.** HUNGER Buddy reads the inventory on your screen, shows vendor and market prices, and tracks what you bring home. In the Château, compare bids and check whether a recipe is worth crafting.
-
-Formerly HUNGER Loot Tracker · Windows x64 · [How it works](#inside-the-overlay) · [Benchmarks](#performance) · [Privacy](#what-the-tracker-can-see)
+HUNGER Buddy is a Windows overlay for HUNGER. It reads your inventory from the screen, shows vendor and market prices, calculates crafting costs and tracks raid loot.
 
 ## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.181/LootTracker-1.0.0-rc.181-win-x64.zip)
 
@@ -10,69 +8,37 @@ Formerly HUNGER Loot Tracker · Windows x64 · [How it works](#inside-the-overla
 
 [Join Discord](https://discord.gg/RTkhmy8ZMt) · [☕ Support development on Ko-fi](https://ko-fi.com/wigbolt) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
-## RC181 · From matchmaking to extraction
+## Changes since RC163
 
-![Container loot with individual prices and a total](docs/loot-prices.png)
-
-| While you play | What changed since RC163 |
-| --- | --- |
-| Alt+Tab during matchmaking | Buddy checks that it has returned to the right game window. Seeing a generic HUD in the background is no longer enough to start a raid. |
-| Take one of four items | Once the fourth slot is confirmed empty, moving the mouse across its border keeps the total visible instead of restarting the 3/4 counter. A real search icon still counts. |
-| Hover a Missive and switch panels | A verified document title can follow the same inventory slot when the match is unique. |
-| Compare crafting materials | Recently drawn recipe previews can be reused as you move between items. Price labels wait for the tooltip border before moving. |
-| Close a container | Buddy checks for evidence of a pickup before adding it to your gains. An unreadable item can still leave the report incomplete. |
-
-**Updating from RC163?** Finish your raid before choosing **Settings → Updates → Update & Restart**. Restarting mid-raid sets a new starting inventory. [Release notes and known limits](docs/RC181-release.md)
+- **Crafting** — Buddy caches recently drawn recipe previews and reuses them when you switch back.
+- **Containers** — Hovering over a confirmed empty slot keeps the total visible. Closing a container only adds loot when Buddy detects a pickup.
+- **Inventory** — A verified Missive title carries over between panels when the slot match is unique.
+- **Alt+Tab** — Buddy checks the game window again on return. A background HUD alone can no longer trigger a raid.
 
 ## Performance
 
-**Returning to a crafting preview fell from 10.44 ms to 0.39 ms** in a four-slot hover test. Buddy keeps the six most recently used crafting surfaces per layer. The first visit still has to build the preview.
+The largest gains were in crafting previews. Returning to a cached preview took **96% less time**. The first visit still took about 24 ms.
 
-| Work measured | Earlier | Later | Change |
-| --- | ---: | ---: | ---: |
-| First hover, RC171 hotfix → RC172 | 23.82 ms | 23.69 ms | −0.6% |
-| Return hover, same pair | 10.44 ms | 0.39 ms | −96.2% |
-| Managed allocation on return, same pair | 13,400 B | 264 B | −98.0% |
-| Switch material after preparation, RC172 → RC173 | 2.36 ms | 1.06 ms | −54.9% |
-| First crafting draw after preparation, same pair | 109,536 B | 15,752 B | −85.6% |
+| Crafting benchmark | Reduction | Before → after | Builds |
+| --- | ---: | ---: | --- |
+| Time to show a cached preview | **96.2%** | 10.44 → 0.39 ms | RC171 hotfix → RC172 |
+| Memory allocated on return | **98.0%** | 13,400 → 264 B | RC171 hotfix → RC172 |
+| Time to switch materials after setup | **54.9%** | 2.36 → 1.06 ms | RC172 → RC173 |
+| Memory allocated on first draw after setup | **85.6%** | 109,536 → 15,752 B | RC172 → RC173 |
 
-Five alternating pairs of fresh processes per condition. These measurements isolate individual changes between development builds. The percentages use unrounded values.
+**RC163 vs. RC181** · Across eight rounds on an RTX 5080, the first inventory calculation rose from 6.44 to 6.92 ms. Repeat calculations stayed at 0.07 ms. These timings measure Buddy’s work. Game FPS and Radeon frame pacing need separate testing.
 
-### RC163 vs. RC181 on the same PC
+[All benchmarks, live raid results and test method](docs/RC181-performance.md)
 
-| Median across eight rounds, ms | RC163 | RC179 | RC180 | RC181 |
-| --- | ---: | ---: | ---: | ---: |
-| First inventory calculation | 6.443 | 7.103 | 7.044 | 6.923 |
-| Repeated calculation, P50 | 0.071 | 0.072 | 0.071 | 0.071 |
-| Reopen inventory buttons, P95 | 1.564 | 1.615 | 1.520 | 1.533 |
-| Recognize ten icons, P95 | 0.431 | 0.436 | 0.432 | 0.429 |
-| Draw six price bars, P95 | 0.339 | 0.319 | 0.312 | 0.316 |
+![Container loot with individual prices and a total](docs/loot-prices.png)
 
-The first inventory calculation took **0.48 ms longer** than in RC163. It crossed the 5% review threshold in seven of eight paired rounds. Repeat calculations stayed near 0.07 ms. These are isolated operations on a Windows PC with an RTX 5080, so they cannot establish a change in game FPS or Radeon frame pacing.
+## Architecture
 
-**In a full 11-minute RC181 raid** on Sarlat Farm, 95% of 2,114 container scans finished within **8.17 ms**. Price processing took **1.90 ms** at the same percentile and is included in the scan. The first animated price box took **38.38 ms** to draw separately. That first draw remains a target for improvement.
+The Windows Forms app now separates [screen geometry](work/Source/DisplayGeometry.cs), [panel recognition](work/Source/PanelRecognition.cs), [raid detection](work/Source/RaidEntry.cs) and [item valuation](work/Source/InventoryValuation.cs). Each can be tested without running HUNGER.
 
-[Benchmark details and reproduction](docs/RC181-performance.md) · [Earlier inventory and price work through RC163](docs/RELEASE-DRAFT.md#how-much-faster)
-
-## Inside the overlay
-
-Buddy uses Windows screen capture and draws its own windows. The refactor separates three questions that used to be harder to test independently.
-
-| Question | How RC181 answers it |
-| --- | --- |
-| Which pixels belong to the game panel? | [Display geometry](work/Source/DisplayGeometry.cs) maps screen coordinates to panel regions. [Panel recognition](work/Source/PanelRecognition.cs) can test those samples independently of DXGI or the scaled capture path. On 32:9, the backpack can sit at the far left while loot stays centered. |
-| What changed in the raid? | [Raid entry](work/Source/RaidEntry.cs) tracks queue and loading signals. [Focus handling](work/Source/FocusSession.cs) rejects stale sessions. [Stack rules](work/Source/QuantityRules.cs) and [valuation](work/Source/InventoryValuation.cs) calculate quantities and copper values independently of the overlay. |
-| What should appear on screen? | [Reveal progress](work/Source/RevealProgress.cs) controls the counter without recording a pickup. [Overlay policy](work/Source/OverlayPolicy.cs) decides what to show. The [animated price layer](work/Source/PriceSlide.cs) uses DirectComposition and reuses a Direct3D device on its UI thread. |
-
-For example, a gold border can hide the corner marks of an empty slot. Buddy remembers the confirmed empty position until the panel closes or scrolls. A temporary visual change can then leave the price display alone without inventing an item.
-
-The Windows Forms launcher still coordinates these parts. Across the refactor, **Loot.cs shrank from 7,407 to 6,500 lines**. Some methods moved into partial classes. The important change for testing is that calculations, panel decisions and raid transitions can now run without opening the game.
+[Focus handling](work/Source/FocusSession.cs) coordinates background window capture and foreground DXGI scans. The [animated price layer](work/Source/PriceSlide.cs) reuses a Direct3D device for DirectComposition. [Search progress](work/Source/RevealProgress.cs) only affects the display, so a counter change cannot add loot.
 
 [Compare RC163 with RC181](https://github.com/Wigbolt/HUNGER-Loot-Tracker/compare/v1.0.0-rc.163...v1.0.0-rc.181) · [Display testing](#display-testing) · [Build from source](#build-from-source)
-
-**Starting mid-raid?** With Auto raid start enabled, close Tab and leave the compass and health bar visible. When **In raid** appears, open Tab or a loot panel to set your starting inventory.
-
-**Want a quieter HUD?** Choose **Overlay → Raid + panels** to hide the counter while walking around the Château and show it in raids or on inventory and loot screens.
 
 ## Trading Post
 
@@ -119,6 +85,9 @@ For example, set **Apple Pie** to **15 crafts**. The calculator shows 45 Fine Ci
 The sidebar puts **Recipe Book** and **Trading Post** inside the launcher. In game, **F6** and **F7** open the same tools over your stash. On **Overview**, select a map and scroll through **Recent expeditions** to find a report. You can revisit each setup choice in **Settings**.
 
 ## During an expedition
+
+- **Starting mid-raid** — With Auto raid start enabled, close Tab and keep the compass and health bar visible. When **In raid** appears, open Tab or a loot panel to set your starting inventory.
+- **HUD visibility** — Select **Overlay → Raid + panels** to hide the counter while walking around the Château.
 
 | When | What Buddy shows |
 | --- | --- |

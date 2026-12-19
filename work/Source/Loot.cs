@@ -4765,21 +4765,22 @@ partial class Loot : Form
                 int half = Math.Max(halfWidth, Math.Max(560 - left, right - 560) + 22);
                 int x = 560 - Math.Max(80, half), w = 2 * (560 - x);
                 int y = scrolling ? 886 + offset : inline ? gridBottom+39 : pricesTop+43;
-                SlotFrame(g,new Rectangle(x,y,w,46));
+                using(new PriceStep(Part.TotalFrame))SlotFrame(g,new Rectangle(x,y,w,46));
                 bool loading=revealed<displayTotal;
                 string caption=loading ? revealed+" of "+displayTotal+" revealed" :
                     unpriced ? "Partial" : scrolling ? "Visible value" : w<200 ? "Total" : "Total value";
                 int split=Math.Min(w/2,Math.Max(76,w-184));
                 if(w>=220) split=Math.Max(126,split);
                 if(loading && w<220) caption=revealed+" / "+displayTotal;
-                FaceText(g,caption,title,muted,new RectangleF(x+6,y,split-6,46),center);
+                using(new PriceStep(Part.TotalCaption))FaceText(g,caption,title,muted,new RectangleF(x+6,y,split-6,46),center);
                 var moneyBounds=new Rectangle(x+split,y,w-split-8,46);
+                using(new PriceStep(Part.TotalMoney))
                 if (shown.Exists(t => t.qty > 0))
                     Money(g,moneyBounds,sum,true,estimate ? "~" : "","");
                 else
                     g.DrawString("—",title,muted,moneyBounds,center);
                 if(craftItem!=null)
-                    DrawCraft(g,w,y+53);
+                    using(new PriceStep(Part.CraftPaint))DrawCraft(g,w,y+53);
             }
             g.Restore(state);
         }

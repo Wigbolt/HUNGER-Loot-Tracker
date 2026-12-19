@@ -12,7 +12,10 @@ permissions:
 jobs:
   verify:
     runs-on: windows-2022
-    timeout-minutes: 10
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -20,21 +23,18 @@ jobs:
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: '10.0.x'
-      - name: Build and verify the tracked source
-        shell: powershell
-        run: .\scripts\Package.ps1
+      - name: Verify candidate inputs, analyzers and isolated domain rules
+        run: .\scripts\Check-Candidate.ps1
       - name: Compile offline video replay harness
-        shell: powershell
         run: .\tests\Replay.ps1 -BuildOnly
       - name: Verify process counter calculations
-        shell: powershell
         run: .\tests\ReplayResourceChecks.ps1
-      - name: Check raid calculations
-        shell: powershell
+      - name: Check raids, missed transitions and connector pixels
         run: .\tests\RaidChecks.ps1
       - name: Simulate inventory changes
-        shell: powershell
         run: .\tests\RaidChecks.ps1 -Stress
+      - name: Build and verify the tracked source after regression checks
+        run: .\scripts\Package.ps1
       - name: Keep a private test bundle for manual runs
         if: github.event_name == 'workflow_dispatch' && github.event.repository.private
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

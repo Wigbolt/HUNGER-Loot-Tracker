@@ -1,3 +1,15 @@
+# HUNGER Buddy 1.0.0-rc.177
+
+Windows x64 · 1.0.0-rc.177 · Unsigned local rehearsal
+
+This build checks release packaging and update compatibility ahead of 1.0. It keeps the RC176 overlay, focus recovery, animations and loot tracking behavior.
+
+Compare the supplied ZIP with SHA256SUMS.txt. Extract the full archive into a new writable folder and run LootTracker-1.0.0-rc.177.exe after closing the previous launcher. Keep the previous folder and a backup of your data until you have checked settings, wishlist and reports.
+
+---
+
+## Previous releases
+
 # HUNGER Buddy RC176
 
 Windows x64 · 1.0.0-rc.176 · Unsigned local test build
@@ -15,8 +27,6 @@ Extract the ZIP to a writable folder and close older versions of Buddy before st
 The first-hover artifact is still under investigation. A game crash during an earlier focus change has no confirmed cause. Live Radeon 32:9 testing is pending.
 
 ---
-
-## Previous releases
 
 # HUNGER Buddy RC163 — Faster loot prices, stretched resolutions and ultrawide support
 

@@ -4,21 +4,8 @@ param([switch]$MetadataOnly)
 $ErrorActionPreference='Stop'
 Push-Location "$PSScriptRoot/.."
 try {
-    $source=Get-Content work/Source/Loot.cs -Raw
-    if($source -cnotmatch 'AssemblyInformationalVersion\("(\d+\.\d+\.\d+)-rc\.(\d+)"\)'){throw 'Missing RC version'}
-    $version=$Matches[1]+'-rc.'+$Matches[2]
-    $fileVersion=$Matches[1]+'.'+$Matches[2]
-    if(!$source.Contains('AssemblyFileVersion("'+$fileVersion+'")')){throw 'File version mismatch'}
-    $prefix=if($source.Contains('AssemblyProduct("HUNGER Buddy")')){'HungerBuddy'}else{'LootTracker'}
-    $exe="$prefix-$version.exe"
-    foreach($path in 'work/Source/build.cmd','scripts/Overlay-test.cmd','work/Source/README.md','work/Source/RELEASE_NOTES.md'){
-        $text=Get-Content -LiteralPath $path -Raw
-        if($path.EndsWith("RELEASE_NOTES.md")){$text=($text -split "(?m)^## Previous releases",2)[0]}
-        if(!$text.Contains($exe)){throw "Expected $exe in $path"}
-        foreach($m in [regex]::Matches($text,'(?:LootTracker|HungerBuddy)-[\d.]+-rc\.\d+\.exe')){
-            if($m.Value -cne $exe){throw "Stale executable name in $path"}
-        }
-    }
+    . "$PSScriptRoot/Candidate.ps1"
+    $version=(Read-Candidate $PWD.Path).Version
     $tracked=git ls-files
     if($LASTEXITCODE){throw 'Cannot inspect tracked inputs'}
     foreach($file in 'crafting.json','skins.json','wordmark.dat','currency.dat','Tracker.csproj'){

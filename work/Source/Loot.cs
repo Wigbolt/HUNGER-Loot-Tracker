@@ -7,13 +7,13 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.163")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.166")]
 [assembly: System.Reflection.AssemblyTitle(Loot.Brand)]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 // Existing clients verify ProductName before installing an update.
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.163")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.166")]
 partial class Loot : Form
 {
     internal const string Brand="HUNGER Buddy";
@@ -3838,7 +3838,7 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.163 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.166 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
         WriteLog($"SCAN CONFIG dxgi={useDxgi} adaptive={useAdaptive} prepare={usePrepare} renderer={hud.Renderer}");
     }
@@ -4770,6 +4770,8 @@ partial class Loot : Form
         List<TagPrice> labels;
         public bool SingleRepeated=>memory.SingleRepeated;
         public int revealed, allItems, depth;
+        RevealProgress discovery;
+        int displayTotal;
         int halfWidth,viewportRow;
         public bool unpriced;
 
@@ -4788,6 +4790,7 @@ partial class Loot : Form
             requested=0;
             depth = halfWidth = viewportRow = 0;
             memory.Clear();
+            discovery=default;
             SlotCache?.Reset();
             labels=null;
             shown.Clear();
@@ -4839,17 +4842,21 @@ partial class Loot : Form
             labels=memory.ForDisplay(frame,tags,stable,scrollRow,now,pressed,cursor);
             }
             bool same=CompareLabels(out int extent);
-            revealed = tags.Count + unknownCount;
-            allItems = tags.Count + hiddenCount + unknownCount;
-            unpriced = unknownCount > 0 || stable.Count != tags.Count || stable.Exists(t => t.qty < 0);
-            depth = gridDepth;
-            halfWidth = gridHalfWidth;
+            int raw=tags.Count+unknownCount;
+            allItems=raw+hiddenCount;
+            bool incomplete=unknownCount>0 || stable.Count!=tags.Count || stable.Exists(t=>t.qty<0);
+            var progress=discovery.Read(labels,raw,hiddenCount,incomplete,gridHalfWidth,gridDepth,scrollRow,pressed,now);
+            revealed=progress.Count;
+            displayTotal=progress.Total;
+            unpriced=progress.Partial;
+            depth=gridDepth;
+            halfWidth=progress.Half;
             viewportRow=scrollRow;
 
             // Refresh recognition timestamps even when the displayed text is identical.
             shown = stable;
             using(new PriceStep(Part.Craft))SelectCraft(cursor,showCraft,frame);
-            var view=new ViewState(halfWidth,viewportRow,revealed,allItems,depth,unpriced,craftItem,
+            var view=new ViewState(halfWidth,viewportRow,revealed,displayTotal,depth,unpriced,craftItem,
                 focusX,focusY,focus,labels.Count==0?0:labels[0].panelOffset,scale,gridOffset);
             if(same && view==lastView && (Visible || labels.Count==0))
                 return;
@@ -5065,12 +5072,12 @@ partial class Loot : Form
                 int x = 560 - Math.Max(80, half), w = 2 * (560 - x);
                 int y = scrolling ? 886 + offset : inline ? gridBottom+39 : pricesTop+43;
                 SlotFrame(g,new Rectangle(x,y,w,46));
-                bool loading=revealed<allItems;
-                string caption=loading ? revealed+" of "+allItems+" revealed" :
+                bool loading=revealed<displayTotal;
+                string caption=loading ? revealed+" of "+displayTotal+" revealed" :
                     unpriced ? "Partial" : scrolling ? "Visible value" : w<200 ? "Total" : "Total value";
                 int split=Math.Min(w/2,Math.Max(76,w-184));
                 if(w>=220) split=Math.Max(126,split);
-                if(loading && w<220) caption=revealed+" / "+allItems;
+                if(loading && w<220) caption=revealed+" / "+displayTotal;
                 FaceText(g,caption,title,muted,new RectangleF(x+6,y,split-6,46),center);
                 var moneyBounds=new Rectangle(x+split,y,w-split-8,46);
                 if (shown.Exists(t => t.qty > 0))

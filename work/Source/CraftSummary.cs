@@ -50,8 +50,8 @@ partial class Loot {
         return saved==null?"Add to wishlist · "+qty:saved==plan?"★  In wishlist · Remove":
             "Save "+qty+" · was "+saved.Crafts;
     }
-    static string CraftMargin(Quote quote)=>quote.Output>0 && quote.Difference.HasValue?
-        (100d*quote.Difference.Value/quote.Output.Value).ToString("+0.#;-0.#;0")+"% margin":"Margin unavailable";
+    static string CraftMargin(CraftingRules.Quote quote)=>quote.Margin is double margin?
+        margin.ToString("+0.#;-0.#;0")+"% margin":"Margin unavailable";
 
     // Both clients use the same units, quote and columns. The F6 surface scales its graphics context.
     static void PaintEstimate(Graphics g,string name,Plan plan,Rectangle area,int tableGap,int rowHeight,
@@ -128,7 +128,7 @@ partial class Loot {
             y+=rowHeight;
         }
         foreach(var part in Catalog.Recipes[name].Parts)
-            Row(part.Key,part.Value,ValueOf(part.Key)*part.Value*plan.Crafts,false);
+            Row(part.Key,part.Value,CraftingRules.Amount(ValueOf(part.Key),part.Value,plan.Crafts),false);
         g.DrawLine(rule,x,y,right,y);
         int costHeight=Math.Min(34,rowHeight);
         Text("Material cost",x,y,half,costHeight,px,AtlasPaper);

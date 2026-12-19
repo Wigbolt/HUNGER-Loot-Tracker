@@ -28,20 +28,13 @@ partial class Loot {
             g.Restore(state);
         }
     }
-    record Quote(long? Cost,long? Output){
-        public long? Difference=>Output-Cost;
-    }
     static readonly Lazy<Dictionary<string,long?>> sellPrices=new(()=>products.Where(p=>!p.skin)
         .GroupBy(p=>p.name,StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,
             g=>g.First().UnitPrice>0 && g.All(p=>p.UnitPrice==g.First().UnitPrice)?(long?)g.First().UnitPrice:null,
             StringComparer.OrdinalIgnoreCase));
     static long? ValueOf(string name)=>sellPrices.Value.GetValueOrDefault(name);
-    static Quote Estimate(string name,Plan plan){
-        var recipe=Catalog.Recipes[name];
-        long? cost=0;
-        foreach(var part in recipe.Parts)cost+=ValueOf(part.Key)*part.Value*plan.Crafts;
-        return new Quote(cost,ValueOf(name)*plan.Crafts);
-    }
+    static CraftingRules.Quote Estimate(string name,Plan plan)=>
+        CraftingRules.Estimate(Catalog.Recipes[name].Parts,plan.Crafts,ValueOf(name),ValueOf);
     static Dictionary<string,Plan> wishes=new();
     static Dictionary<string,int> needed=new();
     static string WishlistPath=>Path.Combine(Path.GetDirectoryName(positionFile),"wishlist.json");
@@ -51,8 +44,7 @@ partial class Loot {
         foreach(var pair in wishes){
             if(!Catalog.Recipes.TryGetValue(pair.Key,out var recipe) ||
                 setup.Hidden.Contains(recipe.Job))continue;
-            foreach(var part in recipe.Parts)
-                totals[part.Key]=totals.GetValueOrDefault(part.Key)+part.Value*pair.Value.Crafts;
+            CraftingRules.AddMaterials(totals,recipe.Parts,pair.Value.Crafts);
         }
         // A pin marks interest. Never double count a material already required.
         foreach(var key in wishes.Keys)

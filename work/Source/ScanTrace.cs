@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 
@@ -25,21 +26,39 @@ partial class Loot {
     }
 
     // Only the UI thread touches the ring. Disk writes receive immutable snapshots.
-    sealed class TraceRing(string name){
-        readonly Queue<string> lines=new(128);
+    sealed class TraceRing(string name,int keepPeaks=0){
+        readonly record struct Entry(long Order,string Line,double Duration);
+        readonly Queue<Entry> lines=new(128);
+        readonly PriorityQueue<Entry,(double Duration,long ReverseOrder)> peaks=
+            keepPeaks>0?new(keepPeaks):null;
+        long sequence;
         Task writing=Task.CompletedTask;
         long next;
         bool dirty;
-        public void Add(string line){
-            if(lines.Count==128)lines.Dequeue();
-            lines.Enqueue(line);
+        public void Add(string line)=>Add(line,0);
+        public void Add(string line,double duration){
+            if(lines.Count==128){
+                var old=lines.Dequeue();
+                // Only rank evicted details. Summaries and recent rows never appear twice.
+                if(peaks!=null && old.Duration>0){
+                    var priority=(old.Duration,-old.Order);
+                    if(peaks.Count<keepPeaks)peaks.Enqueue(old,priority);
+                    else peaks.EnqueueDequeue(old,priority);
+                }
+            }
+            lines.Enqueue(new(++sequence,line,duration));
             dirty=true;
             if(Environment.TickCount64>=next && writing.IsCompleted)Flush(false);
         }
         public void Flush(bool final){
             if(final)writing.GetAwaiter().GetResult();
             if(!dirty)return;
-            var rows=lines.ToArray();
+            var rows=new string[lines.Count+(peaks?.Count??0)];
+            int index=0;
+            if(peaks!=null)
+                foreach(var peak in peaks.UnorderedItems.OrderBy(p=>p.Element.Order))
+                    rows[index++]=peak.Element.Line;
+            foreach(var entry in lines)rows[index++]=entry.Line;
             next=Environment.TickCount64+5000;
             dirty=false;
             void Save(){

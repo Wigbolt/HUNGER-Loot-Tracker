@@ -833,6 +833,7 @@ partial class Loot
         CheckCatalogRules();
         CheckQuantityBehavior();
         CheckValuation();
+        CheckCraftingReference();
         CheckContainerCraft();
         CheckRevealProgress();
         using(var layer=new PriceLayer())layer.CheckPriceViewport();
@@ -849,6 +850,15 @@ partial class Loot
            CaptureSource(true,"regions")!="dxgi" || CaptureSource(false,"waiting")!="waiting" ||
            CaptureSource(false,null)!="gdi")throw new Exception("Invalid benchmark settings or source");
         Console.WriteLine("PASS benchmark thresholds and fresh/reuse/fallback classification");
+        var pricesTrace=new TraceRing("check-prices.txt",keepPeaks:64);
+        for(int i=0;i<1000;i++)
+            pricesTrace.Add(i.ToString(),i==0?487:i==1?0:i%10+1);
+        pricesTrace.Flush(true);
+        var history=File.ReadAllLines(Path.Combine(Path.GetDirectoryName(positionFile),"Logs","check-prices.txt"))
+            .Select(int.Parse).ToArray();
+        if(!history.SequenceEqual(new[]{0}.Concat(Enumerable.Range(0,63).Select(i=>10*i+9))
+            .Concat(Enumerable.Range(872,128))))throw new Exception("Lost early spike or incorrect trace order");
+        Console.WriteLine("PASS 64 older price peaks and 128 recent rows, ties and ordering");
         var records=new TraceRing("check-spikes.txt");
         for(int i=0;i<140;i++)records.Add(i.ToString());
         records.Flush(true);

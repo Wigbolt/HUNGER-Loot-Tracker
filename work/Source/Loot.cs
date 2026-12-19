@@ -7,13 +7,13 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.167")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.168")]
 [assembly: System.Reflection.AssemblyTitle(Loot.Brand)]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 // Existing clients verify ProductName before installing an update.
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.167")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.168")]
 partial class Loot : Form
 {
     internal const string Brand="HUNGER Buddy";
@@ -3298,7 +3298,7 @@ partial class Loot : Form
         // A rendered pointer at the far right can append a false 1 to an intact digit.
         // Reuse only the verified hover value, leaving inventory and valid changes alone.
         if(current!=null && prior!=null && current.item!=null && current.item==prior.item &&
-           FiveStacks.Contains(current.item.name) &&
+           QuantityRules.IsFiveStack(current.item.name) &&
            current.slot<100 && current.slot==prior.slot && current.bounds==prior.bounds &&
            prior.count>0 && prior.count<10 && current.count==prior.count*10+1 &&
            current.bounds.Contains(cursor) && cursor.X>=current.bounds.Right-12 &&
@@ -3838,7 +3838,7 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.167 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.168 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
         WriteLog($"SCAN CONFIG dxgi={useDxgi} adaptive={useAdaptive} prepare={usePrepare} renderer={hud.Renderer}");
     }
@@ -4163,7 +4163,7 @@ partial class Loot : Form
         public long price
         {
             get {
-                return (long)Math.Max(1, qty) * UnitPrice;
+                return QuantityRules.DisplayPrice(qty,UnitPrice);
             }
         }
         public string id

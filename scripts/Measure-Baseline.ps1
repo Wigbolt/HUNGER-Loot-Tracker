@@ -3,6 +3,7 @@
 param([Parameter(Mandatory)][string]$Raw,[Parameter(Mandatory)][string]$Out,
       [Parameter(Mandatory)][string]$Control,[string]$Candidate,[int]$Pairs=5)
 $ErrorActionPreference='Stop'
+& "$PSScriptRoot/../tests/Require-IdleGame.ps1"
 if($Pairs -lt 5){throw 'Use at least five pairs'}
 if((Get-Item $Raw).Length % 14745600){throw 'Expected complete 2560x1440 BGRA frames'}
 $root=(New-Item $Out -ItemType Directory).FullName

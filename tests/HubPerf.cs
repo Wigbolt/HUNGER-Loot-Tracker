@@ -7,7 +7,7 @@ using System.Windows.Forms;
 using System.Collections.Generic;
 
 class HubPerf {
-    [STAThread] static void Main(string[] args)=>Loot.CompareHub(args[0],int.Parse(args[1]),bool.Parse(args[2]));
+    [STAThread] static void Main(string[] args){FixtureInput.GuardBenchmark();Loot.CompareHub(args[0],int.Parse(args[1]),bool.Parse(args[2]));}
 }
 partial class Loot {
     static Loot(){positionFile=Path.Combine(AppContext.BaseDirectory,"position.txt");}
@@ -40,7 +40,7 @@ partial class Loot {
             (1280,1024),(1440,1080),(1600,1200),(1920,1440),(1680,1050),(1728,1080),(1920,1200),(2304,1440),(2560,1600),
             (2560,1080),(3440,1440),(3840,1600),(3840,1080),(5120,1440)}){
             simBounds=new(0,0,width,height);
-            simMouse=new(width/2,(int)((overSlot?784:720)*DisplayScale(simBounds.Size)));
+            FixtureInput.Position=simMouse=new(width/2,(int)((overSlot?784:720)*DisplayScale(simBounds.Size)));
             // Overscan preserves moving content even at the edges of a virtual monitor.
             using var image=new Bitmap(width+256,height);
             using(var g=Graphics.FromImage(image))

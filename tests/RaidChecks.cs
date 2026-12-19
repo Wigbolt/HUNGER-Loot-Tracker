@@ -10,6 +10,8 @@ class RaidChecks
     [STAThread]
     static int Main(string[] args)
     {
+        if((args.Length==1 && args[0] is "--probe-bench" or "--inventory-bench") ||
+           (args.Length==2 && int.TryParse(args[0],out _)))FixtureInput.GuardBenchmark();
         if(args.Length==1 && args[0]=="--probe-bench")return Loot.ProbeBench();
         if(args.Length==1 && args[0]=="--inventory-bench")return Loot.InventoryBench();
         if(args.Length==1 && args[0]=="--bench-controls")return Loot.CheckControls();

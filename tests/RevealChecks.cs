@@ -57,7 +57,7 @@ partial class Loot {
             layer.SetCanvas(new System.Drawing.Rectangle(-25000,0,503,440));
             void Read(List<TagPrice> slots,int searching,int unknown,int width=187){
                 gridHalfWidth=width;hiddenCount=searching;unknownCount=unknown;
-                layer.RefreshTags(frame,slots,new(-1,-1),false);
+                layer.RefreshTags(frame,slots,FixtureInput.Position,false);
             }
             int[] Bar(){
                 using var image=new System.Drawing.Bitmap(400,50);
@@ -84,6 +84,13 @@ partial class Loot {
             if(layer.revealed!=3 || layer.unpriced || layer.shown.Count!=3 ||
                 layer.shown[0].price+layer.shown[1].price+layer.shown[2].price!=46 ||
                 Bar().AsSpan().SequenceEqual(baseline))throw new Exception("Final price not committed");
+            layer.ClearAll();
+            Read(two,1,0);Read(two,1,0);
+            FixtureInput.Buttons=System.Windows.Forms.MouseButtons.Left;
+            try{
+                Read(two,0,1);
+                if(!layer.unpriced)throw new Exception("Simulated pickup failed to reset discovery");
+            }finally{FixtureInput.Buttons=System.Windows.Forms.MouseButtons.None;}
             layer.ClearAll();
             if(layer.Visible)throw new Exception("Discovery survived close");
             Console.WriteLine("PASS rendered barrel 2/3 25c through glow to 46c");

@@ -11,6 +11,7 @@ param(
     [ValidateRange(1,30)][int]$Fps=8
 )
 $ErrorActionPreference='Stop'
+if(!$BuildOnly){& "$PSScriptRoot/../tests/Require-IdleGame.ps1"}
 $root=(Resolve-Path "$PSScriptRoot/..").Path
 if (!$BuildOnly) {
     $inputFile=(Get-Item -LiteralPath $Video -ErrorAction Stop).FullName

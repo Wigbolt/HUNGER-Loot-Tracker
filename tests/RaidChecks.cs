@@ -16,6 +16,7 @@ class RaidChecks
         if(args.Length==1 && args[0]=="--inventory-bench")return Loot.InventoryBench();
         if(args.Length==1 && args[0]=="--bench-controls")return Loot.CheckControls();
         if(args.Length==1 && args[0]=="--queue-replay")return Loot.ReplayQueue();
+        if(args.Length==2 && args[0]=="--empty-hover")return Loot.CheckEmptyHover(args[1]);
         if(args.Length==1 && args[0]=="--connector")return Loot.ConnectorChecks();
         if(args.Length==1 && args[0]=="--slide")return Loot.MotionBench(true);
         if(args.Length==1 && args[0]=="--motion-bench")return Loot.MotionBench();

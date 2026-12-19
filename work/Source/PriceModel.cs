@@ -71,7 +71,7 @@ partial class Loot {
     partial class PriceLayer {
         readonly record struct LabelState(Product Item,int Qty,int Unit,bool Covered,bool Marked);
         readonly record struct ViewState(int Half,int Row,int Revealed,int All,int Depth,
-            bool Partial,Product Craft,int X,int Y,Product Focus,int Offset,float Scale,Point Alignment);
+            Product Craft,int X,int Y,Product Focus,int Offset,float Scale,Point Alignment);
         ViewState? lastView;
         Dictionary<Rectangle,LabelState> painted=new(),incoming=new();
         bool CompareLabels(out int extent){

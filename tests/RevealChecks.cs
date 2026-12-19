@@ -98,6 +98,15 @@ partial class Loot {
                 layer.shown[0].price+layer.shown[1].price+layer.shown[2].price!=46 ||
                 Bar().AsSpan().SequenceEqual(baseline))throw new Exception("Final price not committed");
             layer.ClearAll();
+            Read(two,0,0);Read(two,0,0);
+            var known=Bar();
+            for(int i=0;i<8;i++){
+                Read(two,0,i%2==0?1:0);
+                if(layer.unpriced!=(i%2==0) || !Bar().AsSpan().SequenceEqual(known))
+                    throw new Exception("Unknown slot toggled the known-value bar");
+            }
+            Console.WriteLine("PASS identical summary pixels through eight unknown/clear transitions");
+            layer.ClearAll();
             Read(two,1,0);Read(two,1,0);
             FixtureInput.Buttons=System.Windows.Forms.MouseButtons.Left;
             try{

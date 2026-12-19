@@ -4550,7 +4550,9 @@ partial class Loot : Form
             // Refresh recognition timestamps even when the displayed text is identical.
             shown = stable;
             using(new PriceStep(Part.Craft))SelectCraft(cursor,showCraft,frame);
-            var view=new ViewState(halfWidth,viewportRow,revealed,displayTotal,depth,unpriced,craftItem,
+            // Only discovery renders counts. Unknown slots do not change a known subtotal.
+            bool loading=revealed<displayTotal;
+            var view=new ViewState(halfWidth,viewportRow,loading?revealed:0,loading?displayTotal:0,depth,craftItem,
                 focusX,focusY,focus,labels.Count==0?0:labels[0].panelOffset,scale,gridOffset);
             if(same && view==lastView && (Visible || labels.Count==0))
                 return;
@@ -4719,7 +4721,7 @@ partial class Loot : Form
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             int left = 1006, right = 0;
             long sum = 0;
-            bool estimate = unpriced;
+            bool estimate = false;
             using (var title=GameFace(17))
             using(var muted=new SolidBrush(Muted))
             using(var center=new StringFormat {
@@ -4758,7 +4760,7 @@ partial class Loot : Form
                     right = Math.Max(right, t.x + t.width);
                     if (t.qty > 0)
                         sum += t.price;
-                    if (t.qty < 0 || t.product.name == KeyLabel)
+                    if (t.qty > 0 && t.product.name == KeyLabel)
                         estimate = true;
                 }
                 using var totalStep=new PriceStep(Part.Totals);
@@ -4768,7 +4770,7 @@ partial class Loot : Form
                 using(new PriceStep(Part.TotalFrame))SlotFrame(g,new Rectangle(x,y,w,46));
                 bool loading=revealed<displayTotal;
                 string caption=loading ? revealed+" of "+displayTotal+" revealed" :
-                    unpriced ? "Partial" : scrolling ? "Visible value" : w<200 ? "Total" : "Total value";
+                    scrolling ? "Visible value" : w<220 ? "Value" : "Known value";
                 int split=Math.Min(w/2,Math.Max(76,w-184));
                 if(w>=220) split=Math.Max(126,split);
                 if(loading && w<220) caption=revealed+" / "+displayTotal;

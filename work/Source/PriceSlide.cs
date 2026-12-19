@@ -31,7 +31,7 @@ partial class Loot {
             }catch(Exception ex){DisableSlide(ex);}
         }
         void DisableSlide(Exception ex){
-            Console.Error.WriteLine(ex);
+            WarnOnce("Slide composition",ex);
             CompositionHud.ResetSlideDevice();
             allowSlide=false;
             slide?.Dispose();

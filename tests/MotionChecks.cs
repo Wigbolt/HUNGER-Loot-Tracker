@@ -38,6 +38,12 @@ partial class Loot {
             if(!composed || dropFrom>=78)throw new Exception("Reversal jumped");
             Hide();
             if(motion.Enabled || slide.Visible)throw new Exception("Slide leaked");
+            DisableSlide(new InvalidOperationException("Simulated loss"));
+            if(allowSlide || slide!=null)throw new Exception("Stale renderer on loss");
+            ResetSlide();
+            PrepareSlide();
+            if(!allowSlide || slide==null)throw new Exception("Slide recovery");
+            Console.WriteLine("PASS simulated Slide loss and reinitialization");
             Console.WriteLine("PASS slide start, settle, reversal and hide");
         }
     }

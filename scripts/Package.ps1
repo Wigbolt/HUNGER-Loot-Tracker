@@ -11,12 +11,12 @@ try {
     & ./scripts/Check-Candidate.ps1 -MetadataOnly
     $commit = git rev-parse --verify HEAD
     if ($LASTEXITCODE -ne 0) { throw 'Could not identify source revision.' }
-    $version = [regex]::Match((Get-Content work/Source/Loot.cs -Raw),'AssemblyInformationalVersion\("([0-9.]+(?:-rc\.\d+)?)"\)').Groups[1].Value
-    if (!$version) { throw 'Version unavailable' }
-    $buddy = (Get-Content work/Source/Loot.cs -Raw).Contains('AssemblyProduct("HUNGER Buddy")')
-    $prefix = if ($buddy) { 'HungerBuddy' } else { 'LootTracker' }
-    $limit = if ($buddy) { 128MB } else { 32MB }
-    $base = "$prefix-$version"
+    . "$PSScriptRoot/Candidate.ps1"
+    $candidate=Read-Candidate $root
+    $version=$candidate.Version
+    $prefix=$candidate.Prefix
+    $limit=$candidate.Limit
+    $base=$candidate.Base
     $dest = Join-Path $root "outputs/github-$version-$($commit.Substring(0,8))"
     if (Test-Path -LiteralPath $dest) { throw "Output already exists. Move it before rebuilding: $dest" }
     $stage = Join-Path $tempRoot ("hunger-build-" + [guid]::NewGuid().ToString('N'))
@@ -34,6 +34,8 @@ try {
     $exe = "$inputs/$base.exe"
     & "$src/tests/Smoke.ps1" -Exe $exe
     if ((Get-Item -LiteralPath $exe).Length -gt $limit) { throw 'Executable exceeds client limit' }
+    $info=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+    if($info.ProductVersion -cne $version -or $info.FileVersion -cne $candidate.FileVersion){throw 'Published version mismatch'}
     $files = @($exe,"$inputs/README.md","$inputs/RELEASE_NOTES.md","$src/LICENSE","$src/THIRD_PARTY_NOTICES.md","$src/SECURITY.md")
     Copy-Item -LiteralPath $files -Destination $bin
     @("HUNGER Buddy $version","Source revision $commit","Corresponding source: Source-$version.zip") |

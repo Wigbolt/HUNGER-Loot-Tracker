@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
+using static MarketRules;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;

@@ -15,6 +15,8 @@
     <AssemblyName>$(Harness)</AssemblyName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Harness)'==''">
+    <!-- Normalize embedded PDB paths across clean package and source-archive builds. -->
+    <PathMap Condition="'$(Configuration)'=='Release'">$(MSBuildProjectDirectory)=/_/Source</PathMap>
     <PublishSingleFile>true</PublishSingleFile>
     <OutputType>WinExe</OutputType>
     <ApplicationIcon>Tracker.ico</ApplicationIcon>

@@ -15,6 +15,7 @@ class RaidChecks
         if(args.Length==1 && args[0]=="--probe-bench")return Loot.ProbeBench();
         if(args.Length==1 && args[0]=="--inventory-bench")return Loot.InventoryBench();
         if(args.Length==1 && args[0]=="--bench-controls")return Loot.CheckControls();
+        if(args.Length==1 && args[0]=="--craft-bench")return Loot.CraftBench();
         if(args.Length==1 && args[0]=="--resource-cycles")return Loot.ResourceCycles();
         if(args.Length==1 && args[0]=="--composition")return Loot.CheckComposition();
         if(args.Length==1 && args[0]=="--market-live")return Loot.CheckMarketLive();
@@ -850,6 +851,7 @@ partial class Loot
         CheckWidePairs();
         CheckSplitInventory();
         CheckContainerStart();
+        CheckPanelSamples();
         CheckWideRegions();
         CheckStackCover();
         if(TraceLimit(null,"8")!=25 || TraceLimit("A",null)!=8 || TraceLimit("F","12")!=12 ||

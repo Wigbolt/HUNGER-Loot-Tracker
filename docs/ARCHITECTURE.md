@@ -77,3 +77,15 @@ MarketRules (3), QuantityRules (4), InventoryValuation (8), CraftingRules (3) an
 The 25 method moves in 5945ba1 preserve dependencies. Run the audit tool at that commit with the extra arguments pointing to an extracted 37b7e43 tree and stage 171. The new files still share Loot state. Field and geometry counts increased. Capture and recognition still share display state, and raid transitions still update controls directly. See EXCEPTIONS.md and OWNERSHIP.md for remaining risks.
 
 Future work is grouped by risk. RC172 targets capture boundaries and geometry, RC173 lifecycle and UI ownership, RC174 persistence and recovery, RC175 profiling and CI, RC176 hardware and endurance validation. Do not infer frame delivery from scanner timings.
+
+## RC172 capture and resource boundaries
+
+The reference is 286134a, including empty-container F7 and the stable subtotal. The displayed caption is now Total value, with amount-only layout on narrow single-item summaries. Discovery, uncertain reads and pickup resets retain their RC171 behavior. A subtotal includes priced visible items only. Trader status text uses an offset scaled from y=145 at 1440p. A saved position takes precedence.
+
+DisplayGeometry owns scaling, view extents, container offset, phase alignment and grid conversion. Scaled fallback reads and WideFrame share PhysicalBounds. Native reads keep their original rectangle. RaidLayout selects the relevant anchor for each result region. Display support policy, calibration and UI placement remain separate.
+
+WideFrame implements IPanelSamples. A returned sample may use the same scratch pixels as the next call. PanelRecognition consumes each sample immediately and returns a panel kind. WideFrame owns coverage, prediction, buffer lifetime and copy regions. Pixel classifiers, the scan scheduler and device recovery remain in place. Recognition still depends on Loot pixel helpers.
+
+Each PriceLayer owns up to six recently used crafting bitmaps. Cache keys include filtered row array identity, width, selection and card type. Treat row arrays as immutable and replace them on filter changes. Eviction and layer disposal release the images. A first hover still has to build its card. The cache bounds entry count, not total bytes.
+
+The run and performance headers include the assembly version and module MVID. Identical deterministic builds may share this identifier. It is independent of the user and machine. Use SHA256 for exact packaged artifact verification.

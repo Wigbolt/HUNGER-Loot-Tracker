@@ -5,6 +5,12 @@ using System.IO;
 using System.Linq;
 
 partial class Loot {
+    public static int CraftBench(){
+        FixtureInput.GuardBenchmark();
+        Init();
+        CheckPriceBreakdown();
+        return 0;
+    }
     static void CheckPriceBreakdown(){
         using var app=new Loot();
         using var panel=app.prices;

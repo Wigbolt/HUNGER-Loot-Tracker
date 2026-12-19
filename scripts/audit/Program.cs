@@ -15,6 +15,7 @@ var app = CSharpCompilation.Create("Tracker",trees.Where(t => !t.FilePath.Starts
     new CSharpCompilationOptions(OutputKind.WindowsApplication,allowUnsafe:true));
 foreach(var error in app.GetDiagnostics().Where(d=>d.Severity==DiagnosticSeverity.Error))
     throw new Exception(error.ToString());
+if(args.Length==4){ Moves.Check(app,args[2],int.Parse(args[3])); return; }
 StreamWriter Table(string name,string header){
     var file = new StreamWriter(Path.Combine(output,name+".tsv"));
     file.WriteLine(header);

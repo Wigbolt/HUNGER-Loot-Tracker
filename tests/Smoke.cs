@@ -72,6 +72,9 @@ class Smoke
             using var input = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(data));
             if ((string)Call(tracker,"FindUpdate",input,installed)!=expected) throw new Exception("Update selection "+installed);
         }
+        Updates("1.0.0-rc.177","v1.0.0","v1.0.0-rc.177","v1.0.0");
+        Updates("1.0.0","v1.0.1","v1.0.0-rc.177","v1.0.1");
+        Updates("1.0.1",null,"v1.0.0","v1.0.0-rc.177","v1.0.1");
         Updates("1.0.0-rc.139","v2.0.0","v2.0.0");
         Updates("1.0.0-rc.9","v1.0.0-rc.10","v1.0.0-rc.10","v1.0.0-rc.8","v2.0.0/elsewhere");
         Updates("1.0.0-rc.44","v1.0.0","v1.0.0","v1.0.0-rc.99");

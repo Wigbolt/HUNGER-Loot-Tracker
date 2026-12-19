@@ -9,6 +9,36 @@ partial class Loot
     static void CheckMatchEvidence()
     {
         using(var app=new Loot{preparedDisplay=new Size(5120,1440),autoStart=true}){
+            app.readyForBag=false;
+            var queueTime=DateTime.UtcNow;
+            void Queue(){
+                app.cycle.Observe(EntrySignal.Queue,true,queueTime);
+                app.cycle.Observe(EntrySignal.Queue,true,queueTime.AddMilliseconds(200));
+                app.queueWindow=1;
+            }
+            Queue();
+            app.ResetLostSearch();
+            if(app.cycle.Searching || app.queueWindow!=0 || !app.LocationDue(queueTime))
+                throw new Exception("Stale search after game restart");
+            var gate=new TaskCompletionSource();
+            app.watchTask=gate.Task;
+            app.resumeCaptureAt=250;
+            if(!app.WaitForCapture(300))throw new Exception("Overlapping captures");
+            gate.SetResult();
+            if(!app.WaitForCapture(249) || app.WaitForCapture(300))throw new Exception("Focus cooldown");
+            Queue();
+            queueTime=queueTime.AddMinutes(2);
+            if(!app.LocationDue(queueTime) || app.ConfirmLocation(queueTime,false,25) ||
+                app.ConfirmLocation(queueTime.AddMilliseconds(300),true,25) ||
+                app.ConfirmLocation(queueTime.AddMilliseconds(600),true,25))
+                throw new Exception("Premature or blocked queue recovery");
+            if(!app.ConfirmLocation(queueTime.AddMilliseconds(900),true,25) || !app.readyForBag || app.queueWindow!=0)
+                throw new Exception("Queued HUD recovery");
+            app.readyForBag=false;
+            app.cycle.ShowLoading(Bridge);
+            for(int i=0;i<3;i++)app.ConfirmLocation(queueTime.AddSeconds(3).AddMilliseconds(i*300),true,25);
+            if(!app.readyForBag || app.raidLocation!=Bridge)throw new Exception("Lost map during HUD recovery");
+            Console.WriteLine("PASS stale game reset, focus handoff and queued compass recovery");
             void Launch(){
                 app.readyForBag=false;
                 app.queueWindow=1;
@@ -146,7 +176,7 @@ partial class Loot
         app.ArmSearch();
         app.SearchResult(true,false);
         app.watch=new();
-        app.WatchSearch(app.watch,app.queueWindow,app.queuePid,size,app.queuedAt);
+        app.watchTask=app.WatchSearch(app.watch,app.queueWindow,app.queuePid,size,app.queuedAt);
         bool Wait(Func<bool> ready){
             long until=Environment.TickCount64+4500;
             while(!ready() && Environment.TickCount64<until){

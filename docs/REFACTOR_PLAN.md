@@ -92,3 +92,9 @@ Before moving RefreshTags or ExportLabels, update the positional edits in tests/
 | [Welcome.cs](../work/Source/Welcome.cs) | 171 | Onboarding and preferences | Keep existing setup migration and one-time offer. |
 | [WideCapture.cs](../work/Source/WideCapture.cs) | 168 | Capture plans and reusable regions | Compare region coverage, fallback reasons and retry. |
 | [WindowStream.cs](../work/Source/WindowStream.cs) | 168 | Window capture for background detection | Keep MTA and frame-pool teardown on the owner. |
+
+## Local sequence after RC167
+
+The table above records the original plan. RC167 merged the two gameplay fixes and separated market rules. RC168 isolates the catalog maximum and count validator (two method bodies), display multiplication (one getter calculation) and name membership (one lookup). Four decisions can run without Windows Forms. Preserve the Product adapter and leave readers, transfers, partial evidence and lifecycle logic in place. See the candidate inventory in ARCHITECTURE.md.
+
+Next investigate independent valuation inputs in RC169, recipes in RC170 and reporting in RC171. Repeat the dependency audit in RC172. Defer capture boundaries to RC173, geometry to RC174 and state ownership until after those checks. These are working milestones. Do not mix recognition changes with arithmetic moves.

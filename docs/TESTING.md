@@ -63,3 +63,9 @@ dotnet run --project scripts/audit/Audit.csproj -c Release -- "$out/refs.json" "
 ```
 
 The inventory uses compiler assemblies shipped with the SDK. It requires no additional package. Never commit the machine-specific reference JSON. See [architecture limitations](ARCHITECTURE.md).
+
+## RC168 quantity compatibility
+
+Run tests/RaidChecks.ps1. QuantityChecks runs 616 explicit combinations and 4,096 deterministic samples from Random(168). The expected digest was captured with the original eb243a4 production code. Each observation appends the effective catalog cap (Int32), validated amount (Int32) and displayed price (Int64), little endian. Do not regenerate the expected digest to silence a mismatch. Run the same fixture against the old source first. The additional tests use actual entry and display paths for an obscured count, split, partial lockbox transfer, merge and drop. The container and failed XP tests remain mandatory.
+
+Use the same reference replay procedure with the RC167 source as Control. Preserve the RC164 expected recognition and label fields. The reveal fix changed paint frequency, so compare timings to RC167. The historical Check-Moves allowlist is scoped to the mechanical RC166 checkout only.

@@ -15,6 +15,19 @@ partial class Loot {
                     System.Windows.Forms.MouseButtons.Left,1,(int)((i+.5)*Cell*zoom),16,0));
             }
         }
+        public void CheckCardCache(){
+            var rows=Catalog.Hints["Polished Firing Pin"];
+            var original=RecipeImage(rows,484,-1,false);
+            var active=RecipeImage(rows,484,0,false);
+            var detail=RecipeImage(rows,484,0,true);
+            if(original==active || active==detail || detail!=RecipeImage(rows,484,0,true) ||
+               original!=RecipeImage(rows,484,-1,false) ||
+               original==RecipeImage((string[])rows.Clone(),484,-1,false))
+                throw new Exception("Recipe cache key");
+            for(int i=1;i<=cards.Length;i++)RecipeImage(rows,484+i,-1,false);
+            if(cards.Any(c=>c.Image==original))throw new Exception("Recipe eviction");
+            Console.WriteLine("PASS bounded recipe bitmap reuse, selection, filter, detail and width");
+        }
         public void CheckRecipeTarget(){
             using var hit=new RecipeTarget(this);
             foreach(float zoom in new[]{.75f,.9f,1f}){
@@ -28,6 +41,7 @@ partial class Loot {
         }
     }
     static void CheckContainerCraft(){
+        using(var cache=new PriceLayer())cache.CheckCardCache();
         string folder=Environment.GetEnvironmentVariable("LOOT_CRAFT_TESTS");
         using(var layer=new PriceLayer{depth=56})
         using(var image=new Bitmap(1006,1000))

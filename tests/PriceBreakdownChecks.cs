@@ -29,6 +29,8 @@ partial class Loot {
         var rows=File.ReadAllLines(path);
         foreach(string field in new[]{"TotalFrame","TotalCaption","TotalMoney","CraftLayout","CraftPaint","ResourceInit"})
             if(!rows.Any(line=>line.Contains(" "+field+"=")))throw new Exception("Missing "+field);
+        if(rows.Count(line=>line.Contains(" ResourceInit="))!=2)
+            throw new Exception("Returning to the first hover rebuilt its bitmap");
         if(Environment.GetEnvironmentVariable("HB_CARDS") is string dir)
             File.Copy(path,Path.Combine(dir,"hover.txt"),true);
         Console.WriteLine("PASS four stable slots, resize, material hover transitions and price diagnostics");

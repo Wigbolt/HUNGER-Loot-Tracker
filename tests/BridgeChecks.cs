@@ -10,7 +10,7 @@ partial class Loot {
         var cycle=new RaidCycle();
         if(cycle.Observe(EntrySignal.Loading,true,now,Bridge) ||
            cycle.Observe(EntrySignal.Loading,true,now.AddMilliseconds(200),Bridge) ||
-           cycle.status!="Loading Jacques Bridge" ||
+           cycle.Status!="Loading Jacques Bridge" ||
            cycle.Observe(EntrySignal.Spawn,true,now.AddMilliseconds(500),Farm) ||
            cycle.Observe(EntrySignal.Spawn,true,now.AddMilliseconds(700),Bridge) ||
            !cycle.Observe(EntrySignal.Spawn,true,now.AddMilliseconds(900),Bridge))
@@ -43,7 +43,7 @@ partial class Loot {
                 var signal=cycle.Next(clock);
                 string map=signal==EntrySignal.Loading?load[ms/100]:signal==EntrySignal.Spawn?spawn[ms/100]:null;
                 if(cycle.Observe(signal,map!=null,clock,map)){started=true;break;}
-                loaded|=cycle.status=="Loading Jacques Bridge";
+                loaded|=cycle.Status=="Loading Jacques Bridge";
                 ms+=map!=null?145:290;
             }
             if(!loaded || !started)throw new Exception("Missed phase "+offset);

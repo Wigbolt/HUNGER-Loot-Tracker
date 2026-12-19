@@ -6,55 +6,6 @@ using System.Windows.Forms;
 
 partial class Loot
 {
-    enum EntrySignal { Queue, Loading, Spawn }
-    sealed class RaidCycle
-    {
-        public string status="Waiting for spawn";
-        DateTime queued,loading,seen;
-        EntrySignal candidate;
-        string candidateMap;
-        int hits,turn;
-        public void Interrupt() { hits=0; }
-        public bool Searching=>status=="Searching for a raid";
-        DateTime matchUntil;
-        public void Found(DateTime now)
-        {
-            status="Match found";
-            matchUntil=now.AddMinutes(2);
-        }
-        public EntrySignal Next(DateTime now,bool advance=true)
-        {
-            if(hits>0 && (now-seen).TotalSeconds<1) return candidate;
-            if((now-loading).TotalSeconds<90) return EntrySignal.Spawn;
-            int next=turn+1;
-            if(advance)turn=next;
-            if(now<matchUntil || (now-queued).TotalMinutes<10)
-                return next%2==0?EntrySignal.Loading:EntrySignal.Spawn;
-            if(advance)status="Waiting for spawn";
-            // Check the queue first, then alternate it with spawn and loading.
-            return (next%4) switch { 2=>EntrySignal.Spawn,0=>EntrySignal.Loading,_=>EntrySignal.Queue };
-        }
-        public bool Observe(EntrySignal signal,bool match,DateTime now,string map=null)
-        {
-            if(!match || (signal!=EntrySignal.Queue && !KnownMap(map))) { Interrupt(); return false; }
-            if(signal!=candidate || map!=candidateMap || now<seen || (now-seen).TotalSeconds>1) hits=0;
-            if(hits>0 && (now-seen).TotalMilliseconds<90) return false;
-            seen=now;
-            candidate=signal;
-            candidateMap=map;
-            if(++hits<2) return false;
-            Interrupt();
-            if(signal==EntrySignal.Queue) {
-                queued=now;
-                status="Searching for a raid";
-            } else if(signal==EntrySignal.Loading) {
-                loading=now;
-                status="Loading "+map;
-            } else return true;
-            return false;
-        }
-    }
-
     static string ManualStartFile { get { return Path.Combine(Path.GetDirectoryName(positionFile),"manual-start.txt"); } }
     bool autoStart=setup.AutoStart??!File.Exists(ManualStartFile),readyForBag;
     RaidCycle cycle=new RaidCycle();
@@ -83,13 +34,8 @@ partial class Loot
     }
 
     bool hubPaused;
-    DateTime returnSeen;
-    bool Returning(bool match,DateTime now)
-    {
-        bool confirmed=match && now>returnSeen && (now-returnSeen).TotalSeconds<=1;
-        returnSeen=match?now:DateTime.MinValue;
-        return confirmed;
-    }
+    readonly ReturnEvidence returns=new();
+    bool Returning(bool match,DateTime now)=>returns.Returning(match,now);
 
     DateTime nextQueueCheck;
     int queueHits;
@@ -134,14 +80,14 @@ partial class Loot
     int compassHits,hubLooks;
     string locationLabel="Detecting…";
     bool LocationDue(DateTime now)=>AwaitingSpawn && !hubPaused && arrival==null && queueWindow==0 &&
-        cycle.status=="Waiting for spawn" && now>=nextLocationCheck;
+        cycle.Phase==EntryPhase.Waiting && now>=nextLocationCheck;
     void InterruptLocation(){
         compassHits=hubLooks=0;
         nextLocationCheck=lastLocationCheck=default;
         locationLabel="Detecting…";
     }
     void ShowWaitingStatus(){
-        string text=cycle.status=="Waiting for spawn"?locationLabel:cycle.status;
+        string text=cycle.Phase==EntryPhase.Waiting?locationLabel:cycle.Status;
         if(hud.message==text)return;
         hud.message=text;
         hud.Invalidate();

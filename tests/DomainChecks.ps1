@@ -3,7 +3,7 @@
 $ErrorActionPreference='Stop'
 $stage=New-Item -ItemType Directory (Join-Path $env:TEMP ('hb-domain-'+[guid]::NewGuid().ToString('N')))
 try{
-    foreach($name in 'MarketRules','QuantityRules','InventoryValuation','CraftingRules','ReportCalculations','DisplayGeometry'){
+    foreach($name in 'MarketRules','QuantityRules','InventoryValuation','CraftingRules','ReportCalculations','DisplayGeometry','RaidEntry'){
         Copy-Item "$PSScriptRoot/../work/Source/$name.cs" $stage.FullName
     }
     '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup></Project>' | Set-Content "$stage/Domain.csproj"
@@ -23,7 +23,20 @@ foreach(var (w,h) in new[]{(1280,1024),(1920,1440),(2304,1440),(1920,1080),(2560
             throw new Exception("Pixel phase "+size);
     }
 }
-var now=DateTimeOffset.UnixEpoch;
+var now=DateTime.UnixEpoch;
+var cycle=new RaidCycle();
+if(cycle.Next(now,false)!=EntrySignal.Queue || cycle.Observe(EntrySignal.Queue,true,now) ||
+   cycle.Observe(EntrySignal.Queue,true,now.AddMilliseconds(120)) || !cycle.Searching)
+    throw new Exception("Queue confirmation");
+cycle.Found(now);
+var returns=new ReturnEvidence();
+if(cycle.Phase!=EntryPhase.Found || cycle.Observe(EntrySignal.Spawn,true,now,Farm) ||
+   cycle.Observe(EntrySignal.Spawn,true,now.AddMilliseconds(89),Farm) ||
+   !cycle.Observe(EntrySignal.Spawn,true,now.AddMilliseconds(90),Farm) ||
+   returns.Returning(true,now) || !returns.Returning(true,now.AddSeconds(1)))
+    throw new Exception("Entry timing");
+returns.ClearReturn();
+if(returns.Returning(true,now.AddSeconds(1.1)))throw new Exception("Stale return");
 var bid=new Bid("A",20,1,now.AddMinutes(1),now);
 var history=new ReportCalculations.History();
 history.Add(true,2,false,60);

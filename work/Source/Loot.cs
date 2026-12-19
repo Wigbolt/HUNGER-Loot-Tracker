@@ -2750,7 +2750,7 @@ partial class Loot : Form
             scanner?.Invalidate(false);
             pendingCapacity="";
             cycle.Interrupt();
-            returnSeen=DateTime.MinValue;
+            returns.ClearReturn();
             queueHits=0;
             InterruptLocation();
             hoverReason="focus-lost";
@@ -3628,7 +3628,7 @@ partial class Loot : Form
         queueHits=0;
         nextQueueCheck=DateTime.UtcNow.AddSeconds(3);
         hubPaused=false;
-        returnSeen=DateTime.MinValue;
+        returns.ClearReturn();
         suspect=lastAcceptedRaw="";
         BeginLog();
         endRaid.Text = "End raid";

@@ -101,7 +101,7 @@ partial class Loot
         cycle.Found(now);
         for(int i=1;i<=110;i++)
             if(cycle.Next(now.AddSeconds(i))==EntrySignal.Queue || cycle.Searching ||
-                cycle.status!="Match found")throw new Exception("Launch was lost during loading");
+                cycle.Status!="Match found")throw new Exception("Launch was lost during loading");
         if(q.Confirm(QueueView.Searching,0) || q.Confirm(QueueView.Searching,301000))
             throw new Exception("Time alone must not end a search");
         for(int i=0;i<6;i++)if(q.Confirm(QueueView.Chateau,302000+i*1000))

@@ -142,7 +142,7 @@ partial class Loot {
             cycle=new RaidCycle();
             if(start==null){
                 readyForBag=false;
-                hud.message=AwaitingSpawn?cycle.status:"Open Tab or a loot panel";
+                hud.message=AwaitingSpawn?cycle.Status:"Open Tab or a loot panel";
                 hud.Invalidate();
             }
             UpdateOverview();

@@ -251,7 +251,8 @@ partial class Loot
         bool confirmed=arrival.Confirm(signal,now);
         if(!confirmed){
             if(old!=arrival.Map){
-                hud.message=cycle.status="Loading "+arrival.Map;
+                cycle.ShowLoading(arrival.Map);
+                hud.message=cycle.Status;
                 hud.Invalidate();
                 WriteLog("MATCH  Loading confirmed "+arrival.Map);
             }
@@ -261,7 +262,7 @@ partial class Loot
             WriteLog("MATCH  Launch cancelled "+signal.Kind);
             ClearSearch();
             cycle=new RaidCycle();
-            hud.message=cycle.status;
+            hud.message=cycle.Status;
             hud.Invalidate();
             return;
         }
@@ -346,7 +347,7 @@ partial class Loot
             arrival=new ArrivalEvidence(Environment.TickCount64);
             nextArrival=0;
         }else ClearSearch();
-        hud.message=cycle.status;
+        hud.message=cycle.Status;
         hud.Invalidate();
         Invalidate();
         WriteLog("MATCH  "+(found?"Launching or entering":"Queue banner gone in Chateau")+(notify?" · background":""));
@@ -389,7 +390,7 @@ partial class Loot
            (focused && gameWindow!=queueWindow) || (arrival?.Expired(Environment.TickCount64) ?? (Environment.TickCount64-queuedAt>600000))) {
             if(arrival!=null){
                 cycle=new RaidCycle();
-                hud.message=cycle.status;
+                hud.message=cycle.Status;
                 hud.Invalidate();
                 WriteLog("MATCH  Stopped waiting for spawn");
             }
@@ -488,7 +489,7 @@ partial class Loot
         var pid=queuePid;
         ClearSearch();
         cycle=new RaidCycle();
-        hud.message=cycle.status;
+        hud.message=cycle.Status;
         hud.Invalidate();
         Invalidate();
         ShowMatchToast(target,pid,"Check HUNGER","Couldn’t verify the search in the background.");

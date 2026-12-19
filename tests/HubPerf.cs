@@ -76,9 +76,9 @@ partial class Loot {
                     app.ScanTick();
                     Application.DoEvents();
                     double ms=Stopwatch.GetElapsedTime(begin).TotalMilliseconds;
-                    if(app.scanning || app.AwaitingSpawn!=(DisplayScale(simBounds.Size)>0) || app.inventoryOpen || app.cycle.status!="Waiting for spawn" ||
+                    if(app.scanning || app.AwaitingSpawn!=(DisplayScale(simBounds.Size)>0) || app.inventoryOpen || app.cycle.Status!="Waiting for spawn" ||
                        app.hud.Visible!=(mode==0) || app.frameProblem!=null || app.pulse.Interval!=145)
-                        throw new Exception($"Invalid idle scene {width}x{height} {i} {mode} {app.cycle.status} {app.frameProblem}");
+                        throw new Exception($"Invalid idle scene {width}x{height} {i} {mode} {app.cycle.Status} {app.frameProblem}");
                     if(i>=0)costs[mode].Add(ms);
                 }
                 if(app.hud.Renderer!="dcomp" || app.hud.Commits!=commits)

@@ -98,3 +98,5 @@ Before moving RefreshTags or ExportLabels, update the positional edits in tests/
 The table above records the original plan. RC167 merged the two gameplay fixes and separated market rules. RC168 isolates the catalog maximum and count validator (two method bodies), display multiplication (one getter calculation) and name membership (one lookup). Four decisions can run without Windows Forms. Preserve the Product adapter and leave readers, transfers, partial evidence and lifecycle logic in place. See the candidate inventory in ARCHITECTURE.md.
 
 Next investigate independent valuation inputs in RC169, recipes in RC170 and reporting in RC171. Repeat the dependency audit in RC172. Defer capture boundaries to RC173, geometry to RC174 and state ownership until after those checks. These are working milestones. Do not mix recognition changes with arithmetic moves.
+
+RC169.1 isolates test inputs and guards benchmark entry points. RC169.2 extracts InventoryValuation from RC168. Calculate retains scan state, baseline, duplicate detection, retention, UI and logging. Keep crafting, report calculations and the next audit separate.

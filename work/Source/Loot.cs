@@ -7,13 +7,13 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.168")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.169")]
 [assembly: System.Reflection.AssemblyTitle(Loot.Brand)]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 // Existing clients verify ProductName before installing an update.
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.168")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.169")]
 partial class Loot : Form
 {
     internal const string Brand="HUNGER Buddy";
@@ -232,16 +232,7 @@ partial class Loot : Form
         public bool skin;
         public int price, max;
         public int UnitPrice=>CoinValue!=0 ? CoinValue : price;
-        public int CoinValue {
-            get {
-                switch(name) {
-                    case "Gold Coin": return 10000;
-                    case "Silver Coin": return 100;
-                    case "Copper Coin": return 1;
-                    default: return 0;
-                }
-            }
-        }
+        public int CoinValue=>InventoryValuation.CoinValue(name);
         public List<float[]> variants = new List<float[]>();
         public override string ToString()
         {
@@ -3838,7 +3829,7 @@ partial class Loot : Form
         catch
         {
         }
-        WriteLog("START  HUNGER 1.0.0-rc.168 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
+        WriteLog("START  HUNGER 1.0.0-rc.169 | Backpack + pouch + lockbox + sling + toolbelt + equipment | All prices in copper. Changes are " +
                  "observations, not " + "confirmed actions.");
         WriteLog($"SCAN CONFIG dxgi={useDxgi} adaptive={useAdaptive} prepare={usePrepare} renderer={hud.Renderer}");
     }
@@ -6187,8 +6178,8 @@ partial class Loot : Form
         busy = true;
         try
         {
-            bool estimated = data.gearPartial || data.cachedBox || data.cachedSling || data.ambiguous ||
-                             (data.full && (!data.lockboxVisible || !data.slingVisible));
+            bool estimated = InventoryValuation.Estimated(data.gearPartial,data.cachedBox,data.cachedSling,
+                data.ambiguous,data.full,data.lockboxVisible,data.slingVisible);
             ResolveStartingGear();
             ResolveStartingStacks();
             bool held = false, averageKey=false;
@@ -6204,7 +6195,7 @@ partial class Loot : Form
                 int n, price, prior;
                 if (start != null && origin != "FILE" && row.Quantity == "?" &&
                     lastQuantity.TryGetValue(name, out prior) && prior > 0 &&
-                    int.TryParse(row.Price, out price) && price >= 0 && price <= 10000000)
+                    InventoryValuation.TryPrice(row.Price,out price))
                 {
                     int same = 0;
                     foreach (var other in lines)
@@ -6215,18 +6206,17 @@ partial class Loot : Form
                         int original;
                         start.TryGetValue(name, out original);
                         counts[name] = prior;
-                        total += (long)prior * price;
+                        long retained=InventoryValuation.Copper(prior,price);
+                        total += retained;
                         AddFind(name,prior-original,price);
-                        row.Value = "~ " + FormatMoney((long)prior * price);
+                        row.Value = "~ " + FormatMoney(retained);
                         row.Ink = Color.Wheat;
                         held = estimated = true;
                         issues++;
                         continue;
                     }
                 }
-                if (String.IsNullOrWhiteSpace(name) || name == "Unknown" || name == "Select key..." ||
-                    !Int32.TryParse(row.Quantity, out n) || n < 1 || n > 9999 ||
-                    !Int32.TryParse(row.Price, out price) || price < 0 || price > 10000000)
+                if (!InventoryValuation.TryLine(name,row.Quantity,row.Price,out n,out price,out long value))
                 {
                     row.Ink = Color.Gold;
                     row.Value = "Check";
@@ -6247,26 +6237,16 @@ partial class Loot : Form
                 int prev;
                 counts.TryGetValue(name, out prev);
                 counts[name] = prev + n;
-                total += (long)n * price;
+                total += value;
                 row.Value =
-                    (row.Name == KeyLabel ? "~ " : "") + FormatMoney((long)n * price);
+                    (row.Name == KeyLabel ? "~ " : "") + FormatMoney(value);
                 int old = 0;
                 if (start != null)
                     start.TryGetValue(name, out old);
                 if(!deferred.Contains(name))
-                    AddFind(name,n-Math.Max(0,old-prev),price);
+                    AddFind(name,InventoryValuation.GainedUnits(n,old,prev),price);
             }
-            bool ok = true;
-            for (int i = 0; i < 3; i++)
-            {
-                int n;
-                if (!Int32.TryParse(money[i].Text, out n) || n < 0 || n > (i == 0 ? 9999 : 99))
-                {
-                    ok = false;
-                    break;
-                }
-                cash = cash * 100 + n;
-            }
+            bool ok = InventoryValuation.TryPouch(money[0].Text,money[1].Text,money[2].Text,out cash);
             pouchKnown = ok;
             if (ok)
             {

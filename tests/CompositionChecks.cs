@@ -23,6 +23,8 @@ partial class Loot
         }
         foreach(int width in new[]{1920,2560,3440,5120}){
             var anchor=Hud.DefaultAnchor(new Rectangle(0,0,width,1440),new Size(280,60));
+            var status=Hud.DefaultAnchor(new Rectangle(0,0,width,1440),new Size(280,60),true);
+            if(status.X!=anchor.X || status.Y!=145)throw new Exception("Trader status overlap");
             if(anchor.X+280!=Math.Min(width,width/2+1280)-44 || anchor.Y!=85)
                 throw new Exception("HUD default anchor "+width);
         }

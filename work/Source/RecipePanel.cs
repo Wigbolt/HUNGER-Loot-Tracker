@@ -160,12 +160,16 @@ partial class Loot {
         }
         static int CardWidth(int totalWidth,int count)=>Math.Clamp(Math.Max(totalWidth,count*Cell+22),484,850);
         void DrawCraft(Graphics g,int totalWidth,int y,int center=560,bool above=false){
-            var rows=CraftRows(craftItem);
-            int width=CardWidth(totalWidth,rows.Length);
-            card=new Rectangle(center-width/2,y,width,116);
+            string[] rows;
+            int width;
+            using(new PriceStep(Part.CraftLayout)){
+                rows=CraftRows(craftItem);
+                width=CardWidth(totalWidth,rows.Length);
+                card=new Rectangle(center-width/2,y,width,116);
+            }
             if(strip?.Width!=width){
                 strip?.Dispose();
-                strip=MakeStrip(rows,width,selection);
+                using(new PriceStep(Part.ResourceInit))strip=MakeStrip(rows,width,selection);
             }
             g.DrawImage(strip,card);
             if(selection>=0){
@@ -173,7 +177,7 @@ partial class Loot {
                 using var line=new Pen(Gold,2);
                 if(detail?.Width!=width){
                     detail?.Dispose();
-                    detail=MakeDetail(Output(rows[selection]),width);
+                    using(new PriceStep(Part.ResourceInit))detail=MakeDetail(Output(rows[selection]),width);
                 }
                 bool below=!above && card.Bottom+42+detail.Height<=1330;
                 details=new Rectangle(card.Left,below?card.Bottom+42:card.Top-detail.Height-(above?42:16),width,detail.Height);

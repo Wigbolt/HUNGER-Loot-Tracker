@@ -16,7 +16,7 @@ partial class Loot {
     readonly PriceProbe pricing=new();
     [ThreadStatic] static PriceProbe pp;
     enum Part { Prep,Grid,Match,Qty,Overlap,Hint,Confirm,Compare,Labels,Craft,Layout,Position,
-        Visibility,Invalidate,Paint,Fonts,Bitmap,Totals,Log,ExportCopy,ExportDraw,Count }
+        Visibility,Invalidate,Paint,Fonts,Bitmap,Totals,TotalFrame,TotalCaption,TotalMoney,CraftLayout,CraftPaint,ResourceInit,Log,ExportCopy,ExportDraw,Count }
     readonly struct PriceStep:IDisposable {
         readonly PriceProbe meter;
         readonly Part old;
@@ -25,7 +25,8 @@ partial class Loot {
     }
     sealed class PriceProbe {
         readonly long[] ticks=new long[(int)Part.Count],inclusive=new long[(int)Part.Count],
-            memory=new long[(int)Part.Count],started=new long[(int)Part.Count];
+            memory=new long[(int)Part.Count],inclusiveBytes=new long[(int)Part.Count],
+            startBytes=new long[(int)Part.Count],started=new long[(int)Part.Count];
         Part part;
         public readonly PriceSlots slots=new();
         long begin,prior,bytes;
@@ -35,11 +36,12 @@ partial class Loot {
         bool shown;
         public void Start(PriceLayer layer){
             slots.Begin();
-            Array.Clear(ticks);Array.Clear(inclusive);Array.Clear(memory);
+            Array.Clear(ticks);Array.Clear(inclusive);Array.Clear(memory);Array.Clear(inclusiveBytes);
             hits=misses=visible=recognized=occluded=changed=same=added=removed=0;
             full=partial=false;bounds=layer.Bounds;shown=layer.Visible;
             pp=this;part=Part.Prep;
             bytes=GC.GetAllocatedBytesForCurrentThread();
+            startBytes[0]=bytes;
             started[0]=prior=begin=Stopwatch.GetTimestamp();
         }
         Part Charge(Part next){
@@ -50,11 +52,12 @@ partial class Loot {
             return old;
         }
         public Part Enter(Part next){
-            var old=Charge(next);started[(int)next]=prior;return old;
+            var old=Charge(next);started[(int)next]=prior;startBytes[(int)next]=bytes;return old;
         }
         public void Exit(Part old){
             var child=Charge(old);
             inclusive[(int)child]+=prior-started[(int)child];
+            inclusiveBytes[(int)child]+=bytes-startBytes[(int)child];
         }
         public void End(Loot app){
             pp=null;Charge(Part.Prep);
@@ -68,9 +71,9 @@ partial class Loot {
                 app.stableSamples.Add(ms,app.priceLog);
             if(ms<priceLimit && !full && !partial && shown==layer.Visible)return;
             var s=new StringBuilder(600);
-            s.Append(FormattableString.Invariant($"qpc={begin} hz={Stopwatch.Frequency} totalMs={ms:F4} visibleSlots={visible} recognizedSlots={recognized} changedSlots={changed} unchangedSlots={same} newSlots={added} removedSlots={removed} occludedSlots={occluded} priceCacheHits={hits} priceCacheMisses={misses} fullRepaint={full} partialRepaint={partial} windowShown={!shown && layer.Visible} windowHidden={shown && !layer.Visible} windowMoved={bounds.Location!=layer.Location} windowResized={bounds.Size!=layer.Size} exclusiveMs/inclusiveMs/bytes"));
-            for(int j=0;j<ticks.Length;j++)if(ticks[j]>0)
-                s.Append(FormattableString.Invariant($" {(Part)j}={ticks[j]*1000d/Stopwatch.Frequency:F4}/{(j==0?ms:inclusive[j]*1000d/Stopwatch.Frequency):F4}/{memory[j]}"));
+            s.Append(FormattableString.Invariant($"qpc={begin} hz={Stopwatch.Frequency} totalMs={ms:F4} visibleSlots={visible} recognizedSlots={recognized} changedSlots={changed} unchangedSlots={same} newSlots={added} removedSlots={removed} occludedSlots={occluded} priceCacheHits={hits} priceCacheMisses={misses} fullRepaint={full} partialRepaint={partial} windowShown={!shown && layer.Visible} windowHidden={shown && !layer.Visible} windowMoved={bounds.Location!=layer.Location} windowResized={bounds.Size!=layer.Size} exclusiveMs/inclusiveMs/bytes/inclusiveBytes"));
+            for(int j=0;j<ticks.Length;j++)if(ticks[j]>0 || inclusive[j]>0)
+                s.Append(FormattableString.Invariant($" {(Part)j}={ticks[j]*1000d/Stopwatch.Frequency:F4}/{(j==0?ms:inclusive[j]*1000d/Stopwatch.Frequency):F4}/{memory[j]}/{(j==0?bytes-startBytes[0]:inclusiveBytes[j])}"));
             app.priceLog.Add(s.ToString(),ms>=priceLimit?ms:0);
         }
     }

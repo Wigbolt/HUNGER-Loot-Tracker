@@ -73,7 +73,21 @@ partial class Loot {
                 throw new Exception("Recipe cache key");
             for(int i=1;i<=cards.Length;i++)RecipeImage(rows,484+i,-1,false);
             if(cards.Any(c=>c.Image==original))throw new Exception("Recipe eviction");
-            Console.WriteLine("PASS bounded recipe bitmap reuse, selection, filter, detail and width");
+            static void Released(Bitmap image){
+                try{_ = image.Width;}
+                catch(ArgumentException){return;}
+                throw new Exception("Retained bitmap after eviction or shutdown");
+            }
+            Released(first);
+            Released(original);
+            var retained=cards[0].Image;
+            var spriteAtClose=sprites.Values.First();
+            Dispose();
+            Released(retained);
+            Released(spriteAtClose);
+            if(sprites.Count!=0 || spriteOrder.Count!=0 || cards.Any(c=>c.Image!=null))
+                throw new Exception("Card ownership survived disposal");
+            Console.WriteLine("PASS bounded recipe bitmap reuse, selection, filter, detail, eviction and disposal");
         }
         public void CheckRecipeTarget(){
             using var hit=new RecipeTarget(this);

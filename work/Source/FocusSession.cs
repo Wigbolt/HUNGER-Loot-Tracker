@@ -52,6 +52,7 @@ partial class Loot {
         if(livePid!=0 && (pid!=livePid || (stamp>0 && liveStamp>0 && stamp!=liveStamp))){
             sessionGeneration++;
             generation++;
+            ForgetBoxMove();
             scanner?.Invalidate();
             FocusEvent("GAME PROCESS CHANGED");
             if(queueWindow!=0 || cycle.Phase!=EntryPhase.Waiting)ResetLostSearch();

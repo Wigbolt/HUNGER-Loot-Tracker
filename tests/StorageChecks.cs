@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Drawing;
+using System.IO;
+
+partial class Loot {
+    static void CheckStorage(){
+        static void Expect(bool ok,string message){
+            if(!ok)throw new Exception("Stash: "+message);
+        }
+        Expect(Path.GetFullPath(Storage.FileName).StartsWith(AppContext.BaseDirectory,StringComparison.OrdinalIgnoreCase),"fixture profile");
+        var a=new Stock("Gold Key",2,2560);
+        var b=new Stock("Silver Key",1,1260);
+        var c=new Stock("Bronze Key",5,460);
+        foreach(int cap in new[]{80,255,500,1250}){
+            var scan=new StorageScan();
+            void Twice(int count,params (int id,Stock item)[] parts){
+                var frame=new Shelf(count,cap,parts.ToDictionary(x=>x.id,x=>x.item));
+                scan.Merge(frame);scan.Merge(frame);
+            }
+            Twice(3,(1,a),(2,b));
+            Expect(scan.Current.Missing==1,"partial");
+            Twice(3,(2,b),(3,a));
+            var old=scan.Current;
+            Expect(old.Complete && old.Vendor==11500,"identical stacks or overlap");
+            Twice(3,(2,b));
+            Expect(scan.Current==old,"tooltip removed stock");
+            scan.Merge(new(3,cap,new(){[1]=b,[2]=a}));
+            Expect(scan.Verifying && scan.Current==old,"single frame committed");
+            Twice(3,(1,a),(2,b));
+            Expect(scan.Current==old && !scan.Verifying,"transient conflict");
+            Twice(3,(1,b),(2,a));
+            Expect(scan.Current.Missing==1 && !scan.Current.Slots.ContainsKey(3),"reorder mixed scans");
+            Twice(3,(1,b),(2,a),(3,a));
+            Expect(scan.Current.Vendor==old.Vendor && old.Slots[1]==a,"reorder changed value");
+            Twice(4,(1,c),(2,b));
+            Expect(scan.Current.Slots.Count==2 && scan.Current.Missing==2,"insert");
+            Twice(2,(1,c),(2,a));
+            Expect(scan.Current.Complete && scan.Current.Vendor==7420,"remove");
+            Twice(2,(1,c with {Units=2}),(2,a));
+            Expect(scan.Current.Vendor==6040,"quantity update");
+            Twice(2,(cap-1,b),(cap,c));
+            Expect(scan.Current.Slots.Count==2 && scan.Current.Slots.ContainsKey(cap),"detached view");
+            // Scroll straight from the first to the last row, then back.
+            Twice(4,(1,a),(2,b));
+            Twice(4,(cap-1,c),(cap,a));
+            Twice(4,(1,a),(2,b));
+            Expect(scan.Current.Slots.Count==4 && scan.Current.Complete,"fast reverse scroll lost slots");
+            var snapshot=scan.Current;
+            Twice(4,(1,c));
+            Twice(4);
+            Twice(4,(1,a),(2,b));
+            Expect(scan.Current==snapshot,"occluded frame cleared stash");
+            Twice(4,(1,a with {Units=3}),(2,b));
+            Expect(scan.Current.Complete && scan.Current.Vendor==snapshot.Vendor+2560,"quantity cleared other rows");
+            Twice(4,(1,c),(2,b));
+            Expect(scan.Current.Slots[1]==c && scan.Current.Complete,"local replacement");
+            Twice(0);
+            Expect(scan.Current.Complete && scan.Current.Vendor==0,"empty");
+        }
+        using(var tile=new Bitmap(110,112)){
+            using var brush=Graphics.FromImage(tile);
+            brush.Clear(Color.Black);
+            brush.DrawLine(Pens.White,0,3,109,3);
+            if(StorageScan.StorageRims(tile,2,3))throw new Exception("Stash accepted a half-covered slot");
+            brush.DrawLine(Pens.White,0,108,109,108);
+            Expect(StorageScan.StorageRims(tile,2,3),"last row lost");
+        }
+        // Same art in adjacent key slots requires an unambiguous row.
+        var layout=new Storage{Capacity=80,Used=10,Slots=new(){[1]=a,[2]=b,[11]=c,[12]=b}};
+        var neighbours=new Dictionary<int,Stock>{{-10,a},{-9,b},{0,c},{1,b}};
+        Expect(StorageScan.AnchorSlot(layout,neighbours,8)==19,"covered scrollbar");
+        foreach(var p in neighbours)layout.Slots[41+p.Key]=p.Value;
+        Expect(StorageScan.AnchorSlot(layout,neighbours,8)==0,"repeated layout must be ambiguous");
+        var markers=new StorageScan{Current=layout};
+        var visible=new Shelf(10,80,new());
+        visible.Unread.Add(19,new Point(963,387));
+        visible.Unread.Add(1,new Point(67,275));
+        Expect(markers.Markers(visible).Length==0,"transient marker");
+        Expect(markers.Markers(visible).Single()==new Point(963,387),"wrong marker");
+        var key=new Stock("Jacques Folly Key",1,8212);
+        var titled=new Shelf(10,80,new(){[19]=key}){Titled=19};
+        markers.Merge(titled);markers.Merge(titled);
+        Expect(markers.Current.Slots[19]==key && markers.Markers(visible).Length==0,"confirmed key still marked");
+        // Reproduces a key tooltip obscuring the scrollbar. The other
+        // visible key must survive OCR, confirmation and pointer exit.
+        var view=new StorageScan{Current=new Storage{Used=5,Capacity=80}};
+        var all=new Shelf(5,80,new());
+        all.Unread[18]=new(851,387);
+        all.Unread[19]=new(963,387);
+        all.Unread[20]=new(1075,387);
+        view.Markers(all);
+        Expect(view.Markers(all).Length==3,"initial visible keys");
+        var waiting=new Shelf(5,80,new()){Partial=true};
+        waiting.Unread[18]=all.Unread[18];
+        waiting.Unread[19]=all.Unread[19];
+        Expect(!view.Merge(waiting) && view.Markers(waiting).Length==2,"waiting for title");
+        var partial=waiting with {Titled=19,Read=new(){[19]=key}};
+        view.Merge(partial);
+        Expect(view.Markers(partial).Length==2,"first title sample");
+        view.Merge(partial);
+        Expect(view.Markers(partial).Single()==all.Unread[18],"sibling marker lost");
+        Expect(view.Markers(all).Length==2,"covered marker did not return");
+        var moved=new Shelf(5,80,new());
+        moved.Unread[18]=new(851,275);
+        Expect(view.Markers(moved).Length==0,"marker followed stale position");
+        var baseline=new Storage{Capacity=80,Used=6,Slots=new(){[1]=a,[2]=b,[3]=c,[4]=a,[5]=key,[6]=b}};
+        var reopen=new StorageScan(saved:baseline);
+        var page=new Shelf(6,80,new(){[1]=a,[2]=b,[3]=c,[4]=a});
+        page.Unread.Add(5,new(515,275));
+        Expect(!reopen.Merge(page),"resume on one frame");
+        reopen.Markers(page);
+        Expect(reopen.Merge(page) && reopen.Current.Complete && reopen.Current.Vendor==baseline.Vendor &&
+            reopen.Current.Cached.SetEquals(new[]{5,6}) && reopen.Markers(page).Length==0,"cached key not restored");
+        var retitle=new Shelf(6,80,new(){[5]=b}){Partial=true,Titled=5};
+        reopen.Merge(retitle);reopen.Merge(retitle);
+        Expect(reopen.Current.Slots[5]==b && reopen.Current.Cached.SetEquals(new[]{6}) && baseline.Slots[5]==key,
+            "a newly verified title must supersede a cached key");
+        foreach(var changed in new[]{page with {Used=7},page with {Capacity=100},
+            page with {Read=new(){[1]=c,[2]=a,[3]=b,[4]=a}},page with {Read=new(){[1]=a,[4]=a}}}){
+            var reject=new StorageScan(saved:baseline);
+            reject.Merge(changed);reject.Merge(changed);
+            Expect(reject.Current.Cached.Count==0 && !reject.Current.Slots.ContainsKey(5),"unsafe restore");
+        }
+        var fresh=new StorageScan();
+        fresh.Merge(page);fresh.Merge(page);
+        Expect(fresh.Current.Missing==2,"manual rescan must not reuse entries");
+        var now=DateTimeOffset.UtcNow;
+        Bid Order(int n,int price,string side="buy")=>new(a.Name,price,n,now.AddHours(1),now,1,"key",side);
+        using var owner=new Loot();
+        owner.storage=new(){Capacity=80,Used=2,Slots=new(){[1]=a,[2]=a}};
+        var orders=new List<Bid>{Order(3,3000),Order(1,6000),Order(8,1000),Order(10,9000,"sell")};
+        var h=Holdings(owner.storage,orders.ToLookup(v=>v.Name)).Single();
+        Expect(h.Units==4 && h.Demand==12 && h.Profit==(4,4760),"profit by order depth");
+        owner.marketSnapshot=new(){[a.Name]=orders};
+        owner.RecordStorage(new(){Seen=DateTime.Now,Capacity=80,Used=2,Slots=new(){[1]=a,[2]=a}});
+        owner.RecordStorage(new(){Seen=DateTime.Now,Capacity=80,Used=3,Slots=new(){[1]=a,[2]=a}});
+        owner.hubPerf.Drain();
+        var saved=Storage.Load();
+        Expect(saved.History.Count==1 && saved.History[0].Premium==4760 && saved.Missing==1,"history must exclude partial scans");
+        owner.RecordStorage(new(){Seen=DateTime.Now.AddDays(1),Capacity=80,Used=2,Slots=new(){[1]=a,[2]=a},Cached=new(){2}});
+        owner.hubPerf.Drain();
+        var persisted=Storage.Load();
+        Expect(persisted.Cached.SetEquals(new[]{2}) && persisted.History.Count==1,"cached data entered history");
+        using var panel=new TradePanel(owner,null,true,true);
+        panel.CheckStorageUi();
+        Console.WriteLine("PASS stash reorder, conflicts, overlap, quantities, capacity, quotes and navigation");
+    }
+    sealed partial class TradePanel {
+        public void PreviewSelection(Bitmap frame,string path){
+            hits.Find(x=>x.rect.Contains(Pad+20,StockStart+StockRow+3)).click();
+            DrawToBitmap(frame,ClientRectangle);
+            if(Picked.Name!="The Pit Key" || SideDetails==compactDetails)throw new Exception("Stash selection");
+            frame.Save(Path.Combine(path,"Selected-"+Width+".png"));
+            Reload();
+            if(Picked.Name!="The Pit Key")throw new Exception("Refresh reset selection");
+            if(compactDetails)BackToStorage();
+            var snapshot=owner.marketSnapshot;
+            try{
+                owner.marketSnapshot=new();
+                Reload();
+                DrawToBitmap(frame,ClientRectangle);
+                if(shownStock.Length!=owner.storage.Slots.Count || Picked.Best!=null || Picked.Profit.extra!=0)
+                    throw new Exception("Unavailable feed should preserve stock without quotes");
+                query.Text="Damp Rag";
+                DrawToBitmap(frame,ClientRectangle);
+                if(Picked.Name!="Damp Rag" || Picked.Demand!=0)throw new Exception("No bid item");
+                query.Text="missing test item";
+                DrawToBitmap(frame,ClientRectangle);
+                if(Picked!=null)throw new Exception("Stale selection on empty filter");
+            }finally{
+                owner.marketSnapshot=snapshot;
+                query.Clear();
+                Reload();
+            }
+        }
+        public void CheckStorageUi(){
+            var day=new DateTime(2026,12,20);
+            var history=new Storage();
+            foreach(int age in new[]{-1,0,2,6,7,29,30})
+                history.History.Add(new(day.AddDays(-age),100,null,1,80));
+            history.History.Add(new(day.AddHours(4),250,50,2,80));
+            var week=HistoryDays(history,day,7);
+            var month=HistoryDays(history,day,30);
+            if(week.Length!=7 || week[0].Vendor!=250 || week[1]!=null || week[6].Seen!=day.AddDays(-6) ||
+                month[29].Seen!=day.AddDays(-29) || month.Count(v=>v!=null)!=5)
+                throw new Exception("Stash bars must preserve gaps and use the latest scan on the left");
+            Size=new(1280,720);
+            query.Text="Gold";
+            using var bmp=new Bitmap(Width,Height);
+            DrawToBitmap(bmp,ClientRectangle);
+            if(shownStock.Length!=1)throw new Exception("Stash search");
+            var row=hits.Find(h=>h.rect.Contains(SX(34),StockStart+StockRow/2));
+            var companion=hits.Find(h=>h.rect.Contains(TableRight-TableWidth/16,StockStart+StockRow/2));
+            if(row.click==null || companion.click==null || row.click==companion.click)
+                throw new Exception("Stash row and Companion need distinct actions");
+            row.click();
+            DrawToBitmap(bmp,ClientRectangle);
+            if(!SideDetails || compactDetails || Picked.Name!="Gold Key" || focusedItem!=null)
+                throw new Exception("Stash row should select without opening Trading Post");
+            var link=hits.Last();
+            if(link.rect.Left<=TableRight || link.click==companion.click)throw new Exception("Missing order detail action");
+            link.click();
+            DrawToBitmap(bmp,ClientRectangle);
+            if(quantity!=4 || available!=4 || !BackToStorage() || query.Text!="Gold")throw new Exception("Stash trade return");
+            if(shownStock.Single().Units!=4 || shownStock.Single().Demand!=12)
+                throw new Exception("Owned and wanted must remain separate");
+            var now=DateTimeOffset.UtcNow;
+            var bid=Picked.Best;
+            if(Expiry(bid with{Expires=now.AddSeconds(12)},now)!="1m" ||
+                Expiry(bid with{Expires=now.AddMinutes(74)},now)!="1h 14m" ||
+                Expiry(bid with{Expires=now.AddHours(49)},now)!="2d 1h" ||
+                Expiry(bid with{Expires=now},now)!="Expired")throw new Exception("Order expiry");
+            Size=new(647,526);
+            DrawToBitmap(bmp,ClientRectangle);
+            hits.Find(x=>x.rect.Contains(SX(20),StockStart+StockRow/2)).click();
+            DrawToBitmap(bmp,ClientRectangle);
+            if(!compactDetails || !BackToStorage() || compactDetails || query.Text!="Gold")throw new Exception("Compact detail return");
+            foreach(int page in new[]{1,2,0}){
+                stockPage=page;
+                RefreshStorage();
+                DrawToBitmap(bmp,ClientRectangle);
+            }
+        }
+    }
+}

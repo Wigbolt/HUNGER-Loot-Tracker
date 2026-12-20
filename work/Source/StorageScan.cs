@@ -1,0 +1,392 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.IO;
+using System.Runtime.InteropServices.WindowsRuntime;
+using Windows.Graphics.Imaging;
+using Windows.Media.Ocr;
+
+partial class Loot {
+    record Stock(string Name,int Units,int Price);
+    record Valuation(DateTime Seen,long Vendor,long? Premium,int Used,int Capacity);
+    sealed class Storage {
+        public int Used {get;set;}
+        public int Capacity {get;set;}
+        public DateTime Seen {get;set;}
+        public Dictionary<int,Stock> Slots {get;set;}=new();
+        public HashSet<int> Cached {get;set;}=new();
+        public List<Valuation> History {get;set;}=new();
+        public long Vendor=>Slots.Values.Sum(s=>(long)s.Units*s.Price);
+        public int Missing=>Used-Slots.Count;
+        public bool Complete=>Capacity>0 && Missing==0;
+        public static string FileName=>Path.Combine(Path.GetDirectoryName(positionFile),"general-storage.json");
+        public static Storage Load(){
+            var current=Read(FileName);
+            // Optional local repair for a partial save written by an older build.
+            // Never replace a live slot, override history or apply to a newer scan.
+            if(current.Missing>0){
+                var repair=Read(Path.ChangeExtension(FileName,"recovered.json"));
+                if(repair.Seen==current.Seen && repair.Used==current.Used && repair.Capacity==current.Capacity &&
+                    current.Slots.All(p=>repair.Slots.TryGetValue(p.Key,out var saved) && saved==p.Value)){
+                    foreach(int id in repair.Cached)
+                        if(current.Slots.TryAdd(id,repair.Slots[id]))current.Cached.Add(id);
+                }
+            }
+            return current;
+        }
+        static Storage Read(string path){
+            try{
+                if(File.Exists(path) && new FileInfo(path).Length<4000000){
+                    var s=UserData.ReadJson<Storage>(path);
+                    if(s is {Capacity:>0,Used:>=0,Slots:not null,History:not null} && s.Used<=s.Capacity &&
+                        s.Missing>=0 && s.Cached!=null && s.Cached.All(s.Slots.ContainsKey) && s.Slots.All(p=>p.Key>=1 && p.Key<=s.Capacity &&
+                        p.Value is {Name:not null,Units:>0,Price:>0}) && s.History.All(v=>v!=null))return s;
+                }
+            }catch(Exception e) when(e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException){}
+            return new();
+        }
+    }
+    record Shelf(int Used,int Capacity,Dictionary<int,Stock> Read){
+        public int Titled {get;init;}
+        public bool Partial {get;init;}
+        public Dictionary<int,Point> Unread {get;}=new();
+    }
+    sealed class StorageScan {
+        readonly Dictionary<int,Stock> previous=new();
+        Storage resume;
+        // A stored slot is a previous observation, not evidence for the
+        // current scan. Require two fresh frames and a distinctive layout.
+        static bool CanResume(Storage saved,Storage fresh,Shelf page){
+            if(saved==null || fresh.Used!=saved.Used || fresh.Capacity!=saved.Capacity ||
+                fresh.Slots.Count==0 || saved.Slots.Count==0)return false;
+            int matches=0,newIds=0;
+            var names=new HashSet<string>();
+            var rows=new HashSet<int>();
+            foreach(var (id,value) in fresh.Slots){
+                if(!saved.Slots.TryGetValue(id,out var old)){newIds++;continue;}
+                if(old!=value)return false;
+                names.Add(value.Name);
+                rows.Add((id-1)/10);
+                matches++;
+            }
+            if(newIds>saved.Missing || matches<Math.Min(4,saved.Slots.Count) ||
+                names.Count<2 || saved.Used>10 && rows.Count<2)return false;
+            foreach(var (id,value) in page.Read)
+                if(saved.Slots.TryGetValue(id,out var prior) && prior!=value)return false;
+            return true;
+        }
+        void Restore(Storage next,Shelf frame){
+            var saved=resume;
+            resume=null;
+            if(!CanResume(saved,next,frame))return;
+            foreach(var (id,old) in saved.Slots){
+                if(next.Slots.ContainsKey(id))continue;
+                next.Slots[id]=old;
+                next.Cached.Add(id);
+            }
+            if(next.Cached.Count>0)ResetReason="resumed matching slots";
+        }
+        public Storage Current=new();
+        Shelf pending,lastVisible;
+        public readonly HashSet<int> Unresolved=new();
+        public Point[] Markers(Shelf frame){
+            var prior=lastVisible;
+            // A covered capture can confirm one title, but it does not replace
+            // the complete viewport used to confirm the other markers.
+            if(frame?.Partial!=true)lastVisible=frame;
+            if(ResetReason!=null || Current.Complete)Unresolved.Clear();
+            if(frame==null || Verifying || Current.Capacity==0 || Current.Complete)return Array.Empty<Point>();
+            Unresolved.ExceptWith(Current.Slots.Keys);
+            if(prior==null || !SameHeader(prior,frame))return Array.Empty<Point>();
+            var result=new List<Point>();
+            foreach(var (id,p) in frame.Unread){
+                if(Current.Slots.ContainsKey(id) || !prior.Unread.TryGetValue(id,out var old) ||
+                    old.X!=p.X || Math.Abs(old.Y-p.Y)>1)continue;
+                Unresolved.Add(id);
+                result.Add(p);
+            }
+            return result.ToArray();
+        }
+        (int id,Stock item) isolated;
+        static bool SameHeader(Shelf a,Shelf b)=>a.Used==b.Used && a.Capacity==b.Capacity;
+        public string ResetReason {get;private set;}
+        // Require independent evidence for a new layout. No overlap is normal
+        // after a fast scroll. A lone contradictory icon isn't a reorder.
+        public bool Merge(Shelf frame){
+            ResetReason=null;
+            if(frame.Partial && frame.Titled==0)return false;
+            if(frame.Capacity<=0 || frame.Used<0 || frame.Used>frame.Capacity || frame.Read.Count>frame.Used ||
+                frame.Read.Any(p=>p.Key<1 || p.Key>frame.Capacity || p.Value.Units<=0))return false;
+            bool header=Current.Capacity!=frame.Capacity || Current.Used!=frame.Used;
+            bool repeated=pending!=null && SameHeader(pending,frame);
+            int changes=0,confirmed=0,newIds=0,anchors=0;
+            (int id,Stock item) mismatch=default;
+            foreach(var (id,value) in frame.Read){
+                if(!Current.Slots.TryGetValue(id,out var old)){newIds++;continue;}
+                if(old.Name==value.Name){if(old==value)anchors++;continue;}
+                mismatch=(id,value);
+                changes++;
+                if(repeated && pending.Read.TryGetValue(id,out var seen) && seen==value)confirmed++;
+            }
+            bool excess=newIds>Current.Missing;
+            // An isolated replacement needs a stable neighbour or a one-slot stash.
+            bool local=changes==1 && !header && !excess && (anchors>0 || frame.Used==1 || frame.Titled==mismatch.id);
+            bool replace=local && mismatch==isolated;
+            isolated=local?mismatch:default;
+            bool reset=header || changes>=2 || excess;
+            if(reset){
+                bool displaced=excess && newIds>=2 && repeated && frame.Read.Count(p=>
+                    !Current.Slots.ContainsKey(p.Key) && pending.Read.TryGetValue(p.Key,out var v) && v==p.Value)>=2;
+                if(!repeated || !(header || confirmed>=2 || displaced)){
+                    pending=frame;
+                    return false;
+                }
+                if(Current.Capacity>0)ResetReason=header?"occupancy":confirmed>=2?"multiple replacements":"displaced slots";
+                previous.Clear();
+                foreach(var p in pending.Read)previous[p.Key]=p.Value;
+            }
+            pending=null;
+            var additions=new List<KeyValuePair<int,Stock>>();
+            foreach(var p in frame.Read){
+                bool again=previous.TryGetValue(p.Key,out var seen) && seen==p.Value;
+                previous[p.Key]=p.Value;
+                if(!again)continue;
+                if(!reset && Current.Slots.TryGetValue(p.Key,out var old)){
+                    if(old==p.Value && !Current.Cached.Contains(p.Key))continue;
+                    if(old.Name!=p.Value.Name && !replace)continue;
+                }
+                additions.Add(p);
+            }
+            if(!reset && additions.Count==0)return false;
+            var next=new Storage{Capacity=frame.Capacity,Used=frame.Used,Seen=DateTime.Now};
+            if(!reset){
+                next.Slots=new(Current.Slots);
+                next.Cached=new(Current.Cached);
+            }
+            foreach(var p in additions){
+                next.Slots[p.Key]=p.Value;
+                next.Cached.Remove(p.Key);
+            }
+            if(resume!=null && reset){
+                if(header && next.Used>0 && next.Slots.Count==0 && resume.Capacity==next.Capacity &&
+                    resume.Used==next.Used && resume.Slots.Count>0 && (frame.Read.Count>0 || frame.Unread.Count==0)){
+                    pending=frame;
+                    return false;
+                }
+                Restore(next,frame);
+            }
+            Current=next;
+            return true;
+        }
+        public bool Verifying=>pending!=null;
+
+        OcrEngine engine;
+        byte[] last;
+        (int used,int capacity) text;
+        (int used,int capacity) Capacity(Bitmap b){
+            // The dark digits sit inside the white capacity badge, above the grid.
+            const int w=300,h=132;
+            var bytes=new byte[w*h];
+            int changes=0;
+            for(int y=0;y<44;y++)for(int x=0;x<100;x++){
+                int pos=3*(y*w+x);
+                byte shade=(byte)(x<8 || x>91 || y<7 || y>37?255:G(b,1038+x,200+y));
+                if(last!=null && (last[pos]<125)!=(shade<125))changes++;
+                for(int j=0;j<3;j++)Array.Fill(bytes,shade,pos+j*w,3);
+            }
+            if(last!=null && changes<5)return text;
+            engine??=OcrEngine.TryCreateFromLanguage(new Windows.Globalization.Language("en-US"));
+            if(engine==null)return default;
+            using var image=new SoftwareBitmap(BitmapPixelFormat.Gray8,w,h);
+            image.CopyFromBuffer(bytes.AsBuffer());
+            var words=engine.RecognizeAsync(image).AsTask().GetAwaiter().GetResult().Text.Replace(" ","").Split('/');
+            if(words.Length!=2 || !int.TryParse(words[0],out int used) || !int.TryParse(words[1],out int cap) ||
+                used<0 || cap<1 || used>cap || cap>int.MaxValue/112)return default;
+            last=bytes;
+            return text=(used,cap);
+        }
+        // A tooltip can hide half the artwork while leaving a high combined
+        // edge score. Verify both rims independently against the outer gap.
+        public static bool StorageRims(Bitmap b,int x,int y){
+            int top=0,bottom=0;
+            for(int i=x+10;i<x+98;i+=9){
+                if(G(b,i,y)>G(b,i,y-3)+12)top++;
+                if(G(b,i,y+105)>G(b,i,Math.Min(y+108,b.Height-1))+12)bottom++;
+            }
+            return top>=4 && bottom>=4;
+        }
+        // A right-side tooltip can cover the thumb. In that case recover only
+        // the titled slot, never a page of guessed positions. Match neighbours
+        // at their observed relative positions against one unique storage row.
+        Shelf ResolveCovered(Bitmap b,int used,int capacity,int height,Entry verified){
+            if(Current.Capacity!=capacity || Current.Used!=used || Verifying)return null;
+            var slot=verified?.bounds??Rectangle.Empty;
+            int x=slot.X,y=slot.Y;
+            bool titled=verified is {slot:-1,count:>0} && verified.item.name!=KeyLabel &&
+                slot.Width==106 && x>=67 && x<=1075 && (x-67)%112==0 && y>=275 && y+106<275+height &&
+                StorageRims(b,x,y) && HighlightRim(b,x,y) &&
+                KeyCore(IconFeatures(b,x,y,false),verified.item)>.72;
+            // While OCR is pending, use the previous grid only as a hypothesis.
+            // The same unique neighbourhood check must still locate it.
+            if(!titled){
+                if(lastVisible==null || lastVisible.Unread.Count==0 || Unresolved.Count==0)return null;
+                var point=lastVisible.Unread.First().Value;
+                x=point.X;y=point.Y;
+            }
+            var neighbours=new Dictionary<int,Stock>();
+            for(int dy=-10;dy<=10;dy++){
+                int top=y+112*dy;
+                if(top<275 || top+106>=275+height)continue;
+                for(int c=0;c<10;c++){
+                    int left=67+112*c;
+                    if(left==x && dy==0 || !StorageRims(b,left,top))continue;
+                    var e=HubItem(b,new(left,top,106,106),-1,new(left+53,top+53),null,top,left);
+                    if(e==null || e.item.name==KeyLabel || sharedArt.ContainsKey(e.item) || e.item.skin)continue;
+                    neighbours[dy*10+c]=new(e.item.name,e.count,e.item.UnitPrice);
+                }
+            }
+            int id=AnchorSlot(Current,neighbours,(x-67)/112);
+            if(id==0)return null;
+            var result=new Shelf(used,capacity,new()){Partial=true,Titled=titled?id:0};
+            if(titled){
+                result.Read[id]=new(verified.item.name,verified.count,verified.item.UnitPrice);
+                result.Unread[id]=slot.Location;
+            }
+            if(lastVisible==null || !SameHeader(lastVisible,result))return result;
+            foreach(var (other,p) in lastVisible.Unread){
+                if(Current.Slots.ContainsKey(other) || !Unresolved.Contains(other))continue;
+                int projected=y+112*((other-1)/10-(id-1)/10);
+                if(Math.Abs(projected-p.Y)>1 || p.Y+106>=b.Height)continue;
+                // Don't draw through a tooltip or over a newly empty cell.
+                if(StorageRims(b,p.X,p.Y) && !EmptyCorners(b,p.X,p.Y,106) && Filled(b,p.X,p.Y,106))
+                    result.Unread[other]=p;
+            }
+            return result;
+        }
+        public static int AnchorSlot(Storage current,Dictionary<int,Stock> neighbours,int col){
+            int result=0;
+            for(int start=1;start+col<=current.Capacity;start+=10){
+                int matches=0,firstRow=int.MinValue;
+                string firstName=null;
+                bool vertical=false,varied=false;
+                foreach(var (offset,item) in neighbours){
+                    int id=start+offset;
+                    if(id<1 || id>current.Capacity){matches=0;break;}
+                    if(!current.Slots.TryGetValue(id,out var old))continue;
+                    if(item!=old){matches=0;break;}
+                    firstName??=item.Name;
+                    if(matches++==0)firstRow=(id-1)/10;
+                    vertical|=firstRow!=(id-1)/10;
+                    varied|=firstName!=item.Name;
+                }
+                if(matches<4 || !vertical || !varied)continue;
+                if(result!=0)return 0;
+                result=start+col;
+            }
+            return result;
+        }
+        // Never number rows from the cursor. Anchor to the scrollbar, then refine
+        // each projected row against the visible pair of horizontal slot edges.
+        Shelf Read(Bitmap b,bool tall,Entry verified){
+            if(StashWidth(b,50,201)!=106)return null;
+            var (used,capacity)=Capacity(b);
+            if(capacity==0)return null;
+            if(used==0)return new(0,capacity,new());
+            int height=tall?1176:1016,rows=(capacity+9)/10;
+            int travel=Math.Max(0,rows*112-height),scroll=0;
+            if(travel>0){
+                var lit=new List<int>();
+                for(int y=275;y<275+height;y++)if(G(b,1199,y)>Math.Max(G(b,1194,y),G(b,1204,y))+30)lit.Add(y);
+                double thumb=(height-6d)*height/(rows*112);
+                if(lit.Count==0 || Math.Abs(lit.Count-thumb)>Math.Max(24,thumb*.12))
+                    return ResolveCovered(b,used,capacity,height,verified);
+                int middle=lit[lit.Count/2];
+                if(lit.Count(y=>Math.Abs(y-middle)<thumb*.53)<thumb*.84)
+                    return ResolveCovered(b,used,capacity,height,verified);
+                // The game includes the end padding in the thumb length.
+                double half=(height-6d)*(height+32)/(rows*112)/2;
+                scroll=(int)Math.Round(travel*Math.Clamp((middle-278-half)/(height-6-2*half),0,1));
+            }
+            // Estimate a common lattice from interior rows before reading edge slots.
+            // A clipped bag can otherwise resemble a different item one row up.
+            int shift=0,strongest=0;
+            for(int d=-44;d<=44;d++){
+                int score=0;
+                for(int y=275+112-scroll%112+d;y+105<275+height-40;y+=224){
+                    if(y<275)continue;
+                    for(int x=85;x<1160;x+=56)
+                        score+=Math.Clamp(G(b,x,y)-G(b,x,y+5),-30,65)+Math.Clamp(G(b,x,y+105)-G(b,x,y+100),-30,65);
+                }
+                if(score>strongest){strongest=score;shift=d;}
+            }
+            if(strongest<600 && rows>2 && used>0)return null;
+            scroll-=shift;
+            var read=new Dictionary<int,Stock>();
+            var frame=new Shelf(used,capacity,read);
+            for(int r=Math.Max(0,scroll/112);r<rows && r*112-scroll<height-70;r++){
+                int guess=275+r*112-scroll;
+                for(int col=0;col<10;col++){
+                    int id=r*10+col+1,x=67+col*112;
+                    if(id>capacity)break;
+                    int best=160,row=-1;
+                    for(int y=Math.Max(275,guess-2);y<=Math.Min(guess+2,275+height-107);y++){
+                        int score=0;
+                        for(int i=x+10;i<x+98;i+=9)
+                            score+=Math.Min(70,G(b,i,y)-G(b,i,y+5))+Math.Min(70,G(b,i,y+105)-G(b,i,y+100));
+                        if(score>best){best=score;row=y;}
+                    }
+                    if(row<0 || row+106>=b.Height || !StorageRims(b,x,row))continue;
+                    var entry=HubItem(b,new(x,row,106,106),-1,new(x+53,row+53),null,row,x);
+                    // A shared icon needs an exact tooltip title from this hover and
+                    // matching artwork at the same position in the captured frame.
+                    if(verified is {slot:-1,count:>0} && verified.bounds.Left==x &&
+                        Math.Abs(verified.bounds.Top-row)<=1 && verified.item.name!=KeyLabel &&
+                        HighlightRim(b,x,row) && KeyCore(IconFeatures(b,x,row,false),verified.item)>.72){
+                        read[id]=new(verified.item.name,verified.count,verified.item.UnitPrice);
+                        frame=frame with {Titled=id};
+                        frame.Unread[id]=new Point(x,row);
+                        continue;
+                    }
+                    if(entry==null || entry.item.name==KeyLabel || sharedArt.ContainsKey(entry.item) ||
+                        entry.item.skin || entry.item.name.Contains(" Recipe - ")){
+                        if(Edge(b,x,row,106)>=(ScaledInput(b)?11:18) && !EmptyCorners(b,x,row,106) &&
+                            Filled(b,x,row,106))frame.Unread[id]=new Point(x,row);
+                        continue;
+                    }
+                    int count=entry.count;
+                    if(entry.item.max>=10 && count<10){
+                        // Compression can erase a narrow leading digit at the default threshold.
+                        var ink=new byte[26*23];
+                        for(int i=0;i<26;i++)for(int j=0;j<23;j++){
+                            int c=Pixel(b,x+74+i,row+77+j);
+                            ink[i*23+j]=(byte)Math.Min(c&255,Math.Min((c>>8)&255,(c>>16)&255));
+                        }
+                        int n=ReadAmount(b,x+74,row+77,false,120,ink);
+                        if(n>=10 && n%10==count && n<=entry.item.max &&
+                            ReadAmount(b,x+74,row+77,false,110,ink)==n &&
+                            ReadAmount(b,x+74,row+77,false,130,ink)==n)count=n;
+                    }
+                    read[id]=new(entry.item.name,count,entry.item.UnitPrice);
+                }
+            }
+            return frame;
+        }
+        int[] buffer;
+        public StorageScan(int[] pixels=null,Storage saved=null){buffer=pixels;resume=saved;}
+        public Shelf Analyze(Bitmap b,bool tall,Entry verified=null){
+            // Pixel() already has a thread-private 2560-stride fast path.
+            var bits=b.LockBits(new Rectangle(0,0,b.Width,b.Height),System.Drawing.Imaging.ImageLockMode.ReadOnly,
+                System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            try{
+                scanPixels=buffer??=new int[2560*1440];
+                for(int y=200;y<b.Height;y++)
+                    System.Runtime.InteropServices.Marshal.Copy(bits.Scan0+y*bits.Stride,scanPixels,2560*y,b.Width);
+            }finally{b.UnlockBits(bits);}
+            cachedFrame=b;
+            try{return Read(b,tall,verified);}
+            finally{cachedFrame=null;scanPixels=null;}
+        }
+    }
+}

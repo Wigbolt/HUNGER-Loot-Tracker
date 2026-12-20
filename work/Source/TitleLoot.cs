@@ -70,7 +70,9 @@ partial class Loot {
                 foreach(var previous in prior){
                     if(previous.item==null)continue;
                     var dest=slots.Count==1?slots[0]:slots.Find(e=>e.slot==previous.slot);
-                    if(dest!=null)NameSlot(dest,previous.item);
+                    // Cross-storage moves need the accepted gear and bag evidence in Sections.
+                    if(dest!=null && (previous.slot==100)==(dest.slot==100) && dest.item==null)
+                        NameSlot(dest,previous.item);
                 }
             }
             if(hint==null || hint.Family!=group.Key)continue;

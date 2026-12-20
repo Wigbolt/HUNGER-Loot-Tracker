@@ -40,6 +40,7 @@ internal sealed unsafe class CompositionHud : IDisposable
     // own reference. Targets, visuals and surfaces remain window-owned.
     [ThreadStatic] static nint slideDevice;
     [ThreadStatic] static string slideAdapter;
+    internal static bool SlideDeviceReady=>slideDevice!=0 && Call(slideDevice,39)>=0;
     internal static void ResetSlideDevice(){
         Drop(ref slideDevice);
         slideAdapter=null;
@@ -48,7 +49,7 @@ internal sealed unsafe class CompositionHud : IDisposable
         this.size=size;
         nint d3d=0,dxgi=0,d2d=0,d=0,t=0,v=0,s=0;
         try {
-            if(slide && slideDevice!=0 && Call(slideDevice,39)>=0){
+            if(slide && SlideDeviceReady){
                 Adapter=slideAdapter;
                 d3d=slideDevice;
                 Marshal.AddRef(d3d);

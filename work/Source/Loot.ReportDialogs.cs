@@ -16,7 +16,7 @@ partial class Loot {
             DashBox(g,new(24,68,512,54),AtlasRail,AtlasRule);
             AtlasText(g,RunStamp(run,true)+"   ·   "+run.result,new(38,68,275,54),15,AtlasPaper);
             AtlasMoney(g,run.value,new(315,68,205,54),17,true);
-            DashText(g,"This permanently removes the raid and its PNG report.",new(24,134,512,26),16,AtlasPaper);
+            DashText(g,"This removes the raid, its PNG and saved loot details.",new(24,134,512,26),16,AtlasPaper);
             DashText(g,"Stats will update. Diagnostic logs stay on disk.",new(24,160,512,25),15,AtlasSoft);
         };
         var cancel=ReportButton(dialog,"Cancel",209,205,145,true);

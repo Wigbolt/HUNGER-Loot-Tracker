@@ -13,6 +13,8 @@ $refs=[ordered]@{
     RC163='1bf3bfdb85ef8d5390a1b2f94b135337272cb5a6'
     RC179='0c9601ab410f3667ce5d2cbf19dd04e2aa195752'
     RC180='421bd15f12c292ae13be0af19f313064802d1b63'
+    RC181='9cce536db41974cf8ffc76ab9f803e25bb293a0b'
+    RC182='32b44dad340b4f6ab68d6e8e44545162d1994ced'
 }
 if($refs.Contains($next)){throw 'Candidate must differ from references'}
 function Assert-IdleDesktop {
@@ -60,6 +62,7 @@ try{
     Invoke-Checked raid "$raid/RaidChecks.exe" @()
     Invoke-Checked queue "$raid/RaidChecks.exe" @('--queue-replay')
     Invoke-Checked connector "$raid/RaidChecks.exe" @('--connector')
+    Invoke-Checked slide "$raid/RaidChecks.exe" @('--slide')
     Invoke-Checked paint "$raid/RaidChecks.exe" @('--paint-check')
     Invoke-Checked empty "$raid/RaidChecks.exe" @('--empty-slot')
     Invoke-Checked stress "$raid/RaidChecks.exe" @('1','40')

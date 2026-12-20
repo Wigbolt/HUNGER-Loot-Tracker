@@ -15,11 +15,12 @@ partial class Loot {
             FaceText(g,text,f,ink,new RectangleF(x,y,0,0),align);
     }
     static void CardMoney(Graphics g,long amount,int center,int y,int size,int limit,
-        StringAlignment align=StringAlignment.Center,Color? color=null,bool signed=false,bool coinFirst=false)
+        StringAlignment align=StringAlignment.Center,Color? color=null,bool signed=false,bool coinFirst=false,bool headline=false)
     {
         long value=Math.Abs(amount);
         long[] parts={value/10000,value/100%100,value%100};
-        int coin=coinFirst?size:Math.Min(size,16),pad=4,gap=9,width=-gap;
+        int coin=headline?size*7/10:coinFirst?size:Math.Min(size,16);
+        int pad=headline?8:4,gap=headline?22:9,width=-gap;
         string sign=signed && amount!=0?(amount>0?"+":"−"):"";
         using var font=new Font("Segoe UI Semibold",size,GraphicsUnit.Pixel);
         using var ink=new SolidBrush(color??AtlasPaper);
@@ -46,7 +47,7 @@ partial class Loot {
         int x=prefix;
         foreach(var run in runs){
             FaceText(g,run.text,font,ink,new RectangleF(x+(coinFirst?coin+pad:0),-1,0,0),fmt);
-            g.DrawImage(CoinSprite(run.index,64),new Rectangle(x+(coinFirst?0:run.length+pad),-coin/2,coin,coin));
+            g.DrawImage(exportCoins?[run.index]??CoinSprite(run.index,64),new Rectangle(x+(coinFirst?0:run.length+pad),(headline?3:0)-coin/2,coin,coin));
             x+=coin+gap+run.length+pad;
         }
         g.Restore(state);
@@ -81,7 +82,7 @@ partial class Loot {
             CardText(g,success?"Extracted":"Fallen",71,600,111,success?Paper:accent);
             Rule(g,448,163,304,accent);
             CardText(g,success?"LOOT VALUE":"LAST OBSERVED VALUE",17,600,193,Muted);
-            CardMoney(g,run.value,600,256,66,796);
+            CardMoney(g,run.value,600,256,66,796,headline:true);
             string badge=record?"NEW PERSONAL BEST":!success?"EXPEDITION LOST":stats.wins==0?"FIRST EXTRACTION":
                 stats.streak>0?(stats.streak+1)+" EXTRACTIONS IN A ROW":"SUCCESSFUL EXTRACTION";
             if(record && stats.best.value>0) {

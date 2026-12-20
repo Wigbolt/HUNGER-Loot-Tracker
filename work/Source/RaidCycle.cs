@@ -116,7 +116,7 @@ partial class Loot
         var mid=new Point(viewLeft,0);
         var bar=Tile(3,HealthBand,RaidOrigin(preparedDisplay,BarArea,2));
         int red=HealthSamples(bar);
-        bool compass=red>=15 && HasCompass(Tile(4,CompassBand,mid));
+        bool compass=HasHealthBar(bar,red) && HasCompass(Tile(4,CompassBand,mid));
         if(GetForegroundWindow()!=gameWindow){InterruptLocation();return false;}
         return ConfirmLocation(now,compass,red);
     }

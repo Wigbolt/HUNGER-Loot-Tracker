@@ -20,7 +20,7 @@ partial class Loot {
         var path=Path.Combine(dir,"setup.json");
         try{
             var legacy=System.Text.Json.JsonSerializer.Deserialize<SetupOptions>("{\"Recipes\":false}");
-            if(legacy.BookEnabled || !legacy.Market || legacy.AutoStart!=null)throw new Exception("Legacy defaults");
+            if(legacy.IndividualPrices || legacy.BookEnabled || !legacy.Market || legacy.AutoStart!=null)throw new Exception("Legacy defaults");
             SetupStore.Save(path,opt);
             var saved=System.Text.Json.JsonSerializer.Deserialize<SetupOptions>(File.ReadAllText(path));
             if(saved.Sound || saved.Seen!=Tour || saved.Hidden.Single()!="Cook")throw new Exception("Setup round trip");
@@ -70,7 +70,16 @@ partial class Loot {
             }
             void Click(string text)=>form.Controls.OfType<Button>().Single(b=>b.Text==text && b.Visible).PerformClick();
             PanelCheck Choice(string label)=>form.Controls.OfType<PanelCheck>().Single(b=>b.Text==label && b.Visible);
+            var stack=form.Controls.OfType<PriceChoice>().Single(b=>b.Text=="Per stack (default)");
+            var individual=form.Controls.OfType<PriceChoice>().Single(b=>b.Text=="Per item");
+            if(!stack.Checked || individual.Checked)throw new Exception("Expected stack prices by default");
             Save(returning?"Returning":"Overlay");
+            individual.PerformClick();
+            if(stack.Checked || !individual.Checked)throw new Exception("Price selection");
+            Save("PerItem");
+            stack.PerformClick();
+            if(!stack.Checked || individual.Checked)throw new Exception("Restore stack prices");
+            individual.PerformClick();
             CheckVisibilityMenu(form);
             Choice("Loot gains").Checked=false;
             Click("Continue");
@@ -98,12 +107,12 @@ partial class Loot {
                 try{
                     Click("Save settings");
                     var saved=System.Text.Json.JsonSerializer.Deserialize<SetupOptions>(File.ReadAllText(path));
-                    if(saved.Sound || saved.Recipes || !saved.BookEnabled || saved.Gains || saved.Market ||
+                    if(!saved.IndividualPrices || saved.Sound || saved.Recipes || !saved.BookEnabled || saved.Gains || saved.Market ||
                         saved.Hidden.Single()!="Cook" || WelcomeFor(saved.Seen,true,5,true)!=WelcomeKind.None)
                         throw new Exception("Returning setup");
                     var previous=setup;
                     app.ApplyPreferences(saved,app.overlayEnabled?app.hud.style.mode:-1,false);
-                    if(app.showGain.Checked || setup.Market || !setup.BookEnabled || visibleRecipes.Count==0)
+                    if(!setup.IndividualPrices || app.showGain.Checked || setup.Market || !setup.BookEnabled || visibleRecipes.Count==0)
                         throw new Exception("Runtime switches or F6 lookup");
                     using var restarted=new Loot();
                     if(restarted.showGain.Checked || restarted.autoStart!=saved.AutoStart ||
@@ -120,7 +129,7 @@ partial class Loot {
                     if(!System.Text.Json.JsonSerializer.Deserialize<SetupOptions>(File.ReadAllText(path)).Market)
                         throw new Exception("Enable after setup");
                     var restored=System.Text.Json.JsonSerializer.Deserialize<SetupOptions>(File.ReadAllText(path));
-                    if(restored.Gains || restored.Recipes || restored.Sound || restored.Hidden.Single()!="Cook")
+                    if(!restored.IndividualPrices || restored.Gains || restored.Recipes || restored.Sound || restored.Hidden.Single()!="Cook")
                         throw new Exception("Saving one tab overwrote other choices");
                     setup=previous;visibleRecipes=FilterRecipes(previous);
                 }finally{File.Delete(path);}

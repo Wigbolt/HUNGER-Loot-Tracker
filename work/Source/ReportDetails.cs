@@ -144,20 +144,20 @@ partial class Loot
             run.party=party; run.map=raidLocation; run.cause=cause;
             WriteLog("RESULT DETAILS  map="+raidLocation+" party="+party+" cause="+cause);
             SaveDetails(run);
-            string tmp=lastReport+"."+Guid.NewGuid().ToString("N");
-            try {
-                var history=journal.FindAll(r=>r.id!=run.id);
-                history.Reverse();
-                using(var card=RunCard(run,history)) card.Save(tmp,System.Drawing.Imaging.ImageFormat.Png);
-                File.Replace(tmp,lastReport,null);
-            } finally { if(File.Exists(tmp)) File.Delete(tmp); }
+            var history=journal.FindAll(r=>r.id!=run.id);
+            history.Reverse();
+            QueuePng(lastReport,run,history);
             if(raidReport!=null && !raidReport.IsDisposed) raidReport.ReplaceCard(LastOverlayCard());
         } catch(Exception ex) { WriteLog("RESULT DETAILS ERROR "+ex.Message); }
     }
 
     static long? ProtectedValue(Reading reading,Dictionary<string,int> initial,Expedition run)
     {
-        if(run.result!="Died" || reading==null || (!reading.lockboxVisible && !reading.cachedBox) || reading.provisional ||
+        return run.result=="Died"?LockboxValue(reading,initial,run):null;
+    }
+    static long? LockboxValue(Reading reading,Dictionary<string,int> initial,Expedition run)
+    {
+        if(reading==null || (!reading.lockboxVisible && !reading.cachedBox) || reading.provisional ||
            reading.ambiguous || initial==null) return null;
         var box=reading.slots.Find(e=>e.slot==100);
         if(box==null) return reading.cachedBox ? (long?)null : 0;

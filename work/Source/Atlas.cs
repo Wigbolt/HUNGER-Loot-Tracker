@@ -48,28 +48,42 @@ partial class Loot {
             x+=widths[i]+spacing;
         }
     }
-    static void AtlasMoney(Graphics g,long amount,Rectangle area,int px,bool right=false){
+    static void AtlasMoney(Graphics g,long amount,Rectangle area,int px,bool right=false,Color? tint=null,bool bold=false,bool compact=false,bool gain=false){
         long[] parts={amount/10000,amount/100%100,amount%100};
         int[] widths=new int[3];
+        int first=amount>=10000?0:amount>=100?1:2;
+        string Part(int i)=>(gain && amount>0 && i==first?"+ ":"")+parts[i];
         for(;;px--){
-            using var font=new Font("Segoe UI Semibold",px,GraphicsUnit.Pixel);
-            int coin=Math.Min(px,16),gap=Math.Min(12,px/2+3),width=-gap;
+            using var font=new Font(bold?"Segoe UI":"Segoe UI Semibold",px,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+            bool tight=tint.HasValue && area.Width<135;
+            int coin=Math.Min(px,tight?11:bold?19:16),gap=tight?4:Math.Min(12,px/2+3),width=-gap,pad=tight?2:5;
+            if(compact){coin=Math.Max(10,px*9/10);gap=Math.Max(3,px/4);width=-gap;pad=2;}
             for(int i=0;i<3;i++){
                 if(parts[i]==0 && (i!=2 || amount!=0))continue;
-                widths[i]=TextRenderer.MeasureText(g,parts[i].ToString(),font,Size.Empty,TextFormatFlags.NoPadding).Width;
-                width+=coin+5+widths[i]+gap;
+                widths[i]=TextRenderer.MeasureText(g,Part(i),font,Size.Empty,TextFormatFlags.NoPadding).Width;
+                width+=coin+pad+widths[i]+gap;
             }
             if(width>area.Width && px>11)continue;
             int x=right?area.Right-width:area.X;
             if(width>area.Width){
-                AtlasText(g,FormatMoney(amount),area,px,AtlasPaper);
+                AtlasText(g,FormatMoney(amount),area,px,tint??AtlasPaper);
                 return;
             }
             g.InterpolationMode=InterpolationMode.HighQualityBicubic;
             for(int i=0;i<3;i++){
                 if(widths[i]==0)continue;
-                TextRenderer.DrawText(g,parts[i].ToString(),font,new Rectangle(x,area.Y,widths[i]+2,area.Height),AtlasPaper,AtlasFlags);
-                x+=widths[i]+5;
+                var bounds=new Rectangle(x,area.Y,widths[i]+2,area.Height);
+                string digits=Part(i);
+                if(gain){
+                    for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++){
+                        if(dx==0 && dy==0)continue;
+                        var edge=bounds;
+                        edge.Offset(dx,dy);
+                        TextRenderer.DrawText(g,digits,font,edge,Color.Black,AtlasFlags);
+                    }
+                }
+                TextRenderer.DrawText(g,digits,font,bounds,tint??AtlasPaper,AtlasFlags);
+                x+=widths[i]+pad;
                 Coin(g,i,x,area.Y+(area.Height-coin)/2,coin);
                 x+=coin+gap;
             }
@@ -102,7 +116,7 @@ partial class Loot {
             draw(e.Graphics,ClientRectangle,(Focused && ShowFocusCues) || ClientRectangle.Contains(PointToClient(Cursor.Position)));
         }
     }
-    readonly AtlasAction[] atlasMenu=new AtlasAction[7],regions=new AtlasAction[3];
+    readonly AtlasAction[] atlasMenu=new AtlasAction[8],regions=new AtlasAction[3];
     const string KoFiLabel="Support my work on Ko-fi";
     AtlasAction discord,koFi;
     int region=-1;
@@ -115,7 +129,7 @@ partial class Loot {
         }
         void Link(int i,string glyph,string label,Action click){
             atlasMenu[i]=Add(label,click,(g,r,hot)=>{
-                bool selected=(i==6?3:i<3?i:-1)==page;
+                bool selected=(i==7?4:i==6?3:i<3?i:-1)==page;
                 g.Clear(hot?Color.FromArgb(52,46,36):AtlasRail);
                 if(selected){
                     using var active=new LinearGradientBrush(r,Color.FromArgb(61,49,32),Color.FromArgb(34,32,27),0f);
@@ -132,6 +146,7 @@ partial class Loot {
         Link(0,"\uE80A","Overview",()=>{region=-1;SelectPage(0);});
         Link(1,"\uE916","Session",()=>SelectPage(1));
         Link(2,"\uE8F1","Recipe book",()=>SelectPage(2));
+        Link(7,"\uE7B8","My Stash",()=>SelectPage(4));
         Link(6,"\uE719","Trading Post",()=>SelectPage(3));
         Link(3,"\uE7F4","Overlay",OverlayMenu);
         Link(4,"\uE713","Settings",ShowSettings);
@@ -151,25 +166,31 @@ partial class Loot {
         discord=Add("Join Discord",()=>OpenLink(CommunityInvite,"Join Discord"),DrawDiscord);
         dashTips.SetToolTip(discord,"Join HUNGER Buddy on Discord · "+CommunityInvite);
         koFi=Add(KoFiLabel,()=>OpenLink(KoFiUrl,"Ko-fi"),(g,r,hot)=>{
-            g.Clear(hot?Color.FromArgb(52,46,36):AtlasInk);
-            DashText(g,"♥",new(0,0,24,r.Height),17,AtlasGold,false,true);
-            DashText(g,KoFiLabel,new(26,0,r.Width-26,r.Height),14,hot?AtlasPaper:AtlasGold,true);
+            g.Clear(hot?Color.FromArgb(52,46,36):AtlasRail);
+            var ink=hot?AtlasGold:AtlasSoft;
+            int y=r.Height/2;
+            using var pen=new Pen(ink,1.3f);
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            g.DrawArc(pen,20,y-5,6,8,-90,180);
+            g.DrawRectangle(pen,10,y-5,13,10);
+            DashText(g,"♥",new(10,0,13,r.Height),9,ink,false,true);
+            DashText(g,"Ko-fi",new(32,0,r.Width-32,r.Height),13,ink,true);
         });
         dashTips.SetToolTip(koFi,KoFiLabel+" · "+KoFiUrl);
     }
     void AtlasVisible(bool visible){
         foreach(var b in atlasMenu)b.Visible=visible;
         foreach(var b in regions)b.Visible=visible && page==0;
-        discord.Visible=visible && page==0;
+        discord.Visible=visible;
         koFi.Visible=visible;
-        if(!visible){atlasTrade?.Hide();raidScroll.Hide();LayoutAtlasBook(Rectangle.Empty,-1);}
+        if(!visible){atlasStorage?.Hide();atlasTrade?.Hide();raidScroll.Hide();LayoutAtlasBook(Rectangle.Empty,-1);}
     }
     void AtlasUpdate(){
         if(atlasMenu[5]!=null)atlasMenu[5].Text=available!=null?"Update available":checking?"Checking…":"Check for updates";
     }
     static void DrawDiscord(Graphics g,Rectangle r,bool hot){
-        g.Clear(AtlasInk);
-        DashBox(g,r,hot?Color.FromArgb(67,69,101):Color.FromArgb(49,49,56),hot?Color.FromArgb(141,150,255):Color.FromArgb(83,83,94));
+        g.Clear(hot?Color.FromArgb(52,46,36):AtlasRail);
+        var ink=hot?AtlasGold:AtlasSoft;
         g.SmoothingMode=SmoothingMode.AntiAlias;
         using var shape=new GraphicsPath();
         shape.AddBezier(0,16,0,11,1,6,4,2);
@@ -180,9 +201,10 @@ partial class Loot {
         shape.AddBezier(19,17,26,14,14,19,5,14);
         shape.AddLine(5,14,8,17);shape.AddLine(8,17,6,20);shape.CloseFigure();
         shape.AddEllipse(7,8,4,5);shape.AddEllipse(16,8,4,5);
-        var state=g.Save();g.TranslateTransform(14,10);
-        g.FillPath(Brushes.White,shape);g.Restore(state);
-        DashText(g,"Join Discord",new(51,0,99,r.Height),15,Paper,true);
+        var state=g.Save();g.TranslateTransform(4,r.Height/2-6);g.ScaleTransform(.62f,.62f);
+        using var brush=new SolidBrush(ink);
+        g.FillPath(brush,shape);g.Restore(state);
+        DashText(g,"Discord",new(26,0,r.Width-26,r.Height),13,ink,true);
     }
     void DrawRegion(Graphics g,Rectangle r,int i,bool hot){
         Landscape(g,i,r);
@@ -200,30 +222,29 @@ partial class Loot {
         using var border=new Pen(hot || region==i?AtlasGold:Color.FromArgb(60,255,234,184),region==i?4:1);
         g.DrawRectangle(border,0,0,r.Width-1,r.Height-1);
     }
-    int RailWidth=>Math.Clamp(ClientSize.Width*227/1200,179,232);
+    int RailWidth=>Math.Clamp(ClientSize.Width*227/1200,179,200);
     int AtlasMargin=>Math.Max(ClientSize.Width<1060?20:32,MarginX);
     int AtlasLeft=>RailWidth+AtlasMargin;
     int AtlasWidth=>ClientSize.Width-AtlasLeft-AtlasMargin;
     int ArtHeight=>Math.Clamp(ClientSize.Height-579,108,181);
     int RecentTop=>ArtHeight+208;
     Rectangle AtlasMetric(int i)=>new(AtlasLeft+(AtlasWidth+14)*i/4,88,(AtlasWidth+14)*(i+1)/4-(AtlasWidth+14)*i/4-(i==3?14:0),88);
-    int LinkStep=>Math.Clamp((ClientSize.Height-208)/10,36,48);
+    int LinkStep=>Math.Clamp((ClientSize.Height-240)/10,34,49);
     int LinkTop(int i){
-        int shift=Math.Clamp((ClientSize.Height-572)/6,0,31);
-        if(i==6)return LinkTop(2)+LinkStep;
-        return i<2?104+shift+i*LinkStep:i==2?151+shift+i*LinkStep:
-            ClientSize.Height-30-shift/2-(6-i)*LinkStep-(i==5?0:shift/2);
+        int top=Math.Clamp(ClientSize.Height/5-32,72,126);
+        if(i==6 || i==7)return LinkTop(2)+(i-5)*LinkStep;
+        return i<2?top+i*LinkStep:i==2?top+39+2*LinkStep:ClientSize.Height-86-(6-i)*LinkStep;
     }
     void LayoutAtlas(){
         AtlasVisible(true);
         AtlasUpdate();
         int right=AtlasLeft+AtlasWidth,h=ClientSize.Height;
-        int inset=RailWidth<205?9:16;
+        int inset=RailWidth<190?9:12;
         for(int i=0;i<atlasMenu.Length;i++)atlasMenu[i].SetBounds(inset,LinkTop(i),RailWidth-2*inset,LinkStep-3);
         foreach(var b in atlasMenu)b.Invalidate();
         helpButton.SetBounds(right-65,h-39,65,30);
-        const int supportWidth=207;
-        koFi.SetBounds(helpButton.Left-supportWidth-12,h-39,supportWidth,30);
+        discord.SetBounds(inset,h-50,RailWidth/2-inset-1,36);
+        koFi.SetBounds(RailWidth/2+1,h-50,RailWidth/2-inset-1,36);
         shortcuts.SetBounds(AtlasLeft,h-39,176,30);
         LayoutAtlasBook(new Rectangle(AtlasLeft,0,AtlasWidth,h-46),page);
         LayoutTrading(new Rectangle(RailWidth,0,ClientSize.Width-RailWidth,h-46));
@@ -240,8 +261,7 @@ partial class Loot {
             regions[i].SetBounds(AtlasLeft+i*pitch,195,pitch-15,ArtHeight);
             regions[i].Invalidate();
         }
-        discord.SetBounds(right-158,26,158,40);
-        endRaid.SetBounds(right-283,28,110,36);
+        endRaid.SetBounds(right-110,28,110,36);
         int tableTop=page==1?220:RecentTop;
         filterButton.SetBounds(AtlasLeft+TableWidth-126,tableTop+10,126,32);
         filterButton.Visible=page<=1 && Runs.Count>0;
@@ -286,15 +306,16 @@ partial class Loot {
         using var line=new Pen(AtlasRule);
         if(page==2)CompendiumSurface(g,new(RailWidth,0,ClientSize.Width-RailWidth,h-46),false);
         g.FillRectangle(rail,0,0,RailWidth,h);
-        AtlasBrand(g,RailWidth,Math.Clamp(LinkTop(0)-105,13,29));
+        AtlasBrand(g,RailWidth,Math.Clamp(LinkTop(0)-95,2,20));
         AtlasLabel(g,"EXPEDITIONS",new(31,LinkTop(0)-28,145,22),11,Color.FromArgb(175,167,149),2);
         AtlasLabel(g,"TOOLS",new(31,LinkTop(2)-28,145,22),11,Color.FromArgb(175,167,149),2);
-        g.DrawLine(line,16,LinkTop(5)-8,RailWidth-16,LinkTop(5)-8);
+        g.DrawLine(line,16,h-61,RailWidth-16,h-61);
+        g.DrawLine(line,RailWidth/2,h-43,RailWidth/2,h-21);
         g.DrawLine(line,x,h-46,x+w,h-46);
-        DashText(g,"v"+Application.ProductVersion,new(RailWidth<205?46:64,LinkTop(5)+LinkStep-6,RailWidth-67,19),12,Color.FromArgb(153,153,148));
+        DashText(g,"v"+Application.ProductVersion,new(RailWidth<190?46:60,h-86,RailWidth-67,19),12,Color.FromArgb(153,153,148));
         if(page>=2)return;
         if(page!=0){DrawStatistics(g,x,w,h);return;}
-        AtlasTitle(g,"Expedition atlas",new(x,15,w-291,60),w<725?30:37);
+        AtlasTitle(g,"Expedition atlas",new(x,15,w-130,60),w<725?30:37);
         for(int i=0;i<4;i++)AtlasStat(g,AtlasMetric(i),i);
         foreach(int y in new[]{87,176})g.DrawLine(line,x,y,x+w,y);
         AtlasTitle(g,region<0?"Recent expeditions":Regions[region]+"  ·  Recent expeditions",new(x,RecentTop+5,w-(LastRaidOffset>0?246:135),37),w<740?19:25);

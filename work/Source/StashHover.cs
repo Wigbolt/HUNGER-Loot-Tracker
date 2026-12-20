@@ -132,7 +132,8 @@ partial class Loot {
     bool ProbeStashHover(int width=-1){
         var p=GridCursor;
         bool tall=TallHud(preparedDisplay);
-        if(!CanPriceInHub || !hud.style.ShowIn(true,false))return false;
+        bool pricesEnabled=CanPriceInHub && hud.style.ShowIn(true,false);
+        if(!pricesEnabled && (!setup.MyStash || !overlayEnabled || !HubOnly || ending))return false;
         if(width<0){
             stashTabs??=new Bitmap(112,44);
             using(var g=Graphics.FromImage(stashTabs))CaptureRegion(g,50,201,112,44,true);
@@ -140,6 +141,8 @@ partial class Loot {
         }
         if(width==0)return false;
         stashVisible=true;
+        storageGeneral=width==106;
+        if(!pricesEnabled)return true;
         if(!StorageArea(tall).Contains(p) && !StashBag(tall).Contains(p) && stashItem==null)return true;
         lastHubItem=null;
         var old=stashItem;

@@ -77,6 +77,7 @@ partial class Loot {
         lastHubItem=stashItem=null;
         missArea=null;
         pendingTitleLoot=null;
+        ForgetBoxMove();
         resultSequence.Clear();
         pendingCapacity="";
         hover.Clear();

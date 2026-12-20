@@ -1,3 +1,18 @@
+# HUNGER Buddy 1.0.0-rc.187
+
+Windows x64 · Unsigned local performance test
+
+- Scale fully captured inventory and loot panels directly from the current frame. Keep the existing path for clipped regions and hover samples.
+- Reduce temporary allocations when reading stack quantities and coins, including scaled displays.
+- Reuse icon sampling positions and avoid a repeated template comparison for uncertain stash items.
+- Prepare the enlarged capacity badge only when Windows OCR is needed.
+
+Verify the Windows archive before launching LootTracker-1.0.0-rc.187.exe.
+
+---
+
+## Previous releases
+
 # HUNGER Buddy 1.0.0-rc.186
 
 Windows x64 · Unsigned pre-release
@@ -30,8 +45,6 @@ Small stack digits may still be unreadable at lower resolutions. Stash recording
 Finish your raid before using **Update & Restart**. For a manual install, verify the Windows ZIP against SHA256SUMS.txt, extract it to a writable folder and run LootTracker-1.0.0-rc.186.exe. The app requires the .NET 10 Desktop Runtime for Windows x64.
 
 ---
-
-## Previous releases
 
 # HUNGER Buddy 1.0.0-rc.185
 

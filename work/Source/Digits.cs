@@ -23,8 +23,10 @@ partial class Loot {
         }
     }
     [ThreadStatic] static Dictionary<int,GlyphRows> packed;
-    static int Recognize(List<Point> pts,bool money,bool single=false,double minimum=.74){
-        if(pts.Count==0)return -1;
+    static int Recognize(List<Point> pts,bool money,bool single=false)=>
+        Recognize(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(pts),money,single);
+    static int Recognize(ReadOnlySpan<Point> pts,bool money,bool single=false,double minimum=.74){
+        if(pts.Length==0)return -1;
         int left=int.MaxValue,top=int.MaxValue;
         foreach(var p in pts){left=Math.Min(left,p.X);top=Math.Min(top,p.Y);}
         Span<ulong> mask=stackalloc ulong[32];
@@ -42,8 +44,8 @@ partial class Loot {
             if(!packed.TryGetValue(entry.Key,out var g)||g.Source!=entry.Value)
                 packed[entry.Key]=g=new GlyphRows(entry.Value);
             if(!g.Valid)return minimum>.74?-1:SlowDigits(pts,money,single);
-            int total=pts.Count+entry.Value.Count;
-            if(2*Math.Min(pts.Count,entry.Value.Count)<=best*total)continue;
+            int total=pts.Length+entry.Value.Count;
+            if(2*Math.Min(pts.Length,entry.Value.Count)<=best*total)continue;
             int hits=0;
             for(int dy=0;dy<3;dy++){
                 int a=0,b=0,c=0;

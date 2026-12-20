@@ -43,7 +43,7 @@ partial class Loot {
     static int HoverAmount(Bitmap tile,int x,int y){
         int original=Amount(tile,x,y,false);
         if(original>0)return original;
-        var ink=new byte[26*23];
+        Span<byte> ink=stackalloc byte[26*23];
         for(int i=0;i<26;i++)
         for(int j=0;j<23;j++){
             int c=Pixel(tile,x+i,y+j);

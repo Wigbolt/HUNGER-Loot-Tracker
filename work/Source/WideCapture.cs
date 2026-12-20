@@ -145,7 +145,10 @@ partial class Loot
             splitBag=Bag(true);
             loot=new[]{Tile(100,75+ContainerOffset(size),906,1030),Tile(1112,256,900,116),
                 Tile(1112,492,1012,116),Tile(1080,655,1160,785),Tile(1302,108,328,62)};
-            Pixels=GC.AllocateArray<int>(checked(size.Width*size.Height),pinned:true);
+            // A scaled view may start mid-row and end at the last scanline.
+            // Reserve its trailing stride padding without extending capture coverage.
+            int padding=ratio==1?0:size.Width;
+            Pixels=GC.AllocateArray<int>(checked(size.Width*size.Height+padding),pinned:true);
             fixed(int* p=Pixels)Image=new Bitmap(size.Width,size.Height,size.Width*4,PixelFormat.Format32bppRgb,(IntPtr)p);
             if(ratio!=1)probe=new Bitmap(239,44,PixelFormat.Format32bppRgb);
             Select(mode);
@@ -205,6 +208,19 @@ partial class Loot
         static bool Covered(Rectangle[] regions,Rectangle source){
             if(regions!=null)foreach(var r in regions)if(r.Contains(source))return true;
             return false;
+        }
+        // Borrow only a fully captured panel rectangle for this synchronous draw.
+        // A separate view keeps the same bilinear sampling boundary as the old tile.
+        public unsafe bool TryScalePanel(Graphics target,Rectangle source,RectangleF dest){
+            if(ratio==1 || source.Width<=0 || source.Height<=0 || source.Left<0 || source.Top<0 ||
+               source.Left>Size.Width-source.Width || source.Top>Size.Height-source.Height ||
+               !Covered(panel,source))return false;
+            fixed(int* p=Pixels){
+                using var view=new Bitmap(source.Width,source.Height,Size.Width*4,
+                    PixelFormat.Format32bppRgb,(IntPtr)(p+source.Y*Size.Width+source.X));
+                Resample(target,view,dest);
+            }
+            return true;
         }
         public bool Copy(Graphics g,Rectangle source,int x,int y){
             if(!new Rectangle(Point.Empty,Size).Contains(source))return false;

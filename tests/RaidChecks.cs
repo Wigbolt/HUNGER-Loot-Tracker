@@ -32,6 +32,8 @@ class RaidChecks
         if(args.Length==1 && args[0]=="--resource-cycles")return Loot.ResourceCycles();
         if(args.Length==1 && args[0]=="--composition")return Loot.CheckComposition();
         if(args.Length==1 && args[0]=="--market-live")return Loot.CheckMarketLive();
+        if(args.Length==1 && args[0]=="--scale-cost")return Loot.ScaleCost();
+        if(args.Length==1 && args[0]=="--scan-cost")return Loot.ScanCost();
         if(args.Length==1 && args[0]=="--stack-digits")return Loot.StackChecks();
         if(args.Length==2 && args[0]=="--weapon-frame")return Loot.WeaponFrame(args[1]);
         if(args.Length==2 && args[0]=="--stash-frames")return Loot.StorageFrames(args[1]);
@@ -595,7 +597,7 @@ partial class Loot
         Console.WriteLine("PASS provisional pickups, pouch reconciliation and wide container confirmation");
     }
 
-    static void CheckCaptureSizes()
+    static void CheckCaptureSizes(bool measure=false)
     {
         var cycle=new RaidCycle();
         var now=DateTime.UtcNow;
@@ -634,6 +636,7 @@ partial class Loot
                    !ReferenceEquals(panel,f.Predict(CaptureMode.Raid,Point.Empty)) ||
                    f.Predict(CaptureMode.Hub,Point.Empty)!=null)
                     throw new Exception("Missing DXGI panel "+size+" bag="+bag);
+                if(ratio!=1 && measure)CompareScaled(f,panel,ratio,bag);
                 f.Select(CaptureMode.Hub);
                 if(f.HasPanel || f.Copy(g,new Rectangle(w/2,h/2,1,1),0,0))
                     throw new Exception("Stale panel "+size);

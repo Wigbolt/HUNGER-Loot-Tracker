@@ -190,29 +190,35 @@ partial class Loot {
         public string Blocked {get;private set;}
         public string CapacitySource {get;private set;}
         OcrEngine engine;
-        byte[] last;
+        byte[] last,badgePixels,ocrPixels;
         (int used,int capacity) text;
         (int used,int capacity) Capacity(Bitmap b){
             // The dark digits sit inside the white capacity badge, above the grid.
             const int w=300,h=132;
-            var bytes=new byte[w*h];
+            // Compare at source size. Only a changed, unrecognized badge needs the 3x OCR image.
+            var sample=badgePixels??=new byte[100*44];
             int changes=0;
             for(int y=0;y<44;y++)for(int x=0;x<100;x++){
-                int pos=3*(y*w+x);
+                int pos=y*100+x;
                 byte shade=(byte)(x<8 || x>91 || y<7 || y>37?255:G(b,1038+x,200+y));
                 if(last!=null && (last[pos]<125)!=(shade<125))changes++;
-                for(int j=0;j<3;j++)Array.Fill(bytes,shade,pos+j*w,3);
+                sample[pos]=shade;
             }
             if(last!=null && changes<5)return text;
             var digits=StorageBadge.Read(b);
             if(digits.capacity!=0){
                 CapacitySource="digits";
-                last=bytes;
+                (last,badgePixels)=(sample,last);
                 return text=digits;
             }
             engine??=OcrEngine.TryCreateFromLanguage(new Windows.Globalization.Language("en-US"));
             CapacitySource=engine==null?"OCR unavailable":"Windows OCR";
             if(engine==null)return default;
+            var bytes=ocrPixels??=new byte[w*h];
+            for(int y=0;y<44;y++)for(int x=0;x<100;x++){
+                int pos=3*(y*w+x);
+                for(int j=0;j<3;j++)Array.Fill(bytes,sample[y*100+x],pos+j*w,3);
+            }
             using var image=new SoftwareBitmap(BitmapPixelFormat.Gray8,w,h);
             (int used,int capacity) ReadBadge(){
                 image.CopyFromBuffer(bytes.AsBuffer());
@@ -224,13 +230,11 @@ partial class Loot {
             var result=ReadBadge();
             // Resampling can erase the slash or a digit. Retry only invalid scaled reads.
             if(result.capacity==0 && ScaledInput(b)){
-                var original=bytes;
-                bytes=Array.ConvertAll(original,v=>v<160?(byte)0:(byte)255);
+                for(int i=0;i<bytes.Length;i++)bytes[i]=bytes[i]<160?(byte)0:(byte)255;
                 result=ReadBadge();
-                bytes=original;
             }
             if(result.capacity==0)return default;
-            last=bytes;
+            (last,badgePixels)=(sample,last);
             return text=result;
         }
         // A tooltip can hide half the artwork while leaving a high combined
@@ -358,6 +362,7 @@ partial class Loot {
             scroll-=shift;
             var read=new Dictionary<int,Stock>();
             var frame=new Shelf(used,capacity,read);
+            Span<byte> ink=stackalloc byte[26*23];
             for(int r=Math.Max(0,scroll/112);r<rows && r*112-scroll<height-70;r++){
                 int guess=275+r*112-scroll;
                 for(int col=0;col<columns;col++){
@@ -399,7 +404,6 @@ partial class Loot {
                     int count=entry.count;
                     if(entry.item.max>=10 && count<10){
                         // Compression can erase a narrow leading digit at the default threshold.
-                        var ink=new byte[26*23];
                         for(int i=0;i<26;i++)for(int j=0;j<23;j++){
                             int c=Pixel(b,x+74+i,row+77+j);
                             ink[i*23+j]=(byte)Math.Min(c&255,Math.Min((c>>8)&255,(c>>16)&255));

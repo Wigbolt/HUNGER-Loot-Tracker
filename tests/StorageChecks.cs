@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Drawing;
 using System.IO;
+using System.Diagnostics;
 
 partial class Loot {
     // Private videos stay outside the source tree. Read ordered, full-size frames.
@@ -49,6 +50,27 @@ partial class Loot {
         Init();
         var scan=new StorageScan();
         int general=0,accepted=0,native=0;
+        // Benchmark only scan and reconciliation. Hash the output outside that interval.
+        bool profile=Environment.GetEnvironmentVariable("HB_STASH_PROFILE")=="1";
+        if(profile)FixtureInput.GuardBenchmark();
+        void Observe(Bitmap pixels,bool tall){
+            general++;
+            long before=GC.GetAllocatedBytesForCurrentThread(),start=Stopwatch.GetTimestamp();
+            var frame=scan.Analyze(pixels,tall);
+            if(frame!=null){
+                if(scan.CapacitySource=="digits")native++;
+                accepted++;
+                scan.Merge(frame);
+                scan.Markers(frame);
+            }
+            if(!profile)return;
+            double ms=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            long bytes=GC.GetAllocatedBytesForCurrentThread()-before;
+            var snapshot=new {frame,scan.Blocked,scan.CapacitySource,scan.Current.Slots,scan.Current.Used,scan.Current.Capacity,scan.Current.Cached,scan.Unresolved};
+            var json=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(snapshot);
+            var digest=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(json));
+            Console.WriteLine(FormattableString.Invariant($"SCAN,{general},{ms:F6},{bytes},{digest}"));
+        }
         using var wide=new WideFrame(new Size(5120,1440),CaptureMode.Hub);
         foreach(var file in Directory.GetFiles(folder,"*.png").OrderBy(x=>x)){
             using var image=new Bitmap(file);
@@ -60,14 +82,7 @@ partial class Loot {
                 using(var canvas=Graphics.FromImage(normalized))
                     Resample(canvas,tile,new RectangleF(0,0,tile.Width/scale,tile.Height/scale));
                 if(StashWidth(normalized,50,201)!=106)continue;
-                general++;
-                var shelf=scan.Analyze(normalized,true);
-                if(shelf==null)continue;
-                if(scan.CapacitySource=="digits")native++;
-                accepted++;
-                scan.Merge(shelf);
-                scan.Markers(shelf);
-                Console.WriteLine($"{Path.GetFileName(file)} {shelf.Used}/{shelf.Capacity} {shelf.Read.Count} {scan.Current.Slots.Count}");
+                Observe(normalized,true);
                 continue;
             }
             if(image.Height!=1440 || image.Width is not (2560 or 5120))throw new Exception("Expected native 1440p frames");
@@ -87,13 +102,7 @@ partial class Loot {
                 }else g.DrawImageUnscaled(image,0,0);
             }
             if(StashWidth(crop,50,201)!=106){scan=new StorageScan();continue;}
-            general++;
-            var frame=scan.Analyze(crop,false);
-            if(frame==null)continue;
-            if(scan.CapacitySource=="digits")native++;
-            accepted++;
-            scan.Merge(frame);
-            scan.Markers(frame);
+            Observe(crop,false);
         }
         var result=scan.Current;
         Console.WriteLine($"General={general} accepted={accepted} digits={native} header={result.Used}/{result.Capacity} valued={result.Slots.Count} missing={result.Missing}");

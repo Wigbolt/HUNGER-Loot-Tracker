@@ -26,6 +26,10 @@ partial class Loot {
         const int Block=64;
         static readonly int[] active;
         public static ReadOnlySpan<int> Active=>active;
+        static readonly int[] squareOffsets,wideOffsets;
+        public static ReadOnlySpan<int> Offsets(bool wide)=>wide?wideOffsets:squareOffsets;
+        static int[] OffsetsFor(int width) => Array.ConvertAll(active,i=>
+            (i/20*106/20+2)*2560+i%20*width/20+(width==218?4:2));
         static readonly float[] table;
         static readonly Product[] originals;
         [ThreadStatic] static float[] scores;
@@ -40,6 +44,8 @@ partial class Loot {
                 if(x>=1 && x<=18 && y>=1 && y<=18 && ((x>=6 && x<=13)||(y>=6 && y<=13)))mask.Add(i);
             }
             active=mask.ToArray();
+            squareOffsets=OffsetsFor(106);
+            wideOffsets=OffsetsFor(218);
             int padded=(originals.Length*3+Block-1)/Block*Block;
             table=new float[padded*active.Length];
             for(int i=0;i<originals.Length*3;i++) {

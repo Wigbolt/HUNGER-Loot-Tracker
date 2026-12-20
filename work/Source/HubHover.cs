@@ -71,12 +71,14 @@ partial class Loot {
             !Filled(tile,x,y,width))return null;
         bool wide=width==218;
         bool highlighted=HighlightRim(tile,x,y);
-        var features=IconFeatures(tile,x,y,wide);
+        var features=SampleIcon(tile,x,y,wide);
+        // Both policies rank the same icon. Reapply the container rules to the same scores.
+        var scores=Batch.Evaluate(features);
         var item=Identify(tile,x,y,features,highlighted:highlighted,wide:wide,
-            lockbox:gear<0 && bounds.Left==107 && bounds.Top>=672);
+            lockbox:gear<0 && bounds.Left==107 && bounds.Top>=672,scores:scores);
         if(item==null && stashY>=0){
             // Reuse the container's wide weapon checks and colour-verified gold only.
-            var verified=Identify(tile,x,y,features,wide:wide,container:true);
+            var verified=Identify(tile,x,y,features,wide:wide,container:true,scores:scores);
             if(wide || verified?.name=="Gold Coin")item=verified;
         }
         if(item==null || item.price<=0)return null;

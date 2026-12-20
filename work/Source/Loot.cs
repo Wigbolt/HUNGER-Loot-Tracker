@@ -7,13 +7,13 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.186")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.187")]
 [assembly: System.Reflection.AssemblyTitle(Loot.Brand)]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 // Existing clients verify ProductName before installing an update.
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.186")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.187")]
 partial class Loot : Form
 {
     internal const string Brand="HUNGER Buddy";
@@ -246,14 +246,32 @@ partial class Loot : Form
         new HashSet<string> { "The Pit Key", "Jacques Folly Key", "Undercroft Key" };
     static Product Match(Bitmap b, int x, int y, bool wide = false, bool container = false, bool stowed=false)
     {
-        var a = IconFeatures(b, x, y, wide);
+        var a = SampleIcon(b,x,y,wide);
         return Identify(b, x, y, a,wide:wide,container:container,stowed:stowed);
     }
-    static float[] IconFeatures(Bitmap b, int x, int y, bool wide)
+    // Only synchronous classification may borrow this array. Callers retaining
+    // features (including tooltip candidates) still get an independent array.
+    [ThreadStatic] static float[] iconScratch;
+    static float[] SampleIcon(Bitmap b,int x,int y,bool wide)=>
+        IconFeatures(b,x,y,wide,iconScratch??=new float[400]);
+    static float[] IconFeatures(Bitmap b, int x, int y, bool wide,float[] pix=null)
     {
-        var pix=new float[400];
+        pix??=new float[400];
         float sum=0;
-        foreach(int i in Batch.Active)
+        // Bound and cached frames have the same normalized 2560-pixel stride.
+        // Preserve the two integer divisions and the original accumulation order.
+        var pixels=ReferenceEquals(b,boundFrame)?boundPixels:ReferenceEquals(b,cachedFrame)?scanPixels:null;
+        if(pixels!=null && (uint)x<=2560-(wide?218:106) && (uint)y<=1440-106){
+            static int Gray(int c)=>((c&255)+((c>>8)&255)+((c>>16)&255))/3;
+            var offsets=Batch.Offsets(wide);
+            int start=y*2560+x,index=0;
+            foreach(int i in Batch.Active){
+                int p=start+offsets[index++];
+                pix[i]=(Gray(pixels[p])+Gray(pixels[p+2])+Gray(pixels[p+5120])+Gray(pixels[p+5122]))/4;
+                sum+=pix[i];
+            }
+        }
+        else foreach(int i in Batch.Active)
         {
             int u = x + (i % 20) * (wide ? 218 : 106) / 20 + (wide ? 4 : 2), v = y + (i / 20) * 106 / 20 + 2;
             pix[i] = (byte)((G(b, u, v) + G(b, u + 2, v) + G(b, u, v + 2) + G(b, u + 2, v + 2)) / 4);
@@ -381,12 +399,12 @@ partial class Loot : Form
         return purple?Pip(18,13) && Pip(13,22) && Pip(23,22):Pip(14,14) && Pip(22,22);
     }
 
-    static Product Identify(Bitmap b, int x, int y, float[] a, Action<string> report = null, bool highlighted = false, bool wide = false, Product priorIcon = null, bool container = false, bool lockbox=false, bool stowed=false)
+    static Product Identify(Bitmap b, int x, int y, float[] a, Action<string> report = null, bool highlighted = false, bool wide = false, Product priorIcon = null, bool container = false, bool lockbox=false, bool stowed=false, float[] scores=null)
     {
         float best = 0, next = 0;
         Color rim = Color.FromArgb(Pixel(b,x + 32, y + 1));
         Product found = null,runner=null;
-        var all=Batch.Evaluate(a);
+        var all=scores??Batch.Evaluate(a);
         int offset=-3;
         foreach (var p in iconProducts)
         {
@@ -534,9 +552,9 @@ partial class Loot : Form
         int rgb=Pixel(b,x,y);
         return (rgb&255)>158 && ((rgb>>8)&255)>158 && ((rgb>>16)&255)>158;
     }
-    static int SlowDigits(List<Point> pts, bool money, bool single = false)
+    static int SlowDigits(ReadOnlySpan<Point> pts, bool money, bool single = false)
     {
-        if (pts.Count == 0)
+        if (pts.Length == 0)
             return -1;
         int x = 9999, y = 9999;
         foreach (var p in pts)
@@ -560,7 +578,7 @@ partial class Loot : Form
                     foreach (var p in entry.Value)
                         if (seen.Contains(new Point(p.X + dx, p.Y + dy)))
                             hits++;
-                    double score = 2.0 * hits / (pts.Count + entry.Value.Count);
+                    double score = 2.0 * hits / (pts.Length + entry.Value.Count);
                     if (score > best)
                     {
                         best = score;
@@ -572,8 +590,8 @@ partial class Loot : Form
     }
     static int Amount(Bitmap b, int x, int y, bool coin)
     {
-        if(coin || !ScaledInput(b)) return ReadAmount(b,x,y,coin,158,null);
-        var pixels=new byte[26*23];
+        if(coin || !ScaledInput(b)) return ReadAmount(b,x,y,coin,158,default);
+        Span<byte> pixels=stackalloc byte[26*23];
         for(int u=0;u<26;u++)
             for(int v=0;v<23;v++) {
                 int rgb=Pixel(b,x+u,y+v);
@@ -594,34 +612,38 @@ partial class Loot : Form
         return -1;
     }
     static bool ScaledInput(Bitmap b) { return b.Tag is Size; }
-    static int ReadAmount(Bitmap b,int x,int y,bool coin,int threshold,byte[] pixels)
+    static int ReadAmount(Bitmap b,int x,int y,bool coin,int threshold,ReadOnlySpan<byte> pixels)
     {
         int total = -1;
-        var pts = new List<Point>();
+        // At most one point per sampled pixel. No pixel or slice escapes this call.
+        Span<Point> buffer=stackalloc Point[coin ? 47*29 : 26*23];
+        int count=0;
         for (int i = x; i < x + (coin ? 47 : 26); i++)
         {
             bool lit = false;
             for (int j = y; j < y + (coin ? 29 : 23); j++)
-                if (pixels==null ? Ink(b,i,j) : pixels[(i-x)*23+j-y]>threshold)
+                if (pixels.IsEmpty ? Ink(b,i,j) : pixels[(i-x)*23+j-y]>threshold)
                 {
-                    pts.Add(new Point(i, j));
+                    buffer[count++]=new Point(i,j);
                     lit = true;
                 }
-            if (coin && !lit && pts.Count > 0)
+            if (coin && !lit && count > 0)
             {
-                int d = Recognize(pts, true);
+                int d = Recognize(buffer[..count], true);
                 if (d < 0)
                     return -1;
                 total = Math.Max(0, total) * 10 + d;
-                pts.Clear();
+                count=0;
             }
         }
         if (coin)
-            return pts.Count == 0 ? total : -1;
-        if (pts.Count < 4)
+            return count == 0 ? total : -1;
+        var pts=buffer[..count];
+        if (pts.Length < 4)
             return 1;
-        int first = pts.FindIndex(p => p.X >= x + 11);
-        if (first < 0)
+        int first=0;
+        while(first<count && pts[first].X<x+11)first++;
+        if (first==count)
             return -1;
         for (int i = first; i > 0; i--)
             if (pts[i].X - pts[i - 1].X > 3 && (!ScaledInput(b) || pts[i-1].X < x+5))
@@ -636,29 +658,32 @@ partial class Loot : Form
                 if (pair is >=12 and <=19 && pts[i].X-pts[i-1].X==4 &&
                     !ScaledInput(b) && ReadPair(pts,i,.92)==pair)
                     return pair;
-                pts.RemoveRange(0, i);
+                pts=pts[i..];
                 break;
             }
         int value=StackDigits(pts);
         // Bright artwork (e.g. Saltpetre) can enter the three rows above the digits.
         // Never replace a successful read or infer a single digit from a partial stack.
-        if(value<0 && pts.Exists(p=>p.Y<y+3)){
-            pts.RemoveAll(p=>p.Y<y+3);
-            if(pts.Count>=40 && pts[^1].X-pts[0].X>=13){
+        if(value<0){
+            int kept=0;
+            foreach(var point in pts)if(point.Y>=y+3)pts[kept++]=point;
+            if(kept==pts.Length)return value;
+            pts=pts[..kept];
+            if(pts.Length>=40 && pts[^1].X-pts[0].X>=13){
                 int pair=StackDigits(pts);
                 if(pair>=10)return pair;
             }
         }
         return value;
     }
-    static int StackDigits(List<Point> pts)
+    static int StackDigits(ReadOnlySpan<Point> pts)
     {
         // Read individual glyphs before attempting the older whole-stack templates.
-        int width = pts[pts.Count - 1].X - pts[0].X + 1;
+        int width = pts[pts.Length - 1].X - pts[0].X + 1;
         if (width >= 14)
         {
             int result = -1;
-            for (int i = 1; i < pts.Count; i++)
+            for (int i = 1; i < pts.Length; i++)
             {
                 if (pts[i].X - pts[i - 1].X < 2)
                     continue;
@@ -670,9 +695,9 @@ partial class Loot : Form
             if (known >= 10)
                 return known;
             // Italic digits sometimes touch. Accept only an unambiguous vertical split.
-            for (int i = 1; i < pts.Count; i++)
+            for (int i = 1; i < pts.Length; i++)
             {
-                if (pts[i].X == pts[i - 1].X || pts[i].X - pts[0].X < 5 || pts[pts.Count - 1].X - pts[i].X < 4)
+                if (pts[i].X == pts[i - 1].X || pts[i].X - pts[0].X < 5 || pts[pts.Length - 1].X - pts[i].X < 4)
                     continue;
                 int value = ReadPair(pts, i);
                 if (value < 0)
@@ -688,14 +713,14 @@ partial class Loot : Form
     }
     // Adjacent italic glyphs (especially a trailing 6) can admit several weak
     // splits. Only resolve a conflict when both digits agree at high confidence.
-    static int StrongSplit(List<Point> pts)
+    static int StrongSplit(ReadOnlySpan<Point> pts)
     {
         int answer=-1;
-        for(int i=20;i<=pts.Count-20;i++){
+        for(int i=20;i<=pts.Length-20;i++){
             if(pts[i].X==pts[i-1].X)continue;
-            int tens=Recognize(pts.GetRange(0,i),false,true,.92);
+            int tens=Recognize(pts[..i],false,true,.92);
             if(tens<1)continue;
-            int units=Recognize(pts.GetRange(i,pts.Count-i),false,true,.92);
+            int units=Recognize(pts[i..],false,true,.92);
             if(units<0)continue;
             int value=tens*10+units;
             if(answer>0 && answer!=value)return -1;
@@ -703,14 +728,14 @@ partial class Loot : Form
         }
         return answer;
     }
-    static int ReadPair(List<Point> pts, int split, double minimum=.74)
+    static int ReadPair(ReadOnlySpan<Point> pts, int split, double minimum=.74)
     {
-        if (split < 20 || pts.Count - split < 20)
+        if (split < 20 || pts.Length - split < 20)
             return -1;
-        int tens = Recognize(pts.GetRange(0, split), false, true, minimum);
+        int tens = Recognize(pts[..split], false, true, minimum);
         if (tens <= 0)
             return -1;
-        int units = Recognize(pts.GetRange(split, pts.Count - split), false, true, minimum);
+        int units = Recognize(pts[split..], false, true, minimum);
         return units < 0 ? -1 : tens * 10 + units;
     }
     class Entry
@@ -938,15 +963,18 @@ partial class Loot : Form
         var rect=PhysicalBounds(new Rectangle(x,y,width,height),scale,Point.Empty);
         int sx=rect.Left,sy=rect.Top;
         var size=rect.Size;
-        Bitmap tile;
-        if(!captureTiles.TryGetValue(size,out tile))
-            captureTiles[size]=tile=new Bitmap(size.Width,size.Height,System.Drawing.Imaging.PixelFormat.Format32bppRgb);
         Point delta=local && !alignGrid ? Point.Empty : gridOffset;
         Size visible=new Size(Math.Min(size.Width,ViewWidth(scale)-sx-delta.X),
                               Math.Min(size.Height,ViewHeight(scale)-sy-delta.Y));
+        var source=new Rectangle(new Point(offset.X+sx+delta.X,offset.Y+sy+delta.Y),visible);
+        var dest=new RectangleF(sx/scale-(local?x:0),sy/scale-(local?y:0),size.Width/scale,size.Height/scale);
+        if(!local && visible==size && wideFrame!=null && wideFrame.TryScalePanel(target,source,dest))
+            return default;
+        Bitmap tile;
+        if(!captureTiles.TryGetValue(size,out tile))
+            captureTiles[size]=tile=new Bitmap(size.Width,size.Height,System.Drawing.Imaging.PixelFormat.Format32bppRgb);
         using(var g=Graphics.FromImage(tile)) {
             if(visible!=size) g.Clear(Color.Black);
-            var source=new Rectangle(new Point(offset.X+sx+delta.X,offset.Y+sy+delta.Y),visible);
             if(wideFrame==null || !wideFrame.Copy(g,source,0,0)){
                 if(scanning)RecordFallback(source);
                 long stamp=System.Diagnostics.Stopwatch.GetTimestamp();
@@ -955,7 +983,6 @@ partial class Loot : Form
                 hubPerf.Milliseconds+=System.Diagnostics.Stopwatch.GetElapsedTime(stamp).TotalMilliseconds;
             }
         }
-        var dest=new RectangleF(sx/scale-(local?x:0),sy/scale-(local?y:0),size.Width/scale,size.Height/scale);
         Resample(target,tile,dest);
         return new RawRegion(tile,dest);
     }

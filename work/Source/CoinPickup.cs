@@ -46,7 +46,7 @@ partial class Loot
                         if(PickupInk(b,x,y,threshold)) points.Add(new Point(x,y));
                 if(points.Count<20 || points.Count>180 || points[0].X>403 ||
                    points[points.Count-1].X>423) return 0;
-                int count=StackDigits(points);
+                int count=StackDigits(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(points));
                 return count>0 && count<=99 ? unit*count : 0;
             }
             unit*=100;

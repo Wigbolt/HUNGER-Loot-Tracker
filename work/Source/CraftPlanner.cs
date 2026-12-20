@@ -99,9 +99,9 @@ partial class Loot {
         const string Saved="Wishlist",Materials="Materials";
         const int GainTop=194,GainHeight=74,TableGap=12;
         const int PartY=GainTop+GainHeight+TableGap+28;
-        int PartH=>names.Length==0 || Detail!=null?42:Math.Min(68,(batch.Bounds.Top-PartY-34-12)/(Catalog.Recipes[names[selected]].Parts.Count+1));
-        static readonly Rectangle WishTab=new(824,26,190,48),MaterialTab=new(1028,26,191,48),
-            BackBox=new(348,26,150,48),TrackBox=new(846,640,547,45);
+        int PartH=>names.Length==0 || Detail!=null?42:Assist?Math.Min(60,144/Catalog.Recipes[names[selected]].Parts.Count):Math.Min(68,(batch.Bounds.Top-PartY-34-12)/(Catalog.Recipes[names[selected]].Parts.Count+1));
+        static readonly Rectangle WishTab=new(824,15,190,44),MaterialTab=new(1028,15,191,44),
+            BackBox=new(348,15,150,44),TrackBox=new(846,640,547,45);
         static readonly Rectangle RemoveBox=new(1135,640,258,45);
         BatchSlider batch=>new(new Rectangle(846,560,547,36),
             Assist && names?.Length>0 && Detail==null?assistant.Preset(names[selected]):0);

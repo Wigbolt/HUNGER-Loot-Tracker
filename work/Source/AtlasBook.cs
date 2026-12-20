@@ -42,16 +42,20 @@ partial class Loot {
         bool saved,materials,saveFailed;
         int offset,usageOffset,grab=-1;
         Point mouse=new(-1,-1);
-        int Split=>Width*39/100;
+        bool Wide=>Assist && Width>=905 && Height>=650;
+        int ListLeft=>Wide?Math.Clamp(Width/6,155,185):0;
+        int Split=>Width*(Wide?47:39)/100;
+        int SearchY=>Wide && assistant.HelpVisible?122:77;
+        void LayoutQuery()=>query.SetBounds(ListLeft+39,SearchY+9,Math.Max(12,Split-ListLeft-52),24);
         int Row=>Height<620?49:60;
         readonly CraftAssistant assistant;
         bool Assist=>assistant.Active && !saved;
-        Rectangle AssistToggle=>new(0,120,Assist?Split-130:Split-1,31);
-        Rectangle Intro=>new(0,155,Split-1,42);
-        Rectangle RefreshBox=>new(Split-125,120,88,31);
-        Rectangle HelpBox=>new(Split-32,120,31,31);
-        Rectangle Filters=>new(0,177+(assistant.HelpVisible?46:0),Split+3,64);
-        int ListY=>saved?145:Assist?Filters.Y+(assistant.Scanned?88:4):178;
+        Rectangle AssistToggle=>Wide?new(Width-403,15,116,34):new(0,120,Assist?Split-130:Split-1,31);
+        Rectangle Intro=>Wide?new(0,72,Width-1,39):new(0,155,Split-1,42);
+        Rectangle RefreshBox=>Wide?new(Width-509,15,100,34):new(Split-125,120,88,31);
+        Rectangle HelpBox=>Wide?new(Width-36,15,35,34):new(Split-32,120,31,31);
+        Rectangle Filters=>Wide?new(ListLeft,SearchY+44,Split-ListLeft+3,102):new(0,177+(assistant.HelpVisible?46:0),Split+3,64);
+        int ListY=>Wide?(assistant.Scanned?Filters.Bottom+28:SearchY+70):saved?145:Assist?Filters.Y+(assistant.Scanned?88:4):178;
         int Count=>Math.Max(1,(Height-ListY-(Assist?42:30))/Row);
         Rectangle Track=>new(Split-10,ListY,10,Count*Row);
         Rectangle Thumb{
@@ -97,6 +101,7 @@ partial class Loot {
         }
         public void OpenAssistant(){
             if(!assistant.Active)assistant.Toggle();
+            assistant.ResetSort();
             assistant.Filter=CraftFilter.Ready;
             job=null;
             query.Clear();
@@ -122,6 +127,7 @@ partial class Loot {
             }
         }
         void Reload(bool preserve){
+            LayoutQuery();
             snapshot=wishes;
             preferences=setup;
             targets=MaterialTargets();
@@ -166,7 +172,7 @@ partial class Loot {
         protected override void OnResize(EventArgs e){
             base.OnResize(e);
             if(query==null)return;
-            query.SetBounds(39,86,Math.Max(12,Split-52),24);
+            LayoutQuery();
             ScrollList(offset);
         }
         protected override bool ProcessCmdKey(ref Message msg,Keys key){
@@ -199,7 +205,7 @@ partial class Loot {
                 SetCrafts(dragRecipe,CraftSlider.At(e.X));
                 return;
             }
-            if(e.Y>=77 && e.Y<=115 && e.X<Split){query.Focus();return;}
+            if(e.Y>=SearchY && e.Y<=SearchY+38 && e.X>=ListLeft && e.X<Split){query.Focus();return;}
             if(rows.Length<=Count || !Track.Contains(e.Location))return;
             if(Thumb.Contains(e.Location)){grab=e.Y-Thumb.Y;Capture=true;}
             else ScrollList(offset+(e.Y<Thumb.Y?-Count:Count));
@@ -274,22 +280,57 @@ partial class Loot {
                 if(value.HasValue)CardMoney(g,Math.Abs(value.Value),right?bounds.Right:bounds.Left,bounds.Y+bounds.Height/2,small?14:16,bounds.Width,right?StringAlignment.Far:StringAlignment.Near,compact:true);
                 else DashText(g,"Unknown",bounds,13,AtlasSoft,false,false,right);
             }
-            BookTitle(g,saved?"My wishlist":Assist?"Crafting Assistant":"Recipe book",new(0,7,Width-(back.Count>0?405:320),56),small?Assist && back.Count>0?18:23:29);
-            Button(new(Width-316,17,133,34),saved?"‹   Back":"☆  Wishlist",()=>Open(!saved));
-            var category=new Rectangle(Width-173,17,172,34);
-            if(!saved)Button(category,(job??"All professions")+"   ▾",()=>Jobs(category));
-            else Button(category,materials?"View wishlist":"Materials   "+targets.Count,()=>{
-                materials=!materials;query.Clear();Reload(false);
-            });
-            if(back.Count>0)Button(new(Width-402,17,76,34),"‹   Back",()=>{
-                detail=back.Pop();usageOffset=0;Invalidate();
-            });
-            g.DrawLine(rule,0,66,Width,66);
-            DashBox(g,new(0,77,Split,38),query.BackColor,query.Focused?AtlasGold:AtlasRule);
+            if(Wide){
+                BookTitle(g,"Crafting Assistant",new(0,0,320,40),26);
+                BookText(g,"See what you can make from your stash.",new(0,38,320,23),13,AtlasSoft);
+                if(back.Count>0)Button(new(Width-630,15,73,34),"‹ Back",()=>{detail=back.Pop();usageOffset=0;Invalidate();});
+                else BookText(g,assistant.Updated,new(Width-715,15,161,34),12,AtlasSoft,centered:true);
+                Button(new(Width-281,15,124,34),"☆ Wishlist "+wishes.Count,()=>Open(true));
+                Button(new(Width-151,15,109,34),"Materials "+targets.Count,()=>{Open(true);materials=true;Reload(false);});
+                g.DrawLine(rule,0,64,Width,64);
+                int top=SearchY;
+                var professions=recipes.Select(n=>Catalog.Recipes[n].Job).Distinct().OrderBy(j=>j).ToArray();
+                var counts=assistant.Apply(recipes).GroupBy(n=>Catalog.Recipes[n].Job).ToDictionary(j=>j.Key,j=>j.Count());
+                int jobHeight=Math.Min(42,(Height-top-115)/Math.Max(1,professions.Length));
+                void Profession(string label,int count,int y,string key){
+                    var rect=new Rectangle(0,y,ListLeft-15,jobHeight);
+                    bool chosen=key==job && (key!=null || assistant.Filter==CraftFilter.All);
+                    RecipeRow(g,rect,chosen,rect.Contains(mouse));
+                    var ink=chosen?AtlasGold:count>0?AtlasPaper:Color.Gray;
+                    BookText(g,label,new(8,y,rect.Width-41,jobHeight),13,ink,bold:true);
+                    BookText(g,count.ToString(),new(rect.Right-35,y,35,jobHeight),12,ink,true);
+                    hits.Add((rect,()=>{
+                        job=key;
+                        if(key==null){assistant.Filter=CraftFilter.All;assistant.ResetSort();}
+                        query.Clear();Reload(false);
+                    },null));
+                }
+                Profession("All recipes",recipes.Length,top,null);
+                BookText(g,"PROFESSIONS",new(5,top+jobHeight+5,ListLeft-15,30),11,AtlasGold,true,true);
+                for(int i=0;i<professions.Length;i++){
+                    string j=professions[i];
+                    Profession(j,counts.GetValueOrDefault(j),top+jobHeight*(i+1)+36,j);
+                }
+                g.DrawLine(rule,ListLeft-8,top,ListLeft-8,Height-48);
+                g.DrawLine(rule,Split+9,top,Split+9,Height-48);
+            }else{
+                BookTitle(g,saved?"My wishlist":Assist?"Crafting Assistant":"Recipe book",new(0,7,Width-(back.Count>0?405:320),56),small?Assist && back.Count>0?18:23:29);
+                Button(new(Width-316,17,133,34),saved?"‹   Back":"☆  Wishlist",()=>Open(!saved));
+                var category=new Rectangle(Width-173,17,172,34);
+                if(!saved)Button(category,(job??"All professions")+"   ▾",()=>Jobs(category));
+                else Button(category,materials?"View wishlist":"Materials   "+targets.Count,()=>{
+                    materials=!materials;query.Clear();Reload(false);
+                });
+                if(back.Count>0)Button(new(Width-402,17,76,34),"‹   Back",()=>{
+                    detail=back.Pop();usageOffset=0;Invalidate();
+                });
+                g.DrawLine(rule,0,66,Width,66);
+            }
+            DashBox(g,new(ListLeft,SearchY,Split-ListLeft,38),query.BackColor,query.Focused?AtlasGold:AtlasRule);
             using(var glass=new Pen(AtlasSoft,1.6f)){
                 g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                g.DrawEllipse(glass,12,88,12,12);
-                g.DrawLine(glass,22,98,28,104);
+                g.DrawEllipse(glass,ListLeft+12,SearchY+11,12,12);
+                g.DrawLine(glass,ListLeft+22,SearchY+21,ListLeft+28,SearchY+27);
             }
             if(!saved){
                 assistant.Controls(g,AssistToggle,Filters,Split<260?11:13);
@@ -298,8 +339,8 @@ partial class Loot {
                     Reload(false);
                 },null));
                 if(Assist){
-                    Button(HelpBox,"?",()=>{assistant.Help(false);ScrollList(offset);});
-                    if(assistant.HelpVisible)hits.Add((CraftAssistant.Dismiss(Intro),()=>{assistant.Help(true);ScrollList(offset);},null));
+                    Button(HelpBox,"?",()=>{assistant.Help(Wide && assistant.HelpVisible);LayoutQuery();ScrollList(offset);});
+                    if(assistant.HelpVisible)hits.Add((CraftAssistant.Dismiss(Intro),()=>{assistant.Help(true);LayoutQuery();ScrollList(offset);},null));
                     if(assistant.CanRefresh)Button(RefreshBox,"Rescan",assistant.RequestScan);
                     else BookText(g,setup.MyStash?"Pending":"Scan off",RefreshBox,12,AtlasSoft,true);
                     assistant.Explain(g,Intro,Split<270?11:13);
@@ -310,34 +351,41 @@ partial class Loot {
                     int index=i;
                     hits.Add((CraftAssistant.Chip(Filters,i),()=>{assistant.Choose(index);Reload(false);},null));
                 }
-                string title=Assist?$"{rows.Length} {(rows.Length==1?"result":"results")}":(job??"All recipes")+"  ·  "+rows.Length;
-                bool reset=Assist && assistant.Scanned && assistant.Filter!=CraftFilter.All;
-                BookText(g,title,new(0,ListY-26,Split-(reset?66:0),26),Split<270?11:13,AtlasGold);
-                if(reset){
-                    var clear=new Rectangle(Split-66,ListY-26,63,26);
-                    BookText(g,"Show all",clear,12,clear.Contains(mouse)?AtlasGold:AtlasPaper,true,true);
-                    hits.Add((clear,()=>{assistant.Filter=CraftFilter.All;job=null;query.Clear();Reload(false);},null));
+                if(Wide && assistant.Scanned){
+                    var sort=new Rectangle(Split-139,ListY-28,137,28);
+                    BookText(g,assistant.Results(rows.Length),new(ListLeft,ListY-28,sort.Left-ListLeft,28),12,AtlasSoft);
+                    BookText(g,"Sort by "+assistant.SortLabel+" ↕",sort,12,AtlasGold,true);
+                    hits.Add((sort,()=>{assistant.SortNext();Reload(false);},null));
+                }else if(!Wide){
+                    string title=Assist?$"{rows.Length} {(rows.Length==1?"result":"results")}":(job??"All recipes")+"  ·  "+rows.Length;
+                    bool reset=Assist && assistant.Scanned && assistant.Filter!=CraftFilter.All;
+                    BookText(g,title,new(0,ListY-26,Split-(reset?66:0),26),Split<270?11:13,AtlasGold);
+                    if(reset){
+                        var clear=new Rectangle(Split-66,ListY-26,63,26);
+                        BookText(g,"Show all",clear,12,clear.Contains(mouse)?AtlasGold:AtlasPaper,true,true);
+                        hits.Add((clear,()=>{assistant.Filter=CraftFilter.All;job=null;query.Clear();Reload(false);},null));
+                    }
                 }
             }else BookText(g,(materials?"Materials":saved?"Saved":job??"All recipes")+"   ·   "+rows.Length+(materials?"":" / "+recipes.Length),new(0,116,Split,28),14,AtlasGold);
             for(int i=offset;i<Math.Min(offset+Count,rows.Length);i++){
                 string key=rows[i],item=Plain(key);
                 int y=ListY+(i-offset)*Row;
-                var area=new Rectangle(0,y,Split-12,Row);
+                var area=new Rectangle(ListLeft,y,Split-ListLeft-12,Row);
                 hits.Add((area,()=>SelectItem(key),key));
                 RecipeRow(g,area,key==detail,area.Contains(mouse));
-                var tile=new Rectangle(9,y+7,Row-14,Row-14);
+                var tile=new Rectangle(ListLeft+9,y+7,Row-14,Row-14);
                 Tile(g,tile,item);
                 int start=tile.Right+9;
                 bool ready=Assist && assistant.Ready;
-                bool tight=ready && area.Width<285;
-                int badge=ready?(tight?67:82):0;
-                if(ready)assistant.DrawLimit(g,item,new(area.Right-27-badge,tight?y+Row-24:y+(Row-26)/2,badge-4,tight?21:26));
-                BookText(g,item,new(start,y+3,area.Width-start-28-(tight?0:badge),Row/2),tight?12:small?13:15,key==detail?AtlasGold:AtlasPaper,bold:true);
+                bool tight=ready && area.Width<275;
+                int badge=ready?(tight?67:area.Width<335?70:84):0;
+                if(ready)assistant.DrawLimit(g,item,new(area.Right-27-badge,tight?y+Row-24:y+8,badge-4,tight?21:Row-16),key==detail);
+                BookText(g,item,new(start,y+3,area.Right-start-28-(tight?0:badge),Row/2),tight || ready && area.Width<335?12:small?13:15,key==detail?AtlasGold:AtlasPaper,bold:true);
                 string hint=key==item?Catalog.Recipes[key].Job+" · Lv. "+Catalog.Recipes[key].Level:
                     materials?"Target × "+targets[item]:"Material";
-                if(ready && tight)hint="Lv. "+Catalog.Recipes[key].Level;
+                if(ready && tight && area.Width<270)hint="Lv. "+Catalog.Recipes[key].Level;
                 if(Assist && !ready)hint=assistant.RowHint(item)??hint;
-                DashText(g,hint,new(start,y+Row/2,area.Width-start-24-badge,Row/2-3),small?11:13,AtlasSoft);
+                DashText(g,hint,new(start,y+Row/2,area.Right-start-24-badge,Row/2-3),small || tight || ready && area.Width<335?11:13,AtlasSoft);
                 var star=new Rectangle(area.Right-27,y,27,Row);
                 hits.Insert(hits.Count-1,(star,()=>Wish(key,false),key));
                 WishStar(g,area.Right-14,y+Row/2,8,wishes.ContainsKey(key));
@@ -346,8 +394,9 @@ partial class Loot {
             bool failed=saveFailed || wishReadError;
             if(failed || materials)DashText(g,failed?"Could not save your wishlist. Check local files.":"Wishlist totals exclude owned items",
                 new(0,bottom,Width,28),13,failed?Color.LightSalmon:AtlasSoft);
+            int shift=SearchY-77;
             if(Assist && (!assistant.Scanned || detail==null)){
-                assistant.Draw(g,null,1,new(x,80,w,60),0,0,WishY,Tile,null);
+                assistant.Draw(g,null,1,new(x,80+shift,w,60),0,0,WishY,Tile,null);
                 return;
             }
             if(detail==null){
@@ -359,18 +408,18 @@ partial class Loot {
             }
             string name=Plain(detail);
             bool pin=name!=detail;
-            Tile(g,new(x,79,56,56),name);
+            Tile(g,new(x,79+shift,56,56),name);
             bool craftable=pin && recipes.Contains(name);
-            if(craftable)hits.Add((new(x,79,w,56),()=>SelectItem(name,true),name));
+            if(craftable)hits.Add((new(x,79+shift,w,56),()=>SelectItem(name,true),name));
             string type=pin?(craftable?"Material   ·   View recipe  ›":"Material"):Catalog.Recipes[name].Job+"   ·   Lv. "+Catalog.Recipes[name].Level;
-            BookText(g,type,new(x+69,78,w-70-(pin?0:small?111:148),22),13,AtlasGold);
+            BookText(g,type,new(x+69,78+shift,w-70-(pin?0:small?111:148),22),13,AtlasGold);
             int unitWidth=pin?0:small?0:148;
-            BookTitle(g,name,new(x+69,100,w-70-unitWidth,37),small?18:22);
+            BookTitle(g,name,new(x+69,100+shift,w-70-unitWidth,37),small?18:22);
             if(!pin && small){
                 Money(ValueOf(name),new(x+w-106,77,106,23));
             }else if(!pin){
-                DashText(g,Assist?"Vendor each":"Sell value each",new(x+w-unitWidth,78,unitWidth,22),13,AtlasSoft,false,false,true);
-                Money(ValueOf(name),new(x+w-unitWidth,100,unitWidth,35));
+                DashText(g,Assist?"Vendor each":"Sell value each",new(x+w-unitWidth,78+shift,unitWidth,22),13,AtlasSoft,false,false,true);
+                Money(ValueOf(name),new(x+w-unitWidth,100+shift,unitWidth,35));
             }
             var old=wishes.GetValueOrDefault(detail);
             var plan=drafts.GetValueOrDefault(detail)??old??new Plan();
@@ -379,10 +428,10 @@ partial class Loot {
             Button(new(x,WishY,editing?w*3/5-6:w,39),action,()=>Wish(detail,true),old==null);
             if(editing)Button(new(x+w*3/5,WishY,w-w*3/5,39),"Remove",()=>Wish(detail,false));
             if(pin){
-                BookText(g,"Sell value each",new(x,146+BreathingRoom/2,w/2,32),14,AtlasSoft);
-                Money(ValueOf(name),new(x+w/2,146+BreathingRoom/2,w/2,32));
+                BookText(g,"Sell value each",new(x,146+shift+BreathingRoom/2,w/2,32),14,AtlasSoft);
+                Money(ValueOf(name),new(x+w/2,146+shift+BreathingRoom/2,w/2,32));
                 var uses=recipes.Where(n=>Catalog.Recipes[n].Parts.ContainsKey(name)).ToArray();
-                int usageTop=220+BreathingRoom;
+                int usageTop=220+shift+BreathingRoom;
                 int count=Math.Max(1,(WishY-usageTop-14)/50);
                 usageOffset=Math.Min(usageOffset,Math.Max(0,uses.Length-count));
                 BookText(g,"Used in   ·   "+uses.Length,new(x,usageTop-39,w-100,34),15,AtlasGold);
@@ -409,7 +458,7 @@ partial class Loot {
             BookText(g,plan.Crafts.ToString(),new(batch.Track.Right,by,54,32),16,AtlasGold,true);
             Button(batch.Plus,"+",()=>SetCrafts(name,plan.Crafts+1));
             Button(batch.Max,batch.Label,()=>SetCrafts(name,batch.Preset));
-            int gap=BreathingRoom,gainTop=148+gap*2/3,bar=(w<460?54:62)+gap;
+            int gap=BreathingRoom,gainTop=148+shift+gap*2/3,bar=(w<460?54:62)+gap;
             int tableGap=6+gap/2;
             int tableY=gainTop+bar+tableGap+(w<460?22:28);
             int available=by-tableY-10-gap;
@@ -422,7 +471,7 @@ partial class Loot {
             }
             var panel=new Rectangle(x,gainTop,w,bar);
             if(Assist){
-                int height=Math.Clamp((by-tableY-(by-tableY>=230?98:49))/(dataRows-1),18,58);
+                int height=Math.Clamp((by-tableY-(by-tableY>=230?108:49))/(dataRows-1),18,58);
                 assistant.Draw(g,name,plan.Crafts,panel,tableGap,height,by-5,Tile,HoverPart);
             }else PaintEstimate(g,name,plan,panel,tableGap,Math.Max(16,rowH),recipes.Contains,HoverPart,Tile);
         }

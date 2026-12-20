@@ -15,7 +15,8 @@ partial class Loot {
         Rectangle popup;
         int usesPage;
         const int PerPage=6;
-        static readonly Rectangle TitleBox=new(846,100,547,75),PrevBox=new(1270,254,51,40),NextBox=new(1332,254,51,40);
+        Rectangle TitleBox=>new(846,100+GuideShift,547,GuideShift>0?52:75);
+        static readonly Rectangle PrevBox=new(1270,254,51,40),NextBox=new(1332,254,51,40);
         bool IsMaterial(string key)=>scope==Materials || key.StartsWith(Pin,StringComparison.Ordinal);
         string Detail=>info??(names.Length>0 && IsMaterial(names[selected])?Plain(names[selected]):null);
         string[] Uses(string part)=>all.Where(n=>Catalog.Recipes[n].Parts.ContainsKey(part)).ToArray();

@@ -66,7 +66,7 @@ partial class Loot {
         int Hero=>Spacious?Math.Min(Width/18,Height/10):Small?44:Height>=700?72:60;
         int Split=>Pad+Inner*(Small?380:Spacious?335:350)/1000;
         int TopY=>Header+(Height>=700?8:0);
-        int BottomY=>Height-(overlay?24:16);
+        int BottomY=>Height-(overlay?36:16);
         int StartY=>TopY+10+SearchH+(Spacious?Height/20:Small?28:40);
         bool Small=>Inner<850;
         int RowH=>Spacious?Math.Clamp(Height*8/100,50,82):Height<620?48:Height<740?57:66;
@@ -302,6 +302,10 @@ partial class Loot {
             var g=e.Graphics;
             hits.Clear();
             if(Width<400 || Height<320)return;
+            DrawPanel(g);
+            if(overlay)OverlayFrame(g,ClientRectangle);
+        }
+        void DrawPanel(Graphics g){
             int gutter=Gutter;
             int x=Split+gutter,w=Width-Pad-x,left=Split-Pad-gutter,top=TopY;
             int px=Small?13:Spacious?Math.Clamp(Height/48,16,23):16,cap=Small?11:Math.Max(12,px*7/10);
@@ -413,7 +417,7 @@ partial class Loot {
             }
             Button(new(x+3*step,top+10,w-3*step,SearchH),Small?"Bid > vendor":"Bids > vendor",above,()=>{above=!above;side=above?"buy":"";offset=0;Reload();});
             if(focusedItem==null)Button(new(Width-Pad-(overlay?250:124),(header-34)/2,124,34),"☆  Wishlist",wishlist,()=>{wishlist=!wishlist;offset=0;Reload();});
-            if(error!=null)Caption(g,error,new(x,BottomY,w,Height-BottomY),13,Color.LightSalmon,right:true);
+            if(error!=null)Caption(g,error,new(overlay?Width/2+120:x,BottomY,overlay?Width/2-120-Pad:w,Height-BottomY),13,Color.LightSalmon,right:true);
             if(!setup.Market){
                 AtlasTitle(g,"Trading Post is off",new(x,top+76,w,42),Small?21:28);
                 Caption(g,"Enable market data in Settings › Trading Post.",new(x,top+122,w,38),px,soft);

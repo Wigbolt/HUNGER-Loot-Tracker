@@ -2,7 +2,8 @@
 
 Windows x64 · Unsigned local test build
 
-- Select Crafting Assistant in Recipe book or F6 for stash quantities, missing purchases and a craft versus sell comparison.
+- Open Crafting Assistant directly from the launcher or F6. Select Recipe book for vendor estimates without a stash scan.
+- Give F6, F7 and F8 matching borders and a small HUNGER Buddy wordmark.
 - Filter by stock, a single missing unit, profit or material resale. Select the active filter again to clear it.
 - Estimates use one output per craft, the latest saved stash and available priced offers, with vendor fallback for sales.
 - Refresh Recipe book in the launcher and F6 with compact currency, ingredient columns and clearer selections.

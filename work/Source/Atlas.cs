@@ -99,10 +99,37 @@ partial class Loot {
     static void AtlasBrand(Graphics g,int width,int y){
         int inset=width<205?15:21;
         int w=width-2*inset,h=(int)Math.Round(w*200.0/960);
+        DrawWordmark(g,new(inset,y+(44-h)/2,w,h));
+    }
+    static void DrawWordmark(Graphics g,Rectangle bounds){
         var state=g.Save();
         g.InterpolationMode=InterpolationMode.HighQualityBicubic;
         g.PixelOffsetMode=PixelOffsetMode.Half;
-        g.DrawImage(AtlasWordmark.Value,new Rectangle(inset,y+(44-h)/2,w,h));
+        g.DrawImage(AtlasWordmark.Value,bounds);
+        g.Restore(state);
+    }
+    // Draw after panel content in device pixels, including the scaled F6 canvas.
+    static void OverlayFrame(Graphics g,Rectangle bounds,int footerHeight=40){
+        int w=bounds.Width,h=bounds.Height;
+        var state=g.Save();
+        g.SmoothingMode=SmoothingMode.None;
+        using var edge=new Pen(Color.FromArgb(103,91,73));
+        using var inset=new Pen(AtlasRule);
+        using var tip=new Pen(Color.FromArgb(189,144,82));
+        g.DrawRectangle(Pens.Black,0,0,w-1,h-1);
+        g.DrawRectangle(edge,1,1,w-3,h-3);
+        g.DrawRectangle(inset,4,4,w-9,h-9);
+        int length=Math.Clamp(w/70,12,24);
+        foreach(int x in new[]{4,w-5})foreach(int y in new[]{4,h-5}){
+            g.DrawLine(tip,x,y,x+(x==4?length:-length),y);
+            g.DrawLine(tip,x,y,x,y+(y==4?length:-length));
+        }
+        int width=Math.Clamp(w/12,98,124),height=width*200/960;
+        int cx=w/2,cy=h-footerHeight/2;
+        DrawWordmark(g,new(cx-width/2,cy-height/2,width,height));
+        int gap=width/2+12;
+        g.DrawLine(edge,cx-gap-32,cy,cx-gap,cy);
+        g.DrawLine(edge,cx+gap,cy,cx+gap+32,cy);
         g.Restore(state);
     }
     static void AtlasTitle(Graphics g,string text,Rectangle rect,int px){
@@ -141,12 +168,12 @@ partial class Loot {
                 using var font=new Font("Segoe MDL2 Assets",17,GraphicsUnit.Pixel);
                 TextRenderer.DrawText(g,glyph,font,new Rectangle(9,0,32,r.Height),selected || hot || i==5?ink:AtlasSoft,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
                 int left=r.Width<172?37:48;
-                AtlasText(g,atlasMenu[i].Text,new(left,0,r.Width-left,r.Height),r.Width<172?12:i==5?14:15,ink);
+                AtlasText(g,atlasMenu[i].Text,new(left,0,r.Width-left,r.Height),r.Width<172?12:i==5 || i==2?14:15,ink);
             });
         }
         Link(0,"\uE80A","Overview",()=>{region=-1;SelectPage(0);});
         Link(1,"\uE916","Session",()=>SelectPage(1));
-        Link(2,"\uE8F1","Recipe book",()=>SelectPage(2));
+        Link(2,"\uE8F1","Crafting Assistant",()=>{SelectPage(2);atlasBook.OpenAssistant();});
         Link(7,"\uE7B8","My Stash",()=>SelectPage(4));
         Link(6,"\uE719","Trading Post",()=>SelectPage(3));
         Link(3,"\uE7F4","Overlay",OverlayMenu);

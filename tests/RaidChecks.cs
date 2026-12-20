@@ -33,6 +33,7 @@ class RaidChecks
         if(args.Length==1 && args[0]=="--composition")return Loot.CheckComposition();
         if(args.Length==1 && args[0]=="--market-live")return Loot.CheckMarketLive();
         if(args.Length==2 && args[0]=="--stash-frames")return Loot.StorageFrames(args[1]);
+        if(args.Length==2 && args[0]=="--panels")return Loot.AtlasPreview(args[1],panelsOnly:true);
         if(args.Length==2 && args[0]=="--atlas")return Loot.AtlasPreview(args[1]);
         if(args.Length==2 && args[0]=="--book")return Loot.CheckBook(args[1]);
         if(args.Length==2 && args[0]=="--layout")return Loot.CheckLayout(args[1]);

@@ -108,8 +108,11 @@ partial class Loot {
     }
     sealed partial class AtlasBook {
         public void StartAssistant(){
-            Open(false);
+            if(!Assist || assistant.Scanned)throw new Exception("Assistant should open without a scan");
             using var frame=new Bitmap(Width,Height);
+            DrawToBitmap(frame,ClientRectangle);
+            hits.Single(h=>h.rect==AssistToggle).open();
+            if(Assist)throw new Exception("Launcher recipe fallback");
             DrawToBitmap(frame,ClientRectangle);
             hits.Single(h=>h.rect==AssistToggle).open();
             if(!Assist || assistant.Scanned)throw new Exception("Launcher assistant switch");
@@ -128,6 +131,9 @@ partial class Loot {
     }
     sealed partial class RecipeBook {
         public void AssistantCase(string path,string name){
+            if(!Assist)throw new Exception("F6 must open Crafting Assistant");
+            ClickAt(AssistToggle.Location);
+            if(Assist)throw new Exception("F6 recipe toggle");
             ClickAt(AssistToggle.Location);
             ClickAt(CraftAssistant.Chip(Filters,0).Location);
             if(!Assist || !names.Contains(name))throw new Exception("F6 ready filter");

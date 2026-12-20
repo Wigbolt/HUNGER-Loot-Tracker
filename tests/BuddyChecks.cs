@@ -156,8 +156,9 @@ partial class Loot {
             Console.WriteLine("PASS Fresh Gunpowder x12 ribbon at 563,691 width 534 and scaled");
         }
         if(Environment.GetEnvironmentVariable("BUDDY_PREVIEW") is string dir){
-            using var tools=new BuddyPanel{book=true,trade=true,ClientSize=new Size(562,54)};
-            using var bitmap=new Bitmap(562,54);
+            using var tools=new BuddyPanel{book=true,trade=true};
+            tools.ClientSize=new Size(tools.ShortcutWidth,54);
+            using var bitmap=new Bitmap(tools.Width,tools.Height);
             tools.DrawToBitmap(bitmap,tools.ClientRectangle);
             bitmap.Save(Path.Combine(dir,"stash.png"));
             if(Environment.GetEnvironmentVariable("BUDDY_KEY_SCREEN") is string file){

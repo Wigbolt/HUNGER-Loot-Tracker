@@ -35,7 +35,8 @@ partial class Loot {
         public bool stash;
         long subtotal=-1;
         string progress;
-        public int ShortcutWidth=>203+(book?177:0)+(trade?177:0)+(stash?177:0)+(progress!=null?370:0);
+        const int CraftKeyWidth=219;
+        public int ShortcutWidth=>203+(book?CraftKeyWidth:0)+(trade?177:0)+(stash?177:0)+(progress!=null?370:0);
         public void SetShortcuts(bool recipes,bool orders,bool storageKey,bool showValue,Storage snapshot,bool verifying,string hint=null){
             string next=showValue?snapshot?.Capacity>0?(snapshot.Cached.Count>0?"~ ":"")+$"{snapshot.Slots.Count} / {snapshot.Used}"+(verifying?" …":""):hint??"Scanning…":null;
             long value=showValue && snapshot?.Capacity>0?snapshot.Vendor:-1;
@@ -67,16 +68,16 @@ partial class Loot {
                 TextRenderer.DrawText(g,"HUNGER",brand,new Rectangle(start,0,len+2,Height),AtlasPaper,AtlasFlags);
                 TextRenderer.DrawText(g,"Buddy",brand,new Rectangle(start+len+(int)(4*z),0,(int)(70*z),Height),AtlasGold,AtlasFlags);
                 int x=191;
-                void Key(string key,string name){
+                void Key(string key,string name,int width=177){
                     int edge=(int)((x-20)*z);
                     g.DrawLine(trim,edge,Height/4,edge,Height*3/4);
                     var rect=new Rectangle((int)(x*z),(int)(12*z),(int)(38*z),(int)(30*z));
                     DashBox(g,rect,Color.FromArgb(56,44,30),Color.FromArgb(155,113,61));
                     TextRenderer.DrawText(g,key,shortcut,rect,AtlasGold,AtlasFlags|TextFormatFlags.HorizontalCenter);
-                    TextRenderer.DrawText(g,name,text,new Rectangle(rect.Right+(int)(11*z),0,(int)(127*z),Height),AtlasPaper,AtlasFlags);
-                    x+=177;
+                    TextRenderer.DrawText(g,name,text,new Rectangle(rect.Right+(int)(11*z),0,(int)((width-65)*z),Height),AtlasPaper,AtlasFlags);
+                    x+=width;
                 }
-                if(book)Key("F6","Recipe Book");
+                if(book)Key("F6","Crafting Assistant",CraftKeyWidth);
                 if(trade)Key("F7","Trading Post");
                 if(stash)Key("F8","My Stash");
                 if(progress!=null){

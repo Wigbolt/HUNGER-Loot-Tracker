@@ -18,7 +18,7 @@ partial class Loot {
             Activated+=delegate{if(atlasBook.Visible)atlasBook.Sync();};
         }
         atlasBook.Bounds=bounds;
-        if(!atlasBook.Visible)atlasBook.Open(false);
+        if(!atlasBook.Visible)atlasBook.OpenAssistant();
         else atlasBook.Sync();
         atlasBook.Show();
         atlasBook.BringToFront();
@@ -91,6 +91,10 @@ partial class Loot {
                 PriceLayer.Tile(canvas,new(0,0,bounds.Width,bounds.Width),name);
             }
             g.DrawImageUnscaled(icon,bounds.Location);
+        }
+        public void OpenAssistant(){
+            if(!assistant.Active){assistant.Toggle();Reload(false);}
+            Open(false);
         }
         public void Open(bool wishlist){
             if(snapshot!=wishes)drafts.Clear();
@@ -261,7 +265,7 @@ partial class Loot {
                 else DashText(g,"Unknown",bounds,13,AtlasSoft,false,false,right);
             }
             BookTitle(g,saved?"My wishlist":Assist?"Crafting Assistant":"Recipe book",new(0,7,Width-(back.Count>0?405:320),56),small?Assist && back.Count>0?18:23:29);
-            Button(new(Width-316,17,133,34),saved?"Recipe book":"My wishlist",()=>Open(!saved));
+            Button(new(Width-316,17,133,34),saved?"‹   Back":"My wishlist",()=>Open(!saved));
             var category=new Rectangle(Width-173,17,172,34);
             if(!saved)Button(category,(job??"All professions")+"   ▾",()=>Jobs(category));
             else Button(category,materials?"View wishlist":"Materials   "+targets.Count,()=>{
@@ -320,7 +324,7 @@ partial class Loot {
                 BookTitle(g,query.TextLength>0?"No matches":saved?"Nothing saved here yet":"No recipes",new(x,100,w,45),23);
                 DashText(g,query.TextLength>0?"Try another recipe or ingredient.":saved?"Right-click an item in the recipe book.":"Check your profession settings.",
                     new(x,145,w,35),14,AtlasSoft);
-                if(saved && query.TextLength==0)Button(new(x,200,170,39),"Browse recipes",()=>Open(false),true);
+                if(saved && query.TextLength==0)Button(new(x,200,170,39),"Browse crafts",()=>Open(false),true);
                 return;
             }
             string name=Plain(detail);

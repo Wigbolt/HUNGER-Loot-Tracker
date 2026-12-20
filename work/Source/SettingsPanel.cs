@@ -101,7 +101,7 @@ partial class Loot
             SettingText(g,"Repeated errors also save local images. Other windows may be visible.",
                 new(26,550,672,20),14,AtlasSoft);
         };
-        string[] details={"Visibility, prices and loot gains","Recipe Book, hints, wishlist and stash shortcuts",
+        string[] details={"Visibility, prices and loot gains","Crafting Assistant, hints, wishlist and stash shortcuts",
             "Choose which recipes appear","Market data, F7 and bid hints","Auto start, auto end, match alerts and sound"};
         for(int i=0;i<SetupPages.Length;i++){
             int page=i;

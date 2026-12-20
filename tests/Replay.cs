@@ -78,6 +78,9 @@ partial class Loot
                 app.preparedDisplay=size;
                 if(hints.Length>0)app.videoHints=File.ReadAllLines(hints).Select(s=>s.Split(',').Select(int.Parse).ToArray()).ToArray();
                 app.scanner=worker;
+                // Opt in for paired runs. Keep historical cold replay timings comparable.
+                if(Environment.GetEnvironmentVariable("HB_REPLAY_PREPARE")=="1")
+                    System.Threading.Tasks.Task.Run(PrepareScanner).GetAwaiter().GetResult();
                 if(bound!=null)BindFrame(raw,bound);
                 rows.AutoFlush=true;
                 rows.WriteLine("ms\tpanel\tloot\tcoins\tkey\ttags\tunknown\tloading\tstacks\titems\thover\tmicros\tvalid"+(corpus?"\tbytes\tgeometryUs\tbox\tmissing\ttitle\tprotected":""));

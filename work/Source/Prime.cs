@@ -8,7 +8,7 @@ partial class Loot {
     internal static void PrepareScanner(){
         var names=new HashSet<string>{
             "Live","Scan","ReadPanel","CachedAmount","ReadGear","InspectGear","ReadPrices","UpdatePrices","PrepareLines","PresentLines","Sections","Identify","Inspect","Display","Calculate",
-            "SetBase","ConfirmGain","ReadItems","ReadAmount","Recognize","StackDigits","ReadPair",
+            "SetBase","ConfirmGain","ReadItems","Amount","ReadAmount","SampleIcon","StrongSplit","Recognize","StackDigits","ReadPair",
             "CachedMatch","IconFeatures","CachePixels","CopySnapshot","Match","Searching",
             "Row","WriteLog","ReconcileBox","Accept","RetryBagIcon","AddFind","SlotDetails",
             "Header","Edge","Filled","SameCounter","Signature","ReadQuantity","ObserveContainerSling"

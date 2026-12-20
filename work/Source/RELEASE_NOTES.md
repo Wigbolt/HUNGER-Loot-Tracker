@@ -6,6 +6,7 @@ Windows x64 · Unsigned local performance test
 - Reduce temporary allocations when reading stack quantities and coins, including scaled displays.
 - Reuse icon sampling positions and avoid a repeated template comparison for uncertain stash items.
 - Prepare the enlarged capacity badge only when Windows OCR is needed.
+- Include icon sampling and stack splitting in the existing background warmup.
 
 Verify the Windows archive before launching LootTracker-1.0.0-rc.187.exe.
 

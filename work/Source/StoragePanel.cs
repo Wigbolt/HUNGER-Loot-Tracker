@@ -25,7 +25,6 @@ partial class Loot {
         int SX(int percent)=>Pad+Inner*percent/100;
         int SearchLeft=>TableRight-Math.Clamp(TableWidth/5,132,260);
         int RightEdge=>Width-Pad;
-        static readonly Color ProfitInk=Color.FromArgb(28,236,33);
         static void Caption(Graphics g,string text,Rectangle r,int size,Color color,bool bold=false,bool right=false,bool center=false){
             using var face=new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
             TextRenderer.DrawText(g,text,face,r,color,AtlasFlags|(center?TextFormatFlags.HorizontalCenter:right?TextFormatFlags.Right:0));

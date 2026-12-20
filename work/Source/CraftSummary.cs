@@ -5,27 +5,16 @@ using System.Collections.Generic;
 using System.Linq;
 
 partial class Loot {
-    // Low resolution light map for the Compendium's radial wash over charcoal.
-    static Bitmap LightMap(bool overlay){
-        var map=new Bitmap(160,90);
-        for(int y=0;y<90;y++)for(int x=0;x<160;x++){
-            double u=x/159d,v=y/89d;
-            double spot=Math.Max(0,1-Math.Sqrt(Math.Pow((u-.68)/.68,2)+Math.Pow((v-.32)/.68,2))/.71);
-            double baseTone=34-17*Math.Min(1,(u*.55+v*.45)/.77);
-            double fade=overlay?0:Math.Clamp((v-.86)/.14,0,1);
-            int Shade(double a,int end)=>(int)Math.Round(a*(1-fade)+end*fade);
-            double tone=baseTone+(50-baseTone)*spot;
-            map.SetPixel(x,y,Color.FromArgb(Shade(tone,36),Shade(tone-spot,36),Shade(tone-3*spot,34)));
+    static readonly Color BookAccent=Color.FromArgb(224,205,172);
+    static void RecipeRow(Graphics g,Rectangle bounds,bool selected,bool hot=false){
+        using var fill=new SolidBrush(selected?Color.FromArgb(56,46,31):hot?Color.FromArgb(47,46,42):AtlasRail);
+        g.FillRectangle(fill,bounds);
+        if(selected){
+            using var stripe=new SolidBrush(AtlasGold);
+            g.FillRectangle(stripe,bounds.X,bounds.Y,3,bounds.Height);
         }
-        return map;
-    }
-    static readonly Lazy<Bitmap> overlayLight=new(()=>LightMap(true)),launcherLight=new(()=>LightMap(false));
-    static readonly Color BookAccent=Color.FromArgb(224,205,172),BookRule=Color.FromArgb(78,75,70);
-    static void CompendiumSurface(Graphics g,Rectangle bounds,bool overlay){
-        using var edges=new System.Drawing.Imaging.ImageAttributes();
-        edges.SetWrapMode(System.Drawing.Drawing2D.WrapMode.TileFlipXY);
-        g.DrawImage((overlay?overlayLight:launcherLight).Value,bounds,0,0,160,90,GraphicsUnit.Pixel,edges);
-        if(!overlay)g.DrawLine(Pens.Black,bounds.X,bounds.Y,bounds.X,bounds.Bottom);
+        using var rule=new Pen(AtlasRule);
+        g.DrawLine(rule,bounds.X,bounds.Bottom-1,bounds.Right-1,bounds.Bottom-1);
     }
     static void BookNavigation(Graphics g,Rectangle bounds,bool hot,bool active=false){
         var fill=active?Color.FromArgb(68,56,41):hot?Color.FromArgb(61,57,51):Color.FromArgb(28,27,25);
@@ -61,23 +50,23 @@ partial class Loot {
         int x=area.X,w=area.Width,right=area.Right,top=area.Top;
         int header=compact?22:28,bar=area.Height;
         int px=compact?13:16,small=compact?11:13;
-        var green=Color.FromArgb(54,196,90);
+        var green=ProfitInk;
         var red=Color.FromArgb(255,169,150);
         var accent=quote.Difference>0?green:quote.Difference<0?red:AtlasPaper;
         using var fmt=new StringFormat{LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap,
             Trimming=StringTrimming.EllipsisCharacter};
         void Text(string s,int left,int y,int width,int h,int size,Color color,bool far=false){
-            using var font=new Font(s.Any(char.IsDigit)?"Segoe UI":"Georgia",size,GraphicsUnit.Pixel);
+            using var font=new Font("Segoe UI",size,color==AtlasGold || (color==accent && size==px)?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
             using var brush=new SolidBrush(color);
             fmt.Alignment=far?StringAlignment.Far:StringAlignment.Near;
             FaceText(g,s,font,brush,new Rectangle(left,y,Math.Max(width,1),h),fmt);
         }
         void Money(long? n,int edge,int y,int width,Color ink,bool signed=false,int size=0){
-            if(n.HasValue)CardMoney(g,n.Value,edge,y,size==0?px:size,width,StringAlignment.Far,ink,signed,true);
+            if(n.HasValue)CardMoney(g,n.Value,edge,y,size==0?px:size,width,StringAlignment.Far,ink,signed,compact:true);
             else Text("Unknown",edge-width,y-10,width,20,small,AtlasSoft,true);
         }
-        using var tint=new SolidBrush(Color.FromArgb(22,Color.Black));
-        using var frame=new Pen(BookRule);
+        using var tint=new SolidBrush(AtlasRail);
+        using var frame=new Pen(AtlasRule);
         g.FillRectangle(tint,area);
         g.DrawRectangle(frame,x,top,w-1,bar-1);
         int half=w/2,pad=compact?6:11;
@@ -86,7 +75,7 @@ partial class Loot {
         g.DrawLine(frame,last,top,last,top+bar-1);
         void Metric(int start,int end,string label,long? amount){
             Text(label,start+pad,top+3,end-start-2*pad,bar*2/5,small,AtlasSoft);
-            if(amount.HasValue)CardMoney(g,amount.Value,start+pad,top+bar*2/3,compact?15:19,end-start-2*pad,StringAlignment.Near,accent,true,true);
+            if(amount.HasValue)CardMoney(g,amount.Value,start+pad,top+bar*2/3,compact?15:19,end-start-2*pad,StringAlignment.Near,accent,true,compact:true);
             else Text("—",start+pad,top+bar/2,end-start-pad,bar/3,px,AtlasSoft);
         }
         Metric(x,split,quote.Difference<0?"Total loss":"Total profit",quote.Difference);
@@ -94,45 +83,50 @@ partial class Loot {
         Text("Margin",last+pad,top+3,right-last-2*pad,bar*2/5,small,AtlasSoft);
         Text(quote.Output>0 && quote.Difference.HasValue?CraftMargin(quote).Replace(" margin",""):"—",last+pad,top+bar/2-2,right-last-2*pad,bar*2/5,px,accent);
         int y=top+bar+tableGap;
-        int col=x+w*42/100,each=x+w*55/100,total=x+w*70/100,price=right-total-6;
-        Text("MATERIALS",x,y,col-x,header,small,AtlasSoft);
-        Text(compact?"EACH":"PER CRAFT",col-12,y,each-col+12,header,small,AtlasSoft,true);
-        Text((compact?"× ":"TOTAL × ")+plan.Crafts,each,y,total-each,header,plan.Crafts>99?11:small,AtlasSoft,true);
-        Text(compact?"TOTAL VALUE":"SELL VALUE (TOTAL)",total,y,right-total,header,small,AtlasSoft,true);
+        int col=x+w*42/100,each=x+w*56/100,total=x+w*71/100,price=right-total-2*pad;
+        using var heading=new SolidBrush(Color.FromArgb(47,46,42));
+        g.FillRectangle(heading,x,y,w,header);
+        Text("Materials",x+pad,y,col-x-pad,header,small,AtlasGold);
+        Text(w<515?"Each":"Per craft",col,y,each-col-4,header,small,AtlasGold,true);
+        Text((w<515?"× ":"Total × ")+plan.Crafts,each,y,total-each-4,header,small,AtlasGold,true);
+        Text("Sell value",total,y,right-total-pad,header,small,AtlasGold,true);
+        void Columns(int start,int height){
+            g.DrawLine(frame,col,start,col,start+height-1);
+            g.DrawLine(frame,each,start,each,start+height-1);
+            g.DrawLine(frame,total,start,total,start+height-1);
+        }
+        Columns(y,header);
         y+=header;
-        using var rule=new Pen(BookRule);
         void Row(string item,int unit,long? value,bool output){
             var bounds=new Rectangle(x,y,w,rowHeight);
-            if(!output && hover(item,bounds)){
-                using var wash=new SolidBrush(Color.FromArgb(22,Color.White));
-                g.FillRectangle(wash,bounds);
-            }
-            g.DrawLine(rule,x,y,right,y);
-            int icon=Math.Min(40,rowHeight-5),left=x+icon+8;
-            if(icon>=16)tile(g,new Rectangle(x,y+(rowHeight-icon)/2,icon,icon),item);
-            else left=x;
+            RecipeRow(g,bounds,false,!output && hover(item,bounds));
+            Columns(y,rowHeight);
+            int icon=Math.Min(40,rowHeight-5),left=x+icon+12;
+            if(icon>=16)tile(g,new Rectangle(x+5,y+(rowHeight-icon)/2,icon,icon),item);
+            else left=x+5;
             bool two=rowHeight>=40;
             int line=Math.Min(22,rowHeight/2),middle=y+rowHeight/2;
-            int textWidth=col-left-6;
+            bool pinned=!output && wishes.ContainsKey(Pin+item);
+            int textWidth=col-left-(pinned?21:6);
             if(two)Text(item,left,middle-line,textWidth,line+2,px,AtlasPaper);
             else{
                 Text(output?"Output":item,left,y,textWidth-(output?0:14),rowHeight,compact?13:15,AtlasPaper);
-                if(!output)Text("›",col-19,y,12,rowHeight,16,BookAccent);
+                if(!output && !pinned)Text("›",col-19,y,12,rowHeight,16,AtlasGold);
             }
             if(two)Text(output?"Output":link(item)?"View recipe  ›":"View uses  ›",left,middle,
-                col-left-6,line,small,BookAccent);
-            if(!output && wishes.ContainsKey(Pin+item))WishStar(g,col,y+rowHeight/2,6);
-            Text(unit.ToString(),col+6,y,each-col-6,rowHeight,px,AtlasSoft,true);
-            Text((unit*plan.Crafts).ToString(),each,y,total-each,rowHeight,px,AtlasPaper,true);
-            Money(value,right,y+rowHeight/2,price,output?green:AtlasPaper,output);
+                col-left-6,line,small,AtlasGold);
+            if(pinned)WishStar(g,col-10,y+rowHeight/2,6);
+            Text(unit.ToString(),col+2,y,each-col-8,rowHeight,px,AtlasSoft,true);
+            Text((unit*plan.Crafts).ToString(),each,y,total-each-6,rowHeight,px,AtlasPaper,true);
+            Money(value,right-pad,y+rowHeight/2,price,output?green:AtlasPaper,output);
             y+=rowHeight;
         }
         foreach(var part in Catalog.Recipes[name].Parts)
             Row(part.Key,part.Value,CraftingRules.Amount(ValueOf(part.Key),part.Value,plan.Crafts),false);
-        g.DrawLine(rule,x,y,right,y);
         int costHeight=Math.Min(34,rowHeight);
-        Text("Material cost",x,y,half,costHeight,px,AtlasPaper);
-        Money(-quote.Cost,right,y+costHeight/2,w/2,red,true);
+        g.FillRectangle(heading,x,y,w,costHeight);
+        Text("Material cost",x+pad,y,half,costHeight,px,AtlasPaper);
+        Money(-quote.Cost,right-pad,y+costHeight/2,w/2,red,true);
         y+=costHeight;
         Row(name,1,quote.Output,true);
     }

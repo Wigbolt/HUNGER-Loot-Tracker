@@ -21,7 +21,7 @@ partial class Loot {
             g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             int y=Track.Top+Track.Height/2,x=Center(crafts);
             using var track=new SolidBrush(Color.FromArgb(86,83,75));
-            using var fill=new SolidBrush(BookAccent);
+            using var fill=new SolidBrush(AtlasGold);
             g.FillRectangle(track,Track.X+8,y-2,Track.Width-16,4);
             g.FillRectangle(fill,Track.X+8,y-2,x-Track.X-8,4);
             g.FillEllipse(fill,x-7,y-7,14,14);

@@ -29,7 +29,7 @@ partial class Loot {
     sealed partial class AtlasBook:UserControl {
         readonly TextBox query=new(){BorderStyle=BorderStyle.None,ForeColor=AtlasPaper,BackColor=Color.FromArgb(21,21,20),
             PlaceholderText="Recipe or ingredient",AccessibleName="Recipe or ingredient"};
-        readonly Font searchFont=new("Georgia",15,GraphicsUnit.Pixel);
+        readonly Font searchFont=new("Segoe UI",15,GraphicsUnit.Pixel);
         readonly Dictionary<(string,int),Bitmap> tiles=new();
         readonly List<(Rectangle rect,Action open,string pin)> hits=new();
         readonly Stack<string> back=new();
@@ -220,7 +220,7 @@ partial class Loot {
             foreach(var category in recipes.Select(n=>Catalog.Recipes[n].Job).Distinct().OrderBy(j=>j).Prepend(null)){
                 menu.Items.Add(new ToolStripMenuItem(category??"All professions",null,delegate{
                     job=category;Reload(false);
-                }){ForeColor=job==category?BookAccent:AtlasPaper,Padding=new Padding(8,5,8,5)});
+                }){ForeColor=job==category?AtlasGold:AtlasPaper,Padding=new Padding(8,5,8,5)});
             }
             menu.Closed+=delegate{if(IsHandleCreated)BeginInvoke(new Action(menu.Dispose));};
             menu.Show(this,new Point(button.Left,button.Bottom));
@@ -229,31 +229,29 @@ partial class Loot {
             var g=e.Graphics;
             hits.Clear();
             if(Width<400 || Height<300)return;
-            int inset=Parent is Loot owner?owner.AtlasMargin:0;
-            CompendiumSurface(g,new(-inset,0,Width+2*inset,Height),false);
-            using var rule=new Pen(BookRule);
-            void BookText(Graphics canvas,string text,Rectangle rect,int size,Color ink,bool centered=false){
-                using var font=new Font(text.Any(char.IsDigit)?"Segoe UI":"Georgia",size,GraphicsUnit.Pixel);
+            g.Clear(AtlasInk);
+            using var rule=new Pen(AtlasRule);
+            void BookText(Graphics canvas,string text,Rectangle rect,int size,Color ink,bool centered=false,bool bold=false){
+                using var font=new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
                 TextRenderer.DrawText(canvas,text,font,rect,ink,AtlasFlags|(centered?TextFormatFlags.HorizontalCenter:0));
             }
-            void BookTitle(Graphics canvas,string text,Rectangle rect,int size)=>BookText(canvas,text,rect,size,AtlasPaper);
-            using var hover=new SolidBrush(Color.FromArgb(49,48,44));
-            using var scrollInk=new SolidBrush(AtlasSoft);
+            void BookTitle(Graphics canvas,string text,Rectangle rect,int size)=>BookText(canvas,text,rect,size,AtlasPaper,bold:true);
+            using var scrollInk=new SolidBrush(AtlasGold);
             int x=Split+25,w=Width-x-1,bottom=Height-29;
             bool small=w<420;
             void Button(Rectangle r,string text,Action action,bool primary=false){
                 hits.Add((r,action,null));
                 bool hot=r.Contains(mouse);
-                if(r.Y==17)BookNavigation(g,r,hot);
-                else DashBox(g,r,primary?(hot?Color.Wheat:BookAccent):hot?Color.FromArgb(55,53,49):AtlasRail,
-                    primary||hot?BookAccent:Color.FromArgb(78,75,68));
-                BookText(g,text,r,small?13:15,primary?AtlasRail:AtlasPaper,true);
+                bool active=r.Y==17 && (r.X==Width-316?saved:materials || job!=null);
+                DashBox(g,r,primary?(hot?Color.Wheat:AtlasGold):active?Color.FromArgb(56,46,31):hot?Color.FromArgb(47,46,42):AtlasRail,
+                    primary||active?AtlasGold:hot?AtlasSoft:AtlasRule);
+                BookText(g,text,r,small?13:15,primary?AtlasRail:active?AtlasGold:AtlasPaper,true,true);
             }
             void Money(long? value,Rectangle bounds,bool right=true){
-                if(value.HasValue)CardMoney(g,Math.Abs(value.Value),right?bounds.Right:bounds.Left,bounds.Y+bounds.Height/2,small?14:16,bounds.Width,right?StringAlignment.Far:StringAlignment.Near,coinFirst:true);
+                if(value.HasValue)CardMoney(g,Math.Abs(value.Value),right?bounds.Right:bounds.Left,bounds.Y+bounds.Height/2,small?14:16,bounds.Width,right?StringAlignment.Far:StringAlignment.Near,compact:true);
                 else DashText(g,"Unknown",bounds,13,AtlasSoft,false,false,right);
             }
-            BookTitle(g,saved?"My wishlist":"Recipe book",new(0,7,Width-405,56),small?24:32);
+            BookTitle(g,saved?"My wishlist":"Recipe book",new(0,7,Width-(back.Count>0?405:320),56),small?23:29);
             Button(new(Width-316,17,133,34),saved?"Recipe book":"My wishlist",()=>Open(!saved));
             var category=new Rectangle(Width-173,17,172,34);
             if(!saved)Button(category,(job??"All professions")+"   ▾",()=>Jobs(category));
@@ -264,31 +262,29 @@ partial class Loot {
                 detail=back.Pop();usageOffset=0;Invalidate();
             });
             g.DrawLine(rule,0,66,Width,66);
-            DashBox(g,new(0,77,Split,38),query.BackColor,query.Focused?BookAccent:BookRule);
+            DashBox(g,new(0,77,Split,38),query.BackColor,query.Focused?AtlasGold:AtlasRule);
             using(var glass=new Pen(AtlasSoft,1.6f)){
                 g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
                 g.DrawEllipse(glass,12,88,12,12);
                 g.DrawLine(glass,22,98,28,104);
             }
-            BookText(g,(materials?"Materials":saved?"Saved":job??"All recipes")+"   ·   "+rows.Length+(materials?"":" / "+recipes.Length),new(0,116,Split,28),14,BookAccent);
-            g.DrawLine(rule,x-13,78,x-13,bottom);
+            BookText(g,(materials?"Materials":saved?"Saved":job??"All recipes")+"   ·   "+rows.Length+(materials?"":" / "+recipes.Length),new(0,116,Split,28),14,AtlasGold);
             for(int i=offset;i<Math.Min(offset+Count,rows.Length);i++){
                 string key=rows[i],item=Plain(key);
                 int y=ListY+(i-offset)*Row;
                 var area=new Rectangle(0,y,Split-12,Row);
                 hits.Add((area,()=>SelectItem(key),key));
-                if(key==detail || area.Contains(mouse))BookHighlight(g,area,key==detail);
+                RecipeRow(g,area,key==detail,area.Contains(mouse));
                 var tile=new Rectangle(9,y+7,Row-14,Row-14);
                 Tile(g,tile,item);
                 int start=tile.Right+9;
-                BookText(g,item,new(start,y+3,area.Width-start-28,Row/2),small?13:15,key==detail?BookAccent:AtlasPaper);
+                BookText(g,item,new(start,y+3,area.Width-start-28,Row/2),small?13:15,key==detail?AtlasGold:AtlasPaper,bold:true);
                 string hint=key==item?Catalog.Recipes[key].Job+" · Lv. "+Catalog.Recipes[key].Level:
                     materials?"Target × "+targets[item]:"Material";
                 DashText(g,hint,new(start,y+Row/2,area.Width-start-24,Row/2-3),13,AtlasSoft);
                 var star=new Rectangle(area.Right-27,y,27,Row);
                 hits.Insert(hits.Count-1,(star,()=>Wish(key,false),key));
                 WishStar(g,area.Right-14,y+Row/2,8,wishes.ContainsKey(key));
-                g.DrawLine(rule,0,area.Bottom-1,area.Right,area.Bottom-1);
             }
             if(rows.Length>Count){g.FillRectangle(Brushes.DimGray,Track.X+4,Track.Y,2,Track.Height);g.FillRectangle(scrollInk,Thumb);}
             bool failed=saveFailed || wishReadError;
@@ -307,7 +303,7 @@ partial class Loot {
             bool craftable=pin && recipes.Contains(name);
             if(craftable)hits.Add((new(x,79,w,56),()=>SelectItem(name,true),name));
             string type=pin?(craftable?"Material   ·   View recipe  ›":"Material"):Catalog.Recipes[name].Job+"   ·   Lv. "+Catalog.Recipes[name].Level;
-            BookText(g,type.ToUpperInvariant(),new(x+69,78,w-70-(pin?0:small?111:148),22),13,BookAccent);
+            BookText(g,type,new(x+69,78,w-70-(pin?0:small?111:148),22),13,AtlasGold);
             int unitWidth=pin?0:small?0:148;
             BookTitle(g,name,new(x+69,100,w-70-unitWidth,37),small?18:22);
             if(!pin && small){
@@ -329,17 +325,17 @@ partial class Loot {
                 int usageTop=220+BreathingRoom;
                 int count=Math.Max(1,(WishY-usageTop-14)/50);
                 usageOffset=Math.Min(usageOffset,Math.Max(0,uses.Length-count));
-                BookText(g,"Used in   ·   "+uses.Length,new(x,usageTop-39,w-100,34),15,BookAccent);
+                BookText(g,"Used in   ·   "+uses.Length,new(x,usageTop-39,w-100,34),15,AtlasGold);
                 if(usageOffset>0)Button(new(x+w-82,usageTop-39,36,32),"‹",()=>{usageOffset=Math.Max(0,usageOffset-count);Invalidate();});
                 if(usageOffset+count<uses.Length)Button(new(x+w-40,usageTop-39,36,32),"›",()=>{usageOffset+=count;Invalidate();});
                 int top=usageTop;
                 foreach(string item in uses.Skip(usageOffset).Take(count)){
                     var area=new Rectangle(x,top,w,50);
                     hits.Add((area,()=>SelectItem(item,true),item));
-                    if(area.Contains(mouse))g.FillRectangle(hover,area);
+                    RecipeRow(g,area,false,area.Contains(mouse));
                     Tile(g,new(x+4,top+5,40,40),item);
-                    BookText(g,item,new(x+53,top,w-130,50),14,AtlasPaper);
-                    BookText(g,"× "+Catalog.Recipes[item].Parts[name]+"   ›",new(x+w-75,top,75,50),14,BookAccent,true);
+                    BookText(g,item,new(x+53,top,w-130,50),14,AtlasPaper,bold:true);
+                    BookText(g,"× "+Catalog.Recipes[item].Parts[name]+"   ›",new(x+w-75,top,75,50),14,AtlasGold,true);
                     top+=50;
                 }
                 return;
@@ -350,7 +346,7 @@ partial class Loot {
             BookText(g,"Crafts",new(x,by,65,32),15,AtlasSoft);
             Button(batch.Minus,"−",()=>SetCrafts(name,plan.Crafts-1));
             batch.Draw(g,plan.Crafts);
-            BookText(g,plan.Crafts.ToString(),new(batch.Track.Right,by,54,32),16,BookAccent,true);
+            BookText(g,plan.Crafts.ToString(),new(batch.Track.Right,by,54,32),16,AtlasGold,true);
             Button(batch.Plus,"+",()=>SetCrafts(name,plan.Crafts+1));
             Button(batch.Max,"Max 50",()=>SetCrafts(name,50));
             int gap=BreathingRoom,gainTop=148+gap*2/3,bar=(w<460?54:62)+gap;

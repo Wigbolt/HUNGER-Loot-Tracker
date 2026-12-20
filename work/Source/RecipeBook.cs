@@ -184,7 +184,7 @@ partial class Loot {
             search.BorderStyle=BorderStyle.None;
             search.BackColor=Color.FromArgb(21,21,20);
             search.ForeColor=Paper;
-            search.Font=new Font("Georgia",18*zoom,GraphicsUnit.Pixel);
+            search.Font=new Font("Segoe UI",18*zoom,GraphicsUnit.Pixel);
             search.PlaceholderText="Recipe or ingredient";
             search.SetBounds((int)(391*zoom),(int)(111*zoom),(int)(390*zoom),(int)(32*zoom));
             search.TextChanged+=delegate{Filter();};
@@ -340,23 +340,22 @@ partial class Loot {
             PaintMenu(e.Graphics);
         }
         void PaintPage(Graphics g){
-            CompendiumSurface(g,new(0,0,1430,802),true);
-            using var gold=new SolidBrush(BookAccent);
-            using var muted=new SolidBrush(Color.FromArgb(195,184,167));
+            g.Clear(AtlasInk);
+            using var gold=new SolidBrush(AtlasGold);
+            using var muted=new SolidBrush(AtlasSoft);
             using var fmt=new StringFormat{LineAlignment=StringAlignment.Center,
                 FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter};
-            void Label(string text,Rectangle rect,int size,Brush ink,bool center=false){
-                using var font=new Font(text.Any(char.IsDigit)?"Segoe UI":"Georgia",size,GraphicsUnit.Pixel);
+            void Label(string text,Rectangle rect,int size,Brush ink,bool center=false,bool bold=false){
+                using var font=new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
                 fmt.Alignment=center?StringAlignment.Center:StringAlignment.Near;
                 FaceText(g,text,font,ink,rect,fmt);
             }
-            using var rule=new Pen(BookRule);
-            Label("HUNGER  Buddy",new(46,15,243,68),18,Brushes.WhiteSmoke);
-            void Highlight(Rectangle r)=>BookHighlight(g,r);
+            using var rule=new Pen(AtlasRule);
+            Label("Recipe book",new(34,15,290,68),32,Brushes.WhiteSmoke,bold:true);
             void Category(string category,Rectangle box){
                 bool chosen=category==scope;
-                if(chosen)Highlight(box);
-                else if(scope==Saved && names.Length>0 && Detail==null && category==Catalog.Recipes[names[selected]].Job)
+                RecipeRow(g,box,chosen);
+                if(!chosen && scope==Saved && names.Length>0 && Detail==null && category==Catalog.Recipes[names[selected]].Job)
                     g.FillRectangle(gold,box.X,box.Y+6,3,box.Height-12);
                 int x=box.X+12;
                 var group=all.Where(n=>Matches(n,category)).ToArray();
@@ -364,21 +363,20 @@ partial class Loot {
                     PriceLayer.Tile(g,new Rectangle(x,box.Y+(box.Height-32)/2,32,32),category==material?material:group[0]);
                     x+=44;
                 }
-                Label(category??"View all recipes",new Rectangle(x,box.Y,box.Right-x-46,box.Height),18,chosen?gold:Brushes.WhiteSmoke);
+                Label(category??"View all recipes",new Rectangle(x,box.Y,box.Right-x-46,box.Height),17,chosen?gold:Brushes.WhiteSmoke,bold:true);
                 Label(group.Length.ToString(),new Rectangle(box.Right-46,box.Y,46,box.Height),16,muted,true);
             }
-            Label("Recipe Book",new Rectangle(trail.Count>0?524:346,15,290,68),32,Brushes.WhiteSmoke);
             void Tab(Rectangle r,string caption,int count,bool active){
-                BookNavigation(g,r,hotTab==r,active);
+                DashBox(g,r,active?Color.FromArgb(56,46,31):hotTab==r?Color.FromArgb(47,46,42):AtlasRail,active?AtlasGold:hotTab==r?AtlasSoft:AtlasRule);
                 int split=r.X+129;
                 g.DrawLine(rule,split,r.Top+10,split,r.Bottom-10);
-                Label(caption,new(r.X+1,r.Y,127,r.Height),18,Brushes.WhiteSmoke,true);
+                Label(caption,new(r.X+1,r.Y,127,r.Height),18,active?gold:Brushes.WhiteSmoke,true,true);
                 Label(count.ToString(),new(split,r.Y,r.Right-split,r.Height),17,gold,true);
             }
             void ActionBox(Rectangle r,string caption,bool accent){
                 bool primary=accent && r.Y==TrackBox.Y;
-                DashBox(g,r,primary?BookAccent:AtlasRail,primary?Color.Wheat:BookRule,3);
-                Label(caption,r,18,primary?Brushes.Black:Brushes.WhiteSmoke,true);
+                DashBox(g,r,primary?AtlasGold:AtlasRail,primary?Color.Wheat:AtlasRule,3);
+                Label(caption,r,r==batch.Max?15:18,primary?Brushes.Black:Brushes.WhiteSmoke,true,true);
             }
             if(trail.Count>0)ActionBox(BackBox,"‹   Back",false);
             Tab(WishTab,"Wishlist",all.Count(wishes.ContainsKey)+wishes.Keys.Count(k=>Plain(k)!=k),scope==Saved);
@@ -412,28 +410,27 @@ partial class Loot {
                 int y=TopRow+(i-first)*Row;
                 string title=Plain(names[i]);
                 var r=IsMaterial(names[i])?null:Catalog.Recipes[title];
-                if(i==selected)Highlight(new Rectangle(346,y,428,Row));
-                g.DrawLine(rule,346,y+Row-1,774,y+Row-1);
+                RecipeRow(g,new(346,y,428,Row),i==selected);
                 PriceLayer.Tile(g,new Rectangle(358,y+10,60,60),title);
-                Label(title,new Rectangle(432,y+6,296,36),19,i==selected?gold:Brushes.WhiteSmoke);
+                Label(title,new Rectangle(432,y+6,296,36),18,i==selected?gold:Brushes.WhiteSmoke,bold:true);
                 Label(r==null?(scope==Saved?"Material":"Target × "+needed[title]):r.Job+" · Lv. "+r.Level,new Rectangle(432,y+40,300,31),15,muted);
                 WishStar(g,751,y+Row/2,10,wishes.ContainsKey(r==null?Pin+title:title));
             }
             if(names.Length>PageSize){
                 g.FillRectangle(Brushes.DimGray,789,TopRow,2,Track);
-                g.FillRectangle(muted,787,ThumbY,6,ThumbHeight);
+                g.FillRectangle(gold,787,ThumbY,6,ThumbHeight);
             }
             var name=Detail??names[selected];
             PriceLayer.Tile(g,new Rectangle(846,100,75,75),name);
             Label(Detail!=null?(all.Contains(name)?"MATERIAL   ·   OPEN RECIPE  ›":"MATERIAL"):Catalog.Recipes[name].Job.ToUpperInvariant()+"    ·    LV. "+Catalog.Recipes[name].Level,
                 new Rectangle(940,100,453,30),16,gold);
-            Label(name,new Rectangle(940,130,Detail==null?285:453,40),Detail==null && name.Length>20?18:24,Brushes.WhiteSmoke);
+            Label(name,new Rectangle(940,130,Detail==null?285:453,40),Detail==null && name.Length>20?18:24,Brushes.WhiteSmoke,bold:true);
             if(Detail==null){
                 Label("Sell value each",new Rectangle(1230,100,163,28),15,muted,true);
                 AmountAt(ValueOf(name),1390,148,160);
             }
             void AmountAt(long? amount,int right,int y,int width){
-                if(amount.HasValue)CardMoney(g,Math.Abs(amount.Value),right,y,19,width,StringAlignment.Far,coinFirst:true);
+                if(amount.HasValue)CardMoney(g,Math.Abs(amount.Value),right,y,19,width,StringAlignment.Far,compact:true);
                 else Label("Unknown",new Rectangle(right-96,y-17,96,34),16,muted,true);
             }
             if(Detail!=null){
@@ -450,9 +447,9 @@ partial class Loot {
                 if((usesPage+1)*PerPage<uses.Length)ActionBox(NextBox,"›",false);
                 int y=304;
                 foreach(var n in uses.Skip(usesPage*PerPage).Take(PerPage)){
-                    if(n==hotLink)Highlight(new Rectangle(846,y,547,53));
+                    RecipeRow(g,new(846,y,547,53),false,n==hotLink);
                     PriceLayer.Tile(g,new Rectangle(850,y+5,42,42),n);
-                    Label(n,new Rectangle(906,y,330,53),17,gold);
+                    Label(n,new Rectangle(906,y,330,53),17,Brushes.WhiteSmoke,bold:true);
                     if(wishes.ContainsKey(n))WishStar(g,1244,y+26,8);
                     int units=Catalog.Recipes[n].Parts[name];
                     string usage=wishes.TryGetValue(n,out var tracked)?$"× {units*tracked.Crafts} total":$"× {units} / craft";

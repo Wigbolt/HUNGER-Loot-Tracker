@@ -216,6 +216,14 @@ partial class Loot {
     }
     sealed partial class TradePanel {
         public void PreviewSelection(Bitmap frame,string path){
+            var key=shownStock.Single(h=>h.Name=="Jacques Folly Key");
+            ViewBids(key);
+            DrawToBitmap(frame,ClientRectangle);
+            if(selected!=key.Name || side!="buy" || available!=3 || quantity!=3 || LevelY+LevelCount*LevelH>SliderRow.Top)
+                throw new Exception("Stash trade must respect stock and leave room for quantity");
+            frame.Save(Path.Combine(path,"Stash-Trading-"+Width+".png"));
+            if(!BackToStorage() || !StorageList)throw new Exception("Return from stash trade");
+            DrawToBitmap(frame,ClientRectangle);
             hits.Find(x=>x.rect.Contains(Pad+20,StockStart+StockRow+3)).click();
             DrawToBitmap(frame,ClientRectangle);
             if(Picked.Name!="The Pit Key" || SideDetails==compactDetails)throw new Exception("Stash selection");

@@ -628,8 +628,14 @@ partial class Loot : Form
             {
                 // The two narrow strokes in 11 can have the same gap as stray
                 // icon pixels. Keep both only if the pair and whole template agree.
-                if (ReadPair(pts,i)==11 && Recognize(pts,false)==11)
+                int pair=ReadPair(pts,i);
+                if (pair==11 && Recognize(pts,false)==11)
                     return 11;
+                // A narrow leading 1 can be separated by three empty columns.
+                // Require both glyphs to match strongly before retaining the prefix.
+                if (pair is >=12 and <=19 && pts[i].X-pts[i-1].X==4 &&
+                    !ScaledInput(b) && ReadPair(pts,i,.92)==pair)
+                    return pair;
                 pts.RemoveRange(0, i);
                 break;
             }
@@ -697,14 +703,14 @@ partial class Loot : Form
         }
         return answer;
     }
-    static int ReadPair(List<Point> pts, int split)
+    static int ReadPair(List<Point> pts, int split, double minimum=.74)
     {
         if (split < 20 || pts.Count - split < 20)
             return -1;
-        int tens = Recognize(pts.GetRange(0, split), false, true);
+        int tens = Recognize(pts.GetRange(0, split), false, true, minimum);
         if (tens <= 0)
             return -1;
-        int units = Recognize(pts.GetRange(split, pts.Count - split), false, true);
+        int units = Recognize(pts.GetRange(split, pts.Count - split), false, true, minimum);
         return units < 0 ? -1 : tens * 10 + units;
     }
     class Entry

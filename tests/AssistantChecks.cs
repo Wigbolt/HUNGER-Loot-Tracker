@@ -148,7 +148,11 @@ partial class Loot {
             hits.Single(h=>h.rect==HelpBox).open();
             if(!assistant.HelpVisible || !assistant.Hint.Contains("profession"))throw new Exception("Launcher help");
             DrawToBitmap(frame,ClientRectangle);
-            hits.Single(h=>h.rect==HelpBox).open();
+            hits.Single(h=>h.rect.Contains(Split-60,ListY-15)).open();
+            if(detail!="Auster")throw new Exception("Launcher sort by name");
+            DrawToBitmap(frame,ClientRectangle);
+            hits.Single(h=>h.rect.Contains(Split-60,ListY-15)).open();
+            if(detail!="Crude Ammunition")throw new Exception("Launcher sort by stock");
             DrawToBitmap(frame,ClientRectangle);
             var slider=CraftSlider;
             hits.Single(h=>h.rect==slider.Max).open();
@@ -177,7 +181,10 @@ partial class Loot {
             if(!assistant.HelpVisible || !assistant.Hint.Contains("profession"))throw new Exception("F6 help");
             DrawToBitmap(frame,ClientRectangle);
             frame.Save(Path.Combine(path,"Help-F6.png"));
-            ClickAt(HelpBox.Location);
+            ClickAt(SortBox.Location);
+            if(names[0]!="Auster")throw new Exception("F6 sort by name");
+            ClickAt(SortBox.Location);
+            if(names[0]!="Crude Ammunition")throw new Exception("F6 sort by stock");
             ClickAt(batch.Max.Location);
             if(Current(names[selected]).Crafts!=79 || batch.At(batch.Track.Right)!=79)throw new Exception("F6 stock preset");
             Navigate("Cook");

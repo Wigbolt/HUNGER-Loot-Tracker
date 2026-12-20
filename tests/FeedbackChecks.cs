@@ -10,8 +10,9 @@ partial class Loot {
         for(int i=1;i<=109;i++)s.Cached.Add(i);
         var f=new ScanFeedback();
         void Check(bool ok){if(!ok)throw new Exception("Stash feedback "+f.Label);}
-        Check(f.Update(s,false,0) && !f.Complete && f.Label=="86 / 195 verified");
+        Check(f.Update(s,false,0) && !f.Complete && f.Label=="86/195  ·  109 left" && f.Hint=="Scroll to scan");
         Check(!f.Update(s,false,1500));
+        Check(f.Update(s,false,1550,true) && f.Hint=="Hover red ! icons");
         s.Cached.Remove(1);
         Check(f.Update(s,false,1600) && f.Added==1 && !f.Complete);
         Check(f.Update(s,false,2700) && f.Added==0 && !f.Complete);
@@ -30,14 +31,15 @@ partial class Loot {
             Directory.CreateDirectory(folder);
             using var tools=new BuddyPanel();
             void Preview(string name,int height=54,bool weapon=false){
-                tools.SetShortcuts(true,true,true,true,s,false,weaponTab:weapon);
+                tools.SetShortcuts(true,true,true,true,s,false,weaponTab:weapon,marked:true);
                 tools.ClientSize=new Size(tools.ShortcutWidth*height/54,height);
                 using var image=new Bitmap(tools.Width,height);
                 tools.DrawToBitmap(image,tools.ClientRectangle);
                 image.Save(Path.Combine(folder,name+".png"));
             }
-            for(int i=1;i<=109;i++)s.Cached.Add(i);
+            for(int i=1;i<=9;i++)s.Cached.Add(i);
             Preview("cached");
+            Preview("cached-small",27);
             s.Cached.Remove(1);
             Preview("confirmed");
             s.Cached.Clear();

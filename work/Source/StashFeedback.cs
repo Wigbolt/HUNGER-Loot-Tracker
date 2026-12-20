@@ -19,12 +19,14 @@ partial class Loot {
         public string Label {get;private set;}
         public bool Complete=>done;
         public int Added=>added;
-        public bool Update(Storage s,bool verifying,long now){
+        public string Hint {get;private set;}
+        public bool Update(Storage s,bool verifying,long now,bool marked=false,bool weapons=false){
             int count=s.Slots.Count-s.Cached.Count;
             bool cached=s.Cached.Count>0;
             bool complete=s.Used>0 && s.Complete && !cached && !verifying;
             bool reset=capacity!=s.Capacity || used!=s.Used || count<confirmed;
-            bool changed=reset || count!=confirmed || paused!=verifying || cached!=Cached || complete!=done;
+            string hint=complete || verifying || s.Used==0?null:!marked?"Scroll to scan":weapons?"Uncover red ! slots":"Hover red ! icons";
+            bool changed=reset || count!=confirmed || paused!=verifying || cached!=Cached || complete!=done || Hint!=hint;
             float target=s.Used>0?(float)count/s.Used:0;
             if(verifying || (reset && !complete)){
                 added=0;
@@ -46,7 +48,9 @@ partial class Loot {
             }
             if(!changed)return false;
             confirmed=count;used=s.Used;capacity=s.Capacity;paused=verifying;Cached=cached;done=complete;
-            Label=done?"Scan complete":$"{count} / {used}"+(paused?" …":cached && added==0?" verified":"");
+            Hint=hint;
+            Label=done?"Scan complete":paused?$"{count} / {used} …":used==0?"Empty":
+                added>0?$"{used-count} left":$"{count}/{used}  ·  {used-count} left";
             return true;
         }
 
@@ -57,6 +61,11 @@ partial class Loot {
             int pad=Math.Max(1,(int)(6*scale));
             var text=bounds;
             text.Height-=pad;
+            if(Hint!=null){
+                text.Height=(int)(bounds.Height*.46f);
+                var line=new Rectangle(bounds.Left,text.Bottom,bounds.Width,(int)(bounds.Height*.34f));
+                TextRenderer.DrawText(g,Hint,font,line,AtlasGold,AtlasFlags|TextFormatFlags.HorizontalCenter);
+            }
             if(success){
                 int left=bounds.Left+pad,mid=text.Height/2;
                 using var pen=new Pen(green,Math.Max(1.5f,2.4f*scale));
@@ -72,7 +81,7 @@ partial class Loot {
                 }
             }
             TextRenderer.DrawText(g,Label,font,text,done?green:AtlasPaper,AtlasFlags|TextFormatFlags.HorizontalCenter);
-            var rail=new Rectangle(bounds.Left,bounds.Bottom-2*pad,bounds.Width,Math.Max(2,(int)(3*scale)));
+            var rail=new Rectangle(bounds.Left,bounds.Bottom-(Hint==null?2*pad:pad+1),bounds.Width,Math.Max(2,(int)(3*scale)));
             using var track=new SolidBrush(Color.FromArgb(70,65,56));
             using var bar=new SolidBrush(ink);
             g.FillRectangle(track,rail);

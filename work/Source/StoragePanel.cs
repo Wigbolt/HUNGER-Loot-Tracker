@@ -112,7 +112,7 @@ partial class Loot {
             }
             if(!s.Complete || s.Cached.Count>0){
                 AlertIcon(g,new(l,y+3,17,17));
-                Caption(g,s.Complete?"Scroll and hover gold slots to confirm cached values for history.":
+                Caption(g,s.Complete && !weaponView?"Scroll through General Storage and hover red ! icons to verify cached items.":
                     weaponView?"Uncover weapon slots and pause scrolling to complete your scan.":"Hover items marked with a red ! in General Storage to complete your scan.",
                     new(l+25,y,r-l-25,24),cap,paper);
                 y+=30;
@@ -224,7 +224,8 @@ partial class Loot {
                 Link(tabs[k],new(start+k*step,0,step,StockHeader),()=>Page(k),stockPage==k,false);
             }
             if(overlay)Link(Small?"Esc":compactDetails?"Esc   Back":"Esc   Close",new(end+12,(StockHeader-32)/2,RightEdge-end-12,32),()=>{if(!BackToStorage())Dismiss?.Invoke();});
-            string status=s.Capacity==0?"Scan review":s.Missing>0?$"{s.Missing} to review":s.Cached.Count>0?$"≈  {s.Cached.Count} cached":"✓  Scan complete";
+            int toReview=s.Missing+s.Cached.Count;
+            string status=s.Capacity==0?"Scan review":toReview>0?$"{toReview} to review":"✓  Scan complete";
             int span=Small?123:175;
             var review=new Rectangle(RightEdge-span,StockHeader,span,StockMeta);
             hits.Add((review,()=>Page(2)));
@@ -293,7 +294,7 @@ partial class Loot {
                     bool ok=s.Slots.TryGetValue(id,out var slot);
                     bool cached=s.Cached.Contains(id);
                     DashBox(g,rect,cached?Color.FromArgb(62,49,29):ok?Color.FromArgb(31,53,43):Color.FromArgb(42,40,37),rule.Color);
-                    if(!ok && ActiveScan?.Unresolved.Contains(id)==true){
+                    if(cached || (!ok && ActiveScan?.Unresolved.Contains(id)==true)){
                         AlertIcon(g,new(rect.X+1,rect.Bottom-15,14,14));
                     }
                     if(id==reviewId)g.DrawRectangle(Pens.Wheat,rect);
@@ -302,11 +303,11 @@ partial class Loot {
                 }
                 string[] help={"Green = confirmed","Grey = unread or empty",s.Cached.Count>0?$"Gold = cached ({s.Cached.Count})":"Scroll through "+StoreName+".",weaponView?"Keep weapon slots uncovered.":"Hover items with a red !."};
                 for(int i=0;i<help.Length;i++)Label(help[i],new(SX(63),y+i*cell,Inner*36/100,cell),cap,i==0?green:soft);
-                if(s.Missing>0)Link("Next unread slot",new(SX(63),y+cell*5,Inner*34/100,StockButton),()=>{
+                if(s.Missing>0 || s.Cached.Count>0)Link("Next unverified slot",new(SX(63),y+cell*5,Inner*34/100,StockButton),()=>{
                     for(int i=0;i<s.Capacity;i++){
                         reviewId=reviewId%s.Capacity+1;
-                        if(ActiveScan?.Unresolved.Count>0?ActiveScan.Unresolved.Contains(reviewId):
-                            !s.Slots.ContainsKey(reviewId))break;
+                        if(s.Cached.Contains(reviewId) || (ActiveScan?.Unresolved.Count>0?ActiveScan.Unresolved.Contains(reviewId):
+                            !s.Slots.ContainsKey(reviewId)))break;
                     }
                     stockOffset=Math.Clamp((reviewId-1)/columns-visible/2,0,stockEnd);
                     Invalidate();

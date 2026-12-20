@@ -271,10 +271,13 @@ partial class Loot {
         Expect(!reopen.Merge(page),"resume on one frame");
         reopen.Markers(page);
         Expect(reopen.Merge(page) && reopen.Current.Complete && reopen.Current.Vendor==baseline.Vendor &&
-            reopen.Current.Cached.SetEquals(new[]{5,6}) && reopen.Markers(page).Length==0,"cached key not restored");
+            reopen.Current.Cached.SetEquals(new[]{5,6}) && reopen.Markers(page).Single()==page.Unread[5],"cached key not marked");
+        var covered=new Shelf(6,80,new()){Partial=true};
+        covered.Unread[5]=page.Unread[5];
+        Expect(reopen.Markers(covered).Single()==page.Unread[5],"covered cached key lost");
         var retitle=new Shelf(6,80,new(){[5]=b}){Partial=true,Titled=5};
         reopen.Merge(retitle);reopen.Merge(retitle);
-        Expect(reopen.Current.Slots[5]==b && reopen.Current.Cached.SetEquals(new[]{6}) && baseline.Slots[5]==key,
+        Expect(reopen.Markers(page).Length==0 && reopen.Current.Slots[5]==b && reopen.Current.Cached.SetEquals(new[]{6}) && baseline.Slots[5]==key,
             "a newly verified title must supersede a cached key");
         foreach(var changed in new[]{page with {Used=7},page with {Capacity=100},
             page with {Read=new(){[1]=c,[2]=a,[3]=b,[4]=a}},page with {Read=new(){[1]=a,[4]=a}}}){

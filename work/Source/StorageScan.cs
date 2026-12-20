@@ -21,6 +21,7 @@ partial class Loot {
         public long Vendor=>Slots.Values.Sum(s=>(long)s.Units*s.Price);
         public int Missing=>Used-Slots.Count;
         public bool Complete=>Capacity>0 && Missing==0;
+        public bool Confirmed(int id)=>Slots.ContainsKey(id) && !Cached.Contains(id);
         public static string FileName=>Path.Combine(Path.GetDirectoryName(positionFile),"general-storage.json");
         public static string WeaponFile=>Path.Combine(Path.GetDirectoryName(positionFile),"weapon-storage.json");
         public static Storage LoadWeapons(){
@@ -101,13 +102,15 @@ partial class Loot {
             // A covered capture can confirm one title, but it does not replace
             // the complete viewport used to confirm the other markers.
             if(frame?.Partial!=true)lastVisible=frame;
-            if(ResetReason!=null || Current.Complete)Unresolved.Clear();
-            if(frame==null || Verifying || Current.Capacity==0 || Current.Complete)return Array.Empty<Point>();
-            Unresolved.ExceptWith(Current.Slots.Keys);
+            // A cached price contributes to the estimate, not the live scan.
+            bool finished=Current.Complete && Current.Cached.Count==0;
+            if(ResetReason!=null || finished)Unresolved.Clear();
+            if(frame==null || Verifying || Current.Capacity==0 || finished)return Array.Empty<Point>();
+            if(Unresolved.Count>0)Unresolved.RemoveWhere(Current.Confirmed);
             if(prior==null || !SameHeader(prior,frame))return Array.Empty<Point>();
             var result=new List<Point>();
             foreach(var (id,p) in frame.Unread){
-                if(Current.Slots.ContainsKey(id) || !prior.Unread.TryGetValue(id,out var old) ||
+                if(Current.Confirmed(id) || !prior.Unread.TryGetValue(id,out var old) ||
                     old.X!=p.X || Math.Abs(old.Y-p.Y)>1)continue;
                 Unresolved.Add(id);
                 result.Add(p);
@@ -286,7 +289,7 @@ partial class Loot {
             }
             if(lastVisible==null || !SameHeader(lastVisible,result))return result;
             foreach(var (other,p) in lastVisible.Unread){
-                if(Current.Slots.ContainsKey(other) || !Unresolved.Contains(other))continue;
+                if(Current.Confirmed(other) || !Unresolved.Contains(other))continue;
                 int projected=y+112*((other-1)/10-(id-1)/10);
                 if(Math.Abs(projected-p.Y)>1 || p.Y+106>=b.Height)continue;
                 // Don't draw through a tooltip or over a newly empty cell.

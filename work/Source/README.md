@@ -2,7 +2,7 @@
 
 Previously HUNGER Loot Tracker. The download and executable still use the LootTracker name so existing clients can update. Settings, raid history and your wishlist stay in the same folder.
 
-**1.0.0-rc.186** · Windows x64 local test build by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.186** · Windows x64 pre-release by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. Loot tracking runs locally and works offline.
 
@@ -35,14 +35,14 @@ Finish your raid before updating. A restart establishes a new starting inventory
 | Section | Preferences |
 | --- | --- |
 | Overlay | Visibility, container prices, hover prices and loot gains |
-| Crafting | F6 Recipe Book, recipe hints, wishlist stars and the stash shortcut bar |
+| Crafting | F6 Crafting Assistant, recipe hints, wishlist stars and the stash shortcut bar |
 | Professions | Select at least one of the nine professions |
 | Trading Post | Market data, F7 and bid hints |
 | Raids | Automatic start and end, match notifications and sound |
 
 ## My Stash
 
-Open **General Storage** in the Château and scroll through the rows. Pause briefly so Buddy can read the icons and quantities. Press **F8** while the stash is open, or choose **My Stash** in the launcher to review your last scan.
+Open **General Storage** or **Weapon Storage** in the Château. Scroll slowly and pause briefly after each move. Press **F8** to review your scan or open **My Stash** in the launcher. **General** and **Weapons** keep separate totals and value histories. The combined vendor estimate uses both saved scans.
 
 - **Items** compares your stock with current buyer demand. **Extra total** uses the available quantities at each price above vendor. Select an item to view the calculation. **View all bids** opens Trading Post. The external arrow opens Companion.
 - **Scan review** shows which slots need attention. Hover items marked with a red ! to reveal their titles. Gold slots use cached values. Recheck shared icons after sorting or use **Rescan stash** in the overlay.
@@ -54,9 +54,15 @@ The launcher keeps your last inventory reading when the game closes. With market
 
 Everyone can browse grouped offers from [HUNGER Companion](https://hunger-companion.com/community/trade) without a key. The launcher checks every five minutes and drops prices after 15 minutes. **F7** opens the market or shows offers for the recognized item under your pointer. The quantity slider estimates the value of selling multiple units against priced bids. Open Companion to check the current listing and complete a trade yourself. Market data can change between refreshes. Disabling **Market data** pauses both F7 and bid hints.
 
-## Recipe Book and wishlist
+## Crafting Assistant and wishlist
 
-Press **F6** in the Château or open **Recipe book** from the launcher. Search by recipe or ingredient. Select a profession to browse from the lowest level up. Select **View recipe** for an ingredient you can craft or **View uses** for other recipes that need it.
+Open **Crafting Assistant** in the launcher or press **F6** in the Château. **Craftable now** starts with the recipes you can make most often from your last General Storage scan. The gold count marks the ingredient that runs out first.
+
+- **Total gain** compares crafting the full amount with selling the materials. Estimates assume one output per craft and use available bids with vendor prices as a fallback. Confirm orders before trading.
+- **Almost there** shows recipes missing one or two ingredient types. Check the missing quantities and the cost of buying them. **Most profitable** and **Better to sell** compare the two options.
+- Choose **Plan craft** to change the quantity, inspect the price breakdown or save a wishlist target. This leaves your stash unchanged. Without a scan, choose **Recipe book** to browse recipes and vendor estimates.
+
+Search by recipe or ingredient. Select a profession to browse from the lowest level up. Select **View recipe** for an ingredient you can craft or **View uses** for other recipes that need it.
 
 Set the number of crafts to compare total vendor sale value with the ingredients. Estimates assume one output per craft. Save a recipe or material using its star or right-click. Open **My wishlist** to review targets and **Materials** for combined quantities. Your wishlist is local.
 
@@ -80,7 +86,7 @@ Set the number of crafts to compare total vendor sale value with the ingredients
 
 ## HUNGER Buddy launcher
 
-Use the sidebar to open Recipe Book or Trading Post inside the launcher. Overview shows extraction rate, extracted loot, average per raid and best extraction. Click a map to filter the list. Scroll **Recent expeditions** to find older runs, then open a row to see its report. **Session** summarizes this play session. Use desktop capture if you want to record the overlay.
+Use the sidebar to open Crafting Assistant, My Stash or Trading Post inside the launcher. Overview shows extraction rate, extracted loot, average per raid and best extraction. Click a map to filter the list. Scroll **Recent expeditions** to find older runs, then open a row to see its report. **Session** summarizes this play session. Use desktop capture if you want to record the overlay.
 
 ## Setup and support
 
@@ -99,9 +105,9 @@ The default HUD sits near the right edge of the central 16:9 area on ultrawide m
 
 | Shortcut | Action |
 | --- | --- |
-| F6 | Open Recipe Book in the Château |
+| F6 | Open Crafting Assistant in the Château |
 | F7 | Open Trading Post |
-| F8 | Open My Stash in General Storage |
+| F8 | Open My Stash in General or Weapon Storage |
 | Esc | Go back or close the active Buddy panel |
 | Ctrl + F11 | End the raid or view its report |
 | Ctrl + F8 | Scan the primary display manually |
@@ -144,7 +150,7 @@ SCAN TIME log entries show median and 95th percentile processing time by scanner
 
 ## Local data
 
-Buddy saves your General Storage scan and history in general-storage.json under %LOCALAPPDATA%/HungerLootTracker. New reports include a .loot.json file beside the PNG. Keep these files when backing up your data.
+Buddy saves your scans and history in general-storage.json and weapon-storage.json under %LOCALAPPDATA%/HungerLootTracker. New reports include a .loot.json file beside the PNG. Keep these files when backing up your data.
 
 Quick setup saves your sound, recipe filters and setup completion in %LOCALAPPDATA%/HungerLootTracker/quick-setup.json. Recipe and skin data are bundled locally. No Companion key is required.
 

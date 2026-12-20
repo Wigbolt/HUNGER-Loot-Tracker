@@ -1,22 +1,33 @@
 # HUNGER Buddy 1.0.0-rc.186
 
-Windows x64 · Unsigned local test build
+Windows x64 · Unsigned pre-release
 
-- Scan Weapon Storage as five wide slots per row. Switch between General and Weapons in My Stash with separate saved values and history.
-- Fit estimated crafting limits including the approximation sign in narrow rows.
-- Open Crafting Assistant directly from the launcher or F6. Select Recipe book for vendor estimates without a stash scan.
-- Start on Craftable now, ranked by available crafts. Use the stock preset to plan a batch of up to 999 crafts. Gold counts identify limiting ingredients.
-- Compare the maximum craftable quantity with the selected quantity. Browse professions and sort recipes in F6 or a wide launcher window.
-- Use ? for crafting help and Rescan to start a new scan when General Storage is visible. Saving a wishlist plan leaves the stash untouched.
-- Give F6, F7 and F8 matching borders and a small HUNGER Buddy wordmark.
-- Filter by stock, one or two missing ingredient types, profit or material resale. Select the active filter again to clear it.
-- Estimates use one output per craft, the latest saved stash and available priced offers, with vendor fallback for sales.
-- Refresh Recipe book in the launcher and F6 with compact currency, ingredient columns and clearer selections.
-- Match Trading Post to My Stash in the launcher and F7, with compact prices and clearer order columns.
-- Read clear General Storage capacity badges directly, with Windows OCR for uncertain digits.
-- Request the centered 5120 × 1440 stash region from DXGI ahead of the next scan.
-- Report blocked scan stages in the stash bar and run log.
-- Verify the local archive before running LootTracker-1.0.0-rc.186.exe.
+## Crafting Assistant
+
+Press **F6** in the Château or open **Crafting Assistant** in the launcher. After scanning General Storage, start with **Craftable now**. See how many items you can make, which ingredient limits you and how much you could gain compared with selling the materials.
+
+- Use **Almost there** to find recipes missing one or two ingredient types and check what buying them would cost.
+- Compare **Most profitable** and **Better to sell**. Estimates assume one output per craft and depend on saved stock, available offers and vendor prices.
+- Select **Plan craft** for quantity controls, detailed prices and the wishlist. Saving a plan leaves your stash untouched.
+- Choose **Recipe book** to browse recipes and vendor estimates without a stash scan.
+
+## My Stash and Trading Post
+
+- **F8** now tracks General Storage and Weapon Storage separately, with a combined vendor estimate and independent value histories. Each weapon counts once, regardless of ammunition.
+- **F7** and the launcher show clearer order columns and more compact prices. The in-game panels share the same frame and HUNGER Buddy footer.
+- If scanning pauses, check the stash bar for the next step. Hover unresolved items and confirm cached slots before relying on the total.
+
+## Fixes since RC185
+
+- Fixed a 16:10 scan that could read beyond the bottom of the stash capture. Improved scaled capacity readings and centered the stash capture at 5120 × 1440.
+- Fixed a case where Buddy read 16 Woodchips as 6, temporarily reducing the total by 20 copper.
+- Fixed clipped maximum craft counts in narrow launcher rows.
+
+## Before updating
+
+Small stack digits may still be unreadable at lower resolutions. Stash recordings were checked at 2560 × 1440, 2304 × 1440 and 5120 × 1440. Live AMD performance remains unverified.
+
+Finish your raid before using **Update & Restart**. For a manual install, verify the Windows ZIP against SHA256SUMS.txt, extract it to a writable folder and run LootTracker-1.0.0-rc.186.exe. The app requires the .NET 10 Desktop Runtime for Windows x64.
 
 ---
 

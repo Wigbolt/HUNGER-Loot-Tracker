@@ -106,16 +106,21 @@ partial class Loot {
             SetShortcuts(true,true,true,true,null,false);
             Bounds=new Rectangle(System.Windows.Forms.SystemInformation.VirtualScreen.Left-1600,0,ShortcutWidth,54);
             Show();
-            SyncTarget();
-            if(target.Bounds!=RectangleToScreen(KeyArea) || GetForegroundWindow()!=foreground)
-                throw new Exception("Stash hit area moved or stole focus");
             void Mouse(int message,int x)=>AtlasTestMessage(target.Handle,message,
-                message==0x201?(IntPtr)1:IntPtr.Zero,(IntPtr)((23<<16)+x));
-            foreach(var (x,id) in new[]{(30,RecipeKeyId),(170,RecipeKeyId),(250,TradeKeyId),(355,TradeKeyId),
-                (420,StorageKeyId),(520,StorageKeyId)}){
-                clicked=0;
-                Mouse(0x201,x);Mouse(0x202,x);
-                if(clicked!=id)throw new Exception($"Stash click at {x} got {clicked} expected {id}");
+                message==0x201?(IntPtr)1:IntPtr.Zero,(IntPtr)((23<<16)+(int)(x*Zoom)));
+            // Windows can constrain a top-level test form to the runner's desktop.
+            // Send design-space clicks at the same scale as the rendered captions.
+            foreach(int requested in new[]{ShortcutWidth,1024}){
+                Width=requested;
+                SyncTarget();
+                if(target.Bounds!=RectangleToScreen(KeyArea) || GetForegroundWindow()!=foreground)
+                    throw new Exception("Stash hit area moved or stole focus");
+                foreach(var (x,id) in new[]{(30,RecipeKeyId),(170,RecipeKeyId),(250,TradeKeyId),(355,TradeKeyId),
+                    (420,StorageKeyId),(520,StorageKeyId)}){
+                    clicked=0;
+                    Mouse(0x201,x);Mouse(0x202,x);
+                    if(clicked!=id)throw new Exception($"Stash click at {x} got {clicked} expected {id}");
+                }
             }
             clicked=0;
             Mouse(0x201,30);Mouse(0x202,250);

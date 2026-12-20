@@ -2,17 +2,35 @@
 
 HUNGER Buddy is a Windows overlay for HUNGER. It reads your inventory from the screen, shows vendor and market prices, calculates crafting costs and tracks raid loot.
 
-## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.185/LootTracker-1.0.0-rc.185-win-x64.zip)
+## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.186/LootTracker-1.0.0-rc.186-win-x64.zip)
 
-[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.185/SHA256SUMS.txt) · [Installation](#your-first-raid) · [RC185 release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.185)
+[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.186/SHA256SUMS.txt) · [Installation](#your-first-raid) · [RC186 release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.186)
 
 [Join Discord](https://discord.gg/RTkhmy8ZMt) · [☕ Support development on Ko-fi](https://ko-fi.com/wigbolt) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
-## New in RC185
+## New in RC186
+
+### Crafting Assistant
+
+Open **Crafting Assistant** in the launcher or press **F6** in the Château. **Craftable now** starts with the recipes you can make most often from your last General Storage scan. The gold count marks the ingredient that runs out first.
+
+- **Total gain** compares crafting the full amount with selling the materials. Estimates assume one output per craft and use available bids with vendor prices as a fallback. Confirm orders before trading.
+- **Almost there** shows recipes missing one or two ingredient types. Check the missing quantities and the cost of buying them. **Most profitable** and **Better to sell** compare the two options.
+- Choose **Plan craft** to change the quantity, inspect the price breakdown or save a wishlist target. This leaves your stash unchanged. Without a scan, choose **Recipe book** to browse recipes and vendor estimates.
+
+![Crafting Assistant in the launcher showing 12 Deux and the gain from crafting](docs/deux-launcher-186.png)
+
+[See the in-game F6 view](docs/deux-f6-186.png) · Example with sample stock and prices.
+
+### Scanner and overlay fixes
+
+- Fixed a stack reading that could turn 16 Woodchips into 6 and temporarily lower the displayed loot value by 20 copper.
+- Fixed a 16:10 stash scan that could read beyond the bottom of the captured image. Improved capacity recognition on scaled displays and centered capture at 5120 × 1440.
+- Updated Trading Post and the crafting panels with clearer columns, compact prices and matching in-game controls.
 
 ### My Stash
 
-Open **General Storage** in the Château and scroll through the rows. Pause briefly so Buddy can read the icons and quantities. Press **F8** while the stash is open, or choose **My Stash** in the launcher to review your last scan.
+Open **General Storage** or **Weapon Storage** in the Château. Scroll slowly and pause briefly after each move. Press **F8** to review your scan or open **My Stash** in the launcher. **General** and **Weapons** keep separate totals and value histories. The combined vendor estimate uses both saved scans.
 
 - **Items** compares your stock with current buyer demand. **Extra total** uses the available quantities at each price above vendor. Select an item to view the calculation. **View all bids** opens Trading Post. The external arrow opens Companion.
 - **Scan review** shows which slots need attention. Hover items marked with a red ! to reveal their titles. Gold slots use cached values. Recheck shared icons after sorting or use **Rescan stash** in the overlay.
@@ -20,13 +38,13 @@ Open **General Storage** in the Château and scroll through the rows. Pause brie
 
 The launcher keeps your last inventory reading when the game closes. With market data enabled, bids refresh about every five minutes while Buddy runs. A grouped bid shows the first expiry. Offers can be filled earlier. Check Companion before trading.
 
-![My Stash showing buyer demand, expiry, vendor prices and potential extra value](docs/my-stash-185.png)
+![My Stash showing buyer demand, expiry, vendor prices and potential extra value](docs/my-stash-186.png)
 
-![Seven days of stash value with vendor value in gold and extra from bids in green](docs/stash-history-185.png)
+![Value history showing one confirmed day and six days without scans](docs/value-history-186.png)
 
-*Both screenshots use sample items, prices and scan history.*
+*These in-game screenshots show a saved scan. Striped bars mark days without a confirmed scan.*
 
-### More changes since RC181
+### Also available since RC185
 
 - Open a recent expedition for an item-by-item breakdown of pickups, final counts, lockbox loot and coins.
 - Choose **Per stack** or **Per item** for hover and container prices. Totals still use whole stacks.
@@ -51,7 +69,7 @@ The Windows Forms app now separates [screen geometry](work/Source/DisplayGeometr
 
 [Focus handling](work/Source/FocusSession.cs) coordinates background window capture and foreground DXGI scans. The [animated price layer](work/Source/PriceSlide.cs) reuses a Direct3D device for DirectComposition. [Search progress](work/Source/RevealProgress.cs) only affects the display, so a counter change cannot add loot.
 
-[Compare RC181 with RC185](https://github.com/Wigbolt/HUNGER-Loot-Tracker/compare/v1.0.0-rc.181...v1.0.0-rc.185) · [Display testing](#display-testing) · [Build from source](#build-from-source)
+[Compare RC185 with RC186](https://github.com/Wigbolt/HUNGER-Loot-Tracker/compare/v1.0.0-rc.185...v1.0.0-rc.186) · [Display testing](#display-testing) · [Build from source](#build-from-source)
 
 ## Trading Post
 
@@ -69,21 +87,19 @@ Press **F7** without hovering to browse all items, or open **Trading Post** in t
 
 **Market prices are available to everyone.** No account or API key is needed to browse. Data comes from [HUNGER Companion](https://hunger-companion.com/community/trade) and refreshes every five minutes. Disable **Settings → Trading Post → Market data** to stop automatic checks.
 
-> **Already using Loot Tracker?** Finish your raid, then choose **Settings → Updates → Update & Restart**. RC185 keeps your saved reports and preferences. The ZIP and EXE still say `LootTracker` so older versions can install this update. Check the version below **Check for updates** in the sidebar.
+> **Already using Loot Tracker?** Finish your raid, then choose **Settings → Updates → Update & Restart**. RC186 keeps your saved reports and preferences. The ZIP and EXE still say `LootTracker` so older versions can install this update. Check the version below **Check for updates** in the sidebar.
 
 ## Your first raid
 
 1. Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Choose **.NET Desktop Runtime → Windows → x64**.
-2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.185/LootTracker-1.0.0-rc.185-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.185/SHA256SUMS.txt). [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
+2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.186/LootTracker-1.0.0-rc.186-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.186/SHA256SUMS.txt). [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
 3. Set HUNGER to **English**, borderless fullscreen and default UI scale on your primary display. Complete the five setup tabs and click **Save settings**. You can reopen any section directly from **Settings**.
 4. **Set your starting inventory before looting.** Open Tab after spawn and wait for the counter. Opening a loot panel first also works, though hidden gear may be estimated. Items already in your bag at the first scan count as starting gear.
 5. Check Tab again after a bag swap or fast transfers. Before leaving, give Buddy one last look at your inventory and leave the XP screen visible briefly. If detection misses the ending, press **Ctrl + F11**.
 
 ## Plan a craft
 
-Open **Recipe book** in the launcher or press **F6** in the Château. Search by recipe or ingredient, or pick one of nine professions to see recipes in level order. Hover over a material in the stash and press F6 to start with its uses.
-
-![Recipe Book calculating material costs, output and estimated vendor profit for 15 Apple Pies](docs/recipe-139.png)
+Open **Crafting Assistant** and choose **Recipe book**. Search by recipe or ingredient, or pick one of nine professions to see recipes in level order. Hover over a material in the stash and press F6 to start with its uses.
 
 For example, set **Apple Pie** to **15 crafts**. The calculator shows 45 Fine Cinnamon, 60 Fresh Apples and 60 Flour. With the bundled vendor prices and one pie per craft, the output is worth **24 silver and 75 copper more** than the ingredients.
 
@@ -95,7 +111,7 @@ For example, set **Apple Pie** to **15 crafts**. The calculator shows 45 Fine Ci
 
 ![HUNGER Buddy overview with extraction rate, loot by map and recent expeditions using sample data](docs/overview-185.png)
 
-The sidebar puts **Recipe Book**, **Trading Post** and **My Stash** inside the launcher. In game, **F6**, **F7** and **F8** open the same tools over your stash. On **Overview**, select a map and scroll through **Recent expeditions** to find a report. You can revisit each setup choice in **Settings**.
+The sidebar puts **Crafting Assistant**, **Trading Post** and **My Stash** inside the launcher. In game, **F6**, **F7** and **F8** open the same tools over your stash. On **Overview**, select a map and scroll through **Recent expeditions** to find a report. You can revisit each setup choice in **Settings**.
 
 ## During an expedition
 
@@ -138,9 +154,9 @@ The launcher uses sample expeditions. The example report comes from an earlier b
 
 | Key | Action |
 | --- | --- |
-| F6 | Open Recipe Book in the Château |
+| F6 | Open Crafting Assistant in the Château |
 | F7 | Open Trading Post where available |
-| F8 | Open My Stash in General Storage |
+| F8 | Open My Stash in General or Weapon Storage |
 | Esc | Go back or close the active Buddy panel |
 | Ctrl + F8 | Scan the primary display manually |
 | Ctrl + F9 | Hide or restore the overlay |
@@ -169,10 +185,10 @@ At 2304 × 1440 the Sarlat Farm loading title can be missed. The tracker checks 
 
 ## Check your download
 
-RC185 is unsigned. Run this in PowerShell from your download folder and compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** from the same release.
+RC186 is unsigned. Run this in PowerShell from your download folder and compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** from the same release.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.185-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.186-win-x64.zip
 ```
 
 If they differ, stop. A matching hash checks integrity. It cannot verify the publisher independently. Keep Windows security protections enabled.

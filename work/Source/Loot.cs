@@ -3824,39 +3824,46 @@ partial class Loot : Form
                 if(Ink(b,x+u,y+v) && ++ink>=8) return true;
         return false;
     }
+    // Each edge test samples thirteen rows. Stop once its own threshold is
+    // reached or impossible. A failed test still runs every applicable fallback.
     static bool OuterRim(Bitmap b,int x,int y,int sign)
     {
-        int hits=0;
-        for(int j=9;j<100;j+=7)
-            if(G(b,x,y+j)-G(b,x-2*sign,y+j)>22) hits++;
-        return hits>=10;
+        int hits=0,misses=0;
+        for(int j=9;j<100;j+=7){
+            if(G(b,x,y+j)-G(b,x-2*sign,y+j)>22){
+                if(++hits==10)return true;
+            }else if(++misses==4)break;
+        }
+        return false;
     }
     static bool Side(Bitmap b, int x, int y, int sign)
     {
-        int hits = 0;
-        for (int j = 9; j < 100; j += 7)
-            if (G(b, x, y + j) - G(b, x + 5 * sign, y + j) > 16)
-                hits++;
-        if (hits >= 8)
-            return true;
-        if(ScaledInput(b)) {
-            int aligned=0;
-            for(int j=9;j<100;j+=7) {
+        int hits=0,misses=0;
+        for(int j=9;j<100;j+=7){
+            if(G(b,x,y+j)-G(b,x+5*sign,y+j)>16){
+                if(++hits==8)return true;
+            }else if(++misses==6)break;
+        }
+        if(ScaledInput(b)){
+            hits=misses=0;
+            for(int j=9;j<100;j+=7){
                 int rim=G(b,x,y+j),inside=G(b,x+sign*4,y+j);
                 int seam=G(b,x+sign,y+j);
-                if(rim-inside>8 || (rim-seam>4 && G(b,x+sign*3,y+j)-seam>4)) aligned++;
+                if(rim-inside>8 || (rim-seam>4 && G(b,x+sign*3,y+j)-seam>4)){
+                    if(++hits==9)return true;
+                }else if(++misses==5)break;
             }
-            if(aligned>=9 || OuterRim(b,x,y,sign)) return true;
+            if(OuterRim(b,x,y,sign))return true;
         }
         // A bright slot background can wash out the outer rim. Check its dark inner seam.
-        int seams = 0;
-        for (int j = 9; j < 100; j += 7)
-        {
-            int seam = G(b, x + sign, y + j);
-            if (G(b, x, y + j) - seam > 24 && G(b, x + 2 * sign, y + j) - seam > 24)
-                seams++;
+        hits=misses=0;
+        for(int j=9;j<100;j+=7){
+            int seam=G(b,x+sign,y+j);
+            if(G(b,x,y+j)-seam>24 && G(b,x+2*sign,y+j)-seam>24){
+                if(++hits==10)return true;
+            }else if(++misses==4)break;
         }
-        return seams >= 10;
+        return false;
     }
     class TagPrice
     {

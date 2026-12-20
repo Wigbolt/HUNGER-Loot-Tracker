@@ -19,11 +19,15 @@ partial class Loot {
         Batch.Evaluate(new float[400]);
         // No HWND, Graphics or mutable sprite cache crosses threads.
         _=findOffsets.Value;
+        // Deserialize immutable data here rather than during the first hover.
+        if(setup.Recipes)_=Catalog;
+        foreach(var m in typeof(CompositionHud).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
+            if(m.Name is "Present" or "Layer" or "Slide")RuntimeHelpers.PrepareMethod(m.MethodHandle);
         foreach(var method in typeof(PriceLayer).GetMethods(BindingFlags.Instance | BindingFlags.Static |
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)){
             if(method.Name is "SelectCraft" or "PopupDrop" or "DrawCraft" or "RecipeImage" or
                 "MakeStrip" or "MakeDetail" or "Tile" or "BorrowSprite" or "BuildSprite" or
-                "ApplyMatte" or "PaintPrices")
+                "ApplyMatte" or "PaintPrices" or "TrySlide" or "DrawLayer" or "FitLayer" or "RefreshTags")
                 RuntimeHelpers.PrepareMethod(method.MethodHandle);
         }
     }

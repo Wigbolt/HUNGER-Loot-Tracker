@@ -12,13 +12,23 @@ partial class Loot {
             if(Bounds!=area)ApplyBounds(area);
         }
         // Keep the entire original horizontal extent. Only trim empty bands.
-        // Always expand before animations, recipe targets or uncertain layouts.
+        // A single row needs the connector and the entire slide, not a desktop-sized bitmap.
+        Rectangle HoverBand(){
+            int edge=639+labels[0].panelOffset;
+            foreach(var tag in labels)if(tag.y+106!=edge)return canvas;
+            int top=Math.Max(0,(int)Math.Floor(edge*scale)+gridOffset.Y-8);
+            int bottom=Math.Min(canvas.Height,(int)Math.Ceiling(edge*scale)+gridOffset.Y+SlideHeight+8);
+            return bottom>top?new Rectangle(canvas.X,canvas.Y+top,canvas.Width,bottom-top):canvas;
+        }
         bool FitLayer(int extent,bool expand=false){
             using var position=new PriceStep(Part.Position);
             if(canvas.IsEmpty)canvas=Bounds;
             var area=Viewport(extent,expand);
+            bool band=area==canvas && extent==0 && depth==0 && viewportRow==0 && selection<0 &&
+                hubSource.IsEmpty && labels is { Count:>0 } && (focus!=null || motion.Enabled);
+            if(band)area=HoverBand();
             if(Bounds==area || Visible && Bounds.Contains(area))return false;
-            if(Visible)area=canvas;
+            if(Visible && !band)area=canvas;
             inset=area.Top-canvas.Top;
             ApplyBounds(area);
             return true;

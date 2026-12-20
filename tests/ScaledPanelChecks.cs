@@ -9,6 +9,7 @@ using System.Runtime.InteropServices;
 partial class Loot {
     public static int ScaleCost(){
         FixtureInput.GuardBenchmark();
+        Init();
         CheckCaptureSizes(true);
         return 0;
     }
@@ -56,7 +57,7 @@ partial class Loot {
         }finally{foreach(var tile in tiles)tile.Dispose();}
     }
 
-    static unsafe void EqualPixels(Bitmap a,Bitmap b){
+    static unsafe void EqualPixels(Bitmap a,Bitmap b,Color? scaledOverlayKey=null){
         var rect=new Rectangle(Point.Empty,a.Size);
         var x=a.LockBits(rect,ImageLockMode.ReadOnly,a.PixelFormat);
         var y=b.LockBits(rect,ImageLockMode.ReadOnly,b.PixelFormat);
@@ -64,7 +65,20 @@ partial class Loot {
             for(int j=0;j<a.Height;j++){
                 var p=new ReadOnlySpan<int>((byte*)x.Scan0+j*x.Stride,a.Width);
                 var q=new ReadOnlySpan<int>((byte*)y.Scan0+j*y.Stride,b.Width);
-                if(!p.SequenceEqual(q))throw new Exception($"Scaled pixel mismatch in row {j}");
+                if(p.SequenceEqual(q))continue;
+                if(!scaledOverlayKey.HasValue)throw new Exception($"Scaled pixel mismatch in row {j}");
+                // Fractional GDI+ transforms can round antialiasing by one level.
+                // Keep the transparency mask and alpha exact even on scaled overlays.
+                int key=scaledOverlayKey.Value.ToArgb();
+                for(int i=0;i<p.Length;i++){
+                    int u=p[i],v=q[i];
+                    if(u==v)continue;
+                    if(u==key || v==key || (u>>24)!=(v>>24))
+                        throw new Exception($"Overlay opacity mismatch at {i},{j}");
+                    for(int bit=0;bit<24;bit+=8)
+                        if(Math.Abs(((u>>bit)&255)-((v>>bit)&255))>1)
+                            throw new Exception($"Overlay color mismatch at {i},{j}");
+                }
             }
         }finally{a.UnlockBits(x);b.UnlockBits(y);}
     }

@@ -7,6 +7,48 @@ using System.Linq;
 
 partial class Loot {
     partial class PriceLayer {
+        public void CheckHoverPixels(Size size){
+            var previous=(scale,gridOffset);
+            try{
+                scale=DisplayScale(size);
+                gridOffset=new Point(2,-2);
+                int offset=ContainerOffset(size);
+                SetCanvas(new Rectangle(-25000,0,(int)Math.Ceiling(1006*scale),size.Height));
+                // Windows may clamp a 4K test window on a smaller desktop.
+                var untrimmed=Bounds;
+                var item=products.Find(p=>p.name=="Polished Firing Pin");
+                labels=shown;
+                labels.Add(new TagPrice{x=451,y=533+offset,width=106,product=item,qty=1,panelOffset=offset});
+                focus=craftItem=item;
+                focusX=451;focusY=533+offset;
+                using var full=new Bitmap(canvas.Width,canvas.Height);
+                using var result=new Bitmap(canvas.Width,canvas.Height);
+                foreach(int dy in new[]{0,78,MaxSlide}){
+                    dropFrom=dropTo=dy;
+                    SetCanvas(canvas);
+                    void Paint(Bitmap b){
+                        using var g=Graphics.FromImage(b);
+                        g.Clear(BackColor);
+                        using var args=new PaintEventArgs(g,ClientRectangle);
+                        DrawLayer(args);
+                    }
+                    Paint(full);
+                    if(!FitLayer(0) || Height>=canvas.Height)throw new Exception("Missing hover band");
+                    using var tile=new Bitmap(Width,Height);
+                    Paint(tile);
+                    using(var g=Graphics.FromImage(result)){
+                        g.Clear(BackColor);
+                        g.DrawImageUnscaled(tile,0,inset);
+                    }
+                    EqualPixels(full,result,scale==1?null:BackColor);
+                }
+                selection=0;
+                if(!ExpandLayer() || Bounds!=untrimmed || inset!=0)throw new Exception($"Recipe detail clipped {size} {Bounds} {untrimmed}");
+                selection=-1;
+                labels.Add(new TagPrice{x=451,y=645+offset,width=106,product=item,qty=1,panelOffset=offset});
+                if(HoverBand()!=canvas)throw new Exception("Multiple rows cropped");
+            }finally{(scale,gridOffset)=previous;}
+        }
         public void CheckPriceViewport(){
             var previous=(scale,gridOffset);
             try{

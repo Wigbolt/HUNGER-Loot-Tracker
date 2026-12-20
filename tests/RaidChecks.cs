@@ -29,6 +29,8 @@ class RaidChecks
         if(args.Length==1 && args[0]=="--slide")return Loot.MotionBench(true);
         if(args.Length==1 && args[0]=="--motion-bench")return Loot.MotionBench();
         if(args.Length==1 && args[0]=="--craft-bench")return Loot.CraftBench();
+        if(args.Length==1 && args[0]=="--container-bench")return Loot.ContainerBench();
+        if(args.Length==1 && args[0]=="--grid-bench")return Loot.GridBench();
         if(args.Length==1 && args[0]=="--resource-soak")return Loot.ResourceCycles(60);
         if(args.Length==1 && args[0]=="--resource-cycles")return Loot.ResourceCycles();
         if(args.Length==1 && args[0]=="--composition")return Loot.CheckComposition();
@@ -609,6 +611,7 @@ partial class Loot
             (2560,1080),(3440,1440),(3840,1600),(3840,1080),(5120,1440)}){
             Size size=new(w,h);
             var bounds=new Rectangle(Point.Empty,size);
+            if(measure)using(var layer=new PriceLayer())layer.CheckHoverPixels(size);
             using var f=new WideFrame(size,CaptureMode.Hub);
             using var output=new Bitmap(36,36);
             using var g=Graphics.FromImage(output);

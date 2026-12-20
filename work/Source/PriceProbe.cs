@@ -95,7 +95,7 @@ partial class Loot {
             PaintPrices(g);
             paintTiming.Draw+=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         }
-        public Action<string> PaintTrace;
+        public Action<string,double> PaintTrace;
         long requested;
         public void RequestPaint(bool partial){
             if(requested==0)requested=Stopwatch.GetTimestamp();
@@ -104,12 +104,17 @@ partial class Loot {
         protected override void WndProc(ref System.Windows.Forms.Message m){
             if(m.Msg!=15 || PaintTrace==null){base.WndProc(ref m);return;}
             long start=Stopwatch.GetTimestamp(),pending=requested,b=GC.GetAllocatedBytesForCurrentThread();
+            double before=PaintMs;
             requested=0;
             using(new PriceStep(Part.Paint))base.WndProc(ref m);
             long end=Stopwatch.GetTimestamp(),used=GC.GetAllocatedBytesForCurrentThread()-b;
             double ms=Stopwatch.GetElapsedTime(start,end).TotalMilliseconds;
-            if(pending!=0 || ms>=priceLimit)
-                PaintTrace(FormattableString.Invariant($"paintQpc={start} requestQpc={pending} sync={pp!=null} paintMs={ms:F4} requestToPaintEndMs={(pending==0?0:Stopwatch.GetElapsedTime(pending,end).TotalMilliseconds):F4} bytes={used}"));
+            if(pending!=0 || ms>=priceLimit){
+                // Preserve slow window paints even when OnPaint itself was fast.
+                double peak=ms>=SlowMs?ms:0;
+                string detail=peak>0?FormattableString.Invariant($" onPaintMs={PaintMs-before:F4} window={Width}x{Height}"):"";
+                PaintTrace(FormattableString.Invariant($"paintQpc={start} requestQpc={pending} sync={pp!=null} paintMs={ms:F4} requestToPaintEndMs={(pending==0?0:Stopwatch.GetElapsedTime(pending,end).TotalMilliseconds):F4} bytes={used}{detail}"),peak);
+            }
         }
     }
 }

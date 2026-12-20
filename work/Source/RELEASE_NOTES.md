@@ -9,6 +9,8 @@ Windows x64 · Unsigned local performance test
 - Reuse icon sampling positions and avoid a repeated template comparison for uncertain stash items.
 - Prepare the enlarged capacity badge only when Windows OCR is needed.
 - Include icon sampling and stack splitting in the existing background warmup.
+- Prepare the hidden animation surface once and load recipe data in the background. Single-row container hovers redraw a smaller area. Recipe details still use the full canvas.
+- Skip unnecessary edge samples once the result is certain. Keep slow window paint timings in the existing price log.
 
 Verify the Windows archive before launching LootTracker-1.0.0-rc.187.exe.
 

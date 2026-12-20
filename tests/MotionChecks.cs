@@ -51,7 +51,11 @@ partial class Loot {
             SelectCraft(new Point(430,550),true,frame);
             ExpandLayer();
             PaintSlide();
-            if(!composed || slide.Top!=Top+639 || Height!=canvas.Height)throw new Exception($"First visible slide alignment composed={composed} top={slide?.Top} base={Top} height={Height} target={dropTo}");
+            // The overlay can move, but the animated window must stay on the
+            // same screen pixels and fit completely inside the new band.
+            if(!composed || slide.Top!=canvas.Top+639 || Top!=canvas.Top+inset ||
+                slide.Left!=canvas.Left || Height>=canvas.Height || !Bounds.Contains(slide.Bounds))
+                throw new Exception($"First visible slide alignment composed={composed} top={slide?.Top} base={Top} height={Height} target={dropTo}");
             SelectCraft(new Point(539,550),true,frame);
             PaintSlide();
             if(!IsFocus(shown[1]) || !slide.Visible)throw new Exception("Hover swap");

@@ -236,6 +236,8 @@ partial class Loot {
             if(rows==null || index<0 || index>=rows.Length)return;
             selection=selection==index ? -1 : index;
             details=Rectangle.Empty;
+            // A selected recipe can extend above or below the animated strip.
+            if(selection>=0 && Visible && hubSource.IsEmpty && inset!=0 && ExpandLayer())return;
             Invalidate();
         }
         static int CardWidth(int totalWidth,int count)=>Math.Clamp(Math.Max(totalWidth,count*Cell+22),484,850);

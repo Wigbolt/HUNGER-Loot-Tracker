@@ -30,7 +30,13 @@ partial class Loot {
             try{
                 slide??=new SlideWindow();
                 slide.Prepare(new Size(Width,SlideHeight));
-            }catch(Exception ex){DisableSlide(ex);}
+            }catch(Exception ex){DisableSlide(ex);return;}
+            try{slide.PrimeHiddenSurface();}
+            catch(Exception ex){
+                // A failed optional warmup must not disable the first real slide.
+                WarnOnce("Slide warmup",ex);
+                ResetSlide();
+            }
         }
         void DisableSlide(Exception ex){
             WarnOnce("Slide composition",ex);
@@ -107,6 +113,11 @@ partial class Loot {
                     if(!SetLayeredWindowAttributes(Handle,0,255,2))throw new System.ComponentModel.Win32Exception();
                     renderer=new CompositionHud(Handle,size,slide:true);
                 }
+            }
+            // Pay the first composition commit once during window preparation.
+            // Present clears the surface. No bitmap upload, animation or Show.
+            public void PrimeHiddenSurface(){
+                if(!Visible && renderer.Commits==0)renderer.Present(static _=>{});
             }
             public void Render(Form owner,Rectangle bounds,Action<Graphics> paint,float from,float to,double seconds,ref PaintTiming timing){
                 long start=Stopwatch.GetTimestamp();

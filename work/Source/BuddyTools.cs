@@ -30,18 +30,21 @@ partial class Loot {
         }
         return result;
     }
-    sealed class BuddyPanel:Glass {
+    sealed partial class BuddyPanel:Glass {
         public bool book,trade;
         bool weapons;
         public bool stash;
         long subtotal=-1;
         string progress;
         const int CraftKeyWidth=219;
-        public int ShortcutWidth=>203+(book?CraftKeyWidth:0)+(trade?177:0)+(stash?177:0)+(progress!=null?370:0);
+        public int ShortcutWidth=>203+(book?CraftKeyWidth:0)+(trade?177:0)+(stash?177:0)+(progress!=null?420:0);
         public void SetShortcuts(bool recipes,bool orders,bool storageKey,bool showValue,Storage snapshot,bool verifying,string hint=null,bool weaponTab=false){
-            string next=showValue?snapshot?.Capacity>0?(snapshot.Cached.Count>0?"~ ":"")+$"{snapshot.Slots.Count} / {snapshot.Used}"+(verifying?" …":""):hint??"Scanning…":null;
-            long value=showValue && snapshot?.Capacity>0?snapshot.Vendor:-1;
-            if(weapons==weaponTab && book==recipes && trade==orders && stash==storageKey && progress==next && subtotal==value)return;
+            bool known=showValue && snapshot?.Capacity>0;
+            if(weapons!=weaponTab || !known)scan=default;
+            bool repaint=known && scan.Update(snapshot,verifying,Environment.TickCount64);
+            string next=!showValue?null:known?scan.Label:hint??"Scanning…";
+            long value=known?snapshot.Vendor:-1;
+            if(!repaint && weapons==weaponTab && book==recipes && trade==orders && stash==storageKey && progress==next && subtotal==value)return;
             weapons=weaponTab;
             book=recipes;trade=orders;stash=storageKey;progress=next;subtotal=value;
             Invalidate();
@@ -58,7 +61,7 @@ partial class Loot {
         protected override void OnPaint(PaintEventArgs e){
             var g=e.Graphics;
             if(bid==null){
-                float z=Height/54f;
+                float z=Math.Min(Height/54f,Width/(float)ShortcutWidth);
                 g.Clear(AtlasRail);
                 using var trim=new Pen(Color.FromArgb(78,73,62));
                 g.DrawRectangle(trim,0,0,Width-1,Height-1);
@@ -86,9 +89,11 @@ partial class Loot {
                     int edge=(int)((x-20)*z);
                     g.DrawLine(trim,edge,Height/4,edge,Height*3/4);
                     Rectangle Box(int dx,int w)=>new((int)((x+dx)*z),0,(int)(w*z),Height);
-                    TextRenderer.DrawText(g,z<.65f?"Value":weapons?"Weapons":"Stash value",text,Box(0,100),AtlasPaper,AtlasFlags);
+                    string caption=scan.Cached?(weapons?"≈ Weapons":"Est. value"):z<.65f?"Value":weapons?"Weapons":"Stash value";
+                    TextRenderer.DrawText(g,caption,text,Box(0,100),AtlasPaper,AtlasFlags);
                     if(subtotal>=0)AtlasMoney(g,subtotal,Box(105,166),Math.Max(11,(int)(18*z)));
-                    TextRenderer.DrawText(g,progress,shortcut,Box(subtotal<0?108:276,subtotal<0?230:98),AtlasGold,AtlasFlags);
+                    if(subtotal<0)TextRenderer.DrawText(g,progress,shortcut,Box(108,290),AtlasGold,AtlasFlags);
+                    else scan.Draw(g,Box(271,150),shortcut,z);
                 }
                 return;
             }

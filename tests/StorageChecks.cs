@@ -109,6 +109,7 @@ partial class Loot {
         return result.Capacity>0 && result.Slots.Count>0 && result.Missing>=0?0:1;
     }
     static void CheckStorage(){
+        CheckScanFeedback(null);
         static void Expect(bool ok,string message){
             if(!ok)throw new Exception("Stash: "+message);
         }

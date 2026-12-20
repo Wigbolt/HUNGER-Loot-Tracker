@@ -2,6 +2,7 @@
 
 Windows x64 · Unsigned local performance test
 
+- The stash bar shows newly confirmed slots and a green check when all occupied slots are verified. Cached slots still need confirmation.
 - Scale fully captured inventory and loot panels directly from the current frame. Keep the existing path for clipped regions and hover samples.
 - Reduce temporary allocations when reading stack quantities and coins, including scaled displays.
 - Reuse icon sampling positions and avoid a repeated template comparison for uncertain stash items.

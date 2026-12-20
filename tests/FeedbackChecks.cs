@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System;
+using System.Drawing;
+using System.IO;
+
+partial class Loot {
+    public static int CheckScanFeedback(string folder){
+        var s=new Storage{Used=195,Capacity=255};
+        for(int i=1;i<=195;i++)s.Slots[i]=new Stock("Test",1,2476);
+        for(int i=1;i<=109;i++)s.Cached.Add(i);
+        var f=new ScanFeedback();
+        void Check(bool ok){if(!ok)throw new Exception("Stash feedback "+f.Label);}
+        Check(f.Update(s,false,0) && !f.Complete && f.Label=="86 / 195 verified");
+        Check(!f.Update(s,false,1500));
+        s.Cached.Remove(1);
+        Check(f.Update(s,false,1600) && f.Added==1 && !f.Complete);
+        Check(f.Update(s,false,2700) && f.Added==0 && !f.Complete);
+        s.Cached.Clear();
+        Check(f.Update(s,true,3000) && !f.Complete);
+        Check(f.Update(s,false,3100) && f.Complete && f.Label=="Scan complete");
+        s.Slots.Remove(195);
+        Check(f.Update(s,false,3200) && !f.Complete && f.Added==0);
+        s.Slots[195]=s.Slots[1];
+        Check(f.Update(s,false,3300) && f.Complete && f.Added==1);
+        Check(f.Update(s,false,3800) && f.Update(s,false,4200) && !f.Update(s,false,4300));
+        s.Slots[195]=new Stock("Replacement",1,2480);
+        Check(!f.Update(s,false,6600) && f.Added==0 && !f.Update(s,false,6700));
+        Check(f.Update(new Storage{Capacity=30},false,7000) && !f.Complete);
+        if(folder!=null){
+            Directory.CreateDirectory(folder);
+            using var tools=new BuddyPanel();
+            void Preview(string name,int height=54,bool weapon=false){
+                tools.SetShortcuts(true,true,true,true,s,false,weaponTab:weapon);
+                tools.ClientSize=new Size(tools.ShortcutWidth*height/54,height);
+                using var image=new Bitmap(tools.Width,height);
+                tools.DrawToBitmap(image,tools.ClientRectangle);
+                image.Save(Path.Combine(folder,name+".png"));
+            }
+            for(int i=1;i<=109;i++)s.Cached.Add(i);
+            Preview("cached");
+            s.Cached.Remove(1);
+            Preview("confirmed");
+            s.Cached.Clear();
+            Preview("start");
+            System.Threading.Thread.Sleep(450);
+            Preview("finish");
+            System.Threading.Thread.Sleep(450);
+            Preview("complete");
+            Preview("small",27);
+            Preview("weapon",54,true);
+        }
+        Console.WriteLine("PASS stash feedback, cache, pause, reopen, completion and idle");
+        return 0;
+    }
+}

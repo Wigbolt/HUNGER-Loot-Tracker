@@ -10,6 +10,7 @@ class RaidChecks
     [STAThread]
     static int Main(string[] args)
     {
+        if(args.Length==2 && args[0]=="--stash-feedback")return Loot.CheckScanFeedback(args[1]);
         if((args.Length==1 && args[0] is "--probe-bench" or "--inventory-bench") ||
            (args.Length==2 && int.TryParse(args[0],out _)))FixtureInput.GuardBenchmark();
         if(args.Length==2 && args[0]=="--raid-hud")return Loot.CheckRaidHud(args[1]);

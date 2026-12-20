@@ -19,6 +19,7 @@ partial class Loot {
         if(weapons)forceFreshWeapons|=fresh;
         else forceFreshStorage|=fresh;
         storageMarks?.Hide();
+        stashTools?.ResetFeedback();
         storageScan=null;
         storageHint=storageSource=null;
         storageRequestedAt=0;

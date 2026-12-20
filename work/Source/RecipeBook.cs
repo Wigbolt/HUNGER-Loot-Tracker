@@ -261,7 +261,7 @@ partial class Loot {
             if(menuKey!=null)return;
             int y=(int)(e.Y/zoom);
             int x=(int)(e.X/zoom);
-            if(e.Button==MouseButtons.Left && (!Assist || assistant.Scanned) && names.Length>0 && Detail==null && batch.Track.Contains(x,y)){
+            if(e.Button==MouseButtons.Left && (!Assist || assistant.Scanned) && names.Length>0 && Detail==null && !Overview && batch.Track.Contains(x,y)){
                 dragRecipe=names[selected];
                 Capture=true;
                 SetCrafts(dragRecipe,batch.At(x));
@@ -296,9 +296,9 @@ partial class Loot {
             if(hotLink!=link || hoverHint!=hint || hotTab!=tab){
                 hotTab=tab;hotLink=link;hoverHint=hint;Invalidate();
             }
-            Cursor=AssistToggle.Contains(p) || Assist && (Filters.Contains(p) || SortBox.Contains(p) || assistant.HelpVisible && CraftAssistant.Dismiss(Intro).Contains(p) || HelpBox.Contains(p) || RefreshBox.Contains(p)) || link!=null || (p.X>=731 && p.X<778 && p.Y>=TopRow && p.Y<TopRow+Math.Min(PageSize,names.Length-first)*Row) || (names.Length>0 && TrackBox.Contains(p)) ||
+            Cursor=AssistToggle.Contains(p) || Assist && (Filters.Contains(p) || SortBox.Contains(p) || assistant.HelpVisible && CraftAssistant.Dismiss(Intro).Contains(p) || HelpBox.Contains(p) || RefreshBox.Contains(p)) || link!=null || (p.X>=731 && p.X<778 && p.Y>=TopRow && p.Y<TopRow+Math.Min(PageSize,names.Length-first)*Row) || (names.Length>0 && (!Overview && TrackBox.Contains(p) || Assist && Detail==null && PlanBox.Contains(p))) ||
                 (Detail!=null && (PrevBox.Contains(p) || NextBox.Contains(p) || (TitleBox.Contains(p) && all.Contains(Detail)))) ||
-                (names.Length>0 && Detail==null && (
+                (names.Length>0 && Detail==null && !Overview && (
                 batch.Max.Contains(p) || batch.Plus.Contains(p) || batch.Minus.Contains(p) || batch.Track.Contains(p))) ||
                 WishTab.Contains(p) || MaterialTab.Contains(p) || (trail.Count>0 && BackBox.Contains(p))
                 ? Cursors.Hand:Cursors.Default;
@@ -518,8 +518,9 @@ partial class Loot {
             Label(Detail!=null?(all.Contains(name)?"MATERIAL   ·   OPEN RECIPE  ›":"MATERIAL"):Catalog.Recipes[name].Job.ToUpperInvariant()+"    ·    LV. "+Catalog.Recipes[name].Level,
                 new Rectangle(846+icon+14,ty,453,24),15,gold);
             Label(name,new Rectangle(846+icon+14,ty+24,Detail==null?365-icon:453,32),Detail==null && name.Length>20?18:23,Brushes.WhiteSmoke,bold:true);
-            if(Detail==null){
-                Label(Assist?"Vendor each":"Sell value each",new Rectangle(1230,ty,163,24),15,muted,true);
+            if(Assist && Detail==null)ActionBox(PlanBox,assistant.PlanLabel,false);
+            else if(Detail==null){
+                Label("Sell value each",new Rectangle(1230,ty,163,24),15,muted,true);
                 AmountAt(ValueOf(name),1390,ty+40,160);
             }
             void AmountAt(long? amount,int right,int y,int width){
@@ -557,6 +558,10 @@ partial class Loot {
                 PriceLayer.Tile,(item,_)=>hotLink==item);
             else PaintEstimate(g,name,plan,new(846,GainTop,547,GainHeight),TableGap,PartH,
                 all.Contains,(item,_)=>hotLink==item,PriceLayer.Tile);
+            if(Overview){
+                Label(assistant.Status,new Rectangle(846,640,547,32),14,muted);
+                return;
+            }
             int by=batch.Bounds.Y;
             g.DrawLine(rule,846,by-9,1393,by-9);
             Label("Quantity",new Rectangle(846,by,65,batch.Bounds.Height),14,muted);

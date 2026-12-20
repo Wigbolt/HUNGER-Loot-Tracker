@@ -118,6 +118,8 @@ partial class Loot {
         v.SelectPage(0);
         v.SelectPage(2);
         Save("Ready-launcher");
+        book.PreviewDeux();
+        Save("Deux-launcher");
         v.storage.Slots[++v.storage.Used]=new("Old Gunpowder",96,1);
         v.storage.Cached.Add(1);
         book.ReloadCachedPreview();
@@ -138,6 +140,7 @@ partial class Loot {
         Console.WriteLine("PASS assistant launcher and F6 selection, filters, five ingredients and stash refresh");
     }
     sealed partial class AtlasBook {
+        public void PreviewDeux()=>SelectItem("Deux");
         public void ReloadCachedPreview(){assistant.Toggle();assistant.Toggle();Reload(false);}
         public void StartAssistant(){
             if(!Assist || assistant.Scanned)throw new Exception("Assistant should open without a scan");
@@ -166,6 +169,9 @@ partial class Loot {
             hits.Single(h=>h.rect.Contains(Split-60,ListY-15)).open();
             if(detail!="Crude Ammunition")throw new Exception("Launcher sort by stock");
             DrawToBitmap(frame,ClientRectangle);
+            if(hits.Any(h=>h.rect==CraftSlider.Max) || OnSlider(CraftSlider.Track.Location))throw new Exception("Hidden launcher controls active");
+            hits.Single(h=>h.rect==PlanBox).open();
+            DrawToBitmap(frame,ClientRectangle);
             var slider=CraftSlider;
             hits.Single(h=>h.rect==slider.Max).open();
             if(drafts[detail].Crafts!=79 || slider.At(slider.Track.Right)!=79)throw new Exception("Launcher stock preset");
@@ -187,6 +193,10 @@ partial class Loot {
             using var frame=new Bitmap(Width,Height);
             DrawToBitmap(frame,ClientRectangle);
             frame.Save(Path.Combine(path,"Ready-F6.png"));
+            SelectRow(Array.IndexOf(names,"Deux"));
+            DrawToBitmap(frame,ClientRectangle);
+            frame.Save(Path.Combine(path,"Deux-F6.png"));
+            SelectRow(0);
             ClickAt(CraftAssistant.Dismiss(Intro).Location);
             if(assistant.HelpVisible)throw new Exception("F6 intro dismiss");
             ClickAt(HelpBox.Location);
@@ -198,7 +208,11 @@ partial class Loot {
             ClickAt(SortBox.Location);
             if(names[0]!="Crude Ammunition")throw new Exception("F6 sort by stock");
             ClickAt(batch.Max.Location);
+            if(Current(names[selected]).Crafts!=1)throw new Exception("Hidden F6 controls active");
+            ClickAt(PlanBox.Location);
+            ClickAt(batch.Max.Location);
             if(Current(names[selected]).Crafts!=79 || batch.At(batch.Track.Right)!=79)throw new Exception("F6 stock preset");
+            ClickAt(PlanBox.Location);
             Navigate("Cook");
             if(names.Length!=0)throw new Exception("Unavailable profession");
             DrawToBitmap(frame,ClientRectangle);
@@ -212,6 +226,7 @@ partial class Loot {
             SelectRow(Array.IndexOf(names,name));
             DrawToBitmap(frame,ClientRectangle);
             frame.Save(Path.Combine(path,"Ready-five.png"));
+            ClickAt(PlanBox.Location);
             ClickAt(batch.Plus.Location);
             DrawToBitmap(frame,ClientRectangle);
             frame.Save(Path.Combine(path,"Assistant-F6.png"));

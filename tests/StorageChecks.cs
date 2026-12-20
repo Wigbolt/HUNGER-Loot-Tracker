@@ -52,6 +52,24 @@ partial class Loot {
         using var wide=new WideFrame(new Size(5120,1440),CaptureMode.Hub);
         foreach(var file in Directory.GetFiles(folder,"*.png").OrderBy(x=>x)){
             using var image=new Bitmap(file);
+            if(image.Height==1440 && image.Width is 1100 or 2304){
+                var display=new Size(2304,1440);
+                float scale=DisplayScale(display);
+                using var tile=image.Clone(PhysicalBounds(new(0,0,1210,1440),scale,Point.Empty),System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+                using var normalized=new Bitmap(1210,1440){Tag=display};
+                using(var canvas=Graphics.FromImage(normalized))
+                    Resample(canvas,tile,new RectangleF(0,0,tile.Width/scale,tile.Height/scale));
+                if(StashWidth(normalized,50,201)!=106)continue;
+                general++;
+                var shelf=scan.Analyze(normalized,true);
+                if(shelf==null)continue;
+                if(scan.CapacitySource=="digits")native++;
+                accepted++;
+                scan.Merge(shelf);
+                scan.Markers(shelf);
+                Console.WriteLine($"{Path.GetFileName(file)} {shelf.Used}/{shelf.Capacity} {shelf.Read.Count} {scan.Current.Slots.Count}");
+                continue;
+            }
             if(image.Height!=1440 || image.Width is not (2560 or 5120))throw new Exception("Expected native 1440p frames");
             int left=ViewLeft(image.Size,1);
             using var crop=new Bitmap(NativeStash.Width,NativeStash.Height);
@@ -112,6 +130,17 @@ partial class Loot {
             Expect(StorageBadge.Read(badge)==default,"missing slash");
             for(int y=0;y<16;y++)badge.SetPixel(1091-(y+2)*10/22,216+y,Color.Black);
             Expect(StorageBadge.Read(badge)==(210,215),"offline capacity");
+            // 16:10 has a 1451px grid bottom but only 1440 normalized capture rows.
+            using(var tall=new Bitmap(1210,1440)){
+                using(var canvas=Graphics.FromImage(tall)){
+                    canvas.DrawImageUnscaled(badge,0,0);
+                    canvas.FillRectangle(Brushes.Black,96,200,20,45);
+                    canvas.FillRectangle(Brushes.Gray,118,200,44,45);
+                }
+                var clipped=new StorageScan();
+                Expect(clipped.Analyze(tall,true)==null && clipped.Blocked=="Uncover scrollbar",
+                    "tall capture with hidden scrollbar");
+            }
             using(var g=Graphics.FromImage(badge))g.FillRectangle(Brushes.Black,1098,216,7,16);
             Expect(StorageBadge.Read(badge)==default,"covered digit");
         }

@@ -40,7 +40,7 @@ partial class Loot {
             }
             if(material!=null && ItemBox.Contains(p))return Pin+material;
             if(names.Length==0 || Assist && !assistant.Scanned)return null;
-            if(TitleBox.Contains(p) || TrackBox.Contains(p))
+            if(TitleBox.Contains(p) || !Overview && TrackBox.Contains(p))
                 return Detail!=null?Pin+Detail:names[selected];
             var link=LinkAt(p);
             return link==null?null:Detail==null?Pin+link:link;

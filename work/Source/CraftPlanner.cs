@@ -99,7 +99,7 @@ partial class Loot {
         const string Saved="Wishlist",Materials="Materials";
         const int GainTop=194,GainHeight=74,TableGap=12;
         const int PartY=GainTop+GainHeight+TableGap+28;
-        int PartH=>names.Length==0 || Detail!=null?42:Assist?Math.Min(60,144/Catalog.Recipes[names[selected]].Parts.Count):Math.Min(68,(batch.Bounds.Top-PartY-34-12)/(Catalog.Recipes[names[selected]].Parts.Count+1));
+        int PartH=>names.Length==0 || Detail!=null?42:Assist?Math.Min(64,(Overview?279:144)/Catalog.Recipes[names[selected]].Parts.Count):Math.Min(68,(batch.Bounds.Top-PartY-34-12)/(Catalog.Recipes[names[selected]].Parts.Count+1));
         static readonly Rectangle WishTab=new(824,15,190,44),MaterialTab=new(1028,15,191,44),
             BackBox=new(348,15,150,44),TrackBox=new(846,640,547,45);
         static readonly Rectangle RemoveBox=new(1135,640,258,45);
@@ -142,6 +142,8 @@ partial class Loot {
             var key=Catalog.Recipes[names[selected]].Parts.Keys.ElementAtOrDefault((p.Y-PartY)/PartH);
             return key;
         }
+        Rectangle PlanBox=>new(1230,110+GuideShift,163,36);
+        bool Overview=>Assist && Detail==null && !assistant.Planning;
         bool PlannerClick(Point p){
             if(WishTab.Contains(p)){Navigate(Saved);return true;}
             if(MaterialTab.Contains(p)){Navigate(Materials);return true;}
@@ -159,6 +161,8 @@ partial class Loot {
                 Invalidate();
                 return true;
             }
+            if(Assist && PlanBox.Contains(p)){assistant.Planning=!assistant.Planning;Invalidate();return true;}
+            if(Overview)return false;
             var plan=Current(name);
             if(TrackBox.Contains(p)){
                 bool remove=RemoveBox.Contains(p) && wishes.TryGetValue(name,out var old) && old!=plan;

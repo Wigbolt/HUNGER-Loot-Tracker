@@ -216,6 +216,12 @@ partial class Loot {
             using var image=new SoftwareBitmap(BitmapPixelFormat.Gray8,w,h);
             image.CopyFromBuffer(bytes.AsBuffer());
             var words=engine.RecognizeAsync(image).AsTask().GetAwaiter().GetResult().Text.Replace(" ","").Split('/');
+            // A resampled slash can disappear from the grayscale OCR result.
+            if(words.Length!=2 && b.Tag is Size display && TallHud(display)){
+                for(int i=0;i<bytes.Length;i++)bytes[i]=bytes[i]<125?(byte)0:(byte)255;
+                image.CopyFromBuffer(bytes.AsBuffer());
+                words=engine.RecognizeAsync(image).AsTask().GetAwaiter().GetResult().Text.Replace(" ","").Split('/');
+            }
             if(words.Length!=2 || !int.TryParse(words[0],out int used) || !int.TryParse(words[1],out int cap) ||
                 used<0 || cap<1 || used>cap || cap>int.MaxValue/112)return default;
             last=bytes;
@@ -239,7 +245,7 @@ partial class Loot {
             var slot=verified?.bounds??Rectangle.Empty;
             int x=slot.X,y=slot.Y;
             bool titled=verified is {slot:-1,count:>0} && verified.item.name!=KeyLabel &&
-                slot.Width==106 && x>=67 && x<=1075 && (x-67)%112==0 && y>=275 && y+106<275+height &&
+                slot.Width==106 && x>=67 && x<=1075 && (x-67)%112==0 && y>=275 && y+106<Math.Min(b.Height,275+height) &&
                 StorageRims(b,x,y) && HighlightRim(b,x,y) &&
                 KeyCore(IconFeatures(b,x,y,false),verified.item)>.72;
             // While OCR is pending, use the previous grid only as a hypothesis.
@@ -252,7 +258,7 @@ partial class Loot {
             var neighbours=new Dictionary<int,Stock>();
             for(int dy=-10;dy<=10;dy++){
                 int top=y+112*dy;
-                if(top<275 || top+106>=275+height)continue;
+                if(top<275 || top+106>=Math.Min(b.Height,275+height))continue;
                 for(int c=0;c<10;c++){
                     int left=67+112*c;
                     if(left==x && dy==0 || !StorageRims(b,left,top))continue;
@@ -317,7 +323,8 @@ partial class Loot {
             int travel=Math.Max(0,rows*112-height),scroll=0;
             if(travel>0){
                 var lit=new List<int>();
-                for(int y=275;y<275+height;y++)if(G(b,1199,y)>Math.Max(G(b,1194,y),G(b,1204,y))+30)lit.Add(y);
+                // Tall layouts extend eleven pixels past the normalized capture. Keep full thumb geometry.
+                for(int y=275;y<Math.Min(b.Height,275+height);y++)if(G(b,1199,y)>Math.Max(G(b,1194,y),G(b,1204,y))+30)lit.Add(y);
                 double thumb=(height-6d)*height/(rows*112);
                 if(lit.Count==0 || Math.Abs(lit.Count-thumb)>Math.Max(24,thumb*.12))
                     return Weapons?null:ResolveCovered(b,used,capacity,height,verified);
@@ -351,7 +358,7 @@ partial class Loot {
                     int id=r*columns+col+1,x=67+col*(width+6);
                     if(id>capacity)break;
                     int best=160,row=-1;
-                    for(int y=Math.Max(275,guess-2);y<=Math.Min(guess+2,275+height-107);y++){
+                    for(int y=Math.Max(275,guess-2);y<=Math.Min(guess+2,Math.Min(b.Height,275+height)-107);y++){
                         int score=0;
                         for(int i=x+10;i<x+98;i+=9)
                             score+=Math.Min(70,G(b,i,y)-G(b,i,y+5))+Math.Min(70,G(b,i,y+105)-G(b,i,y+100));

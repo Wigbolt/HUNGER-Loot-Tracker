@@ -190,7 +190,8 @@ partial class Loot {
         BatchSlider CraftSlider=>new(new Rectangle(Split+25,WishY-46-BreathingRoom,Width-Split-26,32),Assist?assistant.Preset(detail):0);
         string dragRecipe;
         readonly ToolTip hints=new();
-        bool OnSlider(Point p)=>(!Assist || assistant.Scanned) && detail!=null && detail==Plain(detail) && CraftSlider.Track.Contains(p);
+        Rectangle PlanBox=>new(Width-113,78+SearchY-77,112,25);
+        bool OnSlider(Point p)=>(!Assist || assistant.Scanned && assistant.Planning) && detail!=null && detail==Plain(detail) && CraftSlider.Track.Contains(p);
         void SetCrafts(string name,int value){
             int crafts=Math.Clamp(value,1,999);
             if(drafts.TryGetValue(name,out var old) && old.Crafts==crafts)return;
@@ -415,7 +416,8 @@ partial class Loot {
             BookText(g,type,new(x+69,78+shift,w-70-(pin?0:small?111:148),22),13,AtlasGold);
             int unitWidth=pin?0:small?0:148;
             BookTitle(g,name,new(x+69,100+shift,w-70-unitWidth,37),small?18:22);
-            if(!pin && small){
+            if(!pin && Assist)Button(PlanBox,assistant.PlanLabel,()=>{assistant.Planning=!assistant.Planning;Invalidate();});
+            else if(!pin && small){
                 Money(ValueOf(name),new(x+w-106,77,106,23));
             }else if(!pin){
                 DashText(g,Assist?"Vendor each":"Sell value each",new(x+w-unitWidth,78+shift,unitWidth,22),13,AtlasSoft,false,false,true);
@@ -425,8 +427,9 @@ partial class Loot {
             var plan=drafts.GetValueOrDefault(detail)??old??new Plan();
             bool editing=!pin && old!=null && old!=plan;
             string action=pin?(old==null?"Add material to wishlist":"Remove material from wishlist"):CraftAction(old,plan);
-            Button(new(x,WishY,editing?w*3/5-6:w,39),action,()=>Wish(detail,true),old==null);
-            if(editing)Button(new(x+w*3/5,WishY,w-w*3/5,39),"Remove",()=>Wish(detail,false));
+            bool overview=Assist && !pin && !assistant.Planning;
+            if(!overview)Button(new(x,WishY,editing?w*3/5-6:w,39),action,()=>Wish(detail,true),old==null);
+            if(!overview && editing)Button(new(x+w*3/5,WishY,w-w*3/5,39),"Remove",()=>Wish(detail,false));
             if(pin){
                 BookText(g,"Sell value each",new(x,146+shift+BreathingRoom/2,w/2,32),14,AtlasSoft);
                 Money(ValueOf(name),new(x+w/2,146+shift+BreathingRoom/2,w/2,32));
@@ -451,13 +454,15 @@ partial class Loot {
             }
             var batch=CraftSlider;
             int by=batch.Bounds.Y;
-            BookText(g,"Wishlist saves your plan. Your stash stays unchanged.",new(x,WishY+42,w,25),small?11:12,AtlasSoft,true);
-            BookText(g,"Quantity",new(x,by,65,32),13,AtlasSoft);
-            Button(batch.Minus,"−",()=>SetCrafts(name,plan.Crafts-1));
-            batch.Draw(g,plan.Crafts);
-            BookText(g,plan.Crafts.ToString(),new(batch.Track.Right,by,54,32),16,AtlasGold,true);
-            Button(batch.Plus,"+",()=>SetCrafts(name,plan.Crafts+1));
-            Button(batch.Max,batch.Label,()=>SetCrafts(name,batch.Preset));
+            if(!overview){
+                BookText(g,"Wishlist saves your plan. Your stash stays unchanged.",new(x,WishY+42,w,25),small?11:12,AtlasSoft,true);
+                BookText(g,"Quantity",new(x,by,65,32),13,AtlasSoft);
+                Button(batch.Minus,"−",()=>SetCrafts(name,plan.Crafts-1));
+                batch.Draw(g,plan.Crafts);
+                BookText(g,plan.Crafts.ToString(),new(batch.Track.Right,by,54,32),16,AtlasGold,true);
+                Button(batch.Plus,"+",()=>SetCrafts(name,plan.Crafts+1));
+                Button(batch.Max,batch.Label,()=>SetCrafts(name,batch.Preset));
+            }
             int gap=BreathingRoom,gainTop=148+shift+gap*2/3,bar=(w<460?54:62)+gap;
             int tableGap=6+gap/2;
             int tableY=gainTop+bar+tableGap+(w<460?22:28);
@@ -471,8 +476,8 @@ partial class Loot {
             }
             var panel=new Rectangle(x,gainTop,w,bar);
             if(Assist){
-                int height=Math.Clamp((by-tableY-(by-tableY>=230?108:49))/(dataRows-1),18,58);
-                assistant.Draw(g,name,plan.Crafts,panel,tableGap,height,by-5,Tile,HoverPart);
+                int height=overview?Math.Clamp((by-tableY-10)/(dataRows-1),18,64):Math.Clamp((by-tableY-(by-tableY>=230?108:49))/(dataRows-1),18,58);
+                assistant.Draw(g,name,plan.Crafts,panel,tableGap,height,overview?WishY:by-5,Tile,HoverPart);
             }else PaintEstimate(g,name,plan,panel,tableGap,Math.Max(16,rowH),recipes.Contains,HoverPart,Tile);
         }
     }

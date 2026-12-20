@@ -55,6 +55,20 @@ partial class Loot {
         v.marketSnapshot.Clear();
         a.Sync();
         if(a.Quote(output,1).Materials!=12)throw new Exception("Cleared feed remained in assistant");
+        a.Filter=CraftFilter.Almost;
+        var lionne=Catalog.Recipes["Lionne"].Parts;
+        foreach(int shortTypes in new[]{1,2,3}){
+            v.storage=new Storage{Capacity=80};
+            foreach(var (part,count) in lionne.Skip(shortTypes))
+                v.storage.Slots[++v.storage.Used]=new(part,count,1);
+            a.Sync();
+            if(a.Apply(new[]{"Lionne"}).Length!=(shortTypes<=2?1:0))
+                throw new Exception("Almost there counts missing ingredient types");
+        }
+        var original=v.storage;
+        a.RequestScan();
+        if(!v.forceFreshStorage || a.CanRefresh || v.storage!=original || !a.Status.Contains("Scan requested"))
+            throw new Exception("Rescan should queue a scan and keep the last snapshot");
         bool prior=setup.MyStash;
         try{
             setup.MyStash=false;
@@ -128,6 +142,14 @@ partial class Loot {
             DrawToBitmap(frame,ClientRectangle);
             if(!assistant.Ready || rows.Length!=7 || detail!="Crude Ammunition" || rows.Any(n=>assistant.Quote(n,1).Max==0))
                 throw new Exception("Launcher must open on craftable recipes, highest quantity first");
+            hits.Single(h=>h.rect==CraftAssistant.Dismiss(Intro)).open();
+            if(assistant.HelpVisible)throw new Exception("Dismiss launcher intro");
+            DrawToBitmap(frame,ClientRectangle);
+            hits.Single(h=>h.rect==HelpBox).open();
+            if(!assistant.HelpVisible || !assistant.Hint.Contains("profession"))throw new Exception("Launcher help");
+            DrawToBitmap(frame,ClientRectangle);
+            hits.Single(h=>h.rect==HelpBox).open();
+            DrawToBitmap(frame,ClientRectangle);
             var slider=CraftSlider;
             hits.Single(h=>h.rect==slider.Max).open();
             if(drafts[detail].Crafts!=79 || slider.At(slider.Track.Right)!=79)throw new Exception("Launcher stock preset");
@@ -149,6 +171,13 @@ partial class Loot {
             using var frame=new Bitmap(Width,Height);
             DrawToBitmap(frame,ClientRectangle);
             frame.Save(Path.Combine(path,"Ready-F6.png"));
+            ClickAt(CraftAssistant.Dismiss(Intro).Location);
+            if(assistant.HelpVisible)throw new Exception("F6 intro dismiss");
+            ClickAt(HelpBox.Location);
+            if(!assistant.HelpVisible || !assistant.Hint.Contains("profession"))throw new Exception("F6 help");
+            DrawToBitmap(frame,ClientRectangle);
+            frame.Save(Path.Combine(path,"Help-F6.png"));
+            ClickAt(HelpBox.Location);
             ClickAt(batch.Max.Location);
             if(Current(names[selected]).Crafts!=79 || batch.At(batch.Track.Right)!=79)throw new Exception("F6 stock preset");
             Navigate("Cook");
@@ -171,6 +200,10 @@ partial class Loot {
             ClickAt(BackBox.Location);
             if(names[selected]!=name || assistant.Filter!=CraftFilter.Ready || Current(name).Crafts!=2)
                 throw new Exception("Assistant back link");
+            ClickAt(RefreshBox.Location);
+            if(assistant.CanRefresh)throw new Exception("F6 rescan");
+            DrawToBitmap(frame,ClientRectangle);
+            frame.Save(Path.Combine(path,"Rescan-F6.png"));
         }
     }
 }

@@ -104,10 +104,13 @@ partial class Loot {
     sealed partial class RecipeBook:Form,IMessageFilter {
         readonly CraftAssistant assistant;
         bool Assist=>assistant.Active && scope!=Saved && scope!=Materials;
-        static readonly Rectangle AssistToggle=new(510,26,288,48),Filters=new(346,180,456,80);
-        const int Row=80;
+        Rectangle AssistToggle=>new(510,26,Assist?145:288,48);
+        static readonly Rectangle Intro=new(346,150,452,42);
+        static readonly Rectangle RefreshBox=new(663,26,95,48),HelpBox=new(765,26,40,48);
+        Rectangle Filters=>new(346,assistant.HelpVisible?215:170,456,75);
+        int Row=>Assist && assistant.Scanned?(assistant.HelpVisible?69:78):80;
         int PageSize=>Assist && assistant.Scanned?5:6;
-        int TopRow=>660-PageSize*Row;
+        int TopRow=>Assist && !assistant.Scanned && assistant.HelpVisible?198:660-PageSize*Row;
         readonly TextBox search=new();
         public readonly TradePanel marketView;
         readonly string[] all,jobs;
@@ -274,6 +277,11 @@ partial class Loot {
             }
             var link=LinkAt(p);
             string hint=MaterialTab.Contains(p)?"Combined wishlist ingredients. Owned items are not deducted.":null;
+            if(Assist){
+                if(HelpBox.Contains(p))hint="Choose a profession, pick an item, then set the quantity.";
+                else if(RefreshBox.Contains(p))hint=assistant.InStorage?"Close this panel and scan General Storage again.":"Start a fresh scan when General Storage is visible.";
+                else hint=assistant.Tip(Filters,p)??hint;
+            }
             int index=first+(p.Y-TopRow)/Row;
             if(p.X>=731 && p.X<778 && p.Y>=TopRow && p.Y<TopRow+PageSize*Row && index<names.Length){
                 string key=names[index];
@@ -283,7 +291,7 @@ partial class Loot {
             if(hotLink!=link || hoverHint!=hint || hotTab!=tab){
                 hotTab=tab;hotLink=link;hoverHint=hint;Invalidate();
             }
-            Cursor=AssistToggle.Contains(p) || Assist && Filters.Contains(p) || link!=null || (p.X>=731 && p.X<778 && p.Y>=TopRow && p.Y<TopRow+Math.Min(PageSize,names.Length-first)*Row) || (names.Length>0 && TrackBox.Contains(p)) ||
+            Cursor=AssistToggle.Contains(p) || Assist && (Filters.Contains(p) || assistant.HelpVisible && CraftAssistant.Dismiss(Intro).Contains(p) || HelpBox.Contains(p) || RefreshBox.Contains(p)) || link!=null || (p.X>=731 && p.X<778 && p.Y>=TopRow && p.Y<TopRow+Math.Min(PageSize,names.Length-first)*Row) || (names.Length>0 && TrackBox.Contains(p)) ||
                 (Detail!=null && (PrevBox.Contains(p) || NextBox.Contains(p) || (TitleBox.Contains(p) && all.Contains(Detail)))) ||
                 (names.Length>0 && Detail==null && (
                 batch.Max.Contains(p) || batch.Plus.Contains(p) || batch.Minus.Contains(p) || batch.Track.Contains(p))) ||
@@ -337,6 +345,15 @@ partial class Loot {
                 var key=menuKey;
                 DismissMenu();
                 if(popup.Contains(p) && p.Y>=popup.Top+44)ToggleWish(key,false);
+                return;
+            }
+            if(Assist && HelpBox.Contains(p)){assistant.Help(false);Invalidate();return;}
+            if(Assist && assistant.HelpVisible && CraftAssistant.Dismiss(Intro).Contains(p)){assistant.Help(true);Invalidate();return;}
+            if(Assist && RefreshBox.Contains(p)){
+                if(assistant.CanRefresh){
+                    assistant.RequestScan();
+                    if(OwnsKeyboard && assistant.InStorage)ExitBook("rescan");
+                }
                 return;
             }
             if(AssistToggle.Contains(p)){
@@ -406,9 +423,10 @@ partial class Loot {
                     PriceLayer.Tile(g,new Rectangle(x,box.Y+(box.Height-32)/2,32,32),category==material?material:group[0]);
                     x+=44;
                 }
-                Label(category??"View all recipes",new Rectangle(x,box.Y,box.Right-x-46,box.Height),17,chosen?gold:Brushes.WhiteSmoke,bold:true);
                 int count=category!=null && Assist && assistant.Scanned?filteredCounts.GetValueOrDefault(category):group.Length;
-                Label(count.ToString(),new Rectangle(box.Right-46,box.Y,46,box.Height),16,muted,true);
+                var ink=chosen?gold:count==0?Brushes.Gray:Brushes.WhiteSmoke;
+                Label(category??"View all recipes",new Rectangle(x,box.Y,box.Right-x-46,box.Height),17,ink,bold:true);
+                Label(count.ToString(),new Rectangle(box.Right-46,box.Y,46,box.Height),16,count==0?Brushes.Gray:muted,true);
             }
             void Tab(Rectangle r,string caption,int count,bool active){
                 DashBox(g,r,active?Color.FromArgb(56,46,31):hotTab==r?Color.FromArgb(47,46,42):AtlasRail,active?AtlasGold:hotTab==r?AtlasSoft:AtlasRule);
@@ -420,12 +438,18 @@ partial class Loot {
             void ActionBox(Rectangle r,string caption,bool accent){
                 bool primary=accent && r.Y==TrackBox.Y;
                 DashBox(g,r,primary?AtlasGold:AtlasRail,primary?Color.Wheat:AtlasRule,3);
-                Label(caption,r,r==batch.Max?15:18,primary?Brushes.Black:Brushes.WhiteSmoke,true,true);
+                Label(caption,r,r==batch.Max?14:18,primary?Brushes.Black:Brushes.WhiteSmoke,true,true);
             }
             if(trail.Count>0)ActionBox(BackBox,"‹   Back",false);
             if(scope==Saved || scope==Materials)ActionBox(AssistToggle,"Crafting Assistant",false);
             else assistant.Controls(g,AssistToggle,Filters,16);
-            Tab(WishTab,"Wishlist",all.Count(wishes.ContainsKey)+wishes.Keys.Count(k=>Plain(k)!=k),scope==Saved);
+            if(Assist){
+                ActionBox(HelpBox,"?",false);
+                if(assistant.CanRefresh)ActionBox(RefreshBox,"Rescan",false);
+                else Label(setup.MyStash?"Pending":"Scan off",RefreshBox,15,muted,true);
+                assistant.Explain(g,Intro,15);
+            }
+            Tab(WishTab,"☆ Wishlist",all.Count(wishes.ContainsKey)+wishes.Keys.Count(k=>Plain(k)!=k),scope==Saved);
             Tab(MaterialTab,"Materials",needed.Count,scope==Materials);
             ActionBox(CloseBox,"Esc    Close",false);
             g.DrawLine(rule,0,90,1430,90);
@@ -442,9 +466,10 @@ partial class Loot {
                 g.DrawEllipse(glass,361,114,14,14);
                 g.DrawLine(glass,373,126,380,133);
             }
-            Label(Assist && assistant.Scanned?assistant.Hint:scoped?"Uses "+material:scope??"All recipes",new Rectangle(346,145,307,34),17,gold);
-            Label(names.Length>PageSize?$"{first+1} – {Math.Min(first+PageSize,names.Length)} of {names.Length}":scope==Materials?$"{names.Length} items":$"{names.Length} / {all.Length} recipes",
-                new Rectangle(648,145,150,34),16,muted,true);
+            if(!Assist || assistant.Scanned){
+                Label(scoped?"Uses "+material:scope??"All professions",new Rectangle(346,TopRow-27,300,26),15,gold);
+                Label(names.Length+(names.Length==1?" result":" results"),new Rectangle(648,TopRow-27,150,26),15,muted,true);
+            }
             if(hoverHint!=null)Label(hoverHint,new Rectangle(36,721,565,38),16,muted);
             if(wishReadError || savingFailed)Label("Could not save wishlist. Check local files.",new(840,721,550,38),16,Brushes.LightCoral,true);
             if(Assist && (!assistant.Scanned || names.Length==0)){
@@ -460,12 +485,12 @@ partial class Loot {
                 string title=Plain(names[i]);
                 var r=IsMaterial(names[i])?null:Catalog.Recipes[title];
                 RecipeRow(g,new(346,y,428,Row),i==selected);
-                PriceLayer.Tile(g,new Rectangle(358,y+10,60,60),title);
+                PriceLayer.Tile(g,new Rectangle(358,y+(Row-56)/2,56,56),title);
                 bool ready=Assist && assistant.Ready;
-                if(ready)assistant.DrawLimit(g,title,new(657,y+23,69,34));
-                Label(title,new Rectangle(432,y+6,ready?221:296,36),18,i==selected?gold:Brushes.WhiteSmoke,bold:true);
-                if(Assist && assistant.Scanned && !ready)Label(assistant.RowHint(title),new Rectangle(432,y+40,300,31),15,muted);
-                else Label(r==null?(scope==Saved?"Material":"Target × "+needed[title]):r.Job+" · Lv. "+r.Level,new Rectangle(432,y+40,ready?221:300,31),15,muted);
+                if(ready)assistant.DrawLimit(g,title,new(646,y+(Row-32)/2,82,32));
+                Label(title,new Rectangle(432,y+6,ready?209:296,36),18,i==selected?gold:Brushes.WhiteSmoke,bold:true);
+                if(Assist && assistant.Scanned && !ready)Label(assistant.RowHint(title),new Rectangle(432,y+Row/2,300,Row/2-3),15,muted);
+                else Label(r==null?(scope==Saved?"Material":"Target × "+needed[title]):r.Job+" · Lv. "+r.Level,new Rectangle(432,y+Row/2,ready?209:300,Row/2-3),15,muted);
                 WishStar(g,751,y+Row/2,10,wishes.ContainsKey(r==null?Pin+title:title));
             }
             if(names.Length>PageSize){
@@ -519,7 +544,7 @@ partial class Loot {
                 all.Contains,(item,_)=>hotLink==item,PriceLayer.Tile);
             int by=batch.Bounds.Y;
             g.DrawLine(rule,846,by-9,1393,by-9);
-            Label("Crafts",new Rectangle(846,by,65,batch.Bounds.Height),17,muted);
+            Label("Quantity",new Rectangle(846,by,65,batch.Bounds.Height),14,muted);
             ActionBox(batch.Minus,"−",false);
             batch.Draw(g,plan.Crafts);
             Label(plan.Crafts.ToString(),new Rectangle(batch.Track.Right,by,54,batch.Bounds.Height),20,gold,true);
@@ -527,6 +552,7 @@ partial class Loot {
             ActionBox(batch.Max,batch.Label,false);
             Label(Assist?assistant.Status:"Vendor estimate   ·   1 item per craft",
                 new Rectangle(846,602,547,32),15,Assist && assistant.Estimated?gold:muted);
+            Label("Wishlist saves your plan. Your stash stays unchanged.",new Rectangle(846,688,547,28),14,muted,true);
             var saved=wishes.GetValueOrDefault(name);
             if(saved!=null && saved!=plan){
                 ActionBox(TrackBox with{Width=280},CraftAction(saved,plan),true);

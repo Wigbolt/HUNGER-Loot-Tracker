@@ -36,8 +36,8 @@ partial class Loot {
 
     static string CraftAction(Plan saved,Plan plan){
         string qty=plan.Crafts+(plan.Crafts==1?" craft":" crafts");
-        return saved==null?"Add to wishlist · "+qty:saved==plan?"★  In wishlist · Remove":
-            "Save "+qty+" · was "+saved.Crafts;
+        return saved==null?"☆  Save to wishlist · "+qty:saved==plan?"★  Remove from wishlist":
+            "★  Update · "+qty;
     }
     static string CraftMargin(CraftingRules.Quote quote)=>quote.Margin is double margin?
         margin.ToString("+0.#;-0.#;0")+"% margin":"Margin unavailable";

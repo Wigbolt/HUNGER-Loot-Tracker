@@ -1010,7 +1010,8 @@ partial class Loot : Form
     }
     Size preparedDisplay;
     // A launcher-sized client invalidates our reads, not the graphics device.
-    // Only the very first wait on an unchanged, verified display is reusable.
+    // The launcher can alternate between fullscreen and a small client several
+    // times. Only retain an unused, hidden slide on the same verified display.
     Size initialWaitDisplay;
     uint initialWaitDpi;
     bool SameInitialDisplay(Size size)=>initialWaitDisplay==size && initialWaitDpi==monitorDpi &&
@@ -1022,7 +1023,8 @@ partial class Loot : Form
         float next=DisplayScale(area.Size);
         bool physical=PhysicalDisplayMatches(area.Size);
         if(next==0 || !GameFits(gameWindow,area.Size) || !physical) {
-            if(preparedDisplay.IsEmpty && !displayDirty && next!=0 && physicalPixels==area.Size && monitorDpi!=0){
+            if(!displayDirty && next!=0 && physicalPixels==area.Size && monitorDpi!=0 &&
+               (preparedDisplay.IsEmpty || (preparedDisplay==area.Size && preparedDpi==monitorDpi))){
                 initialWaitDisplay=area.Size;
                 initialWaitDpi=monitorDpi;
             }else if(!SameInitialDisplay(area.Size))initialWaitDisplay=Size.Empty;
@@ -1037,8 +1039,11 @@ partial class Loot : Form
         DisplayWarning("");
         if(next!=scale || LayoutChanged(area.Size,gameWindow,monitorDpi)) {
             ResetDisplayReads();
-            if((displayDirty && !SameInitialDisplay(area.Size)) || (preparedDisplay!=area.Size &&
-                (!preparedDisplay.IsEmpty || !prices.PreparedForFirstDisplay(next))))prices.ResetSlide();
+            if(displayDirty || preparedDisplay!=area.Size){
+                bool sameScreen=preparedDisplay.IsEmpty || preparedDisplay==area.Size;
+                bool verifiedWait=!displayDirty || SameInitialDisplay(area.Size);
+                if(!sameScreen || !verifiedWait || !prices.PreparedForFirstDisplay(next))prices.ResetSlide();
+            }
             initialWaitDisplay=Size.Empty;
             preparedDisplay=area.Size;
             preparedWindow=gameWindow;

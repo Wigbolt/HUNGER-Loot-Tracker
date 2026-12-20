@@ -51,6 +51,7 @@ partial class Loot {
         using var app=new Loot{gameWindow=hwnd};
         app.PrepareActions();
         app.prices.PrepareWindow();
+        if(!app.prices.Prepared)throw new Exception("Startup preparation failed");
         long ready=Stopwatch.GetTimestamp();
         if(scenario!="clean"){
             var bounds=window.Bounds;
@@ -58,22 +59,30 @@ partial class Loot {
             for(int i=0;i<5;i++){
                 if(app.PrepareDisplay() || !app.displayDirty)throw new Exception("Invalid window accepted");
             }
+            if(scenario.StartsWith("repeat",StringComparison.Ordinal)){
+                for(int i=0;i<3;i++){
+                    window.Bounds=bounds;
+                    if(!app.PrepareDisplay())throw new Exception("Valid window rejected");
+                    window.Width-=100;
+                    if(app.PrepareDisplay() || !app.displayDirty)throw new Exception("Repeated invalid window accepted");
+                }
+            }
             if(scenario=="wait60")System.Threading.Thread.Sleep(60000);
-            if(scenario=="mode"){
+            if(scenario is "mode" or "repeat-mode"){
                 var msg=Message.Create(app.Handle,0x007e,IntPtr.Zero,IntPtr.Zero);
                 app.WndProc(ref msg);
             }
-            if(scenario=="mismatch"){
+            if(scenario is "mismatch" or "repeat-mismatch"){
                 app.physicalPixels=new Size(1111,777);
                 app.nextDisplayCheck=long.MaxValue;
                 if(app.PrepareDisplay())throw new Exception("Physical mismatch accepted");
                 app.nextDisplayCheck=0;
             }
-            if(scenario=="dpi"){
+            if(scenario is "dpi" or "repeat-dpi"){
                 app.monitorDpi+=24;
                 app.nextDisplayCheck=long.MaxValue;
             }
-            if(scenario=="device")CompositionHud.ResetSlideDevice();
+            if(scenario is "device" or "repeat-device")CompositionHud.ResetSlideDevice();
             if(scenario is "handoff" or "wait60"){
                 app.gameWindow=game.Handle;
                 app.livePid=uint.MaxValue;
@@ -81,10 +90,10 @@ partial class Loot {
             }else window.Bounds=bounds;
         }
         long valid=Stopwatch.GetTimestamp();
-        if(!app.prices.Prepared || !app.PrepareDisplay())throw new Exception("Preparation failed");
+        if(!app.PrepareDisplay())throw new Exception("Preparation failed");
         long display=Stopwatch.GetTimestamp();
         bool reused=app.prices.Prepared;
-        if(reused && scenario is "mode" or "mismatch" or "device" or "dpi")throw new Exception("Unsafe reuse");
+        if(reused && (scenario.StartsWith("repeat-",StringComparison.Ordinal) || scenario is "mode" or "mismatch" or "device" or "dpi"))throw new Exception("Unsafe reuse");
         p.Refresh();
         long idle=p.PrivateMemorySize64;
         int handles=p.HandleCount;
@@ -102,7 +111,12 @@ partial class Loot {
         if(trace==null)throw new Exception("No slide paint sample");
         Console.WriteLine(FormattableString.Invariant($"SLIDE,{reused},{Stopwatch.GetElapsedTime(start,ready).TotalMilliseconds:F4},{Stopwatch.GetElapsedTime(valid,display).TotalMilliseconds:F4},{Stopwatch.GetElapsedTime(first,end).TotalMilliseconds:F4},{idle},{p.PrivateMemorySize64},{p.HandleCount},{GetGuiResources(p.Handle,0)},{GetGuiResources(p.Handle,1)},{handles},{gdi},{user},{paint:F4},{trace}"));
         app.prices.Hide();
-        app.displayDirty=true;
+        var full=window.Bounds;
+        if(scenario=="repeat"){
+            window.Width-=100;
+            if(app.PrepareDisplay())throw new Exception("Invalid window accepted after slide");
+            window.Bounds=full;
+        }else app.displayDirty=true;
         if(!app.PrepareDisplay() || app.prices.Prepared)throw new Exception("Display change did not invalidate slide");
         app.prices.Dispose();
     }

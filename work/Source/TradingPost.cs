@@ -121,6 +121,8 @@ partial class Loot {
         static bool Premium(Bid b)=>b.Side=="buy" && MarketVendor(b.Name) is long price && b.Price>price;
         public TradePanel(Loot owner,string source,bool overlay,bool storage=false){
             StorageMode=storage;
+            weaponView=storage && (overlay && owner.stashVisible?!owner.storageGeneral:
+                owner.storage.Capacity==0 && owner.weaponStorage.Capacity>0);
             if(storage)query.PlaceholderText=query.AccessibleName="Search stash…";
             this.owner=owner;
             this.overlay=overlay;

@@ -9,14 +9,15 @@ using static MarketRules;
 partial class Loot {
     const int StorageKeyId=7;
     bool storageKey,storageAttempt,storageGeneral;
-    Storage storage=Storage.Load();
+    Storage storage=Storage.Load(),weaponStorage=Storage.LoadWeapons();
     bool storagePaused;
     string storageHint,storageSource;
     long storageRequestedAt;
     static readonly Rectangle NativeStash=new(0,0,1210,1292);
-    bool forceFreshStorage;
-    void RestartStorage(bool fresh=false){
-        forceFreshStorage|=fresh;
+    bool forceFreshStorage,forceFreshWeapons;
+    void RestartStorage(bool fresh=false,bool weapons=false){
+        if(weapons)forceFreshWeapons|=fresh;
+        else forceFreshStorage|=fresh;
         storageMarks?.Hide();
         storageScan=null;
         storageHint=storageSource=null;
@@ -48,9 +49,10 @@ partial class Loot {
             bids[group.Key].Where(b=>b.Side=="buy" && b.Quantity>0).OrderByDescending(b=>b.Price).ToArray()))
         .OrderByDescending(x=>x.Profit.extra).ThenByDescending(x=>x.Demand).ThenBy(x=>x.Name).ToArray();
 
-    void RecordStorage(Storage current){
-        current.History=new(storage.History);
-        storage=current;
+    void RecordStorage(Storage current,bool weapons=false){
+        var prior=weapons?weaponStorage:storage;
+        current.History=new(prior.History);
+        if(weapons)weaponStorage=current;else storage=current;
         if(current.Complete && current.Cached.Count==0){
             var now=DateTimeOffset.UtcNow;
             var bids=(marketSnapshot??localBids.Value).Values.SelectMany(v=>v).Where(b=>Fresh(b,now)).ToLookup(b=>b.Name);
@@ -61,8 +63,9 @@ partial class Loot {
             if(history.Count>365)history.RemoveRange(0,history.Count-365);
         }
         // Published scans are immutable. Reuse the ordered writer drained on exit.
-        hubPerf.Enqueue(()=>UserData.SaveJson(Storage.FileName,current));
-        WriteLog($"STASH slots={current.Slots.Count}/{current.Used} capacity={current.Capacity} subtotal={current.Vendor} cached={current.Cached.Count}");
+        string file=weapons?Storage.WeaponFile:Storage.FileName;
+        hubPerf.Enqueue(()=>UserData.SaveJson(file,current));
+        WriteLog($"STASH slots={current.Slots.Count}/{current.Used} capacity={current.Capacity} subtotal={current.Vendor} cached={current.Cached.Count} tab={(weapons?"weapons":"general")}");
         if(atlasStorage?.Visible==true)atlasStorage.Reload();
         if(atlasBook?.Visible==true)atlasBook.Sync();
     }
@@ -88,20 +91,22 @@ partial class Loot {
             return;
         }
         lastStorage=now;
-        if(!storageGeneral && storageScan!=null)RestartStorage();
+        // Invalidate outstanding captures before the other tab can publish a result.
+        bool weapons=!storageGeneral;
+        if(storageScan!=null && storageScan.Weapons!=weapons)RestartStorage();
         if(!storageAttempt){
             storageAttempt=true;
             storageKey=RegisterHotKey(Handle,StorageKeyId,0x4000,(uint)Keys.F8);
             if(!storageKey)WriteLog("F8 unavailable for My Stash");
         }
-        if(storageGeneral && (Control.MouseButtons & (MouseButtons.Left|MouseButtons.Right))!=0){
+        if((Control.MouseButtons & (MouseButtons.Left|MouseButtons.Right))!=0){
             // Discard the in-flight capture, not the stash. A mouse press may
             // simply drag the scrollbar. Verify the layout after release.
             storageMarks?.Hide();
             if(workEpoch==storageEpoch)storageEpoch++;
             storageRequestedAt=0;
             nextStorage=now+350;
-        }else if(storageGeneral){
+        }else{
             try{
                 if(storageWork?.IsCompleted==true){
                     var done=storageWork;storageWork=null;
@@ -114,8 +119,8 @@ partial class Loot {
                         if(frame!=null && storageScan.Merge(frame)){
                             if(storageScan.ResetReason!=null)WriteLog("STASH new layout "+storageScan.ResetReason);
                             if(frame.Titled>0)WriteLog($"STASH title verified slot={frame.Titled}");
-                            forceFreshStorage=false;
-                            RecordStorage(storageScan.Current);
+                            if(storageScan.Weapons)forceFreshWeapons=false;else forceFreshStorage=false;
+                            RecordStorage(storageScan.Current,storageScan.Weapons);
                         }
                         UpdateStorageMarks(frame);
                         badStorage=frame==null?badStorage+1:0;
@@ -156,8 +161,10 @@ partial class Loot {
                     using(var g=Graphics.FromImage(image))CaptureRegion(g,0,0,image.Width,height,true);
                     if(storageScan==null)WriteLog($"STASH capture source={hubPerf.Source} origin={viewLeft} size={preparedDisplay} gdiCalls={hubPerf.Calls}");
                     if(storageScan==null)storagePaused=true;
+                    var saved=storageGeneral?storage:weaponStorage;
+                    bool fresh=storageGeneral?forceFreshStorage:forceFreshWeapons;
                     var scan=storageScan??=new StorageScan(storagePixels??=new int[2560*1440],
-                        forceFreshStorage?null:storage);
+                        fresh?null:saved,weapons:weapons);
                     workEpoch=storageEpoch;
                     var verified=hoverSample && stashItem?.slot==-1?stashItem:null;
                     storageWork=Task.Run(()=>scan.Analyze(image,tall,verified));

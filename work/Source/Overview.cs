@@ -132,7 +132,7 @@ partial class Loot {
         });
         shortcuts=ActionButton("Keyboard shortcuts   ▴",0,0,180,delegate {
             var menu=QuickMenu();
-            foreach(var text in new[]{"F6                Crafting Assistant (Château)","F7                Trading Post (Château / inventory / loot)","F8                My Stash (General Storage)","Ctrl + F8     Scan now","Ctrl + F9     Toggle overlay","Ctrl + F10   Mark an issue","Ctrl + F11   Raid report"})
+            foreach(var text in new[]{"F6                Crafting Assistant (Château)","F7                Trading Post (Château / inventory / loot)","F8                My Stash (General / Weapons)","Ctrl + F8     Scan now","Ctrl + F9     Toggle overlay","Ctrl + F10   Mark an issue","Ctrl + F11   Raid report"})
                 menu.Items.Add(new ToolStripLabel(text){ForeColor=Paper,Padding=new Padding(8,6,8,6)});
             menu.Closed+=delegate {BeginInvoke(new Action(menu.Dispose));};
             menu.Show(shortcuts,new Point(0,0),ToolStripDropDownDirection.AboveRight);

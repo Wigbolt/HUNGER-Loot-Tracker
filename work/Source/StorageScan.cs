@@ -22,6 +22,11 @@ partial class Loot {
         public int Missing=>Used-Slots.Count;
         public bool Complete=>Capacity>0 && Missing==0;
         public static string FileName=>Path.Combine(Path.GetDirectoryName(positionFile),"general-storage.json");
+        public static string WeaponFile=>Path.Combine(Path.GetDirectoryName(positionFile),"weapon-storage.json");
+        public static Storage LoadWeapons(){
+            var saved=Read(WeaponFile);
+            return saved.Slots.Values.All(s=>s.Units==1)?saved:new();
+        }
         public static Storage Load(){
             var current=Read(FileName);
             // Optional local repair for a partial save written by an older build.
@@ -58,7 +63,7 @@ partial class Loot {
         Storage resume;
         // A stored slot is a previous observation, not evidence for the
         // current scan. Require two fresh frames and a distinctive layout.
-        static bool CanResume(Storage saved,Storage fresh,Shelf page){
+        bool CanResume(Storage saved,Storage fresh,Shelf page){
             if(saved==null || fresh.Used!=saved.Used || fresh.Capacity!=saved.Capacity ||
                 fresh.Slots.Count==0 || saved.Slots.Count==0)return false;
             int matches=0,newIds=0;
@@ -68,11 +73,11 @@ partial class Loot {
                 if(!saved.Slots.TryGetValue(id,out var old)){newIds++;continue;}
                 if(old!=value)return false;
                 names.Add(value.Name);
-                rows.Add((id-1)/10);
+                rows.Add((id-1)/Columns);
                 matches++;
             }
             if(newIds>saved.Missing || matches<Math.Min(4,saved.Slots.Count) ||
-                names.Count<2 || saved.Used>10 && rows.Count<2)return false;
+                names.Count<2 || saved.Used>Columns && rows.Count<2)return false;
             foreach(var (id,value) in page.Read)
                 if(saved.Slots.TryGetValue(id,out var prior) && prior!=value)return false;
             return true;
@@ -118,7 +123,7 @@ partial class Loot {
             ResetReason=null;
             if(frame.Partial && frame.Titled==0)return false;
             if(frame.Capacity<=0 || frame.Used<0 || frame.Used>frame.Capacity || frame.Read.Count>frame.Used ||
-                frame.Read.Any(p=>p.Key<1 || p.Key>frame.Capacity || p.Value.Units<=0))return false;
+                frame.Read.Any(p=>Weapons && p.Value.Units!=1 || p.Key<1 || p.Key>frame.Capacity || p.Value.Units<=0))return false;
             bool header=Current.Capacity!=frame.Capacity || Current.Used!=frame.Used;
             bool repeated=pending!=null && SameHeader(pending,frame);
             int changes=0,confirmed=0,newIds=0,anchors=0;
@@ -298,25 +303,27 @@ partial class Loot {
         }
         // Never number rows from the cursor. Anchor to the scrollbar, then refine
         // each projected row against the visible pair of horizontal slot edges.
+        int Columns=>Weapons?5:10;
         Shelf Read(Bitmap b,bool tall,Entry verified){
             Blocked="Check storage tab";
-            if(StashWidth(b,50,201)!=106)return null;
+            int width=Weapons?218:106,columns=Columns;
+            if(StashWidth(b,50,201)!=width)return null;
             Blocked="Check capacity badge";
             var (used,capacity)=Capacity(b);
             if(capacity==0)return null;
             Blocked="Uncover scrollbar";
             if(used==0)return new(0,capacity,new());
-            int height=tall?1176:1016,rows=(capacity+9)/10;
+            int height=tall?1176:1016,rows=(capacity+columns-1)/columns;
             int travel=Math.Max(0,rows*112-height),scroll=0;
             if(travel>0){
                 var lit=new List<int>();
                 for(int y=275;y<275+height;y++)if(G(b,1199,y)>Math.Max(G(b,1194,y),G(b,1204,y))+30)lit.Add(y);
                 double thumb=(height-6d)*height/(rows*112);
                 if(lit.Count==0 || Math.Abs(lit.Count-thumb)>Math.Max(24,thumb*.12))
-                    return ResolveCovered(b,used,capacity,height,verified);
+                    return Weapons?null:ResolveCovered(b,used,capacity,height,verified);
                 int middle=lit[lit.Count/2];
                 if(lit.Count(y=>Math.Abs(y-middle)<thumb*.53)<thumb*.84)
-                    return ResolveCovered(b,used,capacity,height,verified);
+                    return Weapons?null:ResolveCovered(b,used,capacity,height,verified);
                 // The game includes the end padding in the thumb length.
                 double half=(height-6d)*(height+32)/(rows*112)/2;
                 scroll=(int)Math.Round(travel*Math.Clamp((middle-278-half)/(height-6-2*half),0,1));
@@ -340,8 +347,8 @@ partial class Loot {
             var frame=new Shelf(used,capacity,read);
             for(int r=Math.Max(0,scroll/112);r<rows && r*112-scroll<height-70;r++){
                 int guess=275+r*112-scroll;
-                for(int col=0;col<10;col++){
-                    int id=r*10+col+1,x=67+col*112;
+                for(int col=0;col<columns;col++){
+                    int id=r*columns+col+1,x=67+col*(width+6);
                     if(id>capacity)break;
                     int best=160,row=-1;
                     for(int y=Math.Max(275,guess-2);y<=Math.Min(guess+2,275+height-107);y++){
@@ -351,7 +358,15 @@ partial class Loot {
                         if(score>best){best=score;row=y;}
                     }
                     if(row<0 || row+106>=b.Height || !StorageRims(b,x,row))continue;
-                    var entry=HubItem(b,new(x,row,106,106),-1,new(x+53,row+53),null,row,x);
+                    if(Weapons && (!StorageRims(b,x+112,row) || !WideSlot(b,x,row)))continue;
+                    var entry=HubItem(b,new(x,row,width,106),-1,new(x+width/2,row+53),null,row,x);
+                    if(Weapons){
+                        // The digits in the lower right are ammo, never a stack quantity.
+                        if(entry!=null && !sharedArt.ContainsKey(entry.item))read[id]=new(entry.item.name,1,entry.item.UnitPrice);
+                        else if(!EmptyCorners(b,x,row,width) && Filled(b,x,row,width))
+                            frame.Unread[id]=new Point(x,row);
+                        continue;
+                    }
                     // A shared icon needs an exact tooltip title from this hover and
                     // matching artwork at the same position in the captured frame.
                     if(verified is {slot:-1,count:>0} && verified.bounds.Left==x &&
@@ -384,10 +399,12 @@ partial class Loot {
                     read[id]=new(entry.item.name,count,entry.item.UnitPrice);
                 }
             }
+            Blocked=null;
             return frame;
         }
         int[] buffer;
-        public StorageScan(int[] pixels=null,Storage saved=null){buffer=pixels;resume=saved;}
+        public bool Weapons {get;}
+        public StorageScan(int[] pixels=null,Storage saved=null,bool weapons=false){buffer=pixels;resume=saved;Weapons=weapons;}
         public Shelf Analyze(Bitmap b,bool tall,Entry verified=null){
             // Pixel() already has a thread-private 2560-stride fast path.
             var bits=b.LockBits(new Rectangle(0,0,b.Width,b.Height),System.Drawing.Imaging.ImageLockMode.ReadOnly,

@@ -378,7 +378,7 @@ partial class Loot {
                 int start=tile.Right+9;
                 bool ready=Assist && assistant.Ready;
                 bool tight=ready && area.Width<275;
-                int badge=ready?(tight?67:area.Width<335?70:84):0;
+                int badge=ready?(tight?73:area.Width<315?77:91):0;
                 if(ready)assistant.DrawLimit(g,item,new(area.Right-27-badge,tight?y+Row-24:y+8,badge-4,tight?21:Row-16),key==detail);
                 BookText(g,item,new(start,y+3,area.Right-start-28-(tight?0:badge),Row/2),tight || ready && area.Width<335?12:small?13:15,key==detail?AtlasGold:AtlasPaper,bold:true);
                 string hint=key==item?Catalog.Recipes[key].Job+" · Lv. "+Catalog.Recipes[key].Level:

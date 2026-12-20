@@ -265,9 +265,20 @@ partial class Loot {
         moved.Unread[18]=new(851,275);
         Expect(view.Markers(moved).Length==0,"marker followed stale position");
         var baseline=new Storage{Capacity=80,Used=6,Slots=new(){[1]=a,[2]=b,[3]=c,[4]=a,[5]=key,[6]=b}};
-        var reopen=new StorageScan(saved:baseline);
         var page=new Shelf(6,80,new(){[1]=a,[2]=b,[3]=c,[4]=a});
         page.Unread.Add(5,new(515,275));
+        var restored=new StorageScan(saved:baseline);
+        for(int pass=0;pass<2;pass++){
+            restored.Merge(page);restored.Markers(page);
+            Expect(restored.Merge(page) && restored.Current.SavedScan &&
+                restored.Current.Cached.SetEquals(new[]{5,6}) && restored.Markers(page).Length==0,
+                "reopening a finished scan requested more hovers");
+            if(pass==0)restored=new StorageScan(saved:restored.Current);
+        }
+        var revised=page with {Read=new(){[1]=a with {Units=a.Units+1}}};
+        restored.Merge(revised);restored.Merge(revised);
+        Expect(!restored.Current.SavedScan,"changed stack retained saved status");
+        var reopen=new StorageScan(saved:new Storage{Capacity=80,Used=6,Slots=new(baseline.Slots),Cached=new(){5,6}});
         Expect(!reopen.Merge(page),"resume on one frame");
         reopen.Markers(page);
         Expect(reopen.Merge(page) && reopen.Current.Complete && reopen.Current.Vendor==baseline.Vendor &&
@@ -275,6 +286,14 @@ partial class Loot {
         var covered=new Shelf(6,80,new()){Partial=true};
         covered.Unread[5]=page.Unread[5];
         Expect(reopen.Markers(covered).Single()==page.Unread[5],"covered cached key lost");
+        Expect(!reopen.ReviewReady,"prompted for hover before scrolling");
+        var nextPage=new Shelf(6,80,new());
+        nextPage.Unread[6]=new(627,275);
+        reopen.Merge(nextPage);
+        reopen.Markers(nextPage);
+        Expect(!reopen.ReviewReady,"transient slot counted for review");
+        reopen.Markers(nextPage);
+        Expect(reopen.ReviewReady,"remaining slots not ready after scrolling");
         var retitle=new Shelf(6,80,new(){[5]=b}){Partial=true,Titled=5};
         reopen.Merge(retitle);reopen.Merge(retitle);
         Expect(reopen.Markers(page).Length==0 && reopen.Current.Slots[5]==b && reopen.Current.Cached.SetEquals(new[]{6}) && baseline.Slots[5]==key,
@@ -305,6 +324,7 @@ partial class Loot {
         owner.hubPerf.Drain();
         var persisted=Storage.Load();
         Expect(persisted.Cached.SetEquals(new[]{2}) && persisted.History.Count==1,"cached data entered history");
+        Expect(persisted.SavedScan,"legacy completed scan not retained");
         using var panel=new TradePanel(owner,null,true,true);
         panel.CheckStorageUi();
         Console.WriteLine("PASS stash reorder, conflicts, overlap, quantities, capacity, quotes and navigation");

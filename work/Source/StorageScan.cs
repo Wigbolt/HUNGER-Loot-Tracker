@@ -17,6 +17,10 @@ partial class Loot {
         public DateTime Seen {get;set;}
         public Dictionary<int,Stock> Slots {get;set;}=new();
         public HashSet<int> Cached {get;set;}=new();
+        // Presentation only. Cached slots never count as fresh evidence for history.
+        public bool? FromCompleteScan {get;set;}
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool SavedScan=>FromCompleteScan==true && Complete && Cached.Count>0;
         public List<Valuation> History {get;set;}=new();
         public long Vendor=>Slots.Values.Sum(s=>(long)s.Units*s.Price);
         public int Missing=>Used-Slots.Count;
@@ -48,7 +52,14 @@ partial class Loot {
                     var s=UserData.ReadJson<Storage>(path);
                     if(s is {Capacity:>0,Used:>=0,Slots:not null,History:not null} && s.Used<=s.Capacity &&
                         s.Missing>=0 && s.Cached!=null && s.Cached.All(s.Slots.ContainsKey) && s.Slots.All(p=>p.Key>=1 && p.Key<=s.Capacity &&
-                        p.Value is {Name:not null,Units:>0,Price:>0}) && s.History.All(v=>v!=null))return s;
+                        p.Value is {Name:not null,Units:>0,Price:>0}) && s.History.All(v=>v!=null)){
+                        // Older files only recorded completed scans in daily history.
+                        if(s.FromCompleteScan==null && s.Complete && s.Cached.Count>0)
+                            s.FromCompleteScan=s.History.LastOrDefault() is { } last &&
+                                last.Used==s.Used && last.Capacity==s.Capacity && last.Vendor==s.Vendor &&
+                                last.Seen<=s.Seen;
+                        return s;
+                    }
                 }
             }catch(Exception e) when(e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException){}
             return new();
@@ -92,18 +103,26 @@ partial class Loot {
                 next.Slots[id]=old;
                 next.Cached.Add(id);
             }
-            if(next.Cached.Count>0)ResetReason="resumed matching slots";
+            if(next.Cached.Count>0){
+                next.FromCompleteScan=saved.Complete && (saved.Cached.Count==0 || saved.SavedScan);
+                ResetReason="resumed matching slots";
+            }
         }
         public Storage Current=new();
         Shelf pending,lastVisible;
         public readonly HashSet<int> Unresolved=new();
+        // A visible marker alone says nothing about the unseen pages. Only
+        // prompt for manual checks when every remaining slot has a marker.
+        public bool ReviewReady=>!Verifying && Unresolved.Count>0 &&
+            Unresolved.Count==Current.Missing+Current.Cached.Count &&
+            (Current.Cached.Count==0 || Current.Cached.IsSubsetOf(Unresolved));
         public Point[] Markers(Shelf frame){
             var prior=lastVisible;
             // A covered capture can confirm one title, but it does not replace
             // the complete viewport used to confirm the other markers.
             if(frame?.Partial!=true)lastVisible=frame;
             // A cached price contributes to the estimate, not the live scan.
-            bool finished=Current.Complete && Current.Cached.Count==0;
+            bool finished=Current.Complete && (Current.Cached.Count==0 || Current.SavedScan);
             if(ResetReason!=null || finished)Unresolved.Clear();
             if(frame==null || Verifying || Current.Capacity==0 || finished)return Array.Empty<Point>();
             if(Unresolved.Count>0)Unresolved.RemoveWhere(Current.Confirmed);
@@ -172,8 +191,11 @@ partial class Loot {
             if(!reset){
                 next.Slots=new(Current.Slots);
                 next.Cached=new(Current.Cached);
+                next.FromCompleteScan=Current.SavedScan;
             }
             foreach(var p in additions){
+                if(next.FromCompleteScan==true && (!Current.Slots.TryGetValue(p.Key,out var prior) || prior!=p.Value))
+                    next.FromCompleteScan=false;
                 next.Slots[p.Key]=p.Value;
                 next.Cached.Remove(p.Key);
             }

@@ -10,9 +10,17 @@ partial class Loot {
         for(int i=1;i<=109;i++)s.Cached.Add(i);
         var f=new ScanFeedback();
         void Check(bool ok){if(!ok)throw new Exception("Stash feedback "+f.Label);}
-        Check(f.Update(s,false,0) && !f.Complete && f.Label=="86/195  ·  109 left" && f.Hint=="Scroll to scan");
+        Check(f.Update(s,false,0) && !f.Complete && f.Label=="86/195  ·  109 left" && f.Hint=="Scroll to auto-scan");
         Check(!f.Update(s,false,1500));
-        Check(f.Update(s,false,1550,true) && f.Hint=="Hover red ! icons");
+        Check(!f.Update(s,false,1550,true) && f.Hint=="Scroll to auto-scan");
+        Check(f.Update(s,false,1560,reviewReady:true) && f.Hint=="Find red ! slots");
+        Check(f.Update(s,false,1570,true,reviewReady:true) && f.Hint=="Hover red ! only");
+        Check(f.Update(s,false,1580,true,true,true) && f.Hint=="Uncover red ! slots");
+        s.FromCompleteScan=true;
+        var restored=new ScanFeedback();
+        Check(restored.Update(s,false,0,true) && restored.Hint==null && restored.Label=="195/195 saved"
+            && !restored.Complete && restored.Added==0 && !restored.Update(s,false,1000));
+        s.FromCompleteScan=false;
         s.Cached.Remove(1);
         Check(f.Update(s,false,1600) && f.Added==1 && !f.Complete);
         Check(f.Update(s,false,2700) && f.Added==0 && !f.Complete);
@@ -31,12 +39,19 @@ partial class Loot {
             Directory.CreateDirectory(folder);
             using var tools=new BuddyPanel();
             void Preview(string name,int height=54,bool weapon=false){
-                tools.SetShortcuts(true,true,true,true,s,false,weaponTab:weapon,marked:true);
+                tools.SetShortcuts(true,true,true,true,s,false,weaponTab:weapon,marked:true,reviewReady:name!="scroll");
                 tools.ClientSize=new Size(tools.ShortcutWidth*height/54,height);
                 using var image=new Bitmap(tools.Width,height);
                 tools.DrawToBitmap(image,tools.ClientRectangle);
                 image.Save(Path.Combine(folder,name+".png"));
             }
+            for(int i=1;i<=109;i++)s.Cached.Add(i);
+            Preview("scroll");
+            s.FromCompleteScan=true;
+            Preview("saved");
+            s.FromCompleteScan=false;
+            tools.ResetFeedback();
+            s.Cached.Clear();
             for(int i=1;i<=9;i++)s.Cached.Add(i);
             Preview("cached");
             Preview("cached-small",27);

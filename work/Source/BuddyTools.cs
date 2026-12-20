@@ -38,10 +38,10 @@ partial class Loot {
         string progress;
         const int CraftKeyWidth=219;
         public int ShortcutWidth=>203+(book?CraftKeyWidth:0)+(trade?177:0)+(stash?177:0)+(progress!=null?420:0);
-        public void SetShortcuts(bool recipes,bool orders,bool storageKey,bool showValue,Storage snapshot,bool verifying,string hint=null,bool weaponTab=false,bool marked=false){
+        public void SetShortcuts(bool recipes,bool orders,bool storageKey,bool showValue,Storage snapshot,bool verifying,string hint=null,bool weaponTab=false,bool marked=false,bool reviewReady=false){
             bool known=showValue && snapshot?.Capacity>0;
             if(weapons!=weaponTab || !known)scan=default;
-            bool repaint=known && scan.Update(snapshot,verifying,Environment.TickCount64,marked,weaponTab);
+            bool repaint=known && scan.Update(snapshot,verifying,Environment.TickCount64,marked,weaponTab,reviewReady);
             string next=!showValue?null:known?scan.Label:hint??"Scanning…";
             long value=known?snapshot.Vendor:-1;
             if(!repaint && weapons==weaponTab && book==recipes && trade==orders && stash==storageKey && progress==next && subtotal==value)return;
@@ -163,7 +163,8 @@ partial class Loot {
             bool showValue=setup.MyStash && stashVisible;
             if(setup.Shortcuts && stashVisible && (recipeKey || tradeKey || storageKey || showValue)){
                 stashTools??=new BuddyPanel();
-                stashTools.SetShortcuts(recipeKey,tradeKey,storageKey,showValue,storageScan?.Current,storagePaused,storageHint,!storageGeneral,storageMarks?.Visible==true);
+                stashTools.SetShortcuts(recipeKey,tradeKey,storageKey,showValue,storageScan?.Current,storagePaused,storageHint,
+                    !storageGeneral,storageMarks?.Visible==true,storageScan?.ReviewReady==true);
                 stashTools.Place(new(67,12,stashTools.ShortcutWidth,54));
             }else stashTools?.Hide();
         }else if(tradeAttempted)CloseBuddyTools();

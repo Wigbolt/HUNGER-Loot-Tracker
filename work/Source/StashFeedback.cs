@@ -14,18 +14,21 @@ partial class Loot {
         int confirmed,used,capacity,added;
         long started;
         float from,fill,sweep;
-        bool paused,done;
+        bool paused,done,saved;
         public bool Cached {get;private set;}
         public string Label {get;private set;}
         public bool Complete=>done;
         public int Added=>added;
         public string Hint {get;private set;}
-        public bool Update(Storage s,bool verifying,long now,bool marked=false,bool weapons=false){
-            int count=s.Slots.Count-s.Cached.Count;
+        public bool Update(Storage s,bool verifying,long now,bool marked=false,bool weapons=false,bool reviewReady=false){
+            bool restored=s.SavedScan && !verifying;
+            int count=restored?s.Used:s.Slots.Count-s.Cached.Count;
             bool cached=s.Cached.Count>0;
             bool complete=s.Used>0 && s.Complete && !cached && !verifying;
-            bool reset=capacity!=s.Capacity || used!=s.Used || count<confirmed;
-            string hint=complete || verifying || s.Used==0?null:!marked?"Scroll to scan":weapons?"Uncover red ! slots":"Hover red ! icons";
+            bool reset=capacity!=s.Capacity || used!=s.Used || count<confirmed || restored!=saved;
+            string hint=complete || restored || verifying || s.Used==0?null:
+                !reviewReady?"Scroll to auto-scan":!marked?"Find red ! slots":
+                weapons?"Uncover red ! slots":"Hover red ! only";
             bool changed=reset || count!=confirmed || paused!=verifying || cached!=Cached || complete!=done || Hint!=hint;
             float target=s.Used>0?(float)count/s.Used:0;
             if(verifying || (reset && !complete)){
@@ -49,7 +52,8 @@ partial class Loot {
             if(!changed)return false;
             confirmed=count;used=s.Used;capacity=s.Capacity;paused=verifying;Cached=cached;done=complete;
             Hint=hint;
-            Label=done?"Scan complete":paused?$"{count} / {used} …":used==0?"Empty":
+            saved=restored;
+            Label=saved?$"{used}/{used} saved":done?"Scan complete":paused?$"{count} / {used} …":used==0?"Empty":
                 added>0?$"{used-count} left":$"{count}/{used}  ·  {used-count} left";
             return true;
         }

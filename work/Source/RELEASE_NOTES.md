@@ -2,6 +2,7 @@
 
 Windows x64 · Unsigned local test build
 
+- Match Trading Post to My Stash in the launcher and F7, with compact prices and clearer order columns.
 - Read clear General Storage capacity badges directly, with Windows OCR for uncertain digits.
 - Request the centered 5120 × 1440 stash region from DXGI ahead of the next scan.
 - Report blocked scan stages in the stash bar and run log.

@@ -55,25 +55,28 @@ partial class Loot {
         Bid[] data=Array.Empty<Bid>(),levels=Array.Empty<Bid>();
         string[] names=Array.Empty<string>();
         Bid chosen;
-        int Pad=>StorageList?(overlay?Math.Clamp(Width/40,12,48):Math.Clamp(Width/50,10,24)):overlay?Width/20:Parent==owner?owner.AtlasMargin:1;
+        int Pad=>StorageList?(overlay?Math.Clamp(Width/40,12,48):Math.Clamp(Width/50,10,24)):overlay?Math.Clamp(Width/35,12,56):Parent==owner?owner.AtlasMargin:1;
         int Inner=>Width-2*Pad;
-        int Gutter=>Small?12:Inner*35/1000;
-        bool Spacious=>overlay && Width>=960 && Height>=590;
+        int Gutter=>Small?8:Math.Clamp(Inner/80,10,26);
+        bool Spacious=>overlay && Width>=960 && Height>=650;
         int Header=>Spacious?Height*8/100:Height<620?54:68;
         int SearchH=>Spacious?Math.Clamp(Height*6/100,39,58):39;
-        int Hero=>Spacious?Math.Min(Width*7/100,Height/8):Small?44:Height>=700?72:60;
+        int Hero=>Spacious?Math.Min(Width/18,Height/10):Small?44:Height>=700?72:60;
         int Split=>Pad+Inner*(Small?380:Spacious?335:350)/1000;
-        int TopY=>Spacious?Height*15/100-10:Header+(Height>=700?16:0);
-        int BottomY=>Height-(Spacious?Height*7/100:overlay?24:16);
+        int TopY=>Header+(Height>=700?8:0);
+        int BottomY=>Height-(overlay?24:16);
         int StartY=>TopY+10+SearchH+(Spacious?Height/20:Small?28:40);
         bool Small=>Inner<850;
         int RowH=>Spacious?Math.Clamp(Height*8/100,50,82):Height<620?48:Height<740?57:66;
         int Capacity=>Math.Max(1,(BottomY-StartY-8)/RowH);
-        int LevelY=>Spacious?Height*48/100:TopY+(Small?140:176)+(Compare?(Height<620?55:82):0);
-        int LevelH=>Spacious?Math.Clamp(Height/16,46,64):Small?44:49;
+        int LevelY=>TopY+10+SearchH+Hero+(Height<620?42:60)+(Compare?MetricsH:0);
+        int MetricsH=>Height<620?55:Spacious?Math.Clamp(Height/11,70,108):78;
+        int OrderRoom=>TotalY-SliderH-LevelY-SummaryGap;
+        int LevelCount=>Math.Max(1,OrderRoom/(Small?42:Spacious?Math.Clamp(Height/18,44,60):46));
+        int LevelH=>Math.Clamp(OrderRoom/LevelCount,38,Small?50:Spacious?68:56);
         bool StackAction=>Width-Pad-Split-Gutter<540;
-        int SummaryGap=>Spacious?32:18;
-        int TotalH=>StackAction?111:Spacious?106:86;
+        int SummaryGap=>Spacious?16:10;
+        int TotalH=>StackAction?111:Spacious?Math.Clamp(Height/10,76,106):86;
         int TotalY=>BottomY-TotalH;
         long quantity=1,available;
         bool dragging;
@@ -102,7 +105,6 @@ partial class Loot {
             SetQuantity(1+(long)Math.Round(fraction*(available-1)));
         }
         bool Compare=>Height>=490;
-        int LevelCount=>Math.Max(1,(TotalY-SliderH-LevelY-SummaryGap)/LevelH);
         void Choose(Bid bid){
             bool reset=bid.Side!=chosen?.Side;
             chosen=bid;
@@ -122,7 +124,7 @@ partial class Loot {
             this.overlay=overlay;
             DoubleBuffered=ResizeRedraw=true;
             BackColor=AtlasInk;
-            searchFont=new Font(storage?"Segoe UI":"Georgia",storage?14:overlay?19:15,GraphicsUnit.Pixel);
+            searchFont=new Font("Segoe UI",storage?14:overlay?19:15,GraphicsUnit.Pixel);
             query.Font=searchFont;
             query.GotFocus+=delegate{Invalidate();};
             query.LostFocus+=delegate{Invalidate();};
@@ -293,59 +295,6 @@ partial class Loot {
             }
             g.DrawImageUnscaled(icon,x,y);
         }
-        static int TextWidth(Graphics g,string text,int px){
-            using var font=new Font("Georgia",px,GraphicsUnit.Pixel);
-            return TextRenderer.MeasureText(g,text,font,Size.Empty,TextFormatFlags.NoPadding).Width;
-        }
-        static void Type(Graphics g,string text,Rectangle rect,int px,Color ink,bool right=false,bool center=false){
-            using var font=new Font(text.Any(char.IsDigit)?"Segoe UI":"Georgia",px,GraphicsUnit.Pixel);
-            if(px>=12 && text.Length>2 && text.All(c=>!char.IsLower(c)) && text.Any(char.IsUpper)){
-                int[] widths=text.Select(c=>TextRenderer.MeasureText(g,c.ToString(),font,Size.Empty,TextFormatFlags.NoPadding).Width).ToArray();
-                int gap=Math.Min(px/7,(rect.Width-widths.Sum())/(text.Length-1));
-                if(gap>0){
-                    int length=widths.Sum()+gap*(text.Length-1);
-                    int x=right?rect.Right-length:center?rect.X+(rect.Width-length)/2:rect.X;
-                    for(int i=0;i<text.Length;i++){
-                        TextRenderer.DrawText(g,text[i].ToString(),font,new Rectangle(x,rect.Y,widths[i]+3,rect.Height),ink,AtlasFlags);
-                        x+=widths[i]+gap;
-                    }
-                    return;
-                }
-            }
-            TextRenderer.DrawText(g,text,font,rect,ink,AtlasFlags|(right?TextFormatFlags.Right:center?TextFormatFlags.HorizontalCenter:0));
-        }
-        static int Coins(Graphics g,long amount,Rectangle box,int px,Color ink,bool signed=false,bool right=false){
-            long value=Math.Abs(amount);
-            long[] parts={value/10000,value/100%100,value%100};
-            string sign=!signed||amount==0?"":amount>0?"+":"−";
-            for(;;px--){
-                using var font=new Font("Segoe UI Semibold",px,GraphicsUnit.Pixel);
-                int Measure(string s)=>s.Length==0?0:TextRenderer.MeasureText(g,s,font,Size.Empty,TextFormatFlags.NoPadding).Width;
-                int gap=px/2,pad=px/5,width=sign==""?0:Measure(sign)+pad;
-                var runs=new List<(int index,string text,int size)>();
-                for(int i=0;i<3;i++){
-                    if(parts[i]==0 && (i!=2||value!=0))continue;
-                    string digits=parts[i].ToString();
-                    int size=Measure(digits);
-                    width+=px+pad+size+(runs.Count>0?gap:0);
-                    runs.Add((i,digits,size));
-                }
-                if(width>box.Width && px>9)continue;
-                int x=right?box.Right-width:box.X;
-                void Draw(string text,int len){
-                    TextRenderer.DrawText(g,text,font,new Rectangle(x,box.Y,len+3,box.Height),ink,AtlasFlags);
-                    x+=len+pad;
-                }
-                if(sign!="")Draw(sign,Measure(sign));
-                foreach(var run in runs){
-                    g.DrawImageUnscaled(CoinSprite(run.index,px),x,box.Y+(box.Height-px)/2);
-                    x+=px+pad;
-                    Draw(run.text,run.size);
-                    x+=gap-pad;
-                }
-                return width;
-            }
-        }
         static string CountLabel(int n,string label)=>n+" "+label+(n==1?"":"s");
         protected override void OnPaint(PaintEventArgs e){
             var g=e.Graphics;
@@ -353,33 +302,36 @@ partial class Loot {
             if(Width<400 || Height<320)return;
             int gutter=Gutter;
             int x=Split+gutter,w=Width-Pad-x,left=Split-Pad-gutter,top=TopY;
-            int px=Small?13:Spacious?Math.Clamp(Width/75,16,24):16,cap=Small?11:Math.Max(12,px*7/10);
-            var paper=Color.FromArgb(229,224,215);
-            var soft=Color.FromArgb(190,182,168);
-            var mint=Color.FromArgb(54,196,90);
-            using var rule=new Pen(Color.FromArgb(78,75,70));
-            using var gold=new SolidBrush(soft);
+            int px=Small?13:Spacious?Math.Clamp(Height/48,16,23):16,cap=Small?11:Math.Max(12,px*7/10);
             if(StorageList){DrawStorage(g);return;}
-            CompendiumSurface(g,ClientRectangle,overlay);
-            void Highlight(Rectangle r,bool on){if(on || r.Contains(mouse))BookHighlight(g,r,on);}
+            g.Clear(AtlasInk);
+            var paper=AtlasPaper;
+            var soft=AtlasSoft;
+            var mint=ProfitInk;
+            using var rule=new Pen(AtlasRule);
+            using var gold=new SolidBrush(AtlasGold);
+            using var surface=new SolidBrush(AtlasRail);
+            using var active=new SolidBrush(Color.FromArgb(56,46,31));
+            using var hover=new SolidBrush(Color.FromArgb(47,46,42));
+            void Money(long amount,Rectangle box,int size,Color ink,bool signed=false,bool right=false){
+                bool gain=signed && amount>0 && ink==ProfitInk;
+                if(signed && amount!=0 && !gain){
+                    int space=Math.Min(size,box.Width/7);
+                    Caption(g,amount<0?"−":"+",new(box.X,box.Y,space,box.Height),space,ink,true);
+                    box.X+=space;
+                    box.Width-=space;
+                }
+                AtlasMoney(g,Math.Abs(amount),box,size,right,ink,!right,compact:true,gain:gain);
+            }
+            void Highlight(Rectangle r,bool on){
+                g.FillRectangle(on?active:r.Contains(mouse)?hover:surface,r);
+                if(on)g.FillRectangle(gold,r.X,r.Y,3,r.Height);
+            }
             void Button(Rectangle r,string text,bool on,Action click,bool outline=false){
                 hits.Add((r,click));
                 bool hot=r.Contains(mouse);
-                if(outline){
-                    DashBox(g,r,hot?Color.FromArgb(66,63,57):Color.FromArgb(41,40,38),soft);
-                    g.DrawRectangle(rule,Rectangle.Inflate(r,-3,-3));
-                }
-                if(on)Highlight(r,true);
-                Type(g,Spacious&&!outline?text.ToUpperInvariant():text,r,outline?cap+1:Spacious?cap:px-1,on||hot||outline?paper:soft,false,true);
-                if(on){
-                    using var path=new System.Drawing.Drawing2D.GraphicsPath();
-                    path.AddEllipse(r.X+4,r.Bottom-14,r.Width-8,22);
-                    using var glow=new System.Drawing.Drawing2D.PathGradientBrush(path){
-                        CenterColor=Color.FromArgb(85,Color.Wheat),SurroundColors=new[]{Color.FromArgb(0,Color.Wheat)}
-                    };
-                    g.FillPath(glow,path);
-                    g.DrawLine(Pens.Wheat,r.Left+10,r.Bottom-3,r.Right-10,r.Bottom-3);
-                }
+                DashBox(g,r,on?active.Color:hot?hover.Color:AtlasRail,on?AtlasGold:hot?AtlasSoft:AtlasRule);
+                Caption(g,text,r,outline?cap+1:Math.Min(px-1,18),on?AtlasGold:hot?paper:soft,true,false,true);
             }
             void Bar(int edge,int start,int total,int visible,int first,int h){
                 if(total<=visible)return;
@@ -397,33 +349,32 @@ partial class Loot {
             string updated=data.Length==0?"No data":age==0?"Just now":$"{age} min ago";
             var ageColor=age>=10?Color.LightSalmon:soft;
             int header=Header;
-            if(overlay){
-                Type(g,"HUNGER Buddy",new(Pad,0,180,header),cap+2,paper);
-                Button(new(Width-Pad-114,(header-34)/2,114,34),StorageMode?"Esc   Back":"Esc   Close",false,()=>{if(!BackToStorage())Dismiss?.Invoke();},true);
-            }else Type(g,"Trading Post",new(Pad,0,230,header),Small?24:32,paper);
+            Caption(g,"Trading Post",new(Pad,0,Width-Pad*2-140,header),Small?23:Spacious?Math.Min(34,header/2):29,paper,true);
+            if(overlay)Button(new(Width-Pad-114,(header-34)/2,114,34),StorageMode?"Esc   Back":"Esc   Close",false,()=>{if(!BackToStorage())Dismiss?.Invoke();},true);
             g.DrawLine(rule,overlay?0:Pad,header-1,overlay?Width:Width-Pad,header-1);
             if(focusedItem!=null){
-                var back=new Rectangle(Pad,top+10,Math.Min(136,left),36);
-                hits.Add((back,AllItems));
-                Type(g,StorageMode?"‹  My stash":"‹  All items",back,px,back.Contains(mouse)?Color.Wheat:paper);
+                var back=new Rectangle(Pad,top+10,left,SearchH);
+                Button(back,StorageMode?"‹  My Stash":"‹  All items",false,AllItems,true);
                 var orders=byName[focusedItem];
                 int y=StartY-12;
-                Type(g,StorageMode?$"IN STASH   ·   {stockLimit}":Wanted(focusedItem)?"MARKET DETAILS   ·   WISHLIST":"MARKET DETAILS",new(Pad,y,left,32),cap,soft);
+                g.FillRectangle(surface,Pad,y,left,32);
+                g.FillRectangle(gold,Pad,y,3,32);
+                Caption(g,StorageMode?$"IN STASH   ·   {stockLimit}":Wanted(focusedItem)?"MARKET DETAILS   ·   WISHLIST":"MARKET DETAILS",new(Pad+10,y,left-16,32),cap,AtlasGold);
                 y+=Spacious?52:34;
                 foreach(string kind in new[]{"buy","sell"}){
                     var group=orders.Where(o=>o.Side==kind).ToArray();
                     int count=group.Sum(o=>o.Count);
                     g.DrawLine(rule,Pad,y,Pad+left,y);
-                    Type(g,kind=="buy"?"Demand":"Supply",new(Pad,y+7,left,28),px,paper);
+                    Caption(g,kind=="buy"?"Demand":"Supply",new(Pad,y+7,left,28),px,paper,true);
                     long units=group.Sum(o=>(long)o.Quantity);
                     string none=kind=="buy"?"No one is buying this item":"No one is selling this item";
-                    Type(g,count==0?none:CountLabel(count,"order")+$"   ·   {units} {(units==1?"unit":"units")}",new(Pad,y+35,left,26),px-1,soft);
+                    Caption(g,count==0?none:CountLabel(count,"order")+$"   ·   {units} {(units==1?"unit":"units")}",new(Pad,y+35,left,26),px-1,soft);
                     y+=Small?66:82;
                 }
                 g.DrawLine(rule,Pad,y,Pad+left,y);
-                Type(g,data.Length==0?updated:$"Updated {data[0].Captured.ToLocalTime():HH:mm}   ·   {updated}",new(Pad,y+8,left,30),px-2,ageColor);
+                Caption(g,data.Length==0?updated:$"Updated {data[0].Captured.ToLocalTime():HH:mm}   ·   {updated}",new(Pad,y+8,left,30),px-2,ageColor);
             }else{
-                DashBox(g,new(Pad,top+10,left,SearchH),Color.FromArgb(21,21,20),query.Focused?soft:DashBorder);
+                DashBox(g,new(Pad,top+10,left,SearchH),Color.FromArgb(21,21,20),query.Focused?AtlasGold:AtlasRule);
                 int cy=top+10+SearchH/2;
                 g.DrawEllipse(Pens.Silver,Pad+12,cy-8,13,13);
                 g.DrawLine(Pens.Silver,Pad+23,cy+3,Pad+29,cy+9);
@@ -431,8 +382,10 @@ partial class Loot {
                 if(query.TextLength>0)Button(new(Split-gutter-34,top+10+(SearchH-30)/2,30,30),"×",false,()=>{query.Clear();FocusSearch();});
                 var info=new Rectangle(Pad,top+10+SearchH,left,StartY-top-10-SearchH);
                 int fs=left<255?11:left<335?12:px-2;
-                Type(g,CountLabel(names.Length,"item")+" · "+CountLabel(orderCount,"order"),info,fs,soft);
-                Type(g,updated,info,fs,ageColor,true);
+                var counts=info;
+                counts.Width-=fs*6;
+                Caption(g,CountLabel(names.Length,"item")+" · "+CountLabel(orderCount,"order"),counts,fs,soft);
+                Caption(g,updated,info,fs,ageColor,right:true);
                 for(int i=offset;i<Math.Min(names.Length,offset+Capacity);i++){
                     int index=i,y=StartY+(i-offset)*RowH;
                     string item=names[i];
@@ -442,30 +395,26 @@ partial class Loot {
                     Highlight(rect,item==selected);
                     int size=RowH-14;
                     Tile(g,item,Pad+7,y+7,size);
-                    if(item==selected)g.DrawRectangle(Pens.Wheat,Pad+7,y+7,size,size);
                     int tx=Pad+size+18;
                     var group=byName[item];
                     int buys=group.Where(o=>o.Side=="buy").Sum(o=>o.Count),sells=group.Where(o=>o.Side=="sell").Sum(o=>o.Count);
-                    Type(g,item,new(tx,y+2,rect.Right-tx-5,RowH/2),px,paper);
-                    Type(g,$"{buys} buy  ·  {sells} sell",new(tx,y+RowH/2,rect.Right-tx-10,RowH/2-3),Math.Min(px-2,15),soft);
+                    Caption(g,item,new(tx,y+2,rect.Right-tx-5,RowH/2),px-1,item==selected?AtlasGold:paper,true);
+                    Caption(g,$"{buys} buy  ·  {sells} sell",new(tx,y+RowH/2,rect.Right-tx-10,RowH/2-3),Math.Min(px-2,15),soft);
                     if(Wanted(item))WishStar(g,rect.Right-10,y+RowH*3/4,6);
                 }
                 Bar(Pad+left-7,StartY,names.Length,Capacity,offset,RowH);
             }
-            int step=Spacious?Math.Min(Width/9,180):w/4;
-            int tabStart=Spacious?Width/2-step*2:x;
-            int tabY=Spacious?0:top+10;
-            int tabH=Spacious?header-2:37;
+            int step=w/4;
             int k=0;
             foreach(var pair in new[]{("",Small?"All":"All orders"),("buy","Buyers"),("sell","Sellers")}){
-                Button(new(tabStart+k++*step,tabY,step,tabH),pair.Item2,side==pair.Item1&&!above,()=>Filter(pair.Item1));
+                Button(new(x+k++*step,top+10,step-5,SearchH),pair.Item2,side==pair.Item1&&!above,()=>Filter(pair.Item1));
             }
-            Button(new(tabStart+3*step,tabY,step,tabH),Small?"Bid > vendor":"Bids > vendor",above,()=>{above=!above;side=above?"buy":"";offset=0;Reload();});
-            if(focusedItem==null)Button(new(overlay?Pad+(Small?102:Spacious?Width/10:153):Width-Pad-122,(header-34)/2,Spacious?Width/11:122,34),"☆  Wishlist",wishlist,()=>{wishlist=!wishlist;offset=0;Reload();});
-            if(error!=null)Type(g,error,new(x,BottomY,w,Height-BottomY),13,Color.LightSalmon,true);
+            Button(new(x+3*step,top+10,w-3*step,SearchH),Small?"Bid > vendor":"Bids > vendor",above,()=>{above=!above;side=above?"buy":"";offset=0;Reload();});
+            if(focusedItem==null)Button(new(Width-Pad-(overlay?250:124),(header-34)/2,124,34),"☆  Wishlist",wishlist,()=>{wishlist=!wishlist;offset=0;Reload();});
+            if(error!=null)Caption(g,error,new(x,BottomY,w,Height-BottomY),13,Color.LightSalmon,right:true);
             if(!setup.Market){
                 AtlasTitle(g,"Trading Post is off",new(x,top+76,w,42),Small?21:28);
-                Type(g,"Enable market data in Settings › Trading Post.",new(x,top+122,w,38),px,soft);
+                Caption(g,"Enable market data in Settings › Trading Post.",new(x,top+122,w,38),px,soft);
                 return;
             }
             if(chosen==null){
@@ -479,16 +428,28 @@ partial class Loot {
                 });
                 return;
             }
-            int icon=Hero,ty=top+(Spacious?10:55);
+            int icon=Hero,ty=top+10+SearchH+(Height<620?5:10);
             long? vendor=MarketVendor(selected);
             Tile(g,selected,x,ty,icon);
-            int vx=x+icon+(Spacious?Width/50:14);
-            Type(g,(Small?"":"TRADING POST   ·   ")+CountLabel(levels.Sum(o=>o.Count),"order").ToUpperInvariant()+(levels.Sum(o=>o.Count)>levels.Length?" IN "+CountLabel(levels.Length,"group").ToUpperInvariant():""),new(vx,ty+icon/12,x+w-vx,icon/3),cap,soft);
-            int titlePx=Spacious?Width/40:Small?19:25;
-            while(titlePx>px && TextWidth(g,selected,titlePx)>x+w-vx)titlePx--;
-            var titleBox=new Rectangle(vx,ty+icon/3,x+w-vx,icon*2/3);
-            using(var font=new Font("Georgia",titlePx,GraphicsUnit.Pixel))
-                TextRenderer.DrawText(g,selected,font,titleBox,paper,TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.WordBreak|TextFormatFlags.EndEllipsis|TextFormatFlags.VerticalCenter);
+            int vx=x+icon+(Small?9:14);
+            int ordersShown=levels.Sum(o=>o.Count);
+            string detail=CountLabel(ordersShown,"order")+(ordersShown>levels.Length?" in "+CountLabel(levels.Length,"group"):"");
+            int titlePx=Spacious?Math.Min(34,icon/2):Small?18:24;
+            var titleBox=new Rectangle(vx,ty,x+w-vx,icon*2/3);
+            using(var font=new Font("Segoe UI",titlePx,FontStyle.Bold,GraphicsUnit.Pixel)){
+                int needed=TextRenderer.MeasureText(g,selected,font,Size.Empty,TextFormatFlags.NoPadding).Width;
+                int fit=Math.Clamp(titlePx*titleBox.Width/Math.Max(1,needed),Math.Min(px,titlePx),titlePx);
+                if(needed*fit>titlePx*titleBox.Width){
+                    using var wrapped=new Font("Segoe UI",Math.Min(fit,Math.Max(11,icon/3)),FontStyle.Bold,GraphicsUnit.Pixel);
+                    TextRenderer.DrawText(g,selected,wrapped,new Rectangle(vx,ty,titleBox.Width,icon>=70?icon-cap-6:icon),paper,
+                        TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.WordBreak|TextFormatFlags.EndEllipsis);
+                    if(icon>=70)Caption(g,detail,new(vx,ty+icon-cap-6,titleBox.Width,cap+6),cap,soft);
+                }else{
+                    Caption(g,selected,titleBox,fit,paper,true);
+                    Caption(g,detail,new(vx,titleBox.Bottom-2,titleBox.Width,icon-titleBox.Height+3),cap,soft);
+                }
+            }
+
             bool sell=chosen.Side=="buy";
             var best=levels.FirstOrDefault(b=>b.Side==chosen.Side && b.Price>0);
             long? delta=best?.Price-vendor;
@@ -496,40 +457,36 @@ partial class Loot {
                 change>0?(sell?mint:Color.Wheat):(sell?Color.LightSalmon:mint);
             string direction=sell?"Profit":"Cost";
             if(Compare){
-                int y=Spacious?Height*31/100:LevelY-(Height<620?85:107),h=Spacious?Height*8/100:Height<620?51:68;
-                int a=x+w*26/100,b=x+w*54/100,pad=Small?6:Spacious?17:11;
-                int inset=Spacious?10:Height<620?2:5;
-                using var tint=new SolidBrush(Color.FromArgb(22,Color.Black));
-                var frame=new Rectangle(x,y-inset,w-1,h+2*inset);
-                g.FillRectangle(tint,frame);
-                g.DrawRectangle(rule,frame);
+                int inset=Height<620?3:7;
+                int y=ty+icon+inset*2,h=MetricsH-2*inset;
+                int a=x+w*28/100,b=x+w*56/100,pad=Small?6:Spacious?17:11;
+                var frame=new Rectangle(x,y-inset,w-1,MetricsH);
+                g.FillRectangle(surface,frame);
                 g.DrawLine(rule,a,frame.Top,a,frame.Bottom);
                 g.DrawLine(rule,b,frame.Top,b,frame.Bottom);
                 void Summary(int start,int end,string label,long? amount,bool signed=false){
-                    Type(g,label,new(start,y,end-start,h/3),cap,soft);
+                    Caption(g,label,new(start,y,end-start-(signed && vendor>0 && amount.HasValue?Math.Min((end-start)/2,cap*6):0),h/3),cap,soft);
                     var area=new Rectangle(start,y+h/3,end-start,h*2/3);
                     var color=signed?Accent(amount):paper;
                     if(signed && vendor>0 && amount.HasValue){
                         string diff=(amount.Value*100d/vendor.Value).ToString("+0.#;-0.#;0")+"%";
-                        int dw=Math.Min(area.Width/2,TextWidth(g,diff,px-1)+10);
-                        area.Width-=dw+3;
-                        int used=Coins(g,amount.Value,area,Spacious?px+4:px+1,color,true);
-                        Type(g,diff,new(Math.Min(end-dw,start+used+12),area.Y,dw,area.Height),Small?11:px-2,color);
+                        Caption(g,diff,new(start,y,end-start,h/3),cap,color,right:true);
+                        Money(amount.Value,area,px+2,color,true);
                         return;
                     }
-                    if(amount.HasValue)Coins(g,amount.Value,area,Spacious?px+4:px+1,color,signed);
-                    else Type(g,"—",area,px,soft);
+                    if(amount.HasValue)Money(amount.Value,area,Spacious?px+4:px+1,color,signed);
+                    else Caption(g,"—",area,px,soft);
                 }
                 Summary(x+pad,a-pad,Small?"Vendor":"Vendor each",vendor);
                 Summary(a+pad,b-pad,sell?(Small?"Highest bid":"Highest bid each"):(Small?"Lowest ask":"Lowest ask each"),best?.Price);
                 string title=sell?(delta<0?"Loss":"Profit"):"Cost";
-                Summary(b+pad,x+w-pad,Small?title+" vs vendor":title+" vs vendor per item",delta,true);
+                Summary(b+pad,x+w-pad,Small?title:title+" vs vendor",delta,true);
             }
             int end=x+w-12;
             bool narrow=w<490;
-            int fsRow=Spacious?px-2:Small?12:14;
+            int fsRow=Spacious?Math.Min(px-1,LevelH/3):Small?12:14;
             bool showTotal=w>=745;
-            int terms=x+w*21/100,expires=end-(Spacious?121:narrow?56:75);
+            int terms=x+w*21/100,expires=end-(Spacious?121:narrow?56:81);
             int unitEnd=expires-9-(showTotal?w/5:0);
             int qty=showTotal?x+w*44/100:unitEnd-(narrow?Math.Min(125,w*35/100):Math.Min(163,w*30/100));
             int qtyWidth=narrow?qty-terms:qty-(x+w*37/100);
@@ -539,14 +496,15 @@ partial class Loot {
                 if(needed+5>qtyWidth)qtyPx=Math.Max(9,qtyPx*(qtyWidth-4)/needed);
             }
             using var qtyFont=new Font("Segoe UI",qtyPx,GraphicsUnit.Pixel);
-            void Label(string s,int a,int b,bool right=false)=>Type(g,s,new(a,LevelY-(Spacious?48:30),b-a,Spacious?48:30),cap,soft,right);
-            Label("ORDER",x+5,terms);
-            if(!narrow)Label("TERMS",terms,qty-qtyWidth);
-            Label("QTY",qty-qtyWidth,qty,true);
-            Label(narrow?"EACH":"PRICE EACH",qty+3,unitEnd,true);
-            if(showTotal)Label("ROW TOTAL",unitEnd+5,expires-9,true);
-            Label(!narrow && levels.Any(o=>o.Count>1)?"FIRST EXP.":"EXPIRES",expires,end,true);
-            g.DrawLine(rule,x,LevelY-1,end,LevelY-1);
+            int heading=Height<620?26:34;
+            g.FillRectangle(hover,x,LevelY-heading,w-9,heading);
+            void Label(string s,int a,int b,bool right=false)=>Caption(g,s,new(a,LevelY-heading,b-a,heading),cap,AtlasGold,true,right);
+            Label("Order",x+8,terms);
+            if(!narrow)Label("Terms",terms,qty-qtyWidth);
+            Label("Qty",qty-qtyWidth,qty,true);
+            Label(narrow?"Each":"Price each",qty+6,unitEnd,true);
+            if(showTotal)Label("Row total",unitEnd+6,expires-9,true);
+            Label(levels.Any(o=>o.Count>1)?(narrow?"1st exp.":"First exp."):"Expires",expires,end,true);
             int visible=Math.Min(LevelCount,levels.Length-levelOffset);
             for(int i=levelOffset;i<levelOffset+visible;i++){
                 var bid=levels[i];
@@ -555,29 +513,35 @@ partial class Loot {
                 hits.Add((area,()=>Choose(bid)));
                 g.DrawLine(rule,x,area.Bottom,area.Right,area.Bottom);
                 Highlight(area,chosen==bid);
-                if(chosen==bid)g.FillRectangle(gold,x,y,3,area.Height);
+
                 string who=bid.Side=="buy"?"Buyer":"Seller";
                 string term=bid.Price==0?"Open":bid.Negotiable?"Negotiable":"Fixed";
                 int half=LevelH/2;
                 int orderEnd=narrow?qty-qtyWidth:terms;
-                Type(g,who+(bid.Side==best?.Side && bid.Price==best.Price && !narrow?" · Best":""),new(x+6,y,orderEnd-x-6,half+2),fsRow,bid.Side==best?.Side && bid.Price==best.Price?Color.Wheat:paper);
-                Type(g,CountLabel(bid.Count,"order"),new(x+6,y+half,orderEnd-x-6,half),fsRow-1,soft);
-                if(!narrow)Type(g,term,new(terms,y,qty-qtyWidth-terms,LevelH),fsRow-1,soft);
+                Caption(g,who+(bid.Side==best?.Side && bid.Price==best.Price && !narrow?" · Best":""),new(x+6,y,orderEnd-x-6,half+2),fsRow,bid.Side==best?.Side && bid.Price==best.Price?AtlasGold:paper);
+                Caption(g,CountLabel(bid.Count,"order"),new(x+6,y+half,orderEnd-x-6,half),fsRow-1,soft);
+                if(!narrow)Caption(g,term,new(terms,y,qty-qtyWidth-terms,LevelH),fsRow-1,soft);
                 TextRenderer.DrawText(g,bid.Quantity.ToString(),qtyFont,new Rectangle(qty-qtyWidth,y,qtyWidth,narrow?half:LevelH),paper,
                     (AtlasFlags & ~TextFormatFlags.EndEllipsis)|TextFormatFlags.Right);
-                if(narrow)Type(g,term,new(terms,y+half,qty-terms,half),11,soft,true);
-                var box=new Rectangle(qty+4,y,unitEnd-qty-4,LevelH);
-                if(bid.Price==0)Type(g,"Open",box,fsRow,soft,true);
-                else Coins(g,bid.Price,box,fsRow+1,paper,false,true);
+                if(narrow)Caption(g,term,new(terms,y+half,qty-terms,half),11,soft,right:true);
+                var box=new Rectangle(qty+9,y,unitEnd-qty-9,LevelH);
+                if(bid.Price==0)Caption(g,"Open",box,fsRow,soft,right:true);
+                else Money(bid.Price,box,fsRow+1,paper,false,true);
                 if(showTotal){
-                    var rowTotal=new Rectangle(unitEnd+6,y,expires-unitEnd-15,LevelH);
-                    if(bid.Price==0)Type(g,"—",rowTotal,fsRow,soft,true);
-                    else Coins(g,(long)bid.Price*bid.Quantity,rowTotal,fsRow,paper,false,true);
+                    var rowTotal=new Rectangle(unitEnd+9,y,expires-unitEnd-18,LevelH);
+                    if(bid.Price==0)Caption(g,"—",rowTotal,fsRow,soft,right:true);
+                    else Money((long)bid.Price*bid.Quantity,rowTotal,fsRow,paper,false,true);
                 }
                 var until=bid.Expires.ToLocalTime();
-                Type(g,until.ToString("dd MMM"),new(expires,y,end-expires,half+2),fsRow-1,paper,true);
-                Type(g,until.ToString("HH:mm"),new(expires,y+half,end-expires,half),fsRow-1,soft,true);
+                Caption(g,until.ToString("dd MMM"),new(expires,y,end-expires,half+2),fsRow-1,paper,right:true);
+                Caption(g,until.ToString("HH:mm"),new(expires,y+half,end-expires,half),fsRow-1,soft,right:true);
             }
+            void Divider(int edge)=>g.DrawLine(rule,edge,LevelY-heading,edge,LevelY+visible*LevelH-1);
+            Divider(terms-5);
+            if(!narrow)Divider(qty-qtyWidth-4);
+            Divider(qty+5);
+            if(showTotal)Divider(unitEnd+5);
+            Divider(expires-4);
             Bar(x+w-6,LevelY,levels.Length,LevelCount,levelOffset,LevelH);
             var quote=QuoteOrders(levels,chosen.Side,quantity);
             if(SliderH>0){
@@ -587,42 +551,42 @@ partial class Loot {
                 int radius=Spacious?8:6;
                 int start=track.Left+7,finish=track.Right-7;
                 int thumb=start+(int)Math.Round((finish-start)*(quantity-1d)/(available-1));
-                Type(g,Small?"Qty":"Quantity",new(x,row.Y,track.Left-x-34,row.Height),fsRow,soft);
+                Caption(g,Small?"Qty":"Quantity",new(x,row.Y,track.Left-x-34,row.Height),fsRow,soft);
                 int size=Small?24:30;
                 Button(new(track.Left-size-5,cy-size/2,size,size),"−",false,()=>SetQuantity(quantity-1),true);
                 Button(new(track.Right+5,cy-size/2,size,size),"+",false,()=>SetQuantity(quantity+1),true);
                 g.FillRectangle(Brushes.DimGray,start,cy-2,finish-start,4);
-                using var accent=new SolidBrush(BookAccent);
+                using var accent=new SolidBrush(AtlasGold);
                 g.FillRectangle(accent,start,cy-2,thumb-start,4);
                 var state=g.Save();
                 g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
                 g.FillEllipse(accent,thumb-radius,cy-radius,2*radius,2*radius);
                 g.Restore(state);
                 int labelX=track.Right+size+10;
-                Type(g,$"{quantity} / {available}",new(labelX,row.Y,row.Right-labelX,row.Height),fsRow,paper,true);
+                Caption(g,$"{quantity} / {available}",new(labelX,row.Y,row.Right-labelX,row.Height),fsRow,paper,right:true);
             }
             int margin=Spacious?20:12;
             int actionWidth=StackAction?w-2*margin:Spacious?Math.Min(290,w/3):205;
             int actionHeight=StackAction?34:Spacious?48:40;
             var button=new Rectangle(x+w-margin-actionWidth,
                 StackAction?BottomY-actionHeight-9:TotalY+(TotalH-actionHeight)/2,actionWidth,actionHeight);
-            using var wash=new SolidBrush(Color.FromArgb(16,Color.White));
+            using var wash=new SolidBrush(AtlasRail);
             g.FillRectangle(wash,x,TotalY,w,TotalH);
             g.DrawRectangle(rule,x,TotalY,w-1,TotalH-1);
             int right=StackAction?x+w:button.Left-margin;
             int height=StackAction?button.Top-TotalY:TotalH;
             if(quote.units==0){
-                Type(g,"No listed price",new(x+margin,TotalY,right-x-margin,height),fsRow,soft);
+                Caption(g,"No listed price",new(x+margin,TotalY,right-x-margin,height),fsRow,soft);
             }else{
                 long? extra=quote.total-vendor*quote.units;
                 int middle=x+(right-x)/2;
                 g.DrawLine(rule,middle,TotalY+margin,middle,TotalY+height-margin);
                 void Amount(int left,int limit,string title,long? value,bool signed){
                     int width=limit-left-2*margin;
-                    Type(g,title,new(left+margin,TotalY+height/8,width,height/3),fsRow,soft);
+                    Caption(g,title,new(left+margin,TotalY+height/8,width,height/3),fsRow,soft);
                     var box=new Rectangle(left+margin,TotalY+height*4/9,width,height*4/9);
-                    if(value.HasValue)Coins(g,value.Value,box,px+3,signed?Accent(value):paper,signed);
-                    else Type(g,"Unknown",box,px,soft);
+                    if(value.HasValue)Money(value.Value,box,px+3,signed?Accent(value):paper,signed);
+                    else Caption(g,"Unknown",box,px,soft);
                 }
                 string title=sell?"You receive":"You pay";
                 if(quote.units>1)title+=" for "+quote.units+" items";
@@ -631,10 +595,10 @@ partial class Loot {
             }
             if(CompanionLink(chosen)!=null){
                 hits.Add((button,OpenCompanion));
-                DashBox(g,button,button.Contains(mouse)?Color.Wheat:Color.FromArgb(224,205,172),Color.Wheat);
-                Type(g,sell?"View buyers on Companion ↗":"View sellers on Companion ↗",button,
-                    Spacious?Math.Min(17,button.Width/15):13,AtlasRail,false,true);
-            }else Type(g,"Link unavailable",button,fsRow,soft,true);
+                DashBox(g,button,button.Contains(mouse)?Color.Wheat:AtlasGold,AtlasGold);
+                Caption(g,sell?"Buyers on Companion ↗":"Sellers on Companion ↗",button,
+                    Math.Clamp(button.Width/13,11,17),AtlasRail,true,false,true);
+            }else Caption(g,"Link unavailable",button,fsRow,soft,right:true);
         }
     }
 }

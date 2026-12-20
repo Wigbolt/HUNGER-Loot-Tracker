@@ -73,7 +73,7 @@ partial class Loot {
             Filter("");
             query.Text="Key";
             if(orderCount!=3 || names.Length!=1)throw new Exception("Filtered totals");
-            foreach(var size in new[]{new Size(600,526),new Size(950,760),new Size(1200,674),new Size(1600,898)}){
+            foreach(var size in new[]{new Size(600,526),new Size(960,540),new Size(1050,590),new Size(1158,650),new Size(950,760),new Size(1200,674),new Size(1600,898)}){
                 Size=size;
                 using var preview=new Bitmap(Width,Height);
                 DrawToBitmap(preview,ClientRectangle);

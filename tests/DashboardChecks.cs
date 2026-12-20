@@ -120,6 +120,12 @@ partial class Loot
         CheckDashboardStats();
         using Loot v=new PreviewLauncher();
         SampleStash(v);
+        var orders=v.marketSnapshot["Jacques Folly Key"];
+        var key=orders[0];
+        orders.Add(key with{Price=39500,Quantity=6,Count=2,Expires=key.Expires.AddDays(1)});
+        orders.Add(key with{Price=35000,Quantity=4,Negotiable=true,Expires=key.Expires.AddHours(4)});
+        foreach(int ask in new[]{45000,46752,48000,50000,54000,56000,0})
+            orders.Add(key with{Side="sell",Price=ask,Quantity=2,Expires=key.Expires.AddMinutes(ask/12)});
         v.journal.Clear();
         for(int i=0;i<8;i++)v.journal.Add(new Expedition{
             id="Run-20261216-"+(19-i)+"0000-000-a123",result=i%3==1?"Died":"Extracted",
@@ -174,6 +180,17 @@ partial class Loot
                 frame.Save(System.IO.Path.Combine(path,"Atlas-"+width+"-"+page+".png"));
             }
         }
+        const string recipe="Physician Recipe - Pressurised Bloodbag";
+        v.marketSnapshot[recipe]=new(){key with{Name=recipe,Side="sell",Price=30000,Quantity=18}};
+        foreach(int width in new[]{800,960,1201,1600,2560}){
+            foreach(string item in new string[]{null,"Jacques Folly Key",recipe}){
+                using var trade=new TradePanel(v,item,true){Size=new(width,width==2560?720:width*9/16)};
+                using var frame=new Bitmap(trade.Width,trade.Height);
+                trade.DrawToBitmap(frame,trade.ClientRectangle);
+                frame.Save(System.IO.Path.Combine(path,(item==null?"Trading-F7-":item==recipe?"Trading-Recipe-":"Trading-Focus-")+width+".png"));
+            }
+        }
+        v.marketSnapshot.Remove(recipe);
         using(var panel=new TradePanel(v,null,true,true)){
             foreach(int width in new[]{960,1600}){
                 panel.Size=new(width,width*9/16);

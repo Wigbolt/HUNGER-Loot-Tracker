@@ -2034,6 +2034,11 @@ partial class Loot : Form
             currentPanelMeter=null;
             wideFrame=null;
             scanning=false;
+            if(pendingShortcut!=0){
+                int id=pendingShortcut;
+                pendingShortcut=0;
+                if(!IsDisposed && !Disposing)ClickShortcut(id);
+            }
             if(deferredMark && !IsDisposed && !Disposing){deferredMark=false;MarkIssue();}
         }
     }
@@ -6633,24 +6638,8 @@ partial class Loot : Form
             displayDirty=true;
             nextDisplayCheck=0;
         }
-        if(m.Msg==0x312 && m.WParam.ToInt32()==StorageKeyId){
-            if(storageKey && setup.MyStash && stashVisible && HubOnly && overlayEnabled && automatic.Checked &&
-               hud.locked && !busy && !ending && Enabled && !displayDirty && recipeBook==null &&
-               Control.MouseButtons==MouseButtons.None && gameWindow!=0 && GetForegroundWindow()==gameWindow &&
-               HungerFocused(gameWindow))OpenBook(null,new TradePanel(this,null,true,true));
-            return;
-        }
-        if(m.Msg==0x312 && m.WParam.ToInt32()==TradeKeyId){
-            if(setup.Market && setup.TradeKey && tradeKey && TradeContext && overlayEnabled && automatic.Checked && hud.locked &&
-               !busy && !ending && Enabled && !displayDirty && Control.MouseButtons==MouseButtons.None &&
-               recipeBook==null && gameWindow!=0 &&
-               GetForegroundWindow()==gameWindow && HungerFocused(gameWindow)){
-                OpenBook(null,new TradePanel(this,TradeSelection(),true));
-            }
-            return;
-        }
-        if(m.Msg==0x312 && m.WParam.ToInt32()==RecipeKeyId){
-            if(recipeKey)OpenRecipeBook();
+        if(m.Msg==0x312 && m.WParam.ToInt32() is StorageKeyId or TradeKeyId or RecipeKeyId){
+            OpenShortcut(m.WParam.ToInt32());
             return;
         }
         if(m.Msg==0x312 && recipeBook!=null){

@@ -36,8 +36,73 @@ partial class Loot {
         public bool stash;
         long subtotal=-1;
         string progress;
-        const int CraftKeyWidth=219;
-        public int ShortcutWidth=>203+(book?CraftKeyWidth:0)+(trade?177:0)+(stash?177:0)+(progress!=null?420:0);
+        const int CraftKeyWidth=219,OtherKeyWidth=177,KeyStart=191,KeyInset=20;
+        int KeySpan=>(book?CraftKeyWidth:0)+(trade?OtherKeyWidth:0)+(stash?OtherKeyWidth:0);
+        float Zoom=>Math.Min(Height/54f,Width/(float)ShortcutWidth);
+        int Edge(int offset)=>(int)((KeyStart-KeyInset+offset)*Zoom);
+        public Rectangle KeyArea=>Rectangle.FromLTRB(Edge(0),0,Edge(KeySpan),Height);
+        public int HitKey(Point p){
+            if(!KeyArea.Contains(p))return 0;
+            int offset=book?CraftKeyWidth:0;
+            if(book && p.X<Edge(offset))return RecipeKeyId;
+            if(trade && p.X<Edge(offset+OtherKeyWidth))return TradeKeyId;
+            return stash?StorageKeyId:0;
+        }
+        public Action<int> ActivateKey;
+        ShortcutTarget target;
+        public bool ShortcutPressed=>target is {Visible:true,Capture:true};
+        protected override void OnVisibleChanged(EventArgs e){
+            if(!Visible)target?.Hide();
+            base.OnVisibleChanged(e);
+        }
+        // Only the shortcut strip takes mouse input. The logo, value, progress
+        // and market tooltip retain Glass's native click-through behaviour.
+        sealed class ShortcutTarget: RaidAction {
+            readonly BuddyPanel bar;
+            int pressed;
+            public int Hot {get;private set;}
+            public ShortcutTarget(BuddyPanel bar){
+                this.bar=bar;
+                AutoScaleMode=AutoScaleMode.None;
+                Opacity=.01;
+            }
+            protected override void OnPaint(PaintEventArgs e){}
+            public void Align(){
+                var rect=bar.KeyArea;
+                rect.Offset(bar.Location);
+                if(Bounds!=rect){Cancel();Bounds=rect;}
+                if(!Visible)Show(bar);
+            }
+            int Hit(Point p)=>ClientRectangle.Contains(p)?bar.HitKey(new Point(p.X+bar.KeyArea.Left,p.Y)):0;
+            void Highlight(int id){
+                if(Hot==id)return;
+                Hot=id;
+                if(bar.Visible)bar.Invalidate();
+            }
+            public void Cancel(){
+                pressed=0;
+                if(Capture)Capture=false;
+                Highlight(0);
+            }
+            protected override void OnVisibleChanged(EventArgs e){
+                if(!Visible)Cancel();
+                base.OnVisibleChanged(e);
+            }
+            protected override void OnMouseCaptureChanged(EventArgs e){
+                if(!Capture)pressed=0;
+                base.OnMouseCaptureChanged(e);
+            }
+            protected override void OnMouseMove(MouseEventArgs e)=>Highlight(Hit(e.Location));
+            protected override void OnMouseLeave(EventArgs e)=>Highlight(0);
+            protected override void OnMouseDown(MouseEventArgs e)=>pressed=e.Button==MouseButtons.Left?Hit(e.Location):0;
+            protected override void OnMouseUp(MouseEventArgs e){
+                int id=pressed;
+                pressed=0;
+                if(id!=0 && e.Button==MouseButtons.Left && id==Hit(e.Location) && Visible)
+                    bar.ActivateKey?.Invoke(id);
+            }
+        }
+        public int ShortcutWidth=>203+KeySpan+(progress!=null?420:0);
         public void SetShortcuts(bool recipes,bool orders,bool storageKey,bool showValue,Storage snapshot,bool verifying,string hint=null,bool weaponTab=false,bool marked=false,bool reviewReady=false){
             bool known=showValue && snapshot?.Capacity>0;
             if(weapons!=weaponTab || !known)scan=default;
@@ -45,6 +110,7 @@ partial class Loot {
             string next=!showValue?null:known?scan.Label:hint??"Scanning…";
             long value=known?snapshot.Vendor:-1;
             if(!repaint && weapons==weaponTab && book==recipes && trade==orders && stash==storageKey && progress==next && subtotal==value)return;
+            if(book!=recipes || trade!=orders || stash!=storageKey)target?.Cancel();
             weapons=weaponTab;
             book=recipes;trade=orders;stash=storageKey;progress=next;subtotal=value;
             Invalidate();
@@ -57,11 +123,16 @@ partial class Loot {
                 (int)Math.Round(area.Width*scale),(int)Math.Round(area.Height*scale));
             if(Bounds!=bounds)Bounds=bounds;
             if(!Visible)Show();
+            SyncTarget();
+        }
+        void SyncTarget(){
+            if(ActivateKey!=null && KeySpan>0)(target??=new ShortcutTarget(this)).Align();
+            else target?.Hide();
         }
         protected override void OnPaint(PaintEventArgs e){
             var g=e.Graphics;
             if(bid==null){
-                float z=Math.Min(Height/54f,Width/(float)ShortcutWidth);
+                float z=Zoom;
                 g.Clear(AtlasRail);
                 using var trim=new Pen(Color.FromArgb(78,73,62));
                 g.DrawRectangle(trim,0,0,Width-1,Height-1);
@@ -72,21 +143,22 @@ partial class Loot {
                 int len=TextRenderer.MeasureText(g,"HUNGER",brand,Size.Empty,TextFormatFlags.NoPadding).Width;
                 TextRenderer.DrawText(g,"HUNGER",brand,new Rectangle(start,0,len+2,Height),AtlasPaper,AtlasFlags);
                 TextRenderer.DrawText(g,"Buddy",brand,new Rectangle(start+len+(int)(4*z),0,(int)(70*z),Height),AtlasGold,AtlasFlags);
-                int x=191;
-                void Key(string key,string name,int width=177){
-                    int edge=(int)((x-20)*z);
+                int x=KeyStart;
+                void Key(int id,string key,string name,int width=OtherKeyWidth){
+                    int edge=Edge(x-KeyStart);
                     g.DrawLine(trim,edge,Height/4,edge,Height*3/4);
                     var rect=new Rectangle((int)(x*z),(int)(12*z),(int)(38*z),(int)(30*z));
-                    DashBox(g,rect,Color.FromArgb(56,44,30),Color.FromArgb(155,113,61));
+                    bool hot=target?.Hot==id;
+                    DashBox(g,rect,hot?Color.FromArgb(85,62,32):Color.FromArgb(56,44,30),hot?AtlasGold:Color.FromArgb(155,113,61));
                     TextRenderer.DrawText(g,key,shortcut,rect,AtlasGold,AtlasFlags|TextFormatFlags.HorizontalCenter);
                     TextRenderer.DrawText(g,name,text,new Rectangle(rect.Right+(int)(11*z),0,(int)((width-65)*z),Height),AtlasPaper,AtlasFlags);
                     x+=width;
                 }
-                if(book)Key("F6","Crafting Assistant",CraftKeyWidth);
-                if(trade)Key("F7","Trading Post");
-                if(stash)Key("F8","My Stash");
+                if(book)Key(RecipeKeyId,"F6","Crafting Assistant",CraftKeyWidth);
+                if(trade)Key(TradeKeyId,"F7","Trading Post");
+                if(stash)Key(StorageKeyId,"F8","My Stash");
                 if(progress!=null){
-                    int edge=(int)((x-20)*z);
+                    int edge=Edge(x-KeyStart);
                     g.DrawLine(trim,edge,Height/4,edge,Height*3/4);
                     Rectangle Box(int dx,int w)=>new((int)((x+dx)*z),0,(int)(w*z),Height);
                     string caption=scan.Cached?(weapons?"≈ Weapons":"Est. value"):z<.65f?"Value":weapons?"Weapons":"Stash value";
@@ -128,7 +200,26 @@ partial class Loot {
             DashText(g,"Offers",R(493,0,56,60),(int)Math.Round(17*z),AtlasPaper);
         }
     }
+    int pendingShortcut;
+    void ClickShortcut(int id){
+        // ScanTick clears stashVisible before awaiting the capture worker.
+        // Recheck the completed frame before acting on a click during that gap.
+        if(scanning){pendingShortcut=id;return;}
+        if(setup.Shortcuts && stashTools?.Visible==true && stashVisible && HubOnly)
+            OpenShortcut(id);
+    }
+    void OpenShortcut(int id){
+        if(!overlayEnabled || !automatic.Checked || !hud.locked || busy || ending || !Enabled ||
+           displayDirty || recipeBook!=null || Control.MouseButtons!=MouseButtons.None ||
+           gameWindow==0 || GetForegroundWindow()!=gameWindow || !HungerFocused(gameWindow))return;
+        if(id==RecipeKeyId && recipeKey)OpenRecipeBook();
+        else if(id==TradeKeyId && setup.Market && setup.TradeKey && tradeKey && TradeContext)
+            OpenBook(null,new TradePanel(this,TradeSelection(),true));
+        else if(id==StorageKeyId && storageKey && setup.MyStash && stashVisible && HubOnly)
+            OpenBook(null,new TradePanel(this,null,true,true));
+    }
     void CloseBuddyTools(){
+        pendingShortcut=0;
         HideStorage();
         stashTools?.Hide();
         market?.Hide();
@@ -162,12 +253,13 @@ partial class Loot {
             }
             bool showValue=setup.MyStash && stashVisible;
             if(setup.Shortcuts && stashVisible && (recipeKey || tradeKey || storageKey || showValue)){
-                stashTools??=new BuddyPanel();
+                stashTools??=new BuddyPanel{ActivateKey=ClickShortcut};
                 stashTools.SetShortcuts(recipeKey,tradeKey,storageKey,showValue,storageScan?.Current,storagePaused,storageHint,
                     !storageGeneral,storageMarks?.Visible==true,storageScan?.ReviewReady==true);
                 stashTools.Place(new(67,12,stashTools.ShortcutWidth,54));
             }else stashTools?.Hide();
         }else if(tradeAttempted)CloseBuddyTools();
+        else stashTools?.Hide();
         if(!setup.Market || !setup.BidHints || !TryMarket())market?.Hide();
     }
     Rectangle bidSlot;

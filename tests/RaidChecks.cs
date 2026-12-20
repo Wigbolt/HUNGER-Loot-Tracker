@@ -10,6 +10,7 @@ class RaidChecks
     [STAThread]
     static int Main(string[] args)
     {
+        if(args.Length==1 && args[0]=="--stash-clicks"){Loot.CheckClicks();return 0;}
         if(args.Length==2 && args[0]=="--hover-cost")return Loot.HoverCost(args[1]);
         if(args.Length is 1 or 2 && args[0]=="--storage-tabs")return Loot.StorageTabChecks(args.Length==2?args[1]:null);
         if(args.Length==2 && args[0]=="--stash-feedback")return Loot.CheckScanFeedback(args[1]);

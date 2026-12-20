@@ -98,7 +98,65 @@ partial class Loot {
         Console.WriteLine($"PASS public feed: {offers} offers, {bids.Count} items, {matches} catalogue matches, {premiums} premiums");
         return 0;
     }
+    sealed partial class BuddyPanel {
+        public void CheckShortcutClicks(){
+            int clicked=0;
+            ActivateKey=id=>clicked=id;
+            var foreground=GetForegroundWindow();
+            SetShortcuts(true,true,true,true,null,false);
+            Bounds=new Rectangle(System.Windows.Forms.SystemInformation.VirtualScreen.Left-1600,0,ShortcutWidth,54);
+            Show();
+            SyncTarget();
+            if(target.Bounds!=RectangleToScreen(KeyArea) || GetForegroundWindow()!=foreground)
+                throw new Exception("Stash hit area moved or stole focus");
+            void Mouse(int message,int x)=>AtlasTestMessage(target.Handle,message,
+                message==0x201?(IntPtr)1:IntPtr.Zero,(IntPtr)((23<<16)+x));
+            foreach(var (x,id) in new[]{(30,RecipeKeyId),(170,RecipeKeyId),(250,TradeKeyId),(355,TradeKeyId),
+                (420,StorageKeyId),(520,StorageKeyId)}){
+                clicked=0;
+                Mouse(0x201,x);Mouse(0x202,x);
+                if(clicked!=id)throw new Exception($"Stash click at {x} got {clicked} expected {id}");
+            }
+            clicked=0;
+            Mouse(0x201,30);Mouse(0x202,250);
+            Mouse(0x204,30);Mouse(0x205,30);
+            Mouse(0x201,30);Hide();
+            if(clicked!=0 || target.Visible || target.Capture)throw new Exception("Stale stash click");
+            Show();
+            SyncTarget();
+            Mouse(0x201,30);
+            SetShortcuts(false,true,true,true,null,false);
+            SyncTarget();
+            Mouse(0x202,30);
+            if(clicked!=0 || !target.Visible)throw new Exception("Layout changed during press");
+            SetShortcuts(false,false,false,true,null,false);
+            SyncTarget();
+            if(target.Visible)throw new Exception("Empty bar takes input");
+            Hide();
+            foreach(int height in new[]{18,27,40,54,81})
+            for(int mask=0;mask<8;mask++){
+                SetShortcuts((mask&1)!=0,(mask&2)!=0,(mask&4)!=0,true,null,false);
+                Size=new Size((int)Math.Round(ShortcutWidth*height/54d),height);
+                float z=Math.Min(height/54f,Width/(float)ShortcutWidth);
+                int x=171;
+                if(HitKey(new Point(5,5))!=0)throw new Exception("Clickable logo");
+                foreach(var (flag,id,width) in new[]{(1,RecipeKeyId,219),(2,TradeKeyId,177),(4,StorageKeyId,177)}){
+                    if((mask&flag)==0)continue;
+                    if(HitKey(new Point((int)((x+32)*z),5))!=id || HitKey(new Point((int)((x+125)*z),5))!=id)
+                        throw new Exception("Shortcut layout "+mask);
+                    x+=width;
+                }
+                if(HitKey(new Point((int)((x+20)*z),5))!=0)throw new Exception("Clickable stash value");
+            }
+            Console.WriteLine("PASS stash key and caption clicks, cancellation, focus and 40 scaled layouts");
+        }
+    }
+    public static void CheckClicks(){
+        using var bar=new BuddyPanel();
+        bar.CheckShortcutClicks();
+    }
     static void CheckBuddyTools(){
+        CheckClicks();
         var now=DateTimeOffset.UtcNow;
         foreach(var (key,x,y,expected) in new[]{("BUDDY_PLATE",251,240,585),("BUDDY_JACQUES",169,36,595),("BUDDY_KEY_SCREEN",219,208,554)}){
             if(Environment.GetEnvironmentVariable(key) is not string path)continue;

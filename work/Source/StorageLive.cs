@@ -100,6 +100,8 @@ partial class Loot {
             storageKey=RegisterHotKey(Handle,StorageKeyId,0x4000,(uint)Keys.F8);
             if(!storageKey)WriteLog("F8 unavailable for My Stash");
         }
+        // The shortcut window owns this press. It cannot move an item or scrollbar.
+        if(stashTools?.ShortcutPressed==true)return;
         if((Control.MouseButtons & (MouseButtons.Left|MouseButtons.Right))!=0){
             // Discard the in-flight capture, not the stash. A mouse press may
             // simply drag the scrollbar. Verify the layout after release.

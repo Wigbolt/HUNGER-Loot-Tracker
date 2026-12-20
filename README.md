@@ -40,16 +40,18 @@ The launcher keeps your last inventory reading when the game closes. With market
 
 ![My Stash showing buyer demand, expiry, vendor prices and potential extra value](docs/my-stash-186.png)
 
-![Value history showing one confirmed day and six days without scans](docs/value-history-186.png)
+<details>
+<summary>Weapon Storage and value history</summary>
 
-*These in-game screenshots show a saved scan. Striped bars mark days without a confirmed scan.*
+**Weapons** counts each weapon once. The ammunition shown on a weapon does not increase its quantity. This example uses 30 weapons across four types.
 
-### Also available since RC185
+![Weapon Storage showing 30 weapons and a separate vendor total](docs/weapons-186.png)
 
-- Open a recent expedition for an item-by-item breakdown of pickups, final counts, lockbox loot and coins.
-- Choose **Per stack** or **Per item** for hover and container prices. Totals still use whole stacks.
-- Improved lockbox transfers, stowed Club recognition, mid-raid detection, HUD dragging and tracker placement.
-- Report images now export in the background. Buddy also reuses the prepared price animation on an unchanged display.
+**Value history** keeps the last confirmed scan for each day. The striped columns mark days without a confirmed scan.
+
+![One confirmed day of stash value with six days without scans](docs/value-history-186.png)
+
+</details>
 
 ## Earlier crafting benchmarks
 
@@ -73,17 +75,13 @@ The Windows Forms app now separates [screen geometry](work/Source/DisplayGeometr
 
 ## Trading Post
 
-**1. Hover in your stash.** The green strip appears when a buyer offers more than the vendor. Here the highest bid for the *Ceramic Armour Plate* recipe is **15 gold**.
+Hover an item in the stash and press **F7** to see its orders. Press **F7** without hovering to browse the market. In the launcher, select **Trading Post**.
 
-![Stash hover showing the 15 gold bid below the Ceramic Armour Plate tooltip and the F7 Offers shortcut](docs/trading-post-hover.png)
+![Trading Post showing buyers, sellers, prices per item and expiry times for Jacques Folly Key](docs/trading-f7-186.png)
 
-**2. Press F7 on the item.** Compare the orders and see what you would receive. This bid pays **13 gold, 92 silver and 70 copper more** than the vendor. Choose **View buyers on Companion** to check the listing and arrange a trade.
+In this example, the highest bid for one **Jacques Folly Key** is **4 gold and 20 silver**. The vendor pays **82 silver and 12 copper**. Selling to the buyer would earn **3 gold, 37 silver and 88 copper extra**.
 
-![RC139 Trading Post comparing a vendor value of 1 gold, 7 silver and 30 copper with the 15 gold bid](docs/trading-post-ceramic.png)
-
-*RC139 previews using sample orders and a recorded stash screen. Prices can change.*
-
-Press **F7** without hovering to browse all items, or open **Trading Post** in the launcher. When buyers want multiple units, move the slider to estimate proceeds across their bids.
+Move the quantity slider to see how much buyers offer for the whole stack. Select **Buyers on Companion** to check availability and arrange a trade. [See the launcher layout](docs/trading-launcher-186.png). Prices here are sample orders.
 
 **Market prices are available to everyone.** No account or API key is needed to browse. Data comes from [HUNGER Companion](https://hunger-companion.com/community/trade) and refreshes every five minutes. Disable **Settings → Trading Post → Market data** to stop automatic checks.
 
@@ -101,6 +99,8 @@ Press **F7** without hovering to browse all items, or open **Trading Post** in t
 
 Open **Crafting Assistant** and choose **Recipe book**. Search by recipe or ingredient, or pick one of nine professions to see recipes in level order. Hover over a material in the stash and press F6 to start with its uses.
 
+![Recipe book showing ingredient costs and expected vendor profit for 15 Apple Pies](docs/recipe-186.png)
+
 For example, set **Apple Pie** to **15 crafts**. The calculator shows 45 Fine Cinnamon, 60 Fresh Apples and 60 Flour. With the bundled vendor prices and one pie per craft, the output is worth **24 silver and 75 copper more** than the ingredients.
 
 - Follow **View recipe** to craft an ingredient or **View uses** to find other recipes that need it.
@@ -109,9 +109,22 @@ For example, set **Apple Pie** to **15 crafts**. The calculator shows 45 Fine Ci
 
 ## The HUNGER Buddy interface
 
-![HUNGER Buddy overview with extraction rate, loot by map and recent expeditions using sample data](docs/overview-185.png)
+![HUNGER Buddy overview with extraction rate, loot by map and recent expeditions using sample data](docs/overview-186.png)
 
 The sidebar puts **Crafting Assistant**, **Trading Post** and **My Stash** inside the launcher. In game, **F6**, **F7** and **F8** open the same tools over your stash. On **Overview**, select a map and scroll through **Recent expeditions** to find a report. You can revisit each setup choice in **Settings**.
+
+<details>
+<summary>Session and expedition reports</summary>
+
+**Session** shows how much you extracted during this play session and how the raids compare.
+
+![Session view with eight sample expeditions and loot per raid](docs/session-186.png)
+
+Select a run under **Recent expeditions**. **Picked** includes items you used or dropped. **At end** shows what remained at the last scan. In this example, both Powder Cakes are in the lockbox and the Thin Gruel is gone.
+
+![Sample expedition report with 10 silver protected, 1 silver and 40 copper outside the lockbox, and four item rows](docs/report-186.png)
+
+</details>
 
 ## During an expedition
 
@@ -139,15 +152,18 @@ When the cursor hides a count, [ContainerMemory](work/Source/ContainerMemory.cs)
 </details>
 
 <details>
-<summary>Setup, match alerts and reports</summary>
+<summary>Setup, settings and match alerts</summary>
 
-![Five setup tabs with individual switches for raid tracking and alerts](docs/setup-139.png)
+Choose **Per stack** or **Per item** for hover and container prices. The total tracker always uses the full stack.
+
+![First setup step showing price display and overlay visibility options](docs/setup-186.png)
+
+Open **Settings** to change the HUD, professions, market data or raid alerts after setup.
+
+![Settings with HUD customization, feature controls and diagnostics](docs/settings-186.png)
 
 ![Match alert with the option to return to HUNGER](docs/match-139.png)
 
-![Example expedition report](docs/report.png)
-
-The launcher uses sample expeditions. The example report comes from an earlier build.
 </details>
 
 ## Shortcuts and preferences

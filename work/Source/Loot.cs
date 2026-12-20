@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Wigbolt
 using System;
 using System.Drawing;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 using System.Windows.Forms;
 using System.Runtime.InteropServices;
 using System.IO;
@@ -591,26 +593,78 @@ partial class Loot : Form
     }
     static int Amount(Bitmap b, int x, int y, bool coin)
     {
-        if(coin || !ScaledInput(b)) return ReadAmount(b,x,y,coin,158,default);
+        int[] src=null;
+        if(!coin && Avx2.IsSupported && (uint)x<=2560-26 && (uint)y<=1440-23)
+            src=ReferenceEquals(b,boundFrame)?boundPixels:ReferenceEquals(b,cachedFrame)?scanPixels:null;
+        if(coin || !ScaledInput(b))return src!=null?PackedRead(b,x,y,src,158):ReadAmount(b,x,y,coin,158,default);
         Span<byte> pixels=stackalloc byte[26*23];
-        for(int u=0;u<26;u++)
-            for(int v=0;v<23;v++) {
-                int rgb=Pixel(b,x+u,y+v);
-                pixels[u*23+v]=(byte)Math.Min((rgb>>16)&255,Math.Min((rgb>>8)&255,rgb&255));
-            }
-        int a=ReadAmount(b,x,y,false,136,pixels);
-        int c=ReadAmount(b,x,y,false,151,pixels);
+        if(src==null){
+            for(int u=0;u<26;u++)
+                for(int v=0;v<23;v++) {
+                    int rgb=Pixel(b,x+u,y+v);
+                    pixels[u*23+v]=(byte)Math.Min((rgb>>16)&255,Math.Min((rgb>>8)&255,rgb&255));
+                }
+        }
+        int a=Threshold(b,x,y,src,136,pixels);
+        int c=Threshold(b,x,y,src,151,pixels);
         if(a==c && a>0) return a;
-        int d=ReadAmount(b,x,y,false,121,pixels);
+        int d=Threshold(b,x,y,src,121,pixels);
         if((a>0 && a==d) || (c>0 && c==d)) return d;
-        int original=ReadAmount(b,x,y,false,158,pixels);
+        int original=Threshold(b,x,y,src,158,pixels);
         if(original>0 && (original==a || original==c || original==d)) return original;
         // On small displays a bright background can merge into one digit before
         // the other has enough contrast. Require agreement on both sides of 151.
         if(c>=10 && a<0 && d<0 && original<0 && DisplayScale((Size)b.Tag)<.75f &&
-            ReadAmount(b,x,y,false,144,pixels)==c && ReadAmount(b,x,y,false,155,pixels)==c)
+            Threshold(b,x,y,src,144,pixels)==c && Threshold(b,x,y,src,155,pixels)==c)
             return c;
         return -1;
+    }
+    static int Threshold(Bitmap b,int x,int y,int[] src,int level,ReadOnlySpan<byte> pixels)=>
+        src!=null?PackedRead(b,x,y,src,level):ReadAmount(b,x,y,false,level,pixels);
+    // Eight RGB triples per comparison, ignoring alpha. Overlap the last
+    // load to remain inside the 26-pixel crop even at the right edge.
+    [ThreadStatic] static DigitSets maskTemplates;
+    [ThreadStatic] static (uint[] mask,bool scaled,int value)[] recentDigits;
+    static int PackedRead(Bitmap b,int x,int y,int[] src,int threshold){
+        static uint Bits(ref int p,Vector256<byte> limit){
+            var v=Vector256.LoadUnsafe(ref p).AsByte();
+            var pass=Avx2.CompareEqual(Avx2.Max(v,limit),limit).AsUInt32();
+            return Vector256.ExtractMostSignificantBits(Avx2.CompareEqual(pass & Vector256.Create(0xffffffu),Vector256<uint>.Zero));
+        }
+        Span<uint> rows=stackalloc uint[23];
+        var limit=Vector256.Create((byte)threshold);
+        uint hash=0;
+        for(int j=0,p=y*2560+x;j<23;j++,p+=2560){
+            uint row=Bits(ref src[p],limit) | Bits(ref src[p+8],limit)<<8 |
+                Bits(ref src[p+16],limit)<<16 | Bits(ref src[p+18],limit)<<18;
+            rows[j]=row;
+            hash=(hash^row)*16777619u;
+        }
+        // Only the binary glyph and scaling policy affect StackPoints.
+        // Confirm every bit before reusing a result, regardless of location.
+        var templates=digitSets;
+        if(!ReferenceEquals(templates,maskTemplates)){
+            recentDigits=new (uint[],bool,int)[256];
+            maskTemplates=templates;
+        }
+        ref var slot=ref recentDigits[hash>>24];
+        bool scaled=ScaledInput(b);
+        if(slot.scaled==scaled && rows.SequenceEqual(slot.mask))return slot.value;
+        Span<uint> columns=stackalloc uint[26];
+        columns.Clear();
+        for(int j=0;j<23;j++)
+            for(uint r=rows[j];r!=0;r&=r-1)
+                columns[System.Numerics.BitOperations.TrailingZeroCount(r)]|=1u<<j;
+        Span<Point> points=stackalloc Point[26*23];
+        int n=0;
+        for(int i=0;i<26;i++)
+            for(uint c=columns[i];c!=0;c&=c-1)
+                points[n++]=new Point(x+i,y+System.Numerics.BitOperations.TrailingZeroCount(c));
+        int value=StackPoints(b,x,y,points[..n]);
+        slot.mask??=new uint[23];
+        rows.CopyTo(slot.mask);
+        slot.scaled=scaled;
+        return slot.value=value;
     }
     static bool ScaledInput(Bitmap b) { return b.Tag is Size; }
     static int ReadAmount(Bitmap b,int x,int y,bool coin,int threshold,ReadOnlySpan<byte> pixels)
@@ -639,7 +693,10 @@ partial class Loot : Form
         }
         if (coin)
             return count == 0 ? total : -1;
-        var pts=buffer[..count];
+        return StackPoints(b,x,y,buffer[..count]);
+    }
+    static int StackPoints(Bitmap b,int x,int y,Span<Point> pts){
+        int count=pts.Length;
         if (pts.Length < 4)
             return 1;
         int first=0;
@@ -3857,18 +3914,24 @@ partial class Loot : Form
     }
     static bool Side(Bitmap b, int x, int y, int sign)
     {
+        var source=ReferenceEquals(b,boundFrame)?boundPixels:ReferenceEquals(b,cachedFrame)?scanPixels:null;
+        if((uint)(x-5)>=2550 || (uint)y>1440-100 || (sign!=1 && sign!=-1))source=null;
+        int GrayAt(int col,int row){
+            int rgb=source==null?Pixel(b,col,row):source[row*2560+col];
+            return ((rgb & 255)+((rgb>>8)&255)+((rgb>>16)&255))/3;
+        }
         int hits=0,misses=0;
         for(int j=9;j<100;j+=7){
-            if(G(b,x,y+j)-G(b,x+5*sign,y+j)>16){
+            if(GrayAt(x,y+j)-GrayAt(x+5*sign,y+j)>16){
                 if(++hits==8)return true;
             }else if(++misses==6)break;
         }
         if(ScaledInput(b)){
             hits=misses=0;
             for(int j=9;j<100;j+=7){
-                int rim=G(b,x,y+j),inside=G(b,x+sign*4,y+j);
-                int seam=G(b,x+sign,y+j);
-                if(rim-inside>8 || (rim-seam>4 && G(b,x+sign*3,y+j)-seam>4)){
+                int rim=GrayAt(x,y+j),inside=GrayAt(x+sign*4,y+j);
+                int seam=GrayAt(x+sign,y+j);
+                if(rim-inside>8 || (rim-seam>4 && GrayAt(x+sign*3,y+j)-seam>4)){
                     if(++hits==9)return true;
                 }else if(++misses==5)break;
             }
@@ -3877,8 +3940,8 @@ partial class Loot : Form
         // A bright slot background can wash out the outer rim. Check its dark inner seam.
         hits=misses=0;
         for(int j=9;j<100;j+=7){
-            int seam=G(b,x+sign,y+j);
-            if(G(b,x,y+j)-seam>24 && G(b,x+2*sign,y+j)-seam>24){
+            int seam=GrayAt(x+sign,y+j);
+            if(GrayAt(x,y+j)-seam>24 && GrayAt(x+2*sign,y+j)-seam>24){
                 if(++hits==10)return true;
             }else if(++misses==4)break;
         }

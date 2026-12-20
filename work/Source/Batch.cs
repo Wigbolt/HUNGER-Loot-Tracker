@@ -33,7 +33,6 @@ partial class Loot {
         static readonly float[] table;
         static readonly int[] indices;
         static readonly float[][] unique;
-        [ThreadStatic] static float[] scores;
         public static readonly int Width;
         static Batch() {
             string mode=Environment.GetEnvironmentVariable("LOOT_LANES");
@@ -66,8 +65,30 @@ partial class Loot {
                 for(int k=0;k<active.Length;k++)table[offset+k*Block]=f[active[k]];
             }
         }
+        // Cache only the pure template projection. Rims, stack counts and
+        // tooltip evidence are still evaluated on every frame. A hash hit
+        // alone is never sufficient, including for nearly identical keys.
+        [ThreadStatic] static (float[] input,float[] result)[] recent;
         public static float[] Evaluate(float[] a) {
-            var output=scores??=new float[(indices.Length+Block-1)/Block*Block];
+            recent??=new (float[],float[])[64];
+            var bits=System.Runtime.InteropServices.MemoryMarshal.Cast<float,uint>(a.AsSpan());
+            uint h=bits[149]*2654435761u ^ bits[212]*2246822519u ^ bits[248];
+            int first=(int)(h>>27)*2;
+            for(int i=first;i<first+2;i++){
+                var saved=recent[i];
+                if(saved.input!=null && bits.SequenceEqual(System.Runtime.InteropServices.MemoryMarshal.Cast<float,uint>(saved.input.AsSpan())))
+                    return saved.result;
+            }
+            // Evict the older sample, keeping memory bounded per worker.
+            (recent[first],recent[first+1])=(recent[first+1],recent[first]);
+            ref var slot=ref recent[first];
+            slot.input??=new float[a.Length];
+            slot.result??=ResultBuffer();
+            Compute(a,slot.result);
+            a.CopyTo(slot.input,0);
+            return slot.result;
+        }
+        static void Compute(float[] a,float[] output){
             if(Width==16) Wide(a,output);
             else if(Width==8) Narrow(a,output);
             else {
@@ -81,7 +102,120 @@ partial class Loot {
             // First-seen order guarantees indices[i] <= i. Expand backwards
             // to preserve every tie without overwriting an unread score.
             for(int i=indices.Length-1;i>=0;i--)output[i]=output[indices[i]];
-            return output;
+
+        }
+        // Reuse each template load across a group of independent stash slots.
+        // Each dot product still visits the active pixels in the original order.
+        public static float[] ResultBuffer()=>new float[(indices.Length+Block-1)/Block*Block];
+        public static void Project(float[][] inputs,float[][] results,int count){
+            int i=0;
+            if(Width==16)for(;i+4<=count;i+=4)Four(inputs,results,i);
+            if(Width==8)for(;i+2<=count;i+=2)Two(inputs,results,i);
+            for(int j=0;j<i;j++){
+                var output=results[j];
+                for(int k=indices.Length-1;k>=0;k--)output[k]=output[indices[k]];
+            }
+            for(;i<count;i++)Compute(inputs[i],results[i]);
+        }
+        static unsafe void Four(float[][] inputs,float[][] results,int i){
+            var a0=inputs[i+0];
+            var a1=inputs[i+1];
+            var a2=inputs[i+2];
+            var a3=inputs[i+3];
+            fixed(float* src=table){
+                float* p=src;
+                for(int j=0;j<unique.Length;j+=Block){
+                    Vector512<float> s00=default,s01=default,s02=default,s03=default;
+                    Vector512<float> s10=default,s11=default,s12=default,s13=default;
+                    Vector512<float> s20=default,s21=default,s22=default,s23=default;
+                    Vector512<float> s30=default,s31=default,s32=default,s33=default;
+                    foreach(int k in active){
+                        var t0=Vector512.Create(a0[k]);
+                        var t1=Vector512.Create(a1[k]);
+                        var t2=Vector512.Create(a2[k]);
+                        var t3=Vector512.Create(a3[k]);
+                        var w0=Vector512.Load(p+0);
+                        s00+=t0*w0; s10+=t1*w0; s20+=t2*w0; s30+=t3*w0;
+                        var w1=Vector512.Load(p+16);
+                        s01+=t0*w1; s11+=t1*w1; s21+=t2*w1; s31+=t3*w1;
+                        var w2=Vector512.Load(p+32);
+                        s02+=t0*w2; s12+=t1*w2; s22+=t2*w2; s32+=t3*w2;
+                        var w3=Vector512.Load(p+48);
+                        s03+=t0*w3; s13+=t1*w3; s23+=t2*w3; s33+=t3*w3;
+                        p+=Block;
+                    }
+                    ref float d0=ref results[i+0][j];
+                    s00.StoreUnsafe(ref d0,0);
+                    s01.StoreUnsafe(ref d0,16);
+                    s02.StoreUnsafe(ref d0,32);
+                    s03.StoreUnsafe(ref d0,48);
+                    ref float d1=ref results[i+1][j];
+                    s10.StoreUnsafe(ref d1,0);
+                    s11.StoreUnsafe(ref d1,16);
+                    s12.StoreUnsafe(ref d1,32);
+                    s13.StoreUnsafe(ref d1,48);
+                    ref float d2=ref results[i+2][j];
+                    s20.StoreUnsafe(ref d2,0);
+                    s21.StoreUnsafe(ref d2,16);
+                    s22.StoreUnsafe(ref d2,32);
+                    s23.StoreUnsafe(ref d2,48);
+                    ref float d3=ref results[i+3][j];
+                    s30.StoreUnsafe(ref d3,0);
+                    s31.StoreUnsafe(ref d3,16);
+                    s32.StoreUnsafe(ref d3,32);
+                    s33.StoreUnsafe(ref d3,48);
+                }
+            }
+        }
+        static unsafe void Two(float[][] inputs,float[][] results,int i){
+            var a0=inputs[i+0];
+            var a1=inputs[i+1];
+            fixed(float* src=table){
+                float* p=src;
+                for(int j=0;j<unique.Length;j+=Block){
+                    Vector256<float> s00=default,s01=default,s02=default,s03=default,s04=default,s05=default,s06=default,s07=default;
+                    Vector256<float> s10=default,s11=default,s12=default,s13=default,s14=default,s15=default,s16=default,s17=default;
+                    foreach(int k in active){
+                        var t0=Vector256.Create(a0[k]);
+                        var t1=Vector256.Create(a1[k]);
+                        var w0=Vector256.Load(p+0);
+                        s00+=t0*w0; s10+=t1*w0;
+                        var w1=Vector256.Load(p+8);
+                        s01+=t0*w1; s11+=t1*w1;
+                        var w2=Vector256.Load(p+16);
+                        s02+=t0*w2; s12+=t1*w2;
+                        var w3=Vector256.Load(p+24);
+                        s03+=t0*w3; s13+=t1*w3;
+                        var w4=Vector256.Load(p+32);
+                        s04+=t0*w4; s14+=t1*w4;
+                        var w5=Vector256.Load(p+40);
+                        s05+=t0*w5; s15+=t1*w5;
+                        var w6=Vector256.Load(p+48);
+                        s06+=t0*w6; s16+=t1*w6;
+                        var w7=Vector256.Load(p+56);
+                        s07+=t0*w7; s17+=t1*w7;
+                        p+=Block;
+                    }
+                    ref float d0=ref results[i+0][j];
+                    s00.StoreUnsafe(ref d0,0);
+                    s01.StoreUnsafe(ref d0,8);
+                    s02.StoreUnsafe(ref d0,16);
+                    s03.StoreUnsafe(ref d0,24);
+                    s04.StoreUnsafe(ref d0,32);
+                    s05.StoreUnsafe(ref d0,40);
+                    s06.StoreUnsafe(ref d0,48);
+                    s07.StoreUnsafe(ref d0,56);
+                    ref float d1=ref results[i+1][j];
+                    s10.StoreUnsafe(ref d1,0);
+                    s11.StoreUnsafe(ref d1,8);
+                    s12.StoreUnsafe(ref d1,16);
+                    s13.StoreUnsafe(ref d1,24);
+                    s14.StoreUnsafe(ref d1,32);
+                    s15.StoreUnsafe(ref d1,40);
+                    s16.StoreUnsafe(ref d1,48);
+                    s17.StoreUnsafe(ref d1,56);
+                }
+            }
         }
         static unsafe void Wide(float[] input,float[] output){
             fixed(float* src=table, dst=output){

@@ -67,13 +67,17 @@ partial class Loot {
                 width=106;
             }
         }
-        if(Edge(tile,x,y,width)<(ScaledInput(tile)?11:18) || EmptyCorners(tile,x,y,width) ||
-            !Filled(tile,x,y,width))return null;
+        if(!HubFilled(tile,x,y,width))return null;
         bool wide=width==218;
-        bool highlighted=HighlightRim(tile,x,y);
         var features=SampleIcon(tile,x,y,wide);
+        return ReadHubItem(tile,x,y,bounds,gear,recent,stashY,raw,wide,features,Batch.Evaluate(features));
+    }
+    static bool HubFilled(Bitmap tile,int x,int y,int width)=>
+        Edge(tile,x,y,width)>=(ScaledInput(tile)?11:18) && !EmptyCorners(tile,x,y,width) && Filled(tile,x,y,width);
+    static Entry ReadHubItem(Bitmap tile,int x,int y,Rectangle bounds,int gear,Entry recent,int stashY,RawRegion raw,
+        bool wide,float[] features,float[] scores){
+        bool highlighted=HighlightRim(tile,x,y);
         // Both policies rank the same icon. Reapply the container rules to the same scores.
-        var scores=Batch.Evaluate(features);
         var item=Identify(tile,x,y,features,highlighted:highlighted,wide:wide,
             lockbox:gear<0 && bounds.Left==107 && bounds.Top>=672,scores:scores);
         if(item==null && stashY>=0){

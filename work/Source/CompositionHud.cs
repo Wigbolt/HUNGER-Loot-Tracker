@@ -140,10 +140,11 @@ internal sealed unsafe class CompositionHud : IDisposable
     // Font and coin rasterization stays identical to the launcher's private font assets.
     readonly nint[] layers=new nint[3];
     readonly string[] keys=new string[3];
+    Bitmap scratch;
     public void Layer(int index,string key,Action<Graphics> raster,float opacity,int dy=0,int clipHeight=0){
         if(opacity<=0)return;
         if(layers[index]==0 || keys[index]!=key){
-            using var bitmap=new Bitmap(size.Width,size.Height,PixelFormat.Format32bppPArgb);
+            var bitmap=scratch??=new Bitmap(size.Width,size.Height,PixelFormat.Format32bppPArgb);
             using(var g=Graphics.FromImage(bitmap)){
                 g.Clear(Color.Transparent);
                 g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
@@ -174,6 +175,8 @@ internal sealed unsafe class CompositionHud : IDisposable
             (context,layers[index],&dest,opacity,0,&src);
     }
     public void Dispose(){
+        scratch?.Dispose();
+        scratch=null;
         for(int i=0;i<layers.Length;i++)Drop(ref layers[i]);
         Drop(ref surface);Drop(ref visual);Drop(ref target);Drop(ref device);
     }

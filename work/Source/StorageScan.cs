@@ -349,6 +349,7 @@ partial class Loot {
         // Never number rows from the cursor. Anchor to the scrollbar, then refine
         // each projected row against the visible pair of horizontal slot edges.
         int Columns=>Weapons?5:10;
+        readonly float[][] features=new float[10][], rankings=new float[10][];
         Shelf Read(Bitmap b,bool tall,Entry verified){
             Blocked="Check storage tab";
             int width=Weapons?218:106,columns=Columns;
@@ -392,8 +393,9 @@ partial class Loot {
             var read=new Dictionary<int,Stock>();
             var frame=new Shelf(used,capacity,read);
             Span<byte> ink=stackalloc byte[26*23];
+            Span<(int id,int x,int row,int index)> slots=stackalloc (int,int,int,int)[10];
             for(int r=Math.Max(0,scroll/112);r<rows && r*112-scroll<height-70;r++){
-                int guess=275+r*112-scroll;
+                int guess=275+r*112-scroll,valid=0,filled=0;
                 for(int col=0;col<columns;col++){
                     int id=r*columns+col+1,x=67+col*(width+6);
                     if(id>capacity)break;
@@ -406,7 +408,18 @@ partial class Loot {
                     }
                     if(row<0 || row+106>=b.Height || !StorageRims(b,x,row))continue;
                     if(Weapons && (!StorageRims(b,x+112,row) || !WideSlot(b,x,row)))continue;
-                    var entry=HubItem(b,new(x,row,width,106),-1,new(x+width/2,row+53),null,row,x);
+                    int index=-1;
+                    if(HubFilled(b,x,row,width)){
+                        index=filled++;
+                        IconFeatures(b,x,row,Weapons,features[index]??=new float[400]);
+                        rankings[index]??=Batch.ResultBuffer();
+                    }
+                    slots[valid++]=(id,x,row,index);
+                }
+                Batch.Project(features,rankings,filled);
+                foreach(var (id,x,row,index) in slots[..valid]){
+                    var entry=index<0?null:ReadHubItem(b,x,row,new(x,row,width,106),-1,null,row,default,
+                        Weapons,features[index],rankings[index]);
                     if(Weapons){
                         // The digits in the lower right are ammo, never a stack quantity.
                         if(entry!=null && !sharedArt.ContainsKey(entry.item))read[id]=new(entry.item.name,1,entry.item.UnitPrice);

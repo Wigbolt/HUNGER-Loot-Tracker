@@ -1,6 +1,10 @@
 # HUNGER Buddy
 
-HUNGER Buddy is a Windows overlay for HUNGER. It reads your inventory from the screen, shows vendor and market prices, calculates crafting costs and tracks raid loot.
+**See what your loot is worth before you pick it up.** Hover an item during a raid to compare its vendor value with player bids. HUNGER Buddy tracks your haul as you loot.
+
+![Looting a jacket in HUNGER with three Damp Rags and the green F7 offers bar](docs/raid-hover.png)
+
+*From a raid. The vendor pays 12 copper for all three Damp Rags. A buyer offered 50 silver for one. Press **F7** to check the orders.*
 
 ## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.186/LootTracker-1.0.0-rc.186-win-x64.zip)
 
@@ -18,9 +22,14 @@ Open **Crafting Assistant** in the launcher or press **F6** in the Château. **C
 - **Almost there** shows recipes missing one or two ingredient types. Check the missing quantities and the cost of buying them. **Most profitable** and **Better to sell** compare the two options.
 - Choose **Plan craft** to change the quantity, inspect the price breakdown or save a wishlist target. This leaves your stash unchanged. Without a scan, choose **Recipe book** to browse recipes and vendor estimates.
 
+<details>
+<summary>See Crafting Assistant in the launcher and in game</summary>
+
 ![Crafting Assistant in the launcher showing 12 Deux and the gain from crafting](docs/deux-launcher-186.png)
 
 [See the in-game F6 view](docs/deux-f6-186.png) · Example with sample stock and prices.
+
+</details>
 
 ### Scanner and overlay fixes
 
@@ -75,7 +84,7 @@ The Windows Forms app now separates [screen geometry](work/Source/DisplayGeometr
 
 ## Trading Post
 
-Hover an item in the stash and press **F7** to see its orders. Press **F7** without hovering to browse the market. In the launcher, select **Trading Post**.
+Hover loot during a raid or an item in your stash and press **F7** to see its orders. Press **F7** without hovering to browse the market. In the launcher, select **Trading Post**.
 
 ![Trading Post showing buyers, sellers, prices per item and expiry times for Jacques Folly Key](docs/trading-f7-186.png)
 

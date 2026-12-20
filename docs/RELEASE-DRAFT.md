@@ -4,6 +4,10 @@ Windows x64 · Unsigned pre-release
 
 [Download for Windows x64](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.186/LootTracker-1.0.0-rc.186-win-x64.zip) · [SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.186/SHA256SUMS.txt) · [Installation guide](https://github.com/Wigbolt/HUNGER-Loot-Tracker#your-first-raid)
 
+![Looting a jacket in HUNGER with three Damp Rags and the green F7 offers bar](raid-hover.png)
+
+*From a raid. The vendor pays 12 copper for all three Damp Rags. A buyer offered 50 silver for one. Press **F7** to check the orders.*
+
 ## Crafting Assistant
 
 Press **F6** in the Château or open **Crafting Assistant** in the launcher. After scanning General Storage, start with **Craftable now**. See how many items you can make, which ingredient limits you and how much you could gain compared with selling the materials.
@@ -13,9 +17,14 @@ Press **F6** in the Château or open **Crafting Assistant** in the launcher. Aft
 - Select **Plan craft** for quantity controls, detailed prices and the wishlist. Saving a plan leaves your stash untouched.
 - Choose **Recipe book** to browse recipes and vendor estimates without a stash scan.
 
+<details>
+<summary>Crafting Assistant previews</summary>
+
 ![Crafting Assistant showing the limiting ingredient and total gain for 12 Deux](deux-f6-186.png)
 
 [Launcher preview](deux-launcher-186.png) · Sample inventory and prices
+
+</details>
 
 ## My Stash and Trading Post
 

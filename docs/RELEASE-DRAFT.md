@@ -17,14 +17,13 @@ Press **F6** in the Château or open **Crafting Assistant** in the launcher. Aft
 - Select **Plan craft** for quantity controls, detailed prices and the wishlist. Saving a plan leaves your stash untouched.
 - Choose **Recipe book** to browse recipes and vendor estimates without a stash scan.
 
-<details>
-<summary>Crafting Assistant previews</summary>
+### Crafting Assistant previews
 
 ![Crafting Assistant showing the limiting ingredient and total gain for 12 Deux](deux-f6-186.png)
 
-[Launcher preview](deux-launcher-186.png) · Sample inventory and prices
+![Crafting Assistant in the launcher](deux-launcher-186.png)
 
-</details>
+*Both examples use sample inventory and prices.*
 
 ## My Stash and Trading Post
 
@@ -34,16 +33,13 @@ Press **F6** in the Château or open **Crafting Assistant** in the launcher. Aft
 
 ![My Stash showing stock, buyer demand and extra value above vendor](my-stash-186.png)
 
-<details>
-<summary>View Weapon Storage, value history and Trading Post</summary>
+### Weapon Storage, value history and Trading Post
 
 ![Weapon Storage showing weapons grouped by type](weapons-186.png)
 
 ![Value history with one confirmed day and six days without scans](value-history-186.png)
 
 ![Trading Post showing prices and expiry times for Jacques Folly Key](trading-f7-186.png)
-
-</details>
 
 ## Fixes since RC185
 

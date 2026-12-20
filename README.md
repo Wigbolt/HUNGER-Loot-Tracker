@@ -22,14 +22,13 @@ Open **Crafting Assistant** in the launcher or press **F6** in the Château. **C
 - **Almost there** shows recipes missing one or two ingredient types. Check the missing quantities and the cost of buying them. **Most profitable** and **Better to sell** compare the two options.
 - Choose **Plan craft** to change the quantity, inspect the price breakdown or save a wishlist target. This leaves your stash unchanged. Without a scan, choose **Recipe book** to browse recipes and vendor estimates.
 
-<details>
-<summary>See Crafting Assistant in the launcher and in game</summary>
+#### Launcher and in-game views
 
 ![Crafting Assistant in the launcher showing 12 Deux and the gain from crafting](docs/deux-launcher-186.png)
 
-[See the in-game F6 view](docs/deux-f6-186.png) · Example with sample stock and prices.
+![Crafting Assistant in game with the F6 panel open](docs/deux-f6-186.png)
 
-</details>
+*Both examples use sample stock and prices.*
 
 ### Scanner and overlay fixes
 
@@ -49,8 +48,7 @@ The launcher keeps your last inventory reading when the game closes. With market
 
 ![My Stash showing buyer demand, expiry, vendor prices and potential extra value](docs/my-stash-186.png)
 
-<details>
-<summary>Weapon Storage and value history</summary>
+#### Weapon Storage and value history
 
 **Weapons** counts each weapon once. The ammunition shown on a weapon does not increase its quantity. This example uses 30 weapons across four types.
 
@@ -59,8 +57,6 @@ The launcher keeps your last inventory reading when the game closes. With market
 **Value history** keeps the last confirmed scan for each day. The striped columns mark days without a confirmed scan.
 
 ![One confirmed day of stash value with six days without scans](docs/value-history-186.png)
-
-</details>
 
 ## Earlier crafting benchmarks
 
@@ -90,7 +86,9 @@ Hover loot during a raid or an item in your stash and press **F7** to see its or
 
 In this example, the highest bid for one **Jacques Folly Key** is **4 gold and 20 silver**. The vendor pays **82 silver and 12 copper**. Selling to the buyer would earn **3 gold, 37 silver and 88 copper extra**.
 
-Move the quantity slider to see how much buyers offer for the whole stack. Select **Buyers on Companion** to check availability and arrange a trade. [See the launcher layout](docs/trading-launcher-186.png). Prices here are sample orders.
+Move the quantity slider to see how much buyers offer for the whole stack. Select **Buyers on Companion** to check availability and arrange a trade. The examples use sample orders.
+
+![Trading Post in the launcher with a Jacques Folly Key selected](docs/trading-launcher-186.png)
 
 **Market prices are available to everyone.** No account or API key is needed to browse. Data comes from [HUNGER Companion](https://hunger-companion.com/community/trade) and refreshes every five minutes. Disable **Settings → Trading Post → Market data** to stop automatic checks.
 
@@ -122,8 +120,7 @@ For example, set **Apple Pie** to **15 crafts**. The calculator shows 45 Fine Ci
 
 The sidebar puts **Crafting Assistant**, **Trading Post** and **My Stash** inside the launcher. In game, **F6**, **F7** and **F8** open the same tools over your stash. On **Overview**, select a map and scroll through **Recent expeditions** to find a report. You can revisit each setup choice in **Settings**.
 
-<details>
-<summary>Session and expedition reports</summary>
+### Session and expedition reports
 
 **Session** shows how much you extracted during this play session and how the raids compare.
 
@@ -132,8 +129,6 @@ The sidebar puts **Crafting Assistant**, **Trading Post** and **My Stash** insid
 Select a run under **Recent expeditions**. **Picked** includes items you used or dropped. **At end** shows what remained at the last scan. In this example, both Powder Cakes are in the lockbox and the Thin Gruel is gone.
 
 ![Sample expedition report with 10 silver protected, 1 silver and 40 copper outside the lockbox, and four item rows](docs/report-186.png)
-
-</details>
 
 ## During an expedition
 
@@ -149,8 +144,7 @@ Select a run under **Recent expeditions**. **Picked** includes items you used or
 
 **Partial** means something could not be priced. **~** marks an estimate. A shared icon, unreadable count or quick transfer can leave a gap. Reinspect recipes and cosmetic schematics after restarting. Avoid switching builds mid-raid because a restart establishes a new starting inventory.
 
-<details>
-<summary>How Buddy handles player loot</summary>
+### How Buddy handles player loot
 
 A digit in a price label could look like a corner mark on an empty slot. [The scanner](work/Source/Loot.cs) now checks for the price label’s borders and visible texture on the item above it. This keeps stacks such as Leather Armour Plate visible without holding the old price after a pickup.
 
@@ -158,10 +152,7 @@ When the cursor hides a count, [ContainerMemory](work/Source/ContainerMemory.cs)
 
 [Player-loot regression tests](tests/ContainerChecks.cs)
 
-</details>
-
-<details>
-<summary>Setup, settings and match alerts</summary>
+### Setup, settings and match alerts
 
 Choose **Per stack** or **Per item** for hover and container prices. The total tracker always uses the full stack.
 
@@ -172,8 +163,6 @@ Open **Settings** to change the HUD, professions, market data or raid alerts aft
 ![Settings with HUD customization, feature controls and diagnostics](docs/settings-186.png)
 
 ![Match alert with the option to return to HUNGER](docs/match-139.png)
-
-</details>
 
 ## Shortcuts and preferences
 

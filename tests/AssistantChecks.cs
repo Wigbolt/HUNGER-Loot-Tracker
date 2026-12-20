@@ -22,7 +22,7 @@ partial class Loot {
         if(a.Scanned || a.Quote(output,1)!=null)throw new Exception("Absent stash treated as empty");
         v.storage=new Storage{Capacity=80,Seen=DateTime.Now};
         a.Sync();
-        if(!a.Scanned || a.Quote(output,1).Buy!=210)throw new Exception("Empty stash depth");
+        if(!a.Ready || a.Apply(new[]{output}).Length!=0 || a.Quote(output,1).Buy!=210)throw new Exception("Empty stash depth");
         v.storage=new Storage{Capacity=80,Used=2,Seen=DateTime.Now,Slots={[1]=new(input,2,2),[2]=new(input,3,2)}};
         a.Sync();
         var q=a.Quote(output,2);
@@ -50,7 +50,7 @@ partial class Loot {
         v.storage=new Storage{Capacity=80,Used=1,Slots={[1]=new(input,79,2)},Cached={1}};
         a.Sync();
         a.Filter=CraftFilter.Ready;
-        if(!a.Estimated || a.Apply(names).Length!=1 || a.Quote(output,1).Max!=13 || a.Quote(output,1).Materials!=600)
+        if(!a.Estimated || a.Preset(output)!=13 || a.Apply(names).Length!=1 || a.Quote(output,1).Max!=13 || a.Quote(output,1).Materials!=600)
             throw new Exception("Cached stock limit");
         v.marketSnapshot.Clear();
         a.Sync();
@@ -85,6 +85,9 @@ partial class Loot {
         book.StartAssistant();
         Save("Assistant-empty");
         v.storage=new Storage{Capacity=255,Seen=DateTime.Now};
+        book.Sync();
+        Save("Ready-none");
+        v.storage=new Storage{Capacity=255,Seen=DateTime.Now};
         var now=DateTimeOffset.UtcNow;
         const string name="Lionne";
         foreach(var (part,n) in Catalog.Recipes[name].Parts){
@@ -98,6 +101,9 @@ partial class Loot {
             v.storage.Slots[++v.storage.Used]=new(part,n,(int)ValueOf(part));
         v.marketSnapshot[name]=new(){new(name,8600,1,now.AddHours(1),now)};
         book.Sync();
+        v.SelectPage(0);
+        v.SelectPage(2);
+        Save("Ready-launcher");
         book.AssistantCase(name);
         Save("Assistant-launcher");
         v.ClientSize=new(826,572);
@@ -120,7 +126,14 @@ partial class Loot {
         public void AssistantCase(string name){
             using var frame=new Bitmap(Width,Height);
             DrawToBitmap(frame,ClientRectangle);
+            if(!assistant.Ready || rows.Length!=7 || detail!="Crude Ammunition" || rows.Any(n=>assistant.Quote(n,1).Max==0))
+                throw new Exception("Launcher must open on craftable recipes, highest quantity first");
+            var slider=CraftSlider;
+            hits.Single(h=>h.rect==slider.Max).open();
+            if(drafts[detail].Crafts!=79 || slider.At(slider.Track.Right)!=79)throw new Exception("Launcher stock preset");
             hits.Single(h=>h.rect==CraftAssistant.Chip(Filters,0)).open();
+            if(rows.Length!=recipes.Length)throw new Exception("Clear ready filter");
+            OpenAssistant();
             if(!rows.Contains(name))throw new Exception("Launcher ready filter");
             SelectItem(name);
             ScrollList(Math.Max(0,Array.IndexOf(rows,name)-4));
@@ -131,15 +144,27 @@ partial class Loot {
     }
     sealed partial class RecipeBook {
         public void AssistantCase(string path,string name){
-            if(!Assist)throw new Exception("F6 must open Crafting Assistant");
+            if(!Assist || !assistant.Ready || names.Length!=7 || names[0]!="Crude Ammunition")
+                throw new Exception("F6 must open on craftable recipes");
+            using var frame=new Bitmap(Width,Height);
+            DrawToBitmap(frame,ClientRectangle);
+            frame.Save(Path.Combine(path,"Ready-F6.png"));
+            ClickAt(batch.Max.Location);
+            if(Current(names[selected]).Crafts!=79 || batch.At(batch.Track.Right)!=79)throw new Exception("F6 stock preset");
+            Navigate("Cook");
+            if(names.Length!=0)throw new Exception("Unavailable profession");
+            DrawToBitmap(frame,ClientRectangle);
+            ClickAt(AllBox.Location);
+            if(names.Length!=all.Length)throw new Exception("View all recipes");
             ClickAt(AssistToggle.Location);
             if(Assist)throw new Exception("F6 recipe toggle");
             ClickAt(AssistToggle.Location);
-            ClickAt(CraftAssistant.Chip(Filters,0).Location);
+            if(!assistant.Ready)throw new Exception("Restore ready filter");
             if(!Assist || !names.Contains(name))throw new Exception("F6 ready filter");
             SelectRow(Array.IndexOf(names,name));
+            DrawToBitmap(frame,ClientRectangle);
+            frame.Save(Path.Combine(path,"Ready-five.png"));
             ClickAt(batch.Plus.Location);
-            using var frame=new Bitmap(Width,Height);
             DrawToBitmap(frame,ClientRectangle);
             frame.Save(Path.Combine(path,"Assistant-F6.png"));
             ClickAt(new Point(910,PartY+5));

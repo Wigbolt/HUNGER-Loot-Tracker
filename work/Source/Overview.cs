@@ -132,7 +132,7 @@ partial class Loot {
         });
         shortcuts=ActionButton("Keyboard shortcuts   ▴",0,0,180,delegate {
             var menu=QuickMenu();
-            foreach(var text in new[]{"F6                Château recipes","F7                Trading Post (Château / inventory / loot)","Ctrl + F8     Scan now","Ctrl + F9     Toggle overlay","Ctrl + F10   Mark an issue","Ctrl + F11   Raid report"})
+            foreach(var text in new[]{"F6                Château recipes","F7                Trading Post (Château / inventory / loot)","F8                My Stash (General Storage)","Ctrl + F8     Scan now","Ctrl + F9     Toggle overlay","Ctrl + F10   Mark an issue","Ctrl + F11   Raid report"})
                 menu.Items.Add(new ToolStripLabel(text){ForeColor=Paper,Padding=new Padding(8,6,8,6)});
             menu.Closed+=delegate {BeginInvoke(new Action(menu.Dispose));};
             menu.Show(shortcuts,new Point(0,0),ToolStripDropDownDirection.AboveRight);
@@ -220,7 +220,7 @@ partial class Loot {
             new(x+TableWidth-248,raidY-48,122,36),13,AtlasSoft,false,false,true);
         string footer=displayWarning.Length>0?displayWarning:shortcutWarning.Length>0?shortcutWarning:
             overlayEnabled?(w<690 && hud.style.mode!=0?"":"Overlay   ·   ")+HudStyle.Modes[hud.style.mode]:"Overlay off";
-        DashText(g,footer,new(x+187,h-39,Math.Max(0,koFi.Left-x-199),30),14,AtlasSoft);
+        DashText(g,footer,new(x+187,h-39,Math.Max(0,helpButton.Left-x-199),30),14,AtlasSoft);
     }
     void DrawStatistics(Graphics g,int x,int w,int h){
         var stats=CurrentStats;

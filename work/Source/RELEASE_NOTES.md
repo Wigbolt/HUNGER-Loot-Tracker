@@ -1,3 +1,69 @@
+# HUNGER Buddy 1.0.0-rc.185
+
+Windows x64 · Unsigned pre-release · Changes since RC181
+
+## My Stash
+
+Open General Storage in the Château and scroll through your items. Press **F8** to review them in game, or open **My Stash** in the launcher to see the last saved scan.
+
+- See your vendor value, the estimated value with player bids and the potential extra above vendor. Buddy limits the estimate to what you own and what buyers want at each price.
+- Select an item to see quantities, bid expiry and the estimated sale value. **View all bids** opens Trading Post. The arrow opens HUNGER Companion. For grouped orders, the first expiry is shown.
+- **Scan review** helps you find unread or cached slots. Hover items marked with a red ! to confirm their titles. Recheck shared icons after sorting or moving items.
+- **Value history** shows the last complete, fully confirmed scan of each day over 7 or 30 days. Reopening a stash can reuse saved values without creating a new history entry.
+
+## Loot and pricing
+
+- Open a recent expedition for a scrollable breakdown of observed pickups, final quantities, lockbox contents, coins and item values. Older reports can show fewer details.
+- Choose **Per stack** (default) or **Per item** under Settings → Overlay → Price display. This affects hover and container labels. Totals still use the full stack.
+- Discord and Ko-fi now sit together at the bottom of the launcher sidebar.
+
+## Fixes and performance
+
+- Fixed a missed lockbox transfer when an item appeared in both places briefly and the destination went blank during a drag. Buddy requires a unique match before carrying a confirmed title across.
+- Improved recognition of a stowed Club that could revert to Unknown after a small shift in the same slot.
+- Fixed interrupted HUD dragging and kept the tracker and its controls clear of inventory detection areas.
+- Improved detection when joining an active raid with a partially depleted health bar and a visible compass.
+- Kept the prepared price animation across startup on an unchanged display and moved report PNG export off the scan thread.
+
+## Before updating
+
+Finish your raid first. Install the .NET 10 Desktop Runtime for Windows x64, then use **Update & Restart** where available. For manual installation, verify the ZIP against SHA256SUMS.txt, extract it and start LootTracker-1.0.0-rc.185.exe.
+
+Stash scans use the visible game screen. Buyer offers can change between five-minute refreshes. Confirm availability on Companion before trading.
+
+---
+
+## Previous releases
+
+# HUNGER Buddy 1.0.0-rc.184
+
+Windows x64 · 1.0.0-rc.184 · Unsigned local slide test
+
+- Retain the prepared price animation during the initial launcher handoff on a verified unchanged display.
+- Record the first slide timing even below the usual slow paint threshold.
+- Verify the local archive checksum before running LootTracker-1.0.0-rc.184.exe.
+
+---
+
+# HUNGER Buddy 1.0.0-rc.183
+
+Windows x64 · 1.0.0-rc.183 · Unsigned local test build
+
+- Recheck a conflicting icon once when dragging a titled item. Only transfer a title with matching storage evidence.
+- Verify the local archive checksum before running LootTracker-1.0.0-rc.183.exe.
+
+---
+
+# HUNGER Buddy 1.0.0-rc.182
+
+Windows x64 · 1.0.0-rc.182 · Unsigned local test build
+
+- Preserve a verified title when a unique single item moves between the backpack and lockbox, including a brief overlap followed by an empty frame. Uncertain moves remain unpriced.
+- Keep the prepared animation renderer on the first matching display. This reduces first-hover setup and retains graphics resources until that hover.
+- Use the supplied local archive. Verify its checksum before running LootTracker-1.0.0-rc.182.exe.
+
+---
+
 # HUNGER Buddy 1.0.0-rc.181
 
 Windows x64 · 1.0.0-rc.181 · Unsigned pre-release
@@ -31,8 +97,6 @@ Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.c
 - Radeon RX 9070 XT at 5120 × 1440 with FreeSync still needs a live comparison. If you see stutter, include the GPU, resolution, refresh rate, frame cap, overlay mode and whether switching from Always to Raid + panels changes it.
 
 ---
-
-## Previous releases
 
 # HUNGER Buddy 1.0.0-rc.180
 

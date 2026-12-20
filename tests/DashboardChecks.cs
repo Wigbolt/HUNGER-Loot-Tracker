@@ -94,10 +94,32 @@ partial class Loot
             }finally{System.IO.File.Delete(WishlistPath);}
         }
     }
+    static void SampleStash(Loot v){
+        var now=DateTimeOffset.UtcNow;
+        v.storage=new Storage{Seen=DateTime.Now,Capacity=255};
+        v.marketSnapshot=new();
+        void Item(string name,int owned,int vendor,int price,int wanted,int minutes,int orders=1){
+            v.storage.Slots[++v.storage.Used]=new(name,owned,vendor);
+            if(wanted>0)v.marketSnapshot[name]=new(){new(name,price,wanted,now.AddMinutes(minutes),now.AddMinutes(-4),orders,"sample")};
+        }
+        Item("Jacques Folly Key",3,8212,42000,3,8);
+        Item("The Pit Key",2,8152,42000,2,196);
+        Item("Undercroft Key",2,8335,42000,2,102);
+        Item("Heavy Ammunition",303,200,400,940,3120,3);
+        Item("Zealot's Tower",1,37000,50000,1,52);
+        Item("Powder Cake",2,500,4000,9,320);
+        Item("Hartwood",1,670,5000,18,1800);
+        Item("Tortoise Shell",4,620,1500,10,145);
+        Item("Fresh Gunpowder",79,2,45,10999,80);
+        Item("Old Gunpowder",96,1,21,9999,47);
+        Item("Gold Key",1,2560,0,1,13);
+        Item("Damp Rag",3,4,0,0,0);
+    }
     public static int AtlasPreview(string path){
         Init();
         CheckDashboardStats();
         using Loot v=new PreviewLauncher();
+        SampleStash(v);
         v.journal.Clear();
         for(int i=0;i<8;i++)v.journal.Add(new Expedition{
             id="Run-20261216-"+(19-i)+"0000-000-a123",result=i%3==1?"Died":"Extracted",
@@ -106,8 +128,8 @@ partial class Loot
         v.Opacity=0;
         v.ShowInTaskbar=false;
         v.Show();
-        foreach(int width in new[]{826,1060,1200,1250}){
-            v.ClientSize=new System.Drawing.Size(width,width==826?572:width==1250?856:760);
+        foreach(int width in new[]{826,1060,1200,1460,1250}){
+            v.ClientSize=new System.Drawing.Size(width,width==1460?900:width==826?572:width==1250?856:760);
             v.journal[0].partial=width==1250;
             v.RefreshStats();
             v.SelectPage(0);
@@ -126,16 +148,16 @@ partial class Loot
             if(v.raidOffset!=0 || v.region!=0 || v.atlasRows==0 || ((RunButton)v.reports[0]).run.map!=Farm)throw new Exception("Map filter");
             v.regions[0].PerformClick();
             if(v.region!=-1)throw new Exception("Clear map");
-            for(int page=0;page<=3;page++){
+            for(int page=0;page<=4;page++){
                 v.SelectPage(page);
-                using var supportFont=new Font("Segoe UI",14,FontStyle.Bold,GraphicsUnit.Pixel);
-                int labelWidth=TextRenderer.MeasureText(KoFiLabel,supportFont,Size.Empty,TextFormatFlags.NoPadding).Width;
-                if(!v.koFi.Visible || v.koFi.Width<26+labelWidth || v.koFi.Left<v.shortcuts.Right || v.koFi.Right>v.helpButton.Left)
-                    throw new Exception("Ko-fi footer layout "+width+" page "+page);
+                if(!v.koFi.Visible || !v.discord.Visible || v.discord.Right>v.koFi.Left || v.koFi.Right>v.RailWidth ||
+                    v.discord.Width<77 || v.discord.Top!=v.koFi.Top || v.atlasMenu[7].Bottom>v.atlasMenu[3].Top ||
+                    v.atlasMenu[5].Bottom+20>v.discord.Top || v.shortcuts.Right>=v.helpButton.Left)
+                    throw new Exception("Sidebar layout "+width+" page "+page);
                 if(page==3 && (v.atlasTrade.Left!=v.RailWidth || v.atlasTrade.Right!=v.ClientSize.Width))
                     throw new Exception("Trading Post has an outer gutter");
                 if(page==2)v.atlasBook.CheckSpacing(path,width);
-                if(v.discord.Visible!=(page==0) || !v.atlasMenu[0].Visible ||
+                if((v.atlasStorage?.Visible==true)!=(page==4) || !v.atlasMenu[0].Visible ||
                     (v.atlasTrade?.Visible==true)!=(page==3) || (v.atlasBook?.Visible==true)!=(page==2) || v.recipeBook!=null)
                     throw new Exception("Atlas navigation "+page);
                 using var frame=new System.Drawing.Bitmap(width,v.ClientSize.Height);
@@ -150,6 +172,15 @@ partial class Loot
                     }
                 }
                 frame.Save(System.IO.Path.Combine(path,"Atlas-"+width+"-"+page+".png"));
+            }
+        }
+        using(var panel=new TradePanel(v,null,true,true)){
+            foreach(int width in new[]{960,1600}){
+                panel.Size=new(width,width*9/16);
+                using var frame=new Bitmap(panel.Width,panel.Height);
+                panel.DrawToBitmap(frame,panel.ClientRectangle);
+                frame.Save(System.IO.Path.Combine(path,"Stash-F8-"+width+".png"));
+                panel.PreviewSelection(frame,path);
             }
         }
         v.atlasBook.CheckPlanner(v,path);

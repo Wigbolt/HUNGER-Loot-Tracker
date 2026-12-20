@@ -2,7 +2,7 @@
 
 Previously HUNGER Loot Tracker. The download and executable still use the LootTracker name so existing clients can update. Settings, raid history and your wishlist stay in the same folder.
 
-**1.0.0-rc.181** · Windows x64 pre-release by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.185** · Windows x64 pre-release by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. Loot tracking runs locally and works offline.
 
@@ -20,13 +20,13 @@ GitHub receives a standard request with the app name and your IP address. No gam
 
 ## Download and verify
 
-Download the Windows ZIP and SHA256SUMS.txt from the [RC181 release](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.181). Verify the archive before extraction.
+Download the Windows ZIP and SHA256SUMS.txt from the same GitHub release. Verify the archive before extraction.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.181-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.185-win-x64.zip
 ```
 
-Compare the full hash with the matching ZIP entry. Stop if the values differ. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.181.exe as a standard user.
+Compare the full hash with the matching ZIP entry. Stop if the values differ. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.185.exe as a standard user.
 
 ## Setup and preferences
 
@@ -39,6 +39,16 @@ Finish your raid before updating. A restart establishes a new starting inventory
 | Professions | Select at least one of the nine professions |
 | Trading Post | Market data, F7 and bid hints |
 | Raids | Automatic start and end, match notifications and sound |
+
+## My Stash
+
+Open **General Storage** in the Château and scroll through the rows. Pause briefly so Buddy can read the icons and quantities. Press **F8** while the stash is open, or choose **My Stash** in the launcher to review your last scan.
+
+- **Items** compares your stock with current buyer demand. **Extra total** uses the available quantities at each price above vendor. Select an item to view the calculation. **View all bids** opens Trading Post. The external arrow opens Companion.
+- **Scan review** shows which slots need attention. Hover items marked with a red ! to reveal their titles. Gold slots use cached values. Recheck shared icons after sorting or use **Rescan stash** in the overlay.
+- **Value history** shows the last fully confirmed scan per day over 7 or 30 days. A subtotal or a scan that still uses cached slots does not replace that day's complete reading.
+
+The launcher keeps your last inventory reading when the game closes. With market data enabled, bids refresh about every five minutes while Buddy runs. A grouped bid shows the first expiry. Offers can be filled earlier. Check Companion before trading.
 
 ## Trading Post
 
@@ -91,7 +101,8 @@ The default HUD sits near the right edge of the central 16:9 area on ultrawide m
 | --- | --- |
 | F6 | Open Recipe Book in the Château |
 | F7 | Open Trading Post |
-| Esc | Close the active Buddy panel |
+| F8 | Open My Stash in General Storage |
+| Esc | Go back or close the active Buddy panel |
 | Ctrl + F11 | End the raid or view its report |
 | Ctrl + F8 | Scan the primary display manually |
 | Ctrl + F9 | Hide or restore the entire overlay while tracking continues |
@@ -113,6 +124,8 @@ Coins and named items get separate gain lines. Repeated gains from the same sour
 
 ## Hover prices and reports
 
+Use Settings → Overlay → Price display to select Per stack (default) or Per item for hover and container labels. This does not change totals. Open a recent expedition and scroll the list under the report to see observed pickups, final quantities, lockbox contents and values.
+
 With Auto scan, HUD and Hover prices enabled, pause over a recognized player slot for about a quarter second. The tag shows the total stack value. While waiting for spawn or after saving a run, the tracker checks a small area around the hovered slot independently. A recently read quantity can be used briefly if the same item stays highlighted. Hidden or unrecognized items do not show prices.
 
 At 1280×720, 1600×900, 1920×1080, 2560×1440 and 3840×2160 with the HUD visible during gameplay, the tracker samples a lower-left area (440×52 at 1440p) for English coin notifications. A ~ marks a provisional total. Rapid or repeated pickups can be missed. Open inventory to reconcile with the pouch before ending a run.
@@ -130,6 +143,8 @@ Before returning to the hub, open full inventory for a final check when possible
 SCAN TIME log entries show median and 95th percentile processing time by scanner mode, not game FPS.
 
 ## Local data
+
+Buddy saves your General Storage scan and history in general-storage.json under %LOCALAPPDATA%/HungerLootTracker. New reports include a .loot.json file beside the PNG. Keep these files when backing up your data.
 
 Quick setup saves your sound, recipe filters and setup completion in %LOCALAPPDATA%/HungerLootTracker/quick-setup.json. Recipe and skin data are bundled locally. No Companion key is required.
 

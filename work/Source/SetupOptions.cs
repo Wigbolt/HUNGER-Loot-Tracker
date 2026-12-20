@@ -4,12 +4,14 @@ using System.IO;
 using System.Text.Json;
 
 internal sealed class SetupOptions {
+    public bool IndividualPrices {get;set;}
     public bool ContainerPrices {get;set;}=true;
     public bool Gains {get;set;}=true;
     public bool Hover {get;set;}=true;
     public bool WishlistMarks {get;set;}=true;
     public bool Shortcuts {get;set;}=true;
     public bool Market {get;set;}=true;
+    public bool MyStash {get;set;}=true;
     public bool TradeKey {get;set;}=true;
     public bool BidHints {get;set;}=true;
     public bool? AutoStart {get;set;}

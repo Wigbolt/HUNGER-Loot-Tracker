@@ -54,8 +54,9 @@ partial class Loot {
             book.Owner=null;
             veil.Dispose();
             recipeBook=null;
+            if(storageScan!=null)lastStorage=Environment.TickCount64;
             if(restore)ReturnToGame(game,pid);
-            WriteLog("BOOK closed "+book.CloseReasonText+(panel==null?" F6":" F7"));
+            WriteLog("BOOK closed "+book.CloseReasonText+(panel==null?" F6":panel.StorageMode?" F8":" F7"));
         };
         try{
             if(GetForegroundWindow()!=game){
@@ -71,7 +72,7 @@ partial class Loot {
                 book.Close();
                 return;
             }
-            WriteLog("BOOK open, keyboard focus verified"+(panel==null?" F6":" F7"));
+            WriteLog("BOOK open, keyboard focus verified"+(panel==null?" F6":panel.StorageMode?" F8":" F7"));
         }catch(Exception ex){
             book.Dispose();
             veil.Dispose();
@@ -140,9 +141,10 @@ partial class Loot {
         public bool PreFilterMessage(ref Message msg){
             if(msg.Msg!=0x100 && msg.Msg!=0x101)return false;
             var key=(Keys)msg.WParam.ToInt32();
-            if(key!=Keys.Escape && key!=(marketView==null?Keys.F6:Keys.F7))return false;
+            if(key!=Keys.Escape && key!=(marketView==null?Keys.F6:marketView.StorageMode?Keys.F8:Keys.F7))return false;
             if(!IsHandleCreated || (msg.HWnd!=Handle && !Contains(Control.FromHandle(msg.HWnd))))return false;
             if(CloseOnRelease(key,msg.Msg==0x100,(msg.LParam.ToInt64() & (1L<<30))!=0) && OwnsKeyboard){
+                if(key==Keys.Escape && marketView?.BackToStorage()==true)return true;
                 if(menuKey!=null && key==Keys.Escape)DismissMenu();else ExitBook(key.ToString());
             }
             return true;
@@ -189,7 +191,7 @@ partial class Loot {
             Controls.Add(search);
             marketView=trade;
             if(trade!=null){
-                Text=Brand+"   /   Trading Post";
+                Text=Brand+(trade.StorageMode?"   /   My Stash":"   /   Trading Post");
                 trade.Dock=DockStyle.Fill;
                 trade.Dismiss=()=>ExitBook("close");
                 search.Visible=false;

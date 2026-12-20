@@ -56,7 +56,7 @@ partial class Loot
         int red=0;
         for(int x=110;x<620;x+=20) {
             var c=bar.GetPixel(x,10);
-            if(c.R>130 && c.R>c.G+75 && c.R>c.B+65)red++;
+            if(HealthRed(c))red++;
         }
         if(red<22)return QueueView.Unknown;
         foreach(int center in new[]{28,698}) {
@@ -204,18 +204,41 @@ partial class Loot
         }
         return false;
     }
+    static bool HealthRed(Color c)=>c.R>130 && c.R>c.G+75 && c.R>c.B+65;
     static int HealthSamples(Bitmap bar){
         int red=0;
         for(int x=0;x<bar.Width;x+=20){
             var c=bar.GetPixel(x,10);
-            if(c.R>130 && c.R>c.G+75 && c.R>c.B+65)red++;
+            if(HealthRed(c))red++;
         }
         return red;
+    }
+    // A restart mid-raid can leave very little red. Verify the empty track
+    // between both horizontal borders before accepting a shorter red fill.
+    static bool HasHealthBar(Bitmap bar,int red){
+        if(red>=15)return true;
+        if(red==0 || !HealthRed(bar.GetPixel(0,10)))return false;
+        int track=0;
+        bool empty=false;
+        for(int x=0;x<bar.Width;x+=20){
+            var c=bar.GetPixel(x,10);
+            if(HealthRed(c)){
+                if(empty)return false;
+                continue;
+            }
+            if(c.G>95 || Math.Abs(c.R-c.G)>22 || Math.Abs(c.B-c.G)>22)continue;
+            int edge=c.G+24;
+            if(bar.GetPixel(x,4).G>=edge && bar.GetPixel(x,16).G>=edge){
+                empty=true;
+                track++;
+            }
+        }
+        return red+track>=21;
     }
     static ArrivalKind GameplayHud(Bitmap bar,Bitmap compass){
         int red=HealthSamples(bar);
         // Missing compass pixels can also mean a transient effect. Keep waiting.
-        return red>=15 && HasCompass(compass)?ArrivalKind.RaidHud:ArrivalKind.None;
+        return HasHealthBar(bar,red) && HasCompass(compass)?ArrivalKind.RaidHud:ArrivalKind.None;
     }
     static Arrival Surroundings(Size size,Func<Rectangle,Point,Bitmap> crop){
         var mid=new Point(ViewLeft(size,DisplayScale(size)),0);
@@ -424,6 +447,7 @@ partial class Loot
         focusTrace.Pump();
         if(focused && (wasFocused!=true || liveWindow!=gameWindow))CheckGameSession();
         if(wasFocused!=focused){
+            ForgetBoxMove();
             wasFocused=focused;
             FocusEvent("FOCUS CHANGED");
         }

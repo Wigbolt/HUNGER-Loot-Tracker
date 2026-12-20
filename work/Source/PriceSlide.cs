@@ -17,6 +17,8 @@ partial class Loot {
             }
         }
         int SlideHeight=>(int)Math.Ceiling((MaxSlide+230)*scale);
+        public bool PreparedForFirstDisplay(float next)=>allowSlide && !composed && next==scale &&
+            slide is {Visible:false} && CompositionHud.SlideDeviceReady && slide.PreparedFor(new Size((int)Math.Ceiling(1006*next),SlideHeight));
         public void ResetSlide(){
             slide?.Dispose();
             slide=null;
@@ -79,6 +81,7 @@ partial class Loot {
         // Clip the moving connector at the item edge. Never activate or take input.
         sealed class SlideWindow : Form {
             CompositionHud renderer;
+            public bool PreparedFor(Size size)=>renderer?.Size==size;
             public SlideWindow(){
                 FormBorderStyle=FormBorderStyle.None;
                 ShowInTaskbar=false;

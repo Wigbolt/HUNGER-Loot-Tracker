@@ -54,8 +54,11 @@ partial class Loot {
         for(int i=0;i<Math.Min(reports.Length,journal.Count);i++)ReadNote(journal[i]);
         RefreshStats();
     }
-    static void RecoverFinds(Expedition run,string log)
+    static void RecoverFinds(Expedition run,string log,out string boxed)
     {
+        boxed=null;
+        string candidate=null;
+        int inBox=0;
         if(run.value<=run.pouch || !File.Exists(log)) return;
         var baseline=new Dictionary<string,int>();
         var final=new Dictionary<string,FindValue>();
@@ -69,6 +72,7 @@ partial class Loot {
                     if(initial) { baseline.Clear(); started=true; }
                     invalid=false;
                     final.Clear();
+                    candidate=null;
                 }
                 if(!started || !line.StartsWith("  SLOT ")) continue;
                 // Partial runs exclude unpriced slots. The known items must still reconcile exactly.
@@ -82,6 +86,7 @@ partial class Loot {
                     continue;
                 }
                 string name=m.Groups[1].Value;
+                if(line.StartsWith("  SLOT L |") || line.StartsWith("  SLOT L* |")){candidate=name;inBox=n;}
                 int prior;
                 baseline.TryGetValue(name,out prior);
                 if(initial) { baseline[name]=prior+n; continue; }
@@ -97,5 +102,8 @@ partial class Loot {
         foreach(var item in final.Values) sum+=item.value;
         if(invalid || !complete || sum!=run.value-run.pouch) return;
         foreach(var item in final.Values) if(item.value>0) run.finds.Add(item);
+        if(candidate!=null && run.protectedLoot>0 && final.TryGetValue(candidate,out var found) &&
+           ReportCalculations.Protected(inBox,baseline.GetValueOrDefault(candidate),found.quantity,
+               found.value,run.value-run.pouch)==run.protectedLoot)boxed=candidate;
     }
 }

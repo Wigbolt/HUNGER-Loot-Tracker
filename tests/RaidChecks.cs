@@ -12,6 +12,10 @@ class RaidChecks
     {
         if((args.Length==1 && args[0] is "--probe-bench" or "--inventory-bench") ||
            (args.Length==2 && int.TryParse(args[0],out _)))FixtureInput.GuardBenchmark();
+        if(args.Length==2 && args[0]=="--raid-hud")return Loot.CheckRaidHud(args[1]);
+        if(args.Length==1 && args[0]=="--hud-drag"){Loot.DragChecks();return 0;}
+        if(args.Length==1 && args[0]=="--loot-details"){Loot.DetailsChecks();return 0;}
+        if(args.Length==1 && args[0]=="--report-bench"){Loot.ProfileReport();return 0;}
         if(args.Length==1 && args[0]=="--probe-bench")return Loot.ProbeBench();
         if(args.Length==1 && args[0]=="--inventory-bench")return Loot.InventoryBench();
         if(args.Length==1 && args[0]=="--bench-controls")return Loot.CheckControls();
@@ -19,6 +23,7 @@ class RaidChecks
         if(args.Length==2 && args[0]=="--empty-hover")return Loot.CheckEmptyHover(args[1]);
         if(args.Length==1 && args[0]=="--connector")return Loot.ConnectorChecks();
         if(args.Length==1 && args[0]=="--paint-check")return Loot.CheckPaintTiming();
+        if(args.Length==1 && args[0]=="--box-move"){Loot.BoxMoveChecks();return 0;}
         if(args.Length==1 && args[0]=="--empty-slot")return Loot.CheckEmptySlot();
         if(args.Length==1 && args[0]=="--slide")return Loot.MotionBench(true);
         if(args.Length==1 && args[0]=="--motion-bench")return Loot.MotionBench();
@@ -38,6 +43,7 @@ class RaidChecks
         if(args.Length==2 && args[0]=="--match-window")return Loot.CheckMatchWindow(args[1]);
         if(args.Length>=1 && args[0]=="--window-test")return Loot.CheckCapture();
         if(args.Length==2 && args[0]=="--welcome")return Loot.PreviewWelcome(args[1]);
+        if(args.Length==2 && args[0]=="--sling-clip")return Loot.CheckSlingClip(args[1]);
         if(args.Length==2 && args[0]=="--wide-clip")return Loot.CheckWideClip(args[1]);
         if(args.Length==2 && args[0]=="--scroll-clip")return Loot.CheckScrollClip(args[1]);
         if(args.Length==2 && args[0]=="--player-clip")return Loot.CheckPlayerClip(args[1]);
@@ -175,17 +181,21 @@ partial class Loot
             if(app.journal[0].minutes!=-1) throw new Exception("Invented game time");
             app.ApplyGameTime(1);
             app.ApplyGameTime(2);
+            app.FlushPng();
             var runs=ReadHistory(history);
             if(runs.Count!=2 || runs[0].Record()!=old || runs[0].minutes!=-1 ||
                runs[1].Duration!="1m" || runs[1].TimedSeconds!=60 || !File.Exists(app.lastReport))
                 throw new Exception("Late game time or duplicate report");
+            app.QueuePng(app.lastReport,app.detailRun,new System.Collections.Generic.List<Expedition>());
             app.RemoveSavedRun(runs[1]);
+            if(File.Exists(Path.Combine(app.reportFolder,runs[1].id+".png")))throw new Exception("Deleted PNG returned");
             if(File.Exists(TimeFile(app.reportFolder,runs[1].id)) || ReadHistory(history).Count!=1)
                 throw new Exception("Game time cleanup");
             app.logFile=Path.Combine(Path.GetDirectoryName(positionFile),"Logs","Run-20261215-111222-111-ab12.txt");
             app.pendingOutcome=System.Windows.Forms.DialogResult.Yes;
             app.confirmedMinutes=18;
             app.FinishRun(System.Windows.Forms.DialogResult.Yes,DateTime.UtcNow);
+            app.FlushPng();
             if(app.journal[0].result!="Extracted" || app.journal[0].Duration!="18m" || app.journal[0].TimedSeconds!=1080)
                 throw new Exception("Extraction minutes unavailable");
         }
@@ -252,6 +262,7 @@ partial class Loot
         CheckBridge();
         CheckDecemberClips();
         CheckTransferClips();
+        CheckBoxMove();
         var c=new RaidCycle();
         var now=DateTime.UtcNow;
         foreach(var signal in new[]{EntrySignal.Queue,EntrySignal.Loading}) {
@@ -851,6 +862,7 @@ partial class Loot
         CheckReportReference();
         CheckContainerCraft();
         CheckTradeContext();
+        CheckStorage();
         CheckRecoveryCases();
         CheckRevealProgress();
         CheckPriceBreakdown();
@@ -859,9 +871,11 @@ partial class Loot
         CheckCoinStacks();
         CheckPickups();
         CheckWidePairs();
+        CheckStowedClub();
         CheckSplitInventory();
         CheckContainerStart();
         CheckPanelSamples();
+        CheckHudDrag();
         CheckWideRegions();
         CheckStackCover();
         if(TraceLimit(null,"8")!=25 || TraceLimit("A",null)!=8 || TraceLimit("F","12")!=12 ||
@@ -931,6 +945,7 @@ partial class Loot
                 throw new Exception("Wide stash origin");
         }
         Console.WriteLine("PASS Raid + panels visibility and batched stash tabs");
+        CheckIndividualPrices();
         CheckContainerMemory();
         CheckBagSwap();
         CheckPurse();
@@ -939,6 +954,7 @@ partial class Loot
         CheckAutoReport();
         CheckMinuteReading();
         CheckClockHistory();
+        CheckLootArchive();
         CheckCycle();
         CheckReportDetails();
         CheckPartyHistory();

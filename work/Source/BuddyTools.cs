@@ -32,6 +32,17 @@ partial class Loot {
     }
     sealed class BuddyPanel:Glass {
         public bool book,trade;
+        public bool stash;
+        long subtotal=-1;
+        string progress;
+        public int ShortcutWidth=>203+(book?177:0)+(trade?177:0)+(stash?177:0)+(progress!=null?370:0);
+        public void SetShortcuts(bool recipes,bool orders,bool storageKey,bool showValue,Storage snapshot,bool verifying){
+            string next=showValue?snapshot?.Capacity>0?(snapshot.Cached.Count>0?"~ ":"")+$"{snapshot.Slots.Count} / {snapshot.Used}"+(verifying?" …":""):"Scanning…":null;
+            long value=showValue && snapshot?.Capacity>0?snapshot.Vendor:-1;
+            if(book==recipes && trade==orders && stash==storageKey && progress==next && subtotal==value)return;
+            book=recipes;trade=orders;stash=storageKey;progress=next;subtotal=value;
+            Invalidate();
+        }
         public Bid bid;
         public int count,vendor;
         public void Place(Rectangle area){
@@ -45,28 +56,37 @@ partial class Loot {
             var g=e.Graphics;
             if(bid==null){
                 float z=Height/54f;
-                using var shade=new System.Drawing.Drawing2D.LinearGradientBrush(ClientRectangle,
-                    Color.FromArgb(47,46,43),Color.FromArgb(21,21,21),90f);
-                g.FillRectangle(shade,ClientRectangle);
-                using var trim=new Pen(Color.FromArgb(105,99,87));
+                g.Clear(AtlasRail);
+                using var trim=new Pen(Color.FromArgb(78,73,62));
                 g.DrawRectangle(trim,0,0,Width-1,Height-1);
-                using var brand=new Font("Georgia",16*z,GraphicsUnit.Pixel);
-                using var text=new Font("Georgia",17*z,GraphicsUnit.Pixel);
-                using var shortcut=new Font("Georgia",15*z,GraphicsUnit.Pixel);
-                TextRenderer.DrawText(g,"HUNGER  Buddy",brand,new Rectangle(0,0,(int)(170*z),Height),
-                    Color.FromArgb(232,224,210),AtlasFlags|TextFormatFlags.HorizontalCenter);
+                using var brand=new Font("Segoe UI",19*z,FontStyle.Bold,GraphicsUnit.Pixel);
+                using var text=new Font("Segoe UI Semibold",16*z,GraphicsUnit.Pixel);
+                using var shortcut=new Font("Segoe UI Semibold",15*z,GraphicsUnit.Pixel);
+                int start=(int)(16*z);
+                int len=TextRenderer.MeasureText(g,"HUNGER",brand,Size.Empty,TextFormatFlags.NoPadding).Width;
+                TextRenderer.DrawText(g,"HUNGER",brand,new Rectangle(start,0,len+2,Height),AtlasPaper,AtlasFlags);
+                TextRenderer.DrawText(g,"Buddy",brand,new Rectangle(start+len+(int)(4*z),0,(int)(70*z),Height),AtlasGold,AtlasFlags);
                 int x=191;
                 void Key(string key,string name){
                     int edge=(int)((x-20)*z);
                     g.DrawLine(trim,edge,Height/4,edge,Height*3/4);
                     var rect=new Rectangle((int)(x*z),(int)(12*z),(int)(38*z),(int)(30*z));
-                    DashBox(g,rect,Color.FromArgb(27,26,24),Color.FromArgb(153,144,126));
-                    TextRenderer.DrawText(g,key,shortcut,rect,Color.Wheat,AtlasFlags|TextFormatFlags.HorizontalCenter);
+                    DashBox(g,rect,Color.FromArgb(56,44,30),Color.FromArgb(155,113,61));
+                    TextRenderer.DrawText(g,key,shortcut,rect,AtlasGold,AtlasFlags|TextFormatFlags.HorizontalCenter);
                     TextRenderer.DrawText(g,name,text,new Rectangle(rect.Right+(int)(11*z),0,(int)(127*z),Height),AtlasPaper,AtlasFlags);
                     x+=177;
                 }
                 if(book)Key("F6","Recipe Book");
                 if(trade)Key("F7","Trading Post");
+                if(stash)Key("F8","My Stash");
+                if(progress!=null){
+                    int edge=(int)((x-20)*z);
+                    g.DrawLine(trim,edge,Height/4,edge,Height*3/4);
+                    Rectangle Box(int dx,int w)=>new((int)((x+dx)*z),0,(int)(w*z),Height);
+                    TextRenderer.DrawText(g,z<.65f?"Value":"Stash value",text,Box(0,100),AtlasPaper,AtlasFlags);
+                    if(subtotal>=0)AtlasMoney(g,subtotal,Box(105,166),Math.Max(11,(int)(18*z)));
+                    TextRenderer.DrawText(g,progress,shortcut,Box(subtotal<0?108:276,subtotal<0?230:98),AtlasGold,AtlasFlags);
+                }
                 return;
             }
             DrawBid(g,ClientRectangle,bid,count,vendor,trade);
@@ -101,6 +121,7 @@ partial class Loot {
         }
     }
     void CloseBuddyTools(){
+        HideStorage();
         stashTools?.Hide();
         market?.Hide();
         if(tradeKey)UnregisterHotKey(Handle,TradeKeyId);
@@ -124,18 +145,18 @@ partial class Loot {
             CloseBuddyTools();
             return;
         }
+        SyncStorage();
         if(TradeContext){
             if(setup.Market && setup.TradeKey && !tradeAttempted){
                 tradeAttempted=true;
                 tradeKey=RegisterHotKey(Handle,TradeKeyId,0x4000,(uint)Keys.F7);
                 if(!tradeKey)WriteLog("F7 unavailable for Trading Post");
             }
-            if(setup.Shortcuts && stashVisible && (recipeKey || tradeKey)){
+            bool showValue=setup.MyStash && storageGeneral;
+            if(setup.Shortcuts && stashVisible && (recipeKey || tradeKey || storageKey || showValue)){
                 stashTools??=new BuddyPanel();
-                if(stashTools.book!=recipeKey || stashTools.trade!=tradeKey)stashTools.Invalidate();
-                stashTools.book=recipeKey;
-                stashTools.trade=tradeKey;
-                stashTools.Place(new(67,12,recipeKey&&tradeKey?562:380,54));
+                stashTools.SetShortcuts(recipeKey,tradeKey,storageKey,showValue,storageScan?.Current,storagePaused);
+                stashTools.Place(new(67,12,stashTools.ShortcutWidth,54));
             }else stashTools?.Hide();
         }else if(tradeAttempted)CloseBuddyTools();
         if(!setup.Market || !setup.BidHints || !TryMarket())market?.Hide();

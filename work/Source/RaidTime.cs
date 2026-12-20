@@ -179,20 +179,16 @@ partial class Loot
         if(run==null || !reported || run.id!=Path.GetFileNameWithoutExtension(lastReport) ||
            !journal.Exists(r=>r.Record()==run.Record())) return;
         string sidecar=TimeFile(reportFolder,run.id);
-        string temp=lastReport+".time-"+Guid.NewGuid().ToString("N");
         try {
             run.minutes=minutes;
             var prior=journal.FindAll(r=>r.id!=run.id);
             prior.Reverse();
-            using(var card=RunCard(run,prior)) card.Save(temp,System.Drawing.Imaging.ImageFormat.Png);
             using(var file=new FileStream(sidecar,FileMode.CreateNew,FileAccess.Write))
             using(var writer=new StreamWriter(file)) writer.Write(minutes);
-            try { File.Replace(temp,lastReport,null); }
-            catch { File.Delete(sidecar); throw; }
+            QueuePng(lastReport,run,prior);
             RefreshJournal();
             WriteLog("GAME TIME  "+run.id+" "+minutes+"m");
             if(raidReport!=null && !raidReport.IsDisposed) raidReport.ReplaceCard(LastOverlayCard());
         } catch(Exception ex) { WriteLog("GAME TIME ERROR  "+ex.Message); }
-        finally { if(File.Exists(temp)) File.Delete(temp); }
     }
 }

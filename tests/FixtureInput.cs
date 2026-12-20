@@ -9,6 +9,8 @@ internal static class FixtureInput
     internal static Point Position = new(-1,-1);
     internal static MouseButtons Buttons { get; set; }
     internal static Keys Modifiers => Keys.None;
+    internal static long? VideoTime { get; set; }
+    internal static long Now=>VideoTime??Environment.TickCount64;
 
     // Only the benchmark process exits if a game starts during a long replay.
     static System.Threading.Timer monitor;

@@ -16,21 +16,72 @@ partial class Loot {
     }
     static Point HudPosition(Point p,Size size,Rectangle screen)
     {
-        return new Point(SnapAxis(p.X,screen.Left,screen.Right-size.Width),
-                         SnapAxis(p.Y,screen.Top,screen.Bottom-size.Height));
+        var snapped=new Point(SnapAxis(p.X,screen.Left,screen.Right-size.Width),
+                              SnapAxis(p.Y,screen.Top,screen.Bottom-size.Height));
+        return ClearPanelHeaders(new Rectangle(snapped,size),screen);
     }
-    void MoveCounter(Point cursor)
+    // A toolbar over the ITEMS icon alternately hides and reveals its own
+    // visibility trigger. Protect both centred and split ultrawide layouts.
+    static Point ClearPanelHeaders(Rectangle box,Rectangle screen,Rectangle tracker=default)
+    {
+        float ratio=DisplayScale(screen.Size);
+        if(ratio<=0)return box.Location;
+        int left=ViewLeft(screen.Size,ratio);
+        void Avoid(Rectangle header,int origin){
+            var probe=PhysicalBounds(header,ratio,new Point(screen.Left+origin,screen.Top));
+            probe.Inflate(4,4);
+            if(!box.IntersectsWith(probe))return;
+            int up=probe.Top-box.Height,down=probe.Bottom;
+            if(!tracker.IsEmpty && box.Left<tracker.Right && box.Right>tracker.Left){
+                if(up<tracker.Bottom && up+box.Height>tracker.Top)up=tracker.Top-box.Height-8;
+                if(down<tracker.Bottom && down+box.Height>tracker.Top)down=tracker.Bottom+8;
+            }
+            box.Y=up>=screen.Top && (down+box.Height>screen.Bottom || box.Y-up<=down-box.Y)?up:down;
+        }
+        Avoid(PanelRecognition.Inventory,left);
+        if(left!=0)Avoid(PanelRecognition.Inventory,0);
+        Avoid(PanelRecognition.Grid,left);
+        return box.Location;
+    }
+    readonly Timer dragTimer=new Timer { Interval=15 };
+    IntPtr dragWindow;
+    void BeginMove(Point cursor,IntPtr window)
+    {
+        dragWindow=window;
+        dragOffset=cursor-new Size(hud.Location);
+        dragTimer.Start();
+    }
+    // A non-activating window can miss mouse messages once the pointer leaves
+    // the small move handle. Only sample the pointer during an active drag.
+    void TrackMove(bool released=false)
+    {
+        if(!dragOffset.HasValue)return;
+        if(GetForegroundWindow()!=dragWindow || !moveAction.Visible || !hud.Visible ||
+           !overlayEnabled || !hud.locked || ending || displayDirty || start==null){
+            EndMove();
+            return;
+        }
+        MoveCounter(Cursor.Position,released || GetAsyncKeyState(SystemInformation.MouseButtonsSwapped?2:1)>=0);
+    }
+    void MoveCounter(Point cursor,bool released=false)
     {
         if(!dragOffset.HasValue) return;
-        hud.Location=HudPosition(cursor-new Size(dragOffset.Value),hud.Size,Screen.PrimaryScreen.Bounds);
-        ShowActions(inventoryOpen);
-        if(gain.Visible) gain.Align(hud);
+        var target=HudPosition(cursor-new Size(dragOffset.Value),hud.Size,Screen.PrimaryScreen.Bounds);
+        if(hud.Location!=target){
+            hud.Location=target;
+            // ScanTick clears inventoryOpen while awaiting a frame. Only a completed
+            // panel check should decide whether the action window needs to close.
+            LayoutActions(true);
+            if(gain.Visible)gain.Align(hud);
+        }
+        if(released)EndMove();
     }
     void EndMove()
     {
         if(!dragOffset.HasValue) return;
+        dragTimer.Stop();
         dragOffset=null;
-        moveAction.Capture=false;
+        if(moveAction.Capture)moveAction.Capture=false;
         hud.SavePosition();
     }
     void ToggleFrame()

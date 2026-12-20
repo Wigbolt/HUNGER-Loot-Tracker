@@ -6,8 +6,61 @@ using System.Threading.Tasks;
 
 partial class Loot
 {
+    public static int CheckRaidHud(string file){
+        Init();
+        CheckMatchEvidence();
+        using var frame=new Bitmap(file);
+        using var bar=WindowTile(frame,HealthBand,RaidOrigin(frame.Size,BarArea,2));
+        using var compass=WindowTile(frame,CompassBand,new Point(ViewLeft(frame.Size,DisplayScale(frame.Size)),0));
+        var kind=GameplayHud(bar,compass);
+        Console.WriteLine($"Red samples={HealthSamples(bar)} Compass={HasCompass(compass)} Result={kind}");
+        if(kind!=ArrivalKind.RaidHud)return 1;
+        using var app=new Loot{preparedDisplay=frame.Size,autoStart=true,readyForBag=false};
+        var now=DateTime.UtcNow;
+        for(int i=0;i<3;i++){
+            int red=HealthSamples(bar);
+            bool match=HasHealthBar(bar,red) && HasCompass(compass);
+            if(app.ConfirmLocation(now.AddMilliseconds(300*i),match,red)!=(i==2))
+                throw new Exception("Unexpected confirmation timing");
+        }
+        if(!app.readyForBag || app.AwaitingSpawn)throw new Exception("Still waiting");
+        Console.WriteLine("PASS third sample starts tracking and waits for inventory");
+        return 0;
+    }
+    static void CheckLowHealth(){
+        using var bar=new Bitmap(HealthBand.Width,HealthBand.Height);
+        using var compass=new Bitmap(CompassBand.Width,CompassBand.Height);
+        using var g=Graphics.FromImage(bar);
+        using var c=Graphics.FromImage(compass);
+        c.DrawLine(Pens.White,0,44,599,44);
+        c.FillRectangle(Brushes.White,90,16,10,12);
+        c.FillRectangle(Brushes.White,252,16,10,12);
+        foreach(int samples in new[]{1,9,14}){
+            g.Clear(Color.FromArgb(50,50,50));
+            int width=samples*20;
+            g.FillRectangle(Brushes.Red,0,0,width,24);
+            void Expect(ArrivalKind kind){
+                if(GameplayHud(bar,compass)!=kind)throw new Exception($"Low HP samples={samples} expected {kind}");
+            }
+            Expect(ArrivalKind.None);
+            g.DrawLine(Pens.Gray,width,4,509,4);
+            Expect(ArrivalKind.None);
+            g.DrawLine(Pens.Gray,width,16,509,16);
+            Expect(ArrivalKind.RaidHud);
+            g.FillRectangle(Brushes.Red,480,0,20,24);
+            if(samples<14)Expect(ArrivalKind.None);
+        }
+        c.Clear(Color.Black);
+        g.FillRectangle(Brushes.Red,0,0,180,24);
+        g.FillRectangle(Brushes.Black,180,0,330,24);
+        g.DrawLine(Pens.Gray,180,4,509,4);
+        g.DrawLine(Pens.Gray,180,16,509,16);
+        if(GameplayHud(bar,compass)!=ArrivalKind.None)throw new Exception("Missing compass");
+        Console.WriteLine("PASS low health, missing borders, stray red and missing compass");
+    }
     static void CheckMatchEvidence()
     {
+        CheckLowHealth();
         using(var app=new Loot{preparedDisplay=new Size(5120,1440),autoStart=true}){
             app.readyForBag=false;
             using(var owner=new System.Threading.CancellationTokenSource()){

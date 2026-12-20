@@ -2,20 +2,38 @@
 
 HUNGER Buddy is a Windows overlay for HUNGER. It reads your inventory from the screen, shows vendor and market prices, calculates crafting costs and tracks raid loot.
 
-## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.181/LootTracker-1.0.0-rc.181-win-x64.zip)
+## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.185/LootTracker-1.0.0-rc.185-win-x64.zip)
 
-[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.181/SHA256SUMS.txt) · [Installation](#your-first-raid) · [RC181 release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.181)
+[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.185/SHA256SUMS.txt) · [Installation](#your-first-raid) · [RC185 release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.185)
 
 [Join Discord](https://discord.gg/RTkhmy8ZMt) · [☕ Support development on Ko-fi](https://ko-fi.com/wigbolt) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
-## Changes since RC163
+## New in RC185
 
-- **Faster crafting previews.** Compared with RC163, returning to a preview took **89% less time** and switching materials took **55% less time** in our benchmark.
-- **Inventory.** Fixed a bug that made some items appear unidentified when switching between inventory and loot screens.
-- **Loot.** Fixed false loot gains when closing containers and a bug that brought back the search counter over empty slots.
-- **Alt+Tab.** Fixed issues that could start raid tracking too early or leave Buddy stuck on “Searching for a raid” after switching back.
+### My Stash
 
-## Crafting performance
+Open **General Storage** in the Château and scroll through the rows. Pause briefly so Buddy can read the icons and quantities. Press **F8** while the stash is open, or choose **My Stash** in the launcher to review your last scan.
+
+- **Items** compares your stock with current buyer demand. **Extra total** uses the available quantities at each price above vendor. Select an item to view the calculation. **View all bids** opens Trading Post. The external arrow opens Companion.
+- **Scan review** shows which slots need attention. Hover items marked with a red ! to reveal their titles. Gold slots use cached values. Recheck shared icons after sorting or use **Rescan stash** in the overlay.
+- **Value history** shows the last fully confirmed scan per day over 7 or 30 days. A subtotal or a scan that still uses cached slots does not replace that day's complete reading.
+
+The launcher keeps your last inventory reading when the game closes. With market data enabled, bids refresh about every five minutes while Buddy runs. A grouped bid shows the first expiry. Offers can be filled earlier. Check Companion before trading.
+
+![My Stash showing buyer demand, expiry, vendor prices and potential extra value](docs/my-stash-185.png)
+
+![Seven days of stash value with vendor value in gold and extra from bids in green](docs/stash-history-185.png)
+
+*Both screenshots use sample items, prices and scan history.*
+
+### More changes since RC181
+
+- Open a recent expedition for an item-by-item breakdown of pickups, final counts, lockbox loot and coins.
+- Choose **Per stack** or **Per item** for hover and container prices. Totals still use whole stacks.
+- Improved lockbox transfers, stowed Club recognition, mid-raid detection, HUD dragging and tracker placement.
+- Report images now export in the background. Buddy also reuses the prepared price animation on an unchanged display.
+
+## Earlier crafting benchmarks
 
 | Preview time | RC163 | RC181 | Reduction |
 | --- | ---: | ---: | ---: |
@@ -33,7 +51,7 @@ The Windows Forms app now separates [screen geometry](work/Source/DisplayGeometr
 
 [Focus handling](work/Source/FocusSession.cs) coordinates background window capture and foreground DXGI scans. The [animated price layer](work/Source/PriceSlide.cs) reuses a Direct3D device for DirectComposition. [Search progress](work/Source/RevealProgress.cs) only affects the display, so a counter change cannot add loot.
 
-[Compare RC163 with RC181](https://github.com/Wigbolt/HUNGER-Loot-Tracker/compare/v1.0.0-rc.163...v1.0.0-rc.181) · [Display testing](#display-testing) · [Build from source](#build-from-source)
+[Compare RC181 with RC185](https://github.com/Wigbolt/HUNGER-Loot-Tracker/compare/v1.0.0-rc.181...v1.0.0-rc.185) · [Display testing](#display-testing) · [Build from source](#build-from-source)
 
 ## Trading Post
 
@@ -51,12 +69,12 @@ Press **F7** without hovering to browse all items, or open **Trading Post** in t
 
 **Market prices are available to everyone.** No account or API key is needed to browse. Data comes from [HUNGER Companion](https://hunger-companion.com/community/trade) and refreshes every five minutes. Disable **Settings → Trading Post → Market data** to stop automatic checks.
 
-> **Already using Loot Tracker?** Finish your raid, then choose **Settings → Updates → Update & Restart**. RC181 keeps your saved reports and preferences. The ZIP and EXE still say `LootTracker` so older versions can install this update. Check the version below **Check for updates** in the sidebar.
+> **Already using Loot Tracker?** Finish your raid, then choose **Settings → Updates → Update & Restart**. RC185 keeps your saved reports and preferences. The ZIP and EXE still say `LootTracker` so older versions can install this update. Check the version below **Check for updates** in the sidebar.
 
 ## Your first raid
 
 1. Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Choose **.NET Desktop Runtime → Windows → x64**.
-2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.181/LootTracker-1.0.0-rc.181-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.181/SHA256SUMS.txt). [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
+2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.185/LootTracker-1.0.0-rc.185-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.185/SHA256SUMS.txt). [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
 3. Set HUNGER to **English**, borderless fullscreen and default UI scale on your primary display. Complete the five setup tabs and click **Save settings**. You can reopen any section directly from **Settings**.
 4. **Set your starting inventory before looting.** Open Tab after spawn and wait for the counter. Opening a loot panel first also works, though hidden gear may be estimated. Items already in your bag at the first scan count as starting gear.
 5. Check Tab again after a bag swap or fast transfers. Before leaving, give Buddy one last look at your inventory and leave the XP screen visible briefly. If detection misses the ending, press **Ctrl + F11**.
@@ -75,9 +93,9 @@ For example, set **Apple Pie** to **15 crafts**. The calculator shows 45 Fine Ci
 
 ## The HUNGER Buddy interface
 
-![HUNGER Buddy overview with extraction rate, loot by map and recent expeditions using sample data](docs/overview-139.png)
+![HUNGER Buddy overview with extraction rate, loot by map and recent expeditions using sample data](docs/overview-185.png)
 
-The sidebar puts **Recipe Book** and **Trading Post** inside the launcher. In game, **F6** and **F7** open the same tools over your stash. On **Overview**, select a map and scroll through **Recent expeditions** to find a report. You can revisit each setup choice in **Settings**.
+The sidebar puts **Recipe Book**, **Trading Post** and **My Stash** inside the launcher. In game, **F6**, **F7** and **F8** open the same tools over your stash. On **Overview**, select a map and scroll through **Recent expeditions** to find a report. You can revisit each setup choice in **Settings**.
 
 ## During an expedition
 
@@ -122,7 +140,8 @@ The launcher uses sample expeditions. The example report comes from an earlier b
 | --- | --- |
 | F6 | Open Recipe Book in the Château |
 | F7 | Open Trading Post where available |
-| Esc | Close the active Buddy panel |
+| F8 | Open My Stash in General Storage |
+| Esc | Go back or close the active Buddy panel |
 | Ctrl + F8 | Scan the primary display manually |
 | Ctrl + F9 | Hide or restore the overlay |
 | Ctrl + F10 | Mark a recognition issue locally |
@@ -150,10 +169,10 @@ At 2304 × 1440 the Sarlat Farm loading title can be missed. The tracker checks 
 
 ## Check your download
 
-RC181 is unsigned. Run this in PowerShell from your download folder and compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** from the same release.
+RC185 is unsigned. Run this in PowerShell from your download folder and compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** from the same release.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.181-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.185-win-x64.zip
 ```
 
 If they differ, stop. A matching hash checks integrity. It cannot verify the publisher independently. Keep Windows security protections enabled.
@@ -164,7 +183,7 @@ If they differ, stop. A matching hash checks integrity. It cannot verify the pub
 
 - Automatic scans sample the primary display, including full frames with DXGI, when a matching HUNGER window is in front. A manual scan can read the entire primary screen. Overlapping windows can appear in captures.
 - The tracker checks the foreground process name, cursor position, mouse buttons and shortcut keys. It uses standard Windows overlay windows. It does not inject code into the game, read game memory or automate gameplay.
-- Settings, run logs, reports and optional diagnostic crops are stored in `%LOCALAPPDATA%\HungerLootTracker`. The tracker can also save recent scan panels on repeated failures or Ctrl + F10. Image capture for diagnostics is off by default. Sharing copies a PNG to the clipboard. The app has no built-in telemetry or uploader.
+- Settings, stash history, run logs, reports and optional diagnostic crops are stored in `%LOCALAPPDATA%\HungerLootTracker`. The tracker can also save recent scan panels on repeated failures or Ctrl + F10. Image capture for diagnostics is off by default. Sharing copies a PNG to the clipboard. The app has no built-in telemetry or uploader.
 - GitHub update checks are optional. Market sync is enabled by default. It fetches listings without sending your inventory. Discord, Ko-fi and Companion links open on request.
 - Review [security, privacy and removal](SECURITY.md) before sharing logs. This is an independent fan project. Game compatibility and anti-cheat approval are unverified. Check the current game rules before using an overlay.
 

@@ -7,8 +7,15 @@ using System.Linq;
 using System.Windows.Forms;
 
 partial class Loot {
-    TradePanel atlasTrade;
+    TradePanel atlasTrade,atlasStorage;
     void LayoutTrading(Rectangle bounds){
+        if(page==4){
+            if(atlasStorage==null){atlasStorage=new TradePanel(this,null,false,true);Controls.Add(atlasStorage);}
+            atlasStorage.Bounds=bounds;
+            atlasStorage.Show();
+            atlasStorage.BringToFront();
+            atlasStorage.Reload();
+        }else atlasStorage?.Hide();
         if(page!=3){atlasTrade?.Hide();return;}
         if(atlasTrade==null){
             atlasTrade=new TradePanel(this,null,false);
@@ -21,6 +28,7 @@ partial class Loot {
     }
     void RefreshTrading(){
         if(atlasTrade?.Visible==true)atlasTrade.Reload();
+        if(atlasStorage?.Visible==true)atlasStorage.Reload();
         recipeBook?.marketView?.Reload();
     }
     static string CompanionLink(Bid offer){
@@ -47,7 +55,7 @@ partial class Loot {
         Bid[] data=Array.Empty<Bid>(),levels=Array.Empty<Bid>();
         string[] names=Array.Empty<string>();
         Bid chosen;
-        int Pad=>overlay?Width/20:Parent==owner?owner.AtlasMargin:1;
+        int Pad=>StorageList?(overlay?Math.Clamp(Width/40,12,48):Math.Clamp(Width/50,10,24)):overlay?Width/20:Parent==owner?owner.AtlasMargin:1;
         int Inner=>Width-2*Pad;
         int Gutter=>Small?12:Inner*35/1000;
         bool Spacious=>overlay && Width>=960 && Height>=590;
@@ -80,7 +88,8 @@ partial class Loot {
         }
         void UpdateRange(bool reset){
             available=levels.Where(o=>o.Side==chosen?.Side && o.Price>0).Sum(o=>(long)o.Quantity);
-            quantity=reset?1:Math.Clamp(quantity,1,Math.Max(1,available));
+            if(StorageMode && chosen?.Side=="buy")available=Math.Min(available,stockLimit);
+            quantity=reset?(StorageMode?Math.Max(1,available):1):Math.Clamp(quantity,1,Math.Max(1,available));
             if(dragging && (reset || available<2)){dragging=false;Capture=false;}
         }
         void SetQuantity(long n){
@@ -106,12 +115,14 @@ partial class Loot {
         static long? MarketVendor(string name)=>skins.TryGetValue(name,out var skin)
             ?skin.Items.FirstOrDefault(item=>item.Name==name)?.Price:ValueOf(name);
         static bool Premium(Bid b)=>b.Side=="buy" && MarketVendor(b.Name) is long price && b.Price>price;
-        public TradePanel(Loot owner,string source,bool overlay){
+        public TradePanel(Loot owner,string source,bool overlay,bool storage=false){
+            StorageMode=storage;
+            if(storage)query.PlaceholderText=query.AccessibleName="Search stash…";
             this.owner=owner;
             this.overlay=overlay;
             DoubleBuffered=ResizeRedraw=true;
             BackColor=AtlasInk;
-            searchFont=new Font("Georgia",overlay?19:15,GraphicsUnit.Pixel);
+            searchFont=new Font(storage?"Segoe UI":"Georgia",storage?14:overlay?19:15,GraphicsUnit.Pixel);
             query.Font=searchFont;
             query.GotFocus+=delegate{Invalidate();};
             query.LostFocus+=delegate{Invalidate();};
@@ -119,16 +130,17 @@ partial class Loot {
             focusedItem=source;
             query.Visible=source==null;
             selected=source;
-            query.TextChanged+=delegate{offset=levelOffset=0;Reload();};
+            query.TextChanged+=delegate{stockOffset=offset=levelOffset=0;Reload();};
             clock.Tick+=delegate{Reload();};
             VisibleChanged+=delegate{clock.Enabled=Visible;if(Visible)Reload();};
             Reload();
         }
         public void FocusSearch(){
-            if(focusedItem!=null){Focus();return;}
+            if(focusedItem!=null || StorageMode){Focus();return;}
             query.Focus();query.SelectAll();
         }
         public void AllItems(){
+            if(BackToStorage())return;
             focusedItem=null;
             query.Visible=true;
             wishlist=false;
@@ -148,6 +160,7 @@ partial class Loot {
         protected override void OnResize(EventArgs e){
             base.OnResize(e);
             if(query==null || Width<350)return;
+            if(StorageMode){if(SideDetails)compactDetails=false;LayoutStorageSearch();return;}
             query.SetBounds(Pad+38,TopY+10+(SearchH-query.PreferredHeight)/2,Split-Pad-Gutter-75,query.PreferredHeight);
             ClampOffsets();
         }
@@ -159,6 +172,7 @@ partial class Loot {
             var now=DateTimeOffset.UtcNow;
             data=setup.Market?(owner.marketSnapshot??owner.localBids.Value).Values.SelectMany(v=>v).Where(b=>Fresh(b,now)).ToArray():Array.Empty<Bid>();
             byName=data.ToLookup(b=>b.Name);
+            if(StorageMode && focusedItem==null){RefreshStorage();return;}
             if(focusedItem!=null){
                 names=new[]{focusedItem};
                 selected=focusedItem;
@@ -209,7 +223,9 @@ partial class Loot {
             }
         }
         protected override bool ProcessCmdKey(ref Message msg,Keys key){
+            if(key==Keys.Escape && BackToStorage())return true;
             int delta=key switch{Keys.Up=>-1,Keys.Down=>1,Keys.PageUp=>-Capacity,Keys.PageDown=>Capacity,_=>0};
+            if(StorageList && delta!=0){ScrollStock(delta);return true;}
             if(delta==0 || names.Length==0)return base.ProcessCmdKey(ref msg,key);
             if(focusedItem!=null){
                 if(levels.Length==0)return true;
@@ -223,6 +239,7 @@ partial class Loot {
             return true;
         }
         protected override void OnMouseWheel(MouseEventArgs e){
+            if(StorageList){ScrollStock(-Math.Sign(e.Delta)*2);return;}
             if(SliderH>0 && SliderRow.Contains(e.Location)){
                 SetQuantity(quantity+Math.Sign(e.Delta));return;
             }
@@ -232,7 +249,7 @@ partial class Loot {
         }
         protected override void OnMouseDown(MouseEventArgs e){
             base.OnMouseDown(e);
-            if(e.Button!=MouseButtons.Left || SliderH==0 || !SliderTrack.Contains(e.Location))return;
+            if(StorageList || e.Button!=MouseButtons.Left || SliderH==0 || !SliderTrack.Contains(e.Location))return;
             dragging=true;
             Capture=true;
             DragTo(e.X);
@@ -250,8 +267,12 @@ partial class Loot {
             base.OnMouseUp(e);
         }
         protected override void OnMouseMove(MouseEventArgs e){
+            if(StorageList && stockPage!=0){
+                Cursor=hits.Any(h=>h.rect.Contains(e.Location))?Cursors.Hand:Cursors.Default;
+                mouse=e.Location;Invalidate();return;
+            }
             if(dragging){DragTo(e.X);return;}
-            if(SliderH>0 && SliderTrack.Contains(e.Location)){Cursor=Cursors.Hand;mouse=e.Location;return;}
+            if(!StorageList && SliderH>0 && SliderTrack.Contains(e.Location)){Cursor=Cursors.Hand;mouse=e.Location;return;}
             var hit=hits.Find(h=>h.rect.Contains(e.Location));
             Cursor=hit.click!=null?Cursors.Hand:Cursors.Default;
             if(hit.rect!=hits.Find(h=>h.rect.Contains(mouse)).rect)Invalidate();
@@ -338,6 +359,7 @@ partial class Loot {
             var mint=Color.FromArgb(54,196,90);
             using var rule=new Pen(Color.FromArgb(78,75,70));
             using var gold=new SolidBrush(soft);
+            if(StorageList){DrawStorage(g);return;}
             CompendiumSurface(g,ClientRectangle,overlay);
             void Highlight(Rectangle r,bool on){if(on || r.Contains(mouse))BookHighlight(g,r,on);}
             void Button(Rectangle r,string text,bool on,Action click,bool outline=false){
@@ -377,16 +399,16 @@ partial class Loot {
             int header=Header;
             if(overlay){
                 Type(g,"HUNGER Buddy",new(Pad,0,180,header),cap+2,paper);
-                Button(new(Width-Pad-114,(header-34)/2,114,34),"Esc   Close",false,()=>Dismiss?.Invoke(),true);
+                Button(new(Width-Pad-114,(header-34)/2,114,34),StorageMode?"Esc   Back":"Esc   Close",false,()=>{if(!BackToStorage())Dismiss?.Invoke();},true);
             }else Type(g,"Trading Post",new(Pad,0,230,header),Small?24:32,paper);
             g.DrawLine(rule,overlay?0:Pad,header-1,overlay?Width:Width-Pad,header-1);
             if(focusedItem!=null){
                 var back=new Rectangle(Pad,top+10,Math.Min(136,left),36);
                 hits.Add((back,AllItems));
-                Type(g,"‹  All items",back,px,back.Contains(mouse)?Color.Wheat:paper);
+                Type(g,StorageMode?"‹  My stash":"‹  All items",back,px,back.Contains(mouse)?Color.Wheat:paper);
                 var orders=byName[focusedItem];
                 int y=StartY-12;
-                Type(g,Wanted(focusedItem)?"MARKET DETAILS   ·   WISHLIST":"MARKET DETAILS",new(Pad,y,left,32),cap,soft);
+                Type(g,StorageMode?$"IN STASH   ·   {stockLimit}":Wanted(focusedItem)?"MARKET DETAILS   ·   WISHLIST":"MARKET DETAILS",new(Pad,y,left,32),cap,soft);
                 y+=Spacious?52:34;
                 foreach(string kind in new[]{"buy","sell"}){
                     var group=orders.Where(o=>o.Side==kind).ToArray();

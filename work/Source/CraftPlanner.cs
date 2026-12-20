@@ -9,13 +9,16 @@ using System.Text.Json;
 partial class Loot {
     record Plan(int Crafts=1);
     // Keep small batches easy to select. +/- still supports existing plans through 999.
-    readonly record struct BatchSlider(Rectangle Bounds){
+    readonly record struct BatchSlider(Rectangle Bounds,int Stock=0){
+        int Range=>Math.Max(50,Stock)-1;
+        public int Preset=>Stock>0?Stock:50;
+        public string Label=>Stock>0?$"Use {Stock}":"Max 50";
         public Rectangle Minus=>new(Bounds.X+66,Bounds.Y,Bounds.Height,Bounds.Height);
         public Rectangle Max=>new(Bounds.Right-70,Bounds.Y,70,Bounds.Height);
         public Rectangle Plus=>new(Max.Left-8-Bounds.Height,Bounds.Y,Bounds.Height,Bounds.Height);
         public Rectangle Track=>Rectangle.FromLTRB(Minus.Right+8,Bounds.Y,Plus.Left-54,Bounds.Bottom);
-        public int At(int x)=>1+(int)Math.Round(49*Math.Clamp((x-Track.Left-8d)/Math.Max(1,Track.Width-16),0,1));
-        public int Center(int count)=>Track.Left+8+(int)Math.Round((Math.Min(count,50)-1)*(Track.Width-16)/49d);
+        public int At(int x)=>1+(int)Math.Round(Range*Math.Clamp((x-Track.Left-8d)/Math.Max(1,Track.Width-16),0,1));
+        public int Center(int count)=>Track.Left+8+(int)Math.Round(Math.Min(count-1,Range)*(Track.Width-16)/(double)Range);
         public void Draw(Graphics g,int crafts){
             var state=g.Save();
             g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
@@ -99,7 +102,8 @@ partial class Loot {
         static readonly Rectangle WishTab=new(824,26,190,48),MaterialTab=new(1028,26,191,48),
             BackBox=new(348,26,150,48),TrackBox=new(846,640,547,45);
         static readonly Rectangle RemoveBox=new(1135,640,258,45);
-        static readonly BatchSlider batch=new(new Rectangle(846,560,547,36));
+        BatchSlider batch=>new(new Rectangle(846,560,547,36),
+            Assist && names?.Length>0 && Detail==null?assistant.Preset(names[selected]):0);
         string dragRecipe;
         void SetCrafts(string name,int value){
             int crafts=Math.Clamp(value,1,999);
@@ -160,7 +164,7 @@ partial class Loot {
                 ToggleWish(name,!remove);
                 return true;
             }
-            if(batch.Max.Contains(p)){SetCrafts(name,50);return true;}
+            if(batch.Max.Contains(p)){SetCrafts(name,batch.Preset);return true;}
             int delta=batch.Plus.Contains(p)?1:batch.Minus.Contains(p)?-1:0;
             if(delta==0)return false;
             SetCrafts(name,plan.Crafts+delta);

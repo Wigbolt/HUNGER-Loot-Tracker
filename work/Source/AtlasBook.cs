@@ -93,8 +93,12 @@ partial class Loot {
             g.DrawImageUnscaled(icon,bounds.Location);
         }
         public void OpenAssistant(){
-            if(!assistant.Active){assistant.Toggle();Reload(false);}
+            if(!assistant.Active)assistant.Toggle();
+            assistant.Filter=CraftFilter.Ready;
+            job=null;
+            query.Clear();
             Open(false);
+            Reload(false);
         }
         public void Open(bool wishlist){
             if(snapshot!=wishes)drafts.Clear();
@@ -174,7 +178,7 @@ partial class Loot {
         // Reserve the footer and action area first, then share remaining space with the table.
         int BreathingRoom=>Math.Clamp((Height-526)/12,0,22);
         int WishY=>Height-29-55-BreathingRoom;
-        BatchSlider CraftSlider=>new(new Rectangle(Split+25,WishY-46-BreathingRoom,Width-Split-26,32));
+        BatchSlider CraftSlider=>new(new Rectangle(Split+25,WishY-46-BreathingRoom,Width-Split-26,32),Assist?assistant.Preset(detail):0);
         string dragRecipe;
         readonly ToolTip hints=new();
         bool OnSlider(Point p)=>(!Assist || assistant.Scanned) && detail!=null && detail==Plain(detail) && CraftSlider.Track.Contains(p);
@@ -292,7 +296,13 @@ partial class Loot {
                     hits.Add((CraftAssistant.Chip(Filters,i),()=>{assistant.Choose(index);Reload(false);},null));
                 }
                 string title=Assist && assistant.Scanned?assistant.Hint:job??"All recipes";
-                BookText(g,title+"  ·  "+rows.Length,new(0,ListY-26,Split,26),Split<270?11:13,AtlasGold);
+                bool reset=Assist && assistant.Scanned && assistant.Filter!=CraftFilter.All;
+                BookText(g,title+"  ·  "+rows.Length,new(0,ListY-26,Split-(reset?66:0),26),Split<270?11:13,AtlasGold);
+                if(reset){
+                    var clear=new Rectangle(Split-66,ListY-26,63,26);
+                    BookText(g,"Show all",clear,12,clear.Contains(mouse)?AtlasGold:AtlasPaper,true,true);
+                    hits.Add((clear,()=>{assistant.Filter=CraftFilter.All;job=null;query.Clear();Reload(false);},null));
+                }
             }else BookText(g,(materials?"Materials":saved?"Saved":job??"All recipes")+"   ·   "+rows.Length+(materials?"":" / "+recipes.Length),new(0,116,Split,28),14,AtlasGold);
             for(int i=offset;i<Math.Min(offset+Count,rows.Length);i++){
                 string key=rows[i],item=Plain(key);
@@ -303,11 +313,15 @@ partial class Loot {
                 var tile=new Rectangle(9,y+7,Row-14,Row-14);
                 Tile(g,tile,item);
                 int start=tile.Right+9;
-                BookText(g,item,new(start,y+3,area.Width-start-28,Row/2),small?13:15,key==detail?AtlasGold:AtlasPaper,bold:true);
+                bool ready=Assist && assistant.Ready;
+                bool tight=ready && area.Width<285;
+                int badge=ready?(tight?47:66):0;
+                if(ready)assistant.DrawLimit(g,item,new(area.Right-27-badge,tight?y+Row-24:y+(Row-26)/2,badge-4,tight?21:26));
+                BookText(g,item,new(start,y+3,area.Width-start-28-(tight?0:badge),Row/2),tight?12:small?13:15,key==detail?AtlasGold:AtlasPaper,bold:true);
                 string hint=key==item?Catalog.Recipes[key].Job+" · Lv. "+Catalog.Recipes[key].Level:
                     materials?"Target × "+targets[item]:"Material";
-                if(Assist)hint=assistant.RowHint(item)??hint;
-                DashText(g,hint,new(start,y+Row/2,area.Width-start-24,Row/2-3),13,AtlasSoft);
+                if(Assist && !ready)hint=assistant.RowHint(item)??hint;
+                DashText(g,hint,new(start,y+Row/2,area.Width-start-24-badge,Row/2-3),small?11:13,AtlasSoft);
                 var star=new Rectangle(area.Right-27,y,27,Row);
                 hits.Insert(hits.Count-1,(star,()=>Wish(key,false),key));
                 WishStar(g,area.Right-14,y+Row/2,8,wishes.ContainsKey(key));
@@ -378,7 +392,7 @@ partial class Loot {
             batch.Draw(g,plan.Crafts);
             BookText(g,plan.Crafts.ToString(),new(batch.Track.Right,by,54,32),16,AtlasGold,true);
             Button(batch.Plus,"+",()=>SetCrafts(name,plan.Crafts+1));
-            Button(batch.Max,"Max 50",()=>SetCrafts(name,50));
+            Button(batch.Max,batch.Label,()=>SetCrafts(name,batch.Preset));
             int gap=BreathingRoom,gainTop=148+gap*2/3,bar=(w<460?54:62)+gap;
             int tableGap=6+gap/2;
             int tableY=gainTop+bar+tableGap+(w<460?22:28);

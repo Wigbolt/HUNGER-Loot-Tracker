@@ -3,6 +3,7 @@
 Windows x64 · Unsigned local test build
 
 - Open Crafting Assistant directly from the launcher or F6. Select Recipe book for vendor estimates without a stash scan.
+- Start on Craftable now, ranked by available crafts. Use the stock preset to plan a batch of up to 999 crafts. Gold counts identify limiting ingredients.
 - Give F6, F7 and F8 matching borders and a small HUNGER Buddy wordmark.
 - Filter by stock, a single missing unit, profit or material resale. Select the active filter again to clear it.
 - Estimates use one output per craft, the latest saved stash and available priced offers, with vendor fallback for sales.

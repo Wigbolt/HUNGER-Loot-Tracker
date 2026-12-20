@@ -54,7 +54,7 @@ partial class Loot {
         }
         public void Toggle(){
             Active=!Active;
-            Filter=CraftFilter.All;
+            Filter=Active?CraftFilter.Ready:CraftFilter.All;
             if(Active)Read(DateTimeOffset.UtcNow);
             else clock.Stop();
         }
@@ -125,12 +125,21 @@ partial class Loot {
         }
         static readonly string[] labels={"Craftable now","Almost there","Most profitable","Better to sell"};
         public string Hint=>Filter switch{
-            CraftFilter.Ready=>"Sorted by crafts available",
+            CraftFilter.Ready=>"Ready from stash",
             CraftFilter.Almost=>Partial?"Finish the scan to check shortages":"One unit short of one craft",
             CraftFilter.Profit=>"Highest gain for one craft",
             CraftFilter.Sell=>"Selling beats one craft",
             _=>"All recipes"
         };
+        public bool Ready=>Active && Scanned && Filter==CraftFilter.Ready;
+        string Limit(long count)=>(Estimated && !Partial?"≈ ":"")+count+(Partial?"+":"")+"×";
+        public int Preset(string name)=>Ready && name!=null && Catalog.Recipes.ContainsKey(name)?(int)Math.Min(999,Quote(name,1).Max):0;
+        public void DrawLimit(Graphics g,string name,Rectangle bounds){
+            var value=Limit(Quote(name,1).Max);
+            DashBox(g,bounds,Color.FromArgb(53,45,33),Color.FromArgb(97,76,45));
+            int size=Math.Min(bounds.Height*3/5,bounds.Width*3/(2*value.Length));
+            Text(g,value,bounds,size,AtlasGold,true,StringAlignment.Center);
+        }
         public string RowHint(string name){
             var q=Quote(name,1);
             if(q==null)return null;
@@ -156,7 +165,7 @@ partial class Loot {
                 DashBox(g,r,active?Color.FromArgb(56,46,31):AtlasRail,active?AtlasGold:AtlasRule);
                 Text(g,label,r,size,active?AtlasGold:AtlasPaper,true,StringAlignment.Center);
             }
-            Button(toggle,Active?"‹   Recipe book":"Crafting Assistant",Active);
+            Button(toggle,Active?"Recipe book":"Crafting Assistant",false);
             if(!Active || !Scanned)return;
             for(int i=0;i<4;i++)Button(Chip(grid,i),labels[i],(int)Filter==i+1);
         }
@@ -171,9 +180,9 @@ partial class Loot {
             var red=Color.LightSalmon;
             if(!Scanned || name==null){
                 g.FillRectangle(rail,x,y,w,bottom-y);
-                Text(g,!Scanned?"No stash scan":Partial && Filter==CraftFilter.Almost?"Incomplete scan":"No matching recipes",
+                Text(g,!Scanned?"No stash scan":Ready?"Nothing ready in this selection":Partial && Filter==CraftFilter.Almost?"Incomplete scan":"No matching recipes",
                     new(x+12,y+10,w-24,34),px+3,AtlasGold,true);
-                string msg=!Scanned?Guide:Partial?"Scroll through storage and hover marked items.":"Clear the active filter or change your search.";
+                string msg=!Scanned?Guide:Partial?"Scroll through storage and hover marked items.":Ready?"Try Almost there or show all recipes.":"Clear the active filter or change your search.";
                 Text(g,msg,new(x+12,y+46,w-24,28),cap,AtlasPaper);
                 Text(g,!Scanned?"Vendor estimates are still in Recipe book.":Status,new(x+12,y+76,w-24,28),cap,AtlasSoft);
                 return;
@@ -188,16 +197,17 @@ partial class Loot {
             void Metric(int a,int b,string label,string text,long? value,Color color,bool signed=false){
                 if(a!=x)g.DrawLine(line,a,y,a,area.Bottom);
                 Text(g,label,new(a+pad,y+2,b-a-2*pad,area.Height*2/5),cap,AtlasSoft);
-                if(text!=null)Text(g,text,new(a+pad,y+area.Height*2/5,b-a-2*pad,area.Height/2),px,color,true);
+                if(text!=null)Text(g,text,new(a+pad,y+area.Height*2/5,b-a-2*pad,area.Height/2),a==x?px+6:px,color,true);
                 else Value(value,a,b,y+area.Height*2/3,color,px+2,signed);
             }
-            Metric(x,split,"Can craft",q.Max+(Partial?"+":"")+" ×",null,AtlasPaper);
-            Metric(split,mid,"Buy missing",q.Missing==0?"In stock":Partial?"Verify scan":!market?"Market off":q.Buy==null?"Unavailable":null,q.Buy,AtlasPaper);
-            string decision=q.Advantage switch{>0=>"Craft instead",<0 when q.Materials>0=>"Sell materials",<0=>"Skip craft",0=>"Break even",_=>"No estimate"};
+            bool stocked=q.Missing==0;
+            Metric(x,split,"From stash",Limit(q.Max),null,AtlasGold);
+            Metric(split,mid,stocked?"Selected batch":"Cost to buy",stocked?$"{crafts} ready":Partial?"Verify scan":!market?"Market off":q.Buy==null?"Unavailable":null,q.Buy,stocked?ProfitInk:AtlasPaper);
+            string decision=q.Advantage switch{>0=>"Crafting gains",<0 when q.Materials>0=>"Selling gains",<0=>"Skip craft",0=>"Break even",_=>"No estimate"};
             long? benefit=q.Advantage<0 && q.Materials>0?-q.Advantage:q.Advantage;
             Metric(mid,right,decision,null,benefit,benefit>0?ProfitInk:benefit<0?red:AtlasPaper,true);
             y=area.Bottom+gap;
-            int a=x+w*39/100,b=x+w*51/100,c=x+w*63/100,d=x+w*76/100;
+            int a=x+w*(stocked?44:39)/100,b=x+w*(stocked?58:51)/100,c=x+w*(stocked?72:63)/100,d=x+w*(stocked?84:76)/100;
             int header=small?22:28;
             void Columns(int h){
                 foreach(int edge in new[]{a,b,c,d})g.DrawLine(line,edge,y,edge,y+h-1);
@@ -208,8 +218,8 @@ partial class Loot {
             Text(g,"Ingredient",new(x+pad,y,a-x-pad,header),cap,AtlasGold,true);
             Cell("Need",a,b,header,AtlasGold,true);
             Cell("Have",b,c,header,AtlasGold,true);
-            Cell(small?"Miss":"Missing",c,d,header,AtlasGold,true);
-            Cell("Buy cost",d,right,header,AtlasGold,true);
+            Cell(stocked?"Left":small?"Miss":"Missing",c,d,header,AtlasGold,true);
+            Cell(stocked?small?"Max":"Max crafts":"Buy cost",d,right,header,AtlasGold,true);
             Columns(header);
             y+=header;
             foreach(var part in q.Parts){
@@ -221,10 +231,16 @@ partial class Loot {
                 Text(g,part.Name,new(x+icon+6,y,a-x-icon-8,rowH),px,AtlasPaper);
                 Cell(part.Need.ToString(),a,b,rowH,AtlasPaper);
                 Cell(part.Have+(Partial?"+":""),b,c,rowH,AtlasPaper);
-                Cell(part.Short==0?"—":Partial?"?":part.Short.ToString(),c,d,rowH,part.Short>0?AtlasGold:AtlasSoft);
-                if(part.Short==0 || Partial)Cell("—",d,right,rowH,AtlasSoft);
-                else if(part.Listed<part.Short)Cell(part.Listed>0?$"Only {part.Listed}":"No ask",d,right,rowH,red);
-                else Value(part.Cost,d,right,y+rowH/2,AtlasPaper,px);
+                if(stocked){
+                    long capacity=part.Have/(part.Need/crafts);
+                    Cell((part.Have-part.Need)+(Partial?"+":""),c,d,rowH,AtlasSoft);
+                    Cell(Limit(capacity),d,right,rowH,capacity==q.Max?AtlasGold:AtlasPaper,capacity==q.Max);
+                }else{
+                    Cell(part.Short==0?"—":Partial?"?":part.Short.ToString(),c,d,rowH,part.Short>0?AtlasGold:AtlasSoft);
+                    if(part.Short==0 || Partial)Cell("—",d,right,rowH,AtlasSoft);
+                    else if(part.Listed<part.Short)Cell(part.Listed>0?$"Only {part.Listed}":"No ask",d,right,rowH,red);
+                    else Value(part.Cost,d,right,y+rowH/2,AtlasPaper,px);
+                }
                 y+=rowH;
             }
             int h=Math.Min(54,bottom-y);
@@ -235,8 +251,13 @@ partial class Loot {
                 Text(g,label,new(l+pad,y,r-l-2*pad,h/2),cap,AtlasSoft);
                 Value(amount,l,r,y+h*3/4,AtlasPaper,px);
             }
-            Total("Sell owned inputs",q.Materials,x,center);
-            Total("Sell crafted output",q.Output,center,right);
+            Total("Sell materials",q.Materials,x,center);
+            Total("Sell crafted items",q.Output,center,right);
+            if(stocked && !Partial && bottom-y-h>=44){
+                var limits=q.Parts.Where(p=>p.Have/(p.Need/crafts)==q.Max)
+                    .Select(p=>$"{(q.Max+1)*(p.Need/crafts)-p.Have} × {p.Name}");
+                Text(g,$"For {q.Max+1} crafts, add "+string.Join("  ·  ",limits),new(x+pad,y+h+4,w-2*pad,32),cap,AtlasGold);
+            }
         }
     }
 }

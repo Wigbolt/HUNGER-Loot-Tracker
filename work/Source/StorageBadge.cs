@@ -34,13 +34,14 @@ partial class Loot {
             start=right;
             for(int factor=1;factor<=100;factor*=10){
                 int left=start-6;
-                if(left<5 || ink[left-1]!=0 || ink[left+7]!=0)return -1;
+                if(left<6 || ink[left-1]!=0 || ink[left+7]!=0)return -1;
                 int digit=Match(ink.Slice(left,7));
                 if(digit<0)return -1;
                 result+=digit*factor;
                 start=left;
                 bool gap=true;
-                for(int i=1;i<=5;i++)if(ink[left-i]!=0)gap=false;
+                // A scaled leading 1 can end six columns before the next digit.
+                for(int i=1;i<=6;i++)if(ink[left-i]!=0)gap=false;
                 if(gap)return factor>1 && digit==0?-1:result;
                 start-=3;
             }

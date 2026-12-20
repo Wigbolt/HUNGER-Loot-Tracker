@@ -15,12 +15,13 @@ partial class Loot {
             FaceText(g,text,f,ink,new RectangleF(x,y,0,0),align);
     }
     static void CardMoney(Graphics g,long amount,int center,int y,int size,int limit,
-        StringAlignment align=StringAlignment.Center,Color? color=null,bool signed=false,bool coinFirst=false,bool headline=false)
+        StringAlignment align=StringAlignment.Center,Color? color=null,bool signed=false,bool coinFirst=false,bool headline=false,bool compact=false)
     {
         long value=Math.Abs(amount);
         long[] parts={value/10000,value/100%100,value%100};
         int coin=headline?size*7/10:coinFirst?size:Math.Min(size,16);
         int pad=headline?8:4,gap=headline?22:9,width=-gap;
+        if(compact){coin=Math.Max(10,size*9/10);pad=2;gap=Math.Max(3,size/4);width=-gap;}
         string sign=signed && amount!=0?(amount>0?"+":"−"):"";
         using var font=new Font("Segoe UI Semibold",size,GraphicsUnit.Pixel);
         using var ink=new SolidBrush(color??AtlasPaper);
@@ -46,7 +47,15 @@ partial class Loot {
         if(prefix>0)FaceText(g,sign,font,ink,new RectangleF(0,-1,0,0),fmt);
         int x=prefix;
         foreach(var run in runs){
-            FaceText(g,run.text,font,ink,new RectangleF(x+(coinFirst?coin+pad:0),-1,0,0),fmt);
+            var bounds=new RectangleF(x+(coinFirst?coin+pad:0),-1,0,0);
+            if(compact && signed && amount>0){
+                using var path=new System.Drawing.Drawing2D.GraphicsPath();
+                path.AddString(run.text,font.FontFamily,(int)font.Style,font.Size,bounds,fmt);
+                using var edge=new Pen(Color.Black,2){LineJoin=System.Drawing.Drawing2D.LineJoin.Round};
+                g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.DrawPath(edge,path);
+                g.FillPath(ink,path);
+            }else FaceText(g,run.text,font,ink,bounds,fmt);
             g.DrawImage(exportCoins?[run.index]??CoinSprite(run.index,64),new Rectangle(x+(coinFirst?0:run.length+pad),(headline?3:0)-coin/2,coin,coin));
             x+=coin+gap+run.length+pad;
         }

@@ -78,7 +78,7 @@ partial class Loot {
         public void CheckPlanner(string path){
             var dir=Path.GetDirectoryName(Path.GetFullPath(path));
             savePath=Path.Combine(dir,"test-"+Guid.NewGuid()+".json");
-            int links=0,priced=0;
+            int links=0,priced=0,profits=0,losses=0;
             foreach(string name in all){
                 var r=Catalog.Recipes[name];
                 Navigate(r.Job);
@@ -86,6 +86,8 @@ partial class Loot {
                 if(PartY+PartH*(r.Parts.Count+1)+34>batch.Bounds.Top-12 || TrackBox.Bottom>718-30)
                     throw new Exception("F6 spacing "+name);
                 var quote=Estimate(name,new Plan(3));
+                if(quote.Difference>0)profits++;
+                if(quote.Difference<0)losses++;
                 if(quote.Difference!=null)priced++;
                 else Console.WriteLine("Incomplete prices "+name);
                 if(quote.Output!=ValueOf(name)*3 || quote.Cost!=Estimate(name,new Plan()).Cost*3)
@@ -100,6 +102,7 @@ partial class Loot {
                     links++;
                 }
             }
+            Console.WriteLine($"Vendor estimates: {profits} profitable, {losses} losses, {priced-profits-losses} break-even");
             if(ValueOf("missing product")!=null || links==0)throw new Exception("Catalog");
             Navigate("Cook");
             SelectRow(Array.IndexOf(names,"Apple Pie"));

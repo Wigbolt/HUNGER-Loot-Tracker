@@ -7,6 +7,7 @@ using System.Windows.Forms;
 partial class Loot {
     const string CommunityInvite="https://discord.gg/RTkhmy8ZMt";
     const string KoFiUrl="https://ko-fi.com/wigbolt";
+    static readonly Color ProfitInk=Color.FromArgb(28,236,33);
     static readonly Color AtlasInk=Color.FromArgb(36,36,34),AtlasRail=Color.FromArgb(27,27,25),
         AtlasGold=Color.FromArgb(240,180,97),AtlasRule=Color.FromArgb(59,58,54);
     static readonly string[] Regions={Farm,Bridge,Forest};
@@ -304,7 +305,6 @@ partial class Loot {
         int x=AtlasLeft,w=AtlasWidth,h=ClientSize.Height;
         using var rail=new SolidBrush(AtlasRail);
         using var line=new Pen(AtlasRule);
-        if(page==2)CompendiumSurface(g,new(RailWidth,0,ClientSize.Width-RailWidth,h-46),false);
         g.FillRectangle(rail,0,0,RailWidth,h);
         AtlasBrand(g,RailWidth,Math.Clamp(LinkTop(0)-95,2,20));
         AtlasLabel(g,"EXPEDITIONS",new(31,LinkTop(0)-28,145,22),11,Color.FromArgb(175,167,149),2);

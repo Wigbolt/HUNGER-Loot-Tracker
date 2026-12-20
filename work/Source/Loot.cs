@@ -56,7 +56,7 @@ partial class Loot : Form
     {
         if(ReferenceEquals(b,boundFrame) && b!=null && (uint)x<2560 && (uint)y<1440)return boundPixels[y*2560+x];
         return ReferenceEquals(b,cachedFrame) && (uint)x<2560 && (uint)y<1440 ?
-            scanPixels[y*2560+x] : b.GetPixel(x,y).ToArgb();
+            scanPixels[y*2560+x] : HoverPixels.Read(b,x,y);
     }
     static int G(Bitmap b, int x, int y)
     {
@@ -409,6 +409,9 @@ partial class Loot : Form
         foreach (var p in iconProducts)
         {
             offset+=3;
+            // Only a strictly higher score can enter the top two. Equal
+            // leaders still compete while the runner-up has a lower score.
+            if(all[offset]<=next && all[offset+1]<=next && all[offset+2]<=next)continue;
             // The catalog contains two identical Gold Coin entries. Compare
             // against the next distinct item, not the same denomination twice.
             if(container && found!=null && p.name=="Gold Coin" && found.name==p.name) continue;
@@ -552,7 +555,7 @@ partial class Loot : Form
         int rgb=Pixel(b,x,y);
         return (rgb&255)>158 && ((rgb>>8)&255)>158 && ((rgb>>16)&255)>158;
     }
-    static int SlowDigits(ReadOnlySpan<Point> pts, bool money, bool single = false)
+    static int SlowDigits(ReadOnlySpan<Point> pts,GlyphRows[] templates)
     {
         if (pts.Length == 0)
             return -1;
@@ -567,22 +570,20 @@ partial class Loot : Form
             seen.Add(new Point(p.X - x, p.Y - y));
         double best = .74;
         int answer = -1;
-        foreach (var entry in glyphs)
+        foreach (var entry in templates)
         {
-            if ((entry.Key >= 100) != money || (!money && (single ? entry.Key >= 10 : entry.Key == 0)))
-                continue;
             for (int dx = -1; dx <= 1; dx++)
                 for (int dy = -1; dy <= 1; dy++)
                 {
                     int hits = 0;
-                    foreach (var p in entry.Value)
+                    foreach (var p in entry.Source)
                         if (seen.Contains(new Point(p.X + dx, p.Y + dy)))
                             hits++;
-                    double score = 2.0 * hits / (pts.Length + entry.Value.Count);
+                    double score = 2.0 * hits / (pts.Length + entry.Source.Count);
                     if (score > best)
                     {
                         best = score;
-                        answer = entry.Key % 100;
+                        answer = entry.Value;
                     }
                 }
         }

@@ -40,18 +40,33 @@ partial class Loot
             a[i] /= norm;
         return a;
     }
+    // Only the artwork is shared. Products, prices and ambiguous title rules
+    // remain independent, including for different items using the same icon.
+    sealed class ArtworkComparer:IEqualityComparer<byte[]> {
+        public bool Equals(byte[] a,byte[] b)=>a.AsSpan().SequenceEqual(b);
+        public int GetHashCode(byte[] data){
+            var hash=new HashCode();
+            hash.AddBytes(data);
+            return hash.ToHashCode();
+        }
+    }
     static void Init()
     {
         LoadEyes();
         using (var r = new BinaryReader(Resource("catalog")))
         {
+            var artwork=new Dictionary<byte[],float[]>(new ArtworkComparer());
             while (r.BaseStream.Position < r.BaseStream.Length)
             {
                 int len = r.ReadInt32();
                 var p = new Product { price = r.ReadInt32(), max = r.ReadInt32(),
                                       name = System.Text.Encoding.UTF8.GetString(r.ReadBytes(len)) };
-                for (int s = 0; s < 3; s++)
-                    p.variants.Add(Features(r.ReadBytes(400)));
+                for (int s = 0; s < 3; s++){
+                    var pixels=r.ReadBytes(400);
+                    if(!artwork.TryGetValue(pixels,out var features))
+                        artwork.Add(pixels,features=Features(pixels));
+                    p.variants.Add(features);
+                }
                 p.max=QuantityRules.CatalogLimit(p.name,p.max);
                 products.Add(p);
             }
@@ -78,6 +93,7 @@ partial class Loot
             }
         }
         glyphs[0] = glyphs[30].FindAll(p => p.X >= 12).ConvertAll(p => new Point(p.X - 12, p.Y));
+        PrepareDigits();
     }
     static Product AverageKey()
     {

@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Drawing;
 using System.IO;
-using System.Diagnostics;
 
 partial class Loot {
     // Private videos stay outside the source tree. Read ordered, full-size frames.
@@ -55,7 +54,7 @@ partial class Loot {
         if(profile)FixtureInput.GuardBenchmark();
         void Observe(Bitmap pixels,bool tall){
             general++;
-            long before=GC.GetAllocatedBytesForCurrentThread(),start=Stopwatch.GetTimestamp();
+            long before=GC.GetAllocatedBytesForCurrentThread(),start=System.Diagnostics.Stopwatch.GetTimestamp();
             var frame=scan.Analyze(pixels,tall);
             if(frame!=null){
                 if(scan.CapacitySource=="digits")native++;
@@ -64,7 +63,7 @@ partial class Loot {
                 scan.Markers(frame);
             }
             if(!profile)return;
-            double ms=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            double ms=System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             long bytes=GC.GetAllocatedBytesForCurrentThread()-before;
             var snapshot=new {frame,scan.Blocked,scan.CapacitySource,scan.Current.Slots,scan.Current.Used,scan.Current.Capacity,scan.Current.Cached,scan.Unresolved};
             var json=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(snapshot);

@@ -31,13 +31,25 @@ partial class Loot {
         static int[] OffsetsFor(int width) => Array.ConvertAll(active,i=>
             (i/20*106/20+2)*2560+i%20*width/20+(width==218?4:2));
         static readonly float[] table;
-        static readonly Product[] originals;
+        static readonly int[] indices;
+        static readonly float[][] unique;
         [ThreadStatic] static float[] scores;
         public static readonly int Width;
         static Batch() {
             string mode=Environment.GetEnvironmentVariable("LOOT_LANES");
             Width=mode=="1"?1:Avx512F.IsSupported && mode!="8"?16:Avx.IsSupported?8:1;
-            originals=iconProducts;
+            indices=new int[iconProducts.Length*3];
+            var ids=new Dictionary<float[],int>(ReferenceEqualityComparer.Instance);
+            var templates=new List<float[]>();
+            for(int i=0;i<indices.Length;i++){
+                var art=iconProducts[i/3].variants[i%3];
+                if(!ids.TryGetValue(art,out int id)){
+                    ids.Add(art,id=templates.Count);
+                    templates.Add(art);
+                }
+                indices[i]=id;
+            }
+            unique=templates.ToArray();
             var mask=new List<int>();
             for(int i=0;i<400;i++){
                 int x=i%20,y=i/20;
@@ -46,32 +58,35 @@ partial class Loot {
             active=mask.ToArray();
             squareOffsets=OffsetsFor(106);
             wideOffsets=OffsetsFor(218);
-            int padded=(originals.Length*3+Block-1)/Block*Block;
+            int padded=(unique.Length+Block-1)/Block*Block;
             table=new float[padded*active.Length];
-            for(int i=0;i<originals.Length*3;i++) {
-                var f=originals[i/3].variants[i%3];
+            for(int i=0;i<unique.Length;i++) {
+                var f=unique[i];
                 int offset=i/Block*Block*active.Length+i%Block;
                 for(int k=0;k<active.Length;k++)table[offset+k*Block]=f[active[k]];
             }
         }
         public static float[] Evaluate(float[] a) {
-            if(scores==null) scores=new float[table.Length/active.Length];
-            if(Width==16) Wide(a,scores);
-            else if(Width==8) Narrow(a,scores);
+            var output=scores??=new float[(indices.Length+Block-1)/Block*Block];
+            if(Width==16) Wide(a,output);
+            else if(Width==8) Narrow(a,output);
             else {
-                for(int i=0;i<originals.Length*3;i++){
-                    var f=originals[i/3].variants[i%3];
+                for(int i=0;i<unique.Length;i++){
+                    var f=unique[i];
                     float s=0;
                     for(int j=0;j<400;j++)s+=a[j]*f[j];
-                    scores[i]=s;
+                    output[i]=s;
                 }
             }
-            return scores;
+            // First-seen order guarantees indices[i] <= i. Expand backwards
+            // to preserve every tie without overwriting an unread score.
+            for(int i=indices.Length-1;i>=0;i--)output[i]=output[indices[i]];
+            return output;
         }
         static unsafe void Wide(float[] input,float[] output){
             fixed(float* src=table, dst=output){
                 float* p=src;
-                for(int j=0;j<output.Length;j+=Block){
+                for(int j=0;j<unique.Length;j+=Block){
                     var s0=Vector512<float>.Zero;
                     var s1=Vector512<float>.Zero;
                     var s2=Vector512<float>.Zero;
@@ -94,7 +109,7 @@ partial class Loot {
         static unsafe void Narrow(float[] input,float[] output){
             fixed(float* src=table, dst=output){
                 float* p=src;
-                for(int j=0;j<output.Length;j+=Block){
+                for(int j=0;j<unique.Length;j+=Block){
                     var s0=Vector256<float>.Zero;
                     var s1=Vector256<float>.Zero;
                     var s2=Vector256<float>.Zero;

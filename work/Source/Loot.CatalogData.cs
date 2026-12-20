@@ -27,5 +27,6 @@ partial class Loot {
             {
                 WarnOnce("Optional digit override",e);
             }
+        PrepareDigits();
     }
 }

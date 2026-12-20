@@ -148,10 +148,13 @@ partial class Loot {
             if(following)return;
             recent=null;
         }
-        var entry=HubItem(hubTile,region,gear,cursor,recent,raw:raw);
-        if(gear<0 && !following){
-            var slot=HoveredSquare(full,cursor);
-            entry=ResolveHubHover(hubTile,slot,slot.X-region.X+2,2,entry,recent);
+        Entry entry;
+        using(new HoverPixels(hubTile)){
+            entry=HubItem(hubTile,region,gear,cursor,recent,raw:raw);
+            if(gear<0 && !following){
+                var slot=HoveredSquare(full,cursor);
+                entry=ResolveHubHover(hubTile,slot,slot.X-region.X+2,2,entry,recent);
+            }
         }
         if(entry==null){
             if(!following)LogHoverMiss(full?"inventory":"loot",cursor);

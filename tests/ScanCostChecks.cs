@@ -76,6 +76,14 @@ partial class Loot {
                 log.Write(Amount(frame,x,200,true));
             }
         }
+        // Check the entire ordered ranking, including losing and tied variants.
+        // Do this outside the timings so a large fingerprint cannot skew them.
+        for(int i=0;i<100;i++){
+            var pixels=new byte[400];
+            random.NextBytes(pixels);
+            var scores=Batch.Evaluate(Features(pixels));
+            for(int j=0;j<iconProducts.Length*3;j++)log.Write(scores[j]);
+        }
         Console.Error.WriteLine(Convert.ToHexString(SHA256.HashData(data.ToArray())));
         return 0;
     }

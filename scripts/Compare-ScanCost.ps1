@@ -28,9 +28,19 @@ try {
     git -C $root archive --format=zip --output="$dest/base.zip" $reference work/Source tests
     if($LASTEXITCODE){throw 'Fetch the public RC186 tag before comparing'}
     Expand-Archive "$dest/base.zip" "$dest/base"
-    foreach($name in 'ScanCostChecks','StorageChecks'){
-        Copy-Item "$root/tests/$name.cs" "$dest/base/tests" -Force
-    }
+    Copy-Item "$root/tests/ScanCostChecks.cs" "$dest/base/tests" -Force
+    # Share only the fixture reader. Candidate UI checks depend on newer APIs.
+    $storage="$dest/base/tests/StorageChecks.cs"
+    $original=Get-Content $storage -Raw
+    $current=Get-Content "$root/tests/StorageChecks.cs" -Raw
+    $begin='public static int StorageFrames('
+    $end='static void CheckStorage('
+    $a=$current.IndexOf($begin)
+    $b=$current.IndexOf($end)
+    if($a -lt 0 -or $b -le $a -or $original.IndexOf($begin) -lt 0 -or
+       $original.IndexOf($end) -le $original.IndexOf($begin)){throw 'Missing stash benchmark entry point'}
+    Set-Content $storage ($original.Substring(0,$original.IndexOf($begin))+
+        $current.Substring($a,$b-$a)+$original.Substring($original.IndexOf($end)))
     # Keep the original entry point independent of the candidate's new capture APIs.
     $entry="$dest/base/tests/RaidChecks.cs"
     $hook='if(args.Length==1 && args[0]=="--stack-digits")'

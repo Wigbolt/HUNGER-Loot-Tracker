@@ -66,6 +66,7 @@ partial class Loot {
 
     static Entry StashRead(Bitmap tile,Rectangle crop,Point p,Entry recent=null,Loot reader=null,
         Func<Rectangle,byte[]> title=null,RawRegion raw=default){
+        using var snapshot=new HoverPixels(tile);
         int width=crop.Width-4,best=0,row=-1;
         bool tall=tile.Tag is Size size && TallHud(size);
         bool bag=crop.Left>=1280;

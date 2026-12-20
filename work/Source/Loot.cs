@@ -1585,6 +1585,7 @@ partial class Loot : Form
     }
     void EndContainer()
     {
+        pressedDocument=null;
         if(inContainer && start==null){firstBag=null;candidate="";}
         if(inContainer && pendingTitleLoot is {Container:true})
             pendingTitleLoot=pendingTitleLoot with {Closed=true};
@@ -3319,6 +3320,12 @@ partial class Loot : Form
         }
         bool openingBag=!full && start==null;
         Reading old = data;
+        if(!full && start!=null && ReferenceEquals(frame,liveFrame) && Control.MouseButtons!=MouseButtons.None &&
+           (hover.Visible || pressedDocument!=null)){
+            var cursor=GridCursor;
+            if(hover.Visible || !pressedDocument.bounds.Contains(cursor))
+                RememberDocumentPress(old,hover.Previous(false,cursor),cursor,Environment.TickCount64);
+        }
         // Desktop capture includes our hover label. Check its position before Follow moves it.
         Rectangle cover=Rectangle.Empty;
         if(ReferenceEquals(frame,liveFrame) && hover.Visible) {
@@ -3653,6 +3660,7 @@ partial class Loot : Form
         possibleBox = null;
         previousBag = null;
         ForgetBoxMove();
+        pressedDocument=null;
         pendingTitleLoot=null;
         startingIcons.Clear();
         sawEmptyBox = inferredBox = false;

@@ -2,6 +2,8 @@
 
 Windows x64 · Unsigned local performance test
 
+- Recent Expeditions keeps verified pickups and stack increases when another slot is unreadable. A missing item in a partial scan no longer counts as proof of removal.
+- Keep a verified document name when a different document with identical artwork is clicked out of the last bag slot and the other items stay in place.
 - Keep the saved stash while the first rows load after switching tabs. Hovering the inactive grid or weapon button no longer hides the stash. Wait for the selected tab to settle before scanning.
 - The stash bar shows newly confirmed slots and a green check when all occupied slots are verified. Cached slots still need confirmation.
 - Scroll first, then hover only the remaining red marks. Reopening a matching completed stash keeps the saved total without asking for another scan.

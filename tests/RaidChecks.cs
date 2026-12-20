@@ -969,6 +969,7 @@ partial class Loot
         CheckAutoReport();
         CheckMinuteReading();
         CheckClockHistory();
+        CheckPartialPickups();
         CheckLootArchive();
         CheckCycle();
         CheckReportDetails();

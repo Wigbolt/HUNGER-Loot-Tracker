@@ -19,17 +19,39 @@ partial class Loot {
 
     readonly Dictionary<string,int> freeFinds=new();
     void ObserveLoot(int issues){
-        if(start==null || issues!=0 || origin=="FILE" || data.provisional || data.ambiguous ||
-           data.gearPartial || movingSource!=null)return;
+        if(start==null || origin=="FILE" || movingSource!=null)return;
+        bool partial=issues!=0 || data.provisional || data.ambiguous || data.gearPartial;
+        if(partial && origin!="AUTO")return;
         void Observe(string name,int quantity,long value){
-            if(!pickupCounts.TryGetValue(name,out var tally))
-                pickupCounts[name]=tally=new PickupCount();
+            pickupCounts.TryGetValue(name,out var tally);
+            if(partial){
+                if(tally!=null && quantity<=tally.Previous)return;
+                // Only count an increase backed by visible units. Hidden gear,
+                // inferred transfers and held quantities cannot prove a pickup.
+                if(name==KeyLabel || deferred.Contains(name))return;
+                int visible=0;
+                foreach(var e in data.slots){
+                    if(e.item?.name!=name)continue;
+                    if(e.count<=0 || e.slot==100 && (data.cachedBox || data.provisional) ||
+                       e.slot>100 && data.cachedSling)return;
+                    visible+=e.count;
+                }
+                foreach(var e in data.equipped){
+                    if(e.item?.name!=name)continue;
+                    if(e.count<=0 || e.bounds.IsEmpty)return;
+                    visible+=e.count;
+                }
+                if(visible-start.GetValueOrDefault(name)<quantity)return;
+            }
+            if(tally==null)pickupCounts[name]=tally=new PickupCount();
             if(origin!="EDIT")tally.Added+=Math.Max(0,quantity-tally.Previous);
             tally.Previous=quantity;
             tally.Unit=value%quantity==0?value/quantity:null;
         }
         foreach(var f in netFinds.Values)Observe(f.name,f.quantity,f.value);
         foreach(var f in freeFinds)if(!netFinds.ContainsKey(f.Key))Observe(f.Key,f.Value,0);
+        // Absence from a partial reading is not a confirmed removal.
+        if(partial)return;
         foreach(var pair in pickupCounts)
             if(!netFinds.ContainsKey(pair.Key) && !freeFinds.ContainsKey(pair.Key))pair.Value.Previous=0;
     }

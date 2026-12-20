@@ -11,6 +11,40 @@ partial class Loot {
     TitleLoot pendingTitleLoot;
     readonly HashSet<Product[]> startingIcons=new();
 
+    // A click is not proof of removal. Require the exact accepted bag, a
+    // verified hover on its last slot and an unchanged prefix after the click.
+    Entry pressedDocument;
+    long pressedAt;
+    void RememberDocumentPress(Reading bag,Entry hoverItem,Point cursor,long now){
+        pressedDocument=null;
+        if(bag==null || bag.full || !bag.valid || bag.ambiguous || bag.provisional ||
+            hoverItem?.item==null || !hoverItem.bounds.Contains(cursor))return;
+        foreach(var e in bag.slots){
+            if(e.slot>=100 || e.bounds!=hoverItem.bounds || e.item!=hoverItem.item ||
+                e.count!=1 || e.sharedIcon==null || e.item.max!=1 || EpicKeys.Contains(e.item.name))continue;
+            pressedDocument=e;
+            pressedAt=now;
+            break;
+        }
+    }
+
+    bool SameDocumentAfterPress(Reading old,Reading current,Entry kept,Entry other,Entry dest){
+        if(pressedDocument!=other || Environment.TickCount64-pressedAt>600 ||
+            old.full || current.full || !current.valid || current.capacity!=old.capacity ||
+            kept.item==null || kept.count!=1 || kept.slot>=other.slot ||
+            kept.slot!=dest.slot || kept.bounds!=dest.bounds || dest.count!=1 ||
+            startingIcons.Contains(kept.sharedIcon))return false;
+        int anchors=0;
+        foreach(var prior in old.slots){
+            if(prior.slot>=100 || prior==other || prior==kept)continue;
+            if(prior.slot>other.slot || prior.item==null || prior.count<=0 ||
+                !current.slots.Exists(e=>e.slot==prior.slot && e.bounds==prior.bounds &&
+                    e.item==prior.item && e.count==prior.count))return false;
+            anchors++;
+        }
+        return anchors>0 && current.slots.Count(e=>e.slot<100)==anchors+1;
+    }
+
     void RememberTitleLoot(Entry entry,bool container){
         if(start==null || reported || entry.slot!=-1 || entry.count!=1 || entry.item.max!=1 ||
             entry.item.CoinValue!=0 || EpicKeys.Contains(entry.item.name) ||
@@ -65,7 +99,12 @@ partial class Loot {
         foreach(var group in current.slots.Where(e=>e.sharedIcon!=null).GroupBy(e=>e.sharedIcon)){
             var prior=old.slots.FindAll(e=>e.sharedIcon==group.Key);
             var slots=group.ToList();
-            // The one remaining envelope cannot identify which of two was removed.
+            // The icon alone cannot say which of two envelopes disappeared.
+            if(slots.Count==1 && prior.Count==2 && pressedDocument!=null && hint==null){
+                var kept=prior[0]==pressedDocument?prior[1]:prior[0];
+                if(SameDocumentAfterPress(old,current,kept,kept==prior[0]?prior[1]:prior[0],slots[0]))
+                    NameSlot(slots[0],kept.item);
+            }
             if(slots.Count>=prior.Count){
                 foreach(var previous in prior){
                     if(previous.item==null)continue;

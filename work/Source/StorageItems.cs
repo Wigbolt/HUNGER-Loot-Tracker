@@ -56,7 +56,8 @@ partial class Loot {
             stockOffset=Math.Min(stockOffset,stockEnd);
             var active=Picked;
             if(active==null){
-                string empty=owner.storage.Capacity==0?"Open General Storage to scan your items.":
+                string empty=!setup.MyStash && owner.storage.Capacity==0?"Enable My Stash in Settings to start scanning.":
+                    owner.storage.Capacity==0?"Open General Storage to scan your items.":
                     !priced && stockFilter<2?"No current bids. Choose All items.":"No matching items";
                 Caption(g,empty,new(Pad,StockStart,TableWidth,StockRow),px,AtlasSoft,center:true);
             }

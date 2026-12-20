@@ -30,6 +30,8 @@ partial class Loot {
         if(atlasTrade?.Visible==true)atlasTrade.Reload();
         if(atlasStorage?.Visible==true)atlasStorage.Reload();
         recipeBook?.marketView?.Reload();
+        if(atlasBook?.Visible==true)atlasBook.Sync();
+        recipeBook?.SyncAssistant();
     }
     static string CompanionLink(Bid offer){
         if(string.IsNullOrEmpty(offer?.ItemId) || offer.Side is not ("buy" or "sell"))return null;

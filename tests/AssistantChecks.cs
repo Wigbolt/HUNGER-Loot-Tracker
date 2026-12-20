@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Windows.Forms;
+
+partial class Loot {
+    static void CheckAssistant(){
+        using var v=new PreviewLauncher();
+        var now=DateTimeOffset.UtcNow;
+        const string input="Fresh Gunpowder",output="Heavy Ammunition";
+        Bid Order(string item,int price,int qty,string side="buy")=>new(item,price,qty,now.AddHours(1),now.AddMinutes(-1),Side:side);
+        v.marketSnapshot=new(){
+            [input]=new(){Order(input,40,5,"sell"),Order(input,25,2,"sell"),Order(input,50,3),Order(input,1,50,"sell") with{Expires=now},
+                Order(input,0,50,"sell"),Order(input,100,30) with{Captured=now.AddMinutes(-16)}},
+            [output]=new(){Order(output,280,1),Order(output,500,1)}
+        };
+        v.storage=new();
+        using var a=new CraftAssistant(v,()=>{});
+        a.Toggle();
+        if(a.Scanned || a.Quote(output,1)!=null)throw new Exception("Absent stash treated as empty");
+        v.storage=new Storage{Capacity=80,Seen=DateTime.Now};
+        a.Sync();
+        if(!a.Scanned || a.Quote(output,1).Buy!=210)throw new Exception("Empty stash depth");
+        v.storage=new Storage{Capacity=80,Used=2,Seen=DateTime.Now,Slots={[1]=new(input,2,2),[2]=new(input,3,2)}};
+        a.Sync();
+        var q=a.Quote(output,2);
+        if(q.Max!=0 || q.Missing!=7 || q.Buy!=250 || q.Materials!=154 || q.Output!=780 || q.Advantage!=376)
+            throw new Exception("Depth and opportunity cost "+q);
+        if(a.Quote(output,3).Advantage!=null || a.Quote(output,3).Parts[0].Listed!=7)
+            throw new Exception("Insufficient supply");
+        string[] names={output};
+        a.Filter=CraftFilter.Almost;
+        if(a.Apply(names).Length!=1)throw new Exception("One short");
+        a.Filter=CraftFilter.Profit;
+        if(a.Apply(names).Length!=1)throw new Exception("Positive gain");
+        v.marketSnapshot=new(){[input]=new(){Order(input,100,50),Order(input,150,30,"sell")}};
+        a.Sync();
+        a.Filter=CraftFilter.Sell;
+        if(a.Apply(names).Length!=1 || a.Quote(output,1).Advantage!=-450)throw new Exception("Better to sell");
+        a.Sync(now.AddMinutes(16));
+        if(a.Quote(output,1).Buy!=null || a.Quote(output,1).Materials!=10)
+            throw new Exception("Stale market remained in an open assistant");
+        v.marketSnapshot=new(){[input]=new(){Order(input,100,50),Order(input,150,30,"sell")}};
+        a.Sync();
+        v.storage=new Storage{Capacity=80,Used=2,Slots={[1]=new(input,5,2)}};
+        a.Sync();
+        if(a.Quote(output,1).Buy!=null || a.Apply(names).Length!=0)throw new Exception("Partial scan");
+        v.storage=new Storage{Capacity=80,Used=1,Slots={[1]=new(input,79,2)},Cached={1}};
+        a.Sync();
+        a.Filter=CraftFilter.Ready;
+        if(!a.Estimated || a.Apply(names).Length!=1 || a.Quote(output,1).Max!=13 || a.Quote(output,1).Materials!=600)
+            throw new Exception("Cached stock limit");
+        v.marketSnapshot.Clear();
+        a.Sync();
+        if(a.Quote(output,1).Materials!=12)throw new Exception("Cleared feed remained in assistant");
+        bool prior=setup.MyStash;
+        try{
+            setup.MyStash=false;
+            a.Sync();
+            if(a.Scanned || a.Quote(output,1)!=null)throw new Exception("Disabled scan");
+        }finally{setup.MyStash=prior;}
+        Console.WriteLine("PASS assistant filters, partial and cached stock, market depth, expired offers, vendor fallback and missing supply");
+    }
+
+    static void PreviewAssistant(Loot v,string path){
+        v.storage=new();
+        v.marketSnapshot=new();
+        v.ClientSize=new(1250,856);
+        v.SelectPage(2);
+        var book=v.atlasBook;
+        void Save(string file){
+            using var frame=new Bitmap(v.ClientSize.Width,v.ClientSize.Height);
+            using var g=Graphics.FromImage(frame);
+            v.PaintHome(g);
+            foreach(Control c in v.Controls){
+                if(!c.Visible)continue;
+                using var bmp=new Bitmap(c.Width,c.Height);
+                c.DrawToBitmap(bmp,c.ClientRectangle);
+                g.DrawImageUnscaled(bmp,c.Location);
+            }
+            frame.Save(Path.Combine(path,file+".png"));
+        }
+        book.StartAssistant();
+        Save("Assistant-empty");
+        v.storage=new Storage{Capacity=255,Seen=DateTime.Now};
+        var now=DateTimeOffset.UtcNow;
+        const string name="Lionne";
+        foreach(var (part,n) in Catalog.Recipes[name].Parts){
+            int units=part=="Pine Oil"?6:n*4;
+            int price=(int)ValueOf(part);
+            v.storage.Slots[++v.storage.Used]=new(part,units,price);
+            v.marketSnapshot[part]=new(){new(part,price+3,10,now.AddHours(2),now,Side:"sell")};
+        }
+        foreach(var (part,n) in new[]{("Fresh Gunpowder",79),("Polished Firing Pin",41),("Hornbeam",12),
+                ("Linseed Oil",16),("Powder Cake",2),("Sturdy Axe Handle",10),("Tempered Trigger Arm",44)})
+            v.storage.Slots[++v.storage.Used]=new(part,n,(int)ValueOf(part));
+        v.marketSnapshot[name]=new(){new(name,8600,1,now.AddHours(1),now)};
+        book.Sync();
+        book.AssistantCase(name);
+        Save("Assistant-launcher");
+        v.ClientSize=new(826,572);
+        Save("Assistant-compact");
+        using var f6=new RecipeBook(null,owner:v);
+        f6.AssistantCase(path,name);
+        Console.WriteLine("PASS assistant launcher and F6 selection, filters, five ingredients and stash refresh");
+    }
+    sealed partial class AtlasBook {
+        public void StartAssistant(){
+            Open(false);
+            using var frame=new Bitmap(Width,Height);
+            DrawToBitmap(frame,ClientRectangle);
+            hits.Single(h=>h.rect==AssistToggle).open();
+            if(!Assist || assistant.Scanned)throw new Exception("Launcher assistant switch");
+        }
+        public void AssistantCase(string name){
+            using var frame=new Bitmap(Width,Height);
+            DrawToBitmap(frame,ClientRectangle);
+            hits.Single(h=>h.rect==CraftAssistant.Chip(Filters,0)).open();
+            if(!rows.Contains(name))throw new Exception("Launcher ready filter");
+            SelectItem(name);
+            ScrollList(Math.Max(0,Array.IndexOf(rows,name)-4));
+            SetCrafts(name,2);
+            DrawToBitmap(frame,ClientRectangle);
+            if(hits.Count(h=>h.pin!=null && h.rect.Left==Split+25)!=5)throw new Exception("Assistant links");
+        }
+    }
+    sealed partial class RecipeBook {
+        public void AssistantCase(string path,string name){
+            ClickAt(AssistToggle.Location);
+            ClickAt(CraftAssistant.Chip(Filters,0).Location);
+            if(!Assist || !names.Contains(name))throw new Exception("F6 ready filter");
+            SelectRow(Array.IndexOf(names,name));
+            ClickAt(batch.Plus.Location);
+            using var frame=new Bitmap(Width,Height);
+            DrawToBitmap(frame,ClientRectangle);
+            frame.Save(Path.Combine(path,"Assistant-F6.png"));
+            ClickAt(new Point(910,PartY+5));
+            ClickAt(BackBox.Location);
+            if(names[selected]!=name || assistant.Filter!=CraftFilter.Ready || Current(name).Crafts!=2)
+                throw new Exception("Assistant back link");
+        }
+    }
+}

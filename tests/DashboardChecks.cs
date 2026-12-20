@@ -201,6 +201,7 @@ partial class Loot
             }
         }
         v.atlasBook.CheckPlanner(v,path);
+        PreviewAssistant(v,path);
         void Dialog(System.Windows.Forms.Form dialog,string name){
             using(dialog){
                 dialog.Opacity=0;

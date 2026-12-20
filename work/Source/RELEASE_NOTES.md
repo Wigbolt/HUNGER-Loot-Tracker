@@ -2,6 +2,9 @@
 
 Windows x64 · Unsigned local test build
 
+- Select Crafting Assistant in Recipe book or F6 for stash quantities, missing purchases and a craft versus sell comparison.
+- Filter by stock, a single missing unit, profit or material resale. Select the active filter again to clear it.
+- Estimates use one output per craft, the latest saved stash and available priced offers, with vendor fallback for sales.
 - Refresh Recipe book in the launcher and F6 with compact currency, ingredient columns and clearer selections.
 - Match Trading Post to My Stash in the launcher and F7, with compact prices and clearer order columns.
 - Read clear General Storage capacity badges directly, with Windows OCR for uncertain digits.

@@ -182,6 +182,8 @@ partial class Loot {
         }
         public bool Verifying=>pending!=null;
 
+        public string Blocked {get;private set;}
+        public string CapacitySource {get;private set;}
         OcrEngine engine;
         byte[] last;
         (int used,int capacity) text;
@@ -197,7 +199,14 @@ partial class Loot {
                 for(int j=0;j<3;j++)Array.Fill(bytes,shade,pos+j*w,3);
             }
             if(last!=null && changes<5)return text;
+            var digits=StorageBadge.Read(b);
+            if(digits.capacity!=0){
+                CapacitySource="digits";
+                last=bytes;
+                return text=digits;
+            }
             engine??=OcrEngine.TryCreateFromLanguage(new Windows.Globalization.Language("en-US"));
+            CapacitySource=engine==null?"OCR unavailable":"Windows OCR";
             if(engine==null)return default;
             using var image=new SoftwareBitmap(BitmapPixelFormat.Gray8,w,h);
             image.CopyFromBuffer(bytes.AsBuffer());
@@ -290,9 +299,12 @@ partial class Loot {
         // Never number rows from the cursor. Anchor to the scrollbar, then refine
         // each projected row against the visible pair of horizontal slot edges.
         Shelf Read(Bitmap b,bool tall,Entry verified){
+            Blocked="Check storage tab";
             if(StashWidth(b,50,201)!=106)return null;
+            Blocked="Check capacity badge";
             var (used,capacity)=Capacity(b);
             if(capacity==0)return null;
+            Blocked="Uncover scrollbar";
             if(used==0)return new(0,capacity,new());
             int height=tall?1176:1016,rows=(capacity+9)/10;
             int travel=Math.Max(0,rows*112-height),scroll=0;
@@ -321,6 +333,7 @@ partial class Loot {
                 }
                 if(score>strongest){strongest=score;shift=d;}
             }
+            Blocked="Pause scrolling";
             if(strongest<600 && rows>2 && used>0)return null;
             scroll-=shift;
             var read=new Dictionary<int,Stock>();

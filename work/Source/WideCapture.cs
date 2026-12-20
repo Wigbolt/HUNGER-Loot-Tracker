@@ -43,6 +43,11 @@ partial class Loot
             if(requested.Count<8 && !requested.Contains(r))requested.Add(r);
             return Covered(Regions,r);
         }
+        // A queued crop is readable only after Select commits its coverage.
+        public bool StashReady(Rectangle crop){
+            var origin=new Point(left,0);
+            return Covered(Regions,Physical(crop,origin)) || Request(crop,origin);
+        }
         public Rectangle[] NextPlan(CaptureMode mode,bool fresh,Point? pointer=null){
             var probes=Plan(mode);
             if(!fresh)return probes;

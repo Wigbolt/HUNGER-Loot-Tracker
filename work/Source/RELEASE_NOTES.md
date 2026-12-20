@@ -1,3 +1,16 @@
+# HUNGER Buddy 1.0.0-rc.186
+
+Windows x64 · Unsigned local test build
+
+- Read clear General Storage capacity badges directly, with Windows OCR for uncertain digits.
+- Request the centered 5120 × 1440 stash region from DXGI ahead of the next scan.
+- Report blocked scan stages in the stash bar and run log.
+- Verify the local archive before running LootTracker-1.0.0-rc.186.exe.
+
+---
+
+## Previous releases
+
 # HUNGER Buddy 1.0.0-rc.185
 
 Windows x64 · Unsigned pre-release · Changes since RC181
@@ -32,8 +45,6 @@ Finish your raid first. Install the .NET 10 Desktop Runtime for Windows x64, the
 Stash scans use the visible game screen. Buyer offers can change between five-minute refreshes. Confirm availability on Companion before trading.
 
 ---
-
-## Previous releases
 
 # HUNGER Buddy 1.0.0-rc.184
 

@@ -145,7 +145,7 @@ partial class Loot {
         }
     }
     readonly AtlasAction[] atlasMenu=new AtlasAction[8],regions=new AtlasAction[3];
-    const string KoFiLabel="Support my work on Ko-fi";
+    const string KoFiLabel="Support me on Ko-fi";
     AtlasAction discord,koFi;
     int region=-1;
     void BuildAtlas(){
@@ -194,6 +194,12 @@ partial class Loot {
         discord=Add("Join Discord",()=>OpenLink(CommunityInvite,"Join Discord"),DrawDiscord);
         dashTips.SetToolTip(discord,"Join HUNGER Buddy on Discord · "+CommunityInvite);
         koFi=Add(KoFiLabel,()=>OpenLink(KoFiUrl,"Ko-fi"),(g,r,hot)=>{
+            if(page==0){
+                g.Clear(hot?Color.FromArgb(52,46,36):AtlasInk);
+                DashText(g,"♥",new(0,0,24,r.Height),17,AtlasGold,false,true);
+                DashText(g,KoFiLabel,new(26,0,r.Width-26,r.Height),14,hot?Paper:AtlasGold,true);
+                return;
+            }
             g.Clear(hot?Color.FromArgb(52,46,36):AtlasRail);
             var ink=hot?AtlasGold:AtlasSoft;
             int y=r.Height/2;
@@ -216,9 +222,12 @@ partial class Loot {
     void AtlasUpdate(){
         if(atlasMenu[5]!=null)atlasMenu[5].Text=available!=null?"Update available":checking?"Checking…":"Check for updates";
     }
-    static void DrawDiscord(Graphics g,Rectangle r,bool hot){
-        g.Clear(hot?Color.FromArgb(52,46,36):AtlasRail);
-        var ink=hot?AtlasGold:AtlasSoft;
+    void DrawDiscord(Graphics g,Rectangle r,bool hot){
+        bool home=page==0;
+        g.Clear(home?AtlasInk:hot?Color.FromArgb(52,46,36):AtlasRail);
+        if(home)DashBox(g,r,hot?Color.FromArgb(67,69,101):Color.FromArgb(49,49,56),
+            hot?Color.FromArgb(141,150,255):Color.FromArgb(83,83,94));
+        var ink=home?Color.White:hot?AtlasGold:AtlasSoft;
         g.SmoothingMode=SmoothingMode.AntiAlias;
         using var shape=new GraphicsPath();
         shape.AddBezier(0,16,0,11,1,6,4,2);
@@ -229,10 +238,13 @@ partial class Loot {
         shape.AddBezier(19,17,26,14,14,19,5,14);
         shape.AddLine(5,14,8,17);shape.AddLine(8,17,6,20);shape.CloseFigure();
         shape.AddEllipse(7,8,4,5);shape.AddEllipse(16,8,4,5);
-        var state=g.Save();g.TranslateTransform(4,r.Height/2-6);g.ScaleTransform(.62f,.62f);
+        var state=g.Save();
+        if(home)g.TranslateTransform(14,10);
+        else {g.TranslateTransform(4,r.Height/2-6);g.ScaleTransform(.62f,.62f);}
         using var brush=new SolidBrush(ink);
         g.FillPath(brush,shape);g.Restore(state);
-        DashText(g,"Discord",new(26,0,r.Width-26,r.Height),13,ink,true);
+        if(home)DashText(g,"Join Discord",new(51,0,99,r.Height),15,Paper,true);
+        else DashText(g,"Discord",new(26,0,r.Width-26,r.Height),13,ink,true);
     }
     void DrawRegion(Graphics g,Rectangle r,int i,bool hot){
         Landscape(g,i,r);
@@ -271,8 +283,13 @@ partial class Loot {
         for(int i=0;i<atlasMenu.Length;i++)atlasMenu[i].SetBounds(inset,LinkTop(i),RailWidth-2*inset,LinkStep-3);
         foreach(var b in atlasMenu)b.Invalidate();
         helpButton.SetBounds(right-65,h-39,65,30);
-        discord.SetBounds(inset,h-50,RailWidth/2-inset-1,36);
-        koFi.SetBounds(RailWidth/2+1,h-50,RailWidth/2-inset-1,36);
+        if(page==0){
+            discord.SetBounds(right-158,26,158,40);
+            koFi.SetBounds(helpButton.Left-186,h-39,174,30);
+        }else{
+            discord.SetBounds(inset,h-50,RailWidth/2-inset-1,36);
+            koFi.SetBounds(RailWidth/2+1,h-50,RailWidth/2-inset-1,36);
+        }
         shortcuts.SetBounds(AtlasLeft,h-39,176,30);
         LayoutAtlasBook(new Rectangle(AtlasLeft,0,AtlasWidth,h-46),page);
         LayoutTrading(new Rectangle(RailWidth,0,ClientSize.Width-RailWidth,h-46));
@@ -336,13 +353,15 @@ partial class Loot {
         AtlasBrand(g,RailWidth,Math.Clamp(LinkTop(0)-95,2,20));
         AtlasLabel(g,"EXPEDITIONS",new(31,LinkTop(0)-28,145,22),11,Color.FromArgb(175,167,149),2);
         AtlasLabel(g,"TOOLS",new(31,LinkTop(2)-28,145,22),11,Color.FromArgb(175,167,149),2);
-        g.DrawLine(line,16,h-61,RailWidth-16,h-61);
-        g.DrawLine(line,RailWidth/2,h-43,RailWidth/2,h-21);
+        if(page!=0){
+            g.DrawLine(line,16,h-61,RailWidth-16,h-61);
+            g.DrawLine(line,RailWidth/2,h-43,RailWidth/2,h-21);
+        }
         g.DrawLine(line,x,h-46,x+w,h-46);
         DashText(g,"v"+Application.ProductVersion,new(RailWidth<190?46:60,h-86,RailWidth-67,19),12,Color.FromArgb(153,153,148));
         if(page>=2)return;
         if(page!=0){DrawStatistics(g,x,w,h);return;}
-        AtlasTitle(g,"Expedition atlas",new(x,15,w-130,60),w<725?30:37);
+        AtlasTitle(g,"Expedition atlas",new(x,15,w-174,60),w<725?30:37);
         for(int i=0;i<4;i++)AtlasStat(g,AtlasMetric(i),i);
         foreach(int y in new[]{87,176})g.DrawLine(line,x,y,x+w,y);
         AtlasTitle(g,region<0?"Recent expeditions":Regions[region]+"  ·  Recent expeditions",new(x,RecentTop+5,w-(LastRaidOffset>0?246:135),37),w<740?19:25);

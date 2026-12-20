@@ -220,7 +220,8 @@ partial class Loot {
             new(x+TableWidth-248,raidY-48,122,36),13,AtlasSoft,false,false,true);
         string footer=displayWarning.Length>0?displayWarning:shortcutWarning.Length>0?shortcutWarning:
             overlayEnabled?(w<690 && hud.style.mode!=0?"":"Overlay   ·   ")+HudStyle.Modes[hud.style.mode]:"Overlay off";
-        DashText(g,footer,new(x+187,h-39,Math.Max(0,helpButton.Left-x-199),30),14,AtlasSoft);
+        int footerEnd=page==0?koFi.Left:helpButton.Left;
+        DashText(g,footer,new(x+187,h-39,Math.Max(0,footerEnd-x-199),30),14,AtlasSoft);
     }
     void DrawStatistics(Graphics g,int x,int w,int h){
         var stats=CurrentStats;

@@ -165,10 +165,17 @@ partial class Loot
             if(v.region!=-1)throw new Exception("Clear map");
             for(int page=0;page<=4;page++){
                 v.SelectPage(page);
-                if(!v.koFi.Visible || !v.discord.Visible || v.discord.Right>v.koFi.Left || v.koFi.Right>v.RailWidth ||
-                    v.discord.Width<77 || v.discord.Top!=v.koFi.Top || v.atlasMenu[7].Bottom>v.atlasMenu[3].Top ||
-                    v.atlasMenu[5].Bottom+20>v.discord.Top || v.shortcuts.Right>=v.helpButton.Left)
+                if(!v.koFi.Visible || !v.discord.Visible || v.atlasMenu[7].Bottom>v.atlasMenu[3].Top ||
+                    v.shortcuts.Right>=v.helpButton.Left)
                     throw new Exception("Sidebar layout "+width+" page "+page);
+                if(page==0){
+                    if(v.discord.Right!=v.AtlasLeft+v.AtlasWidth || v.discord.Width<150 || v.discord.Bottom>=88 ||
+                       v.koFi.Top!=v.helpButton.Top || v.koFi.Right>=v.helpButton.Left ||
+                       v.koFi.Left-v.shortcuts.Right<130 || v.koFi.Text!="Support me on Ko-fi")
+                        throw new Exception("Overview links "+width);
+                }else if(v.discord.Right>v.koFi.Left || v.koFi.Right>v.RailWidth || v.discord.Width<77 ||
+                    v.discord.Top!=v.koFi.Top || v.atlasMenu[5].Bottom+20>v.discord.Top)
+                    throw new Exception("Sidebar links "+width+" page "+page);
                 if(page==3 && (v.atlasTrade.Left!=v.RailWidth || v.atlasTrade.Right!=v.ClientSize.Width))
                     throw new Exception("Trading Post has an outer gutter");
                 if(page==2)v.atlasBook.CheckSpacing(path,width);

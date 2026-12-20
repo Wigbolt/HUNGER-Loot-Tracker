@@ -118,7 +118,7 @@ internal sealed unsafe partial class Duplication : IDisposable
         public long Luid;
     }
     public string Adapter {get;}
-    internal static string WithPrimary(Size size,Action<nint,nint> open)
+    internal static string WithPrimary(Size size,Action<nint,nint> open,string expected=null)
     {
         nint factory=0, adapter=0, output=0, output1=0;
         try {
@@ -140,8 +140,9 @@ internal sealed unsafe partial class Duplication : IDisposable
                         AdapterDesc desc=default;
                         // IDXGIAdapter::GetDesc. The LUID identifies the same GPU across both devices.
                         Check(((delegate* unmanaged[Stdcall]<nint,AdapterDesc*,int>)Method(adapter,8))(adapter,&desc));
-                        open(adapter,output1);
-                        return $"{desc.Vendor:X4}:{desc.Device:X4}/{desc.Luid:X16}";
+                        string id=$"{desc.Vendor:X4}:{desc.Device:X4}/{desc.Luid:X16}";
+                        if(expected==null || expected==id)open(adapter,output1);
+                        return id;
                     }
                     Drop(ref output);
                 }
@@ -154,8 +155,10 @@ internal sealed unsafe partial class Duplication : IDisposable
     void Open(nint adapter,nint output)
     {
         nint d=0,c=0,s=0,duplication=0;
-        Check(D3D11CreateDevice(adapter,0,0,0x20,0,0,7,&d,0,&c));
-        device=d; context=c;
+        if(device==0){
+            Check(D3D11CreateDevice(adapter,0,0,0x20,0,0,7,&d,0,&c));
+            device=d; context=c;
+        }else d=device;
         Check(((delegate* unmanaged[Stdcall]<nint,nint,nint*,int>)Method(output,22))(output,d,&duplication));
         dup=duplication;
         var desc=new TextureDesc { Width=(uint)size.Width,Height=(uint)size.Height,MipLevels=1,
@@ -306,9 +309,28 @@ internal sealed unsafe partial class Duplication : IDisposable
                 .CopyTo(destination.Slice(y*size.Width+r.Left,r.Width));
     }
 
-    public void Dispose()
+    // Keep only the device/context on their owning thread. No duplication
+    // session, staging texture or timestamp may survive a long focus gap.
+    internal bool Paused=>dup==0 && device!=0;
+    internal void Pause()
     {
         if(clocks!=null)foreach(ref var clock in clocks.AsSpan())clock.Close();
-        Drop(ref fence); Drop(ref staging); Drop(ref dup); Drop(ref context); Drop(ref device);
+        clocks=null;
+        lastPresentation=0;
+        Drop(ref fence); Drop(ref staging); Drop(ref dup);
+    }
+    internal bool TryResume(){
+        if(!Paused)return false;
+        try{
+            if(((delegate* unmanaged[Stdcall]<nint,int>)Method(device,39))(device)>=0 &&
+               WithPrimary(size,Open,Adapter)==Adapter)return true;
+        }catch(COMException){ /* Retry once with a fresh device. */ }
+        Dispose();
+        return false;
+    }
+    public void Dispose()
+    {
+        Pause();
+        Drop(ref context); Drop(ref device);
     }
 }

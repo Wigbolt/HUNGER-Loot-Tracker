@@ -59,14 +59,27 @@ partial class Loot {
         public Task SuspendCapture(){
             var done=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             if(!work.TryAdd(()=>{
-                try{ReleaseDevice();done.SetResult();}
+                try{PauseCapture();done.SetResult();}
                 catch(Exception e){done.SetException(e);}
             }))done.SetException(new InvalidOperationException("Scanner busy"));
             return done.Task;
         }
         void ReleaseDevice(){
-            CloseWide();
             release=false;
+            CloseWide();
+        }
+        void PauseCapture(){
+            wideVersion=-1;
+            wideGpu?.Pause();
+        }
+        void CheckIdle(long idle){
+            if(release || idle>=60000){ReleaseDevice();return;}
+            if(idle<20000 || wideGpu==null || wideGpu.Paused)return;
+            if(wide==null || (wide.Mode & (CaptureMode.Raid|CaptureMode.Report))!=CaptureMode.Raid){
+                ReleaseDevice();
+                return;
+            }
+            PauseCapture();
         }
         int epoch=-1;
         public Scanner(){
@@ -83,7 +96,7 @@ partial class Loot {
                     if(received)woke=Stopwatch.GetTimestamp();
                     // Reopening D3D for every brief inventory gap cost over 100ms.
                     // Keep the device warm, never the old panel image.
-                    if(release || Environment.TickCount64-lastJob>=20000)ReleaseDevice();
+                    CheckIdle(Environment.TickCount64-lastJob);
                     if(received){job();finished=Stopwatch.GetTimestamp();lastJob=Environment.TickCount64;}
                 }
             }

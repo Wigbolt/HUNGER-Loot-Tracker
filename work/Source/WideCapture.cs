@@ -283,10 +283,12 @@ partial class Loot
                         wide.Dispose();
                         wide=null;
                     }
-                    Opened=wideGpu==null;
+                    Opened=wideGpu==null || wideGpu.Paused;
                     if(Opened){
                         long tick=System.Diagnostics.Stopwatch.GetTimestamp();
-                        try{wideGpu=new Duplication(size);}
+                        try{
+                            if(wideGpu==null || !wideGpu.TryResume())wideGpu=new Duplication(size);
+                        }
                         finally{DeviceOpenMs+=System.Diagnostics.Stopwatch.GetElapsedTime(tick).TotalMilliseconds;}
                     }
                     if(wide==null){

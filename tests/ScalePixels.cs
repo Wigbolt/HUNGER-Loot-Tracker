@@ -4,9 +4,51 @@ using System.Drawing;
 
 partial class Loot
 {
+    public static int StackChecks()
+    {
+        Init();
+        LoadDigits();
+        Console.WriteLine($"PASS stack checks {CheckScalePixels()}");
+        return 0;
+    }
+
     static int CheckScalePixels()
     {
         int cases=0,unreadable=0;
+        // Native Woodchips counter. A one-pixel change opens a three-column gap.
+        string[] rows={
+            ".....................####.",
+            "....................###...",
+            "..................###.....",
+            ".......##........###......",
+            ".....#####......###.......",
+            "......###......#####......",
+            "......###......##..##.....",
+            "......###.....##....##....",
+            "......##.....##.....##....",
+            "......##.....##.....##....",
+            ".....###.....##.....#.....",
+            ".....##......##....##.....",
+            ".....##......#.....##.....",
+            "....###......#....##......",
+            "....#####....##..##.......",
+            "....###.......####........"
+        };
+        foreach(int expected in new[]{6,16}) {
+            using var counter=new Bitmap(26,23);
+            for(int y=0;y<rows.Length;y++)
+                for(int x=expected==6?11:0;x<26;x++)
+                    if(rows[y][x]=='#')counter.SetPixel(x,y,Color.White);
+            int read=Amount(counter,0,0,false);
+            if(read!=expected)throw new Exception($"Separated digits expected {expected}, got {read}");
+            if(expected==6) {
+                for(int y=3;y<16;y++)
+                    for(int x=7;x<10;x++)counter.SetPixel(x,y,Color.White);
+                if(Amount(counter,0,0,false)!=6)throw new Exception("Stray edge changed 6");
+                cases++;
+            }
+            cases++;
+        }
         // A stray glint or even a thick vertical edge must not turn a single 1 into 11.
         using(var tile=new Bitmap(26,23)) {
             foreach(var p in glyphs[1]) tile.SetPixel(14+p.X,4+p.Y,Color.White);

@@ -12,9 +12,10 @@ partial class Loot {
     readonly record struct BatchSlider(Rectangle Bounds,int Stock=0){
         int Range=>Math.Max(50,Stock)-1;
         public int Preset=>Stock>0?Stock:50;
-        public string Label=>Stock>0?$"Use {Stock}":"Max 50";
+        public string Label=>Stock>0?$"Max ({Stock})":"Max (50)";
         public Rectangle Minus=>new(Bounds.X+66,Bounds.Y,Bounds.Height,Bounds.Height);
-        public Rectangle Max=>new(Bounds.Right-70,Bounds.Y,70,Bounds.Height);
+        int MaxWidth=>Bounds.Width<400?78:94;
+        public Rectangle Max=>new(Bounds.Right-MaxWidth,Bounds.Y,MaxWidth,Bounds.Height);
         public Rectangle Plus=>new(Max.Left-8-Bounds.Height,Bounds.Y,Bounds.Height,Bounds.Height);
         public Rectangle Track=>Rectangle.FromLTRB(Minus.Right+8,Bounds.Y,Plus.Left-54,Bounds.Bottom);
         public int At(int x)=>1+(int)Math.Round(Range*Math.Clamp((x-Track.Left-8d)/Math.Max(1,Track.Width-16),0,1));

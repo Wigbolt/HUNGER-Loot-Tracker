@@ -9,6 +9,7 @@ partial class Loot
     [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SendMessageW")]
     static extern IntPtr AtlasTestMessage(IntPtr target,int message,IntPtr wp,IntPtr lp);
     sealed class PreviewLauncher:Loot {
+        protected override bool ShowWithoutActivation=>true;
         protected override void OnShown(EventArgs e){} // Skip startup scans, updates and hotkeys.
     }
     sealed partial class AtlasBook {
@@ -47,6 +48,9 @@ partial class Loot
             if(System.IO.File.Exists(WishlistPath))throw new Exception("Use an empty test directory");
             try{
                 owner.atlasMenu[2].PerformClick();
+                if(!Assist)throw new Exception("Launcher must start in Crafting Assistant");
+                Click(AssistToggle.X+8,AssistToggle.Y+6);
+                if(Assist)throw new Exception("Recipe book toggle");
                 query.Text="Ludwig's Drumcase";
                 if(detail!="Ludwig's Drumcase")throw new Exception("Drumcase recipe");
                 using(var image=new Bitmap(Width,Height)){
@@ -115,7 +119,7 @@ partial class Loot
         Item("Gold Key",1,2560,0,1,13);
         Item("Damp Rag",3,4,0,0,0);
     }
-    public static int AtlasPreview(string path){
+    public static int AtlasPreview(string path,bool panelsOnly=false){
         Init();
         CheckDashboardStats();
         using Loot v=new PreviewLauncher();
@@ -141,6 +145,11 @@ partial class Loot
             v.SelectPage(0);
             if(!v.discord.Visible || v.newRun.Visible || v.atlasRows==0)throw new Exception("Atlas visibility");
             if(v.Text!="HUNGER Buddy by Wigbolt" || !v.raidScroll.Visible)throw new Exception("Title or scrollbar");
+            if(panelsOnly){
+                v.SelectPage(2);
+                v.atlasBook.CheckSpacing(path,width);
+                continue;
+            }
             AtlasTestMessage(v.reports[0].Handle,0x20A,(IntPtr)(-120<<16),IntPtr.Zero);
             if(v.raidOffset!=1)throw new Exception("Wheel on raid row");
             AtlasTestMessage(v.Handle,0x20A,(IntPtr)(120<<16),IntPtr.Zero);
@@ -200,8 +209,18 @@ partial class Loot
                 panel.PreviewSelection(frame,path);
             }
         }
-        v.atlasBook.CheckPlanner(v,path);
+        if(!panelsOnly)v.atlasBook.CheckPlanner(v,path);
+        v.SelectPage(0);
         PreviewAssistant(v,path);
+        if(panelsOnly){
+            using var tools=new BuddyPanel();
+            tools.SetShortcuts(true,true,true,true,v.storage,false);
+            tools.ClientSize=new Size(tools.ShortcutWidth,54);
+            using var bitmap=new Bitmap(tools.Width,tools.Height);
+            tools.DrawToBitmap(bitmap,tools.ClientRectangle);
+            bitmap.Save(System.IO.Path.Combine(path,"Shortcuts.png"));
+            return 0;
+        }
         void Dialog(System.Windows.Forms.Form dialog,string name){
             using(dialog){
                 dialog.Opacity=0;

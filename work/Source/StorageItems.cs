@@ -120,6 +120,12 @@ partial class Loot {
                 DrawItemDetails(g,active,new(TableRight+16,StockControls,RightEdge-TableRight-16,bottom-StockControls),false);
             string market=!setup.Market?"Market off":!priced?"Market data unavailable":
                 $"Market snapshot · {(int)(now-data.Min(x=>x.Captured)).TotalMinutes} min ago";
+            if(overlay){
+                int width=Inner/2-115;
+                if(error!=null)Caption(g,error,new(Pad,Height-37,width,32),cap,Color.LightSalmon);
+                Caption(g,market,new(RightEdge-width,Height-37,width,32),cap,AtlasSoft,right:true);
+                return;
+            }
             Caption(g,error??$"{shownStock.Length} item types  ·  Bids limited by demand",new(Pad,bottom,Inner*55/100,35),cap,AtlasSoft);
             Caption(g,(Small?"":"HUNGER Companion   ·   ")+market,new(SX(55),bottom,RightEdge-SX(55),35),cap,AtlasSoft,right:true);
         }

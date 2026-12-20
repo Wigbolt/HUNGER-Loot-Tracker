@@ -228,7 +228,7 @@ partial class Loot {
                 foreach(int d in new[]{7,30})Link(d+" days",new(RightEdge-15-(d==7?button*2+5:button),top+14,button,StockButton),
                     ()=>{Days=d;Invalidate();},Days==d);
                 DrawHistory(g,s,top+StockButton+30,px,cap,paper,soft);
-                Label("Each bar uses the last complete scan of the day. Striped bars have no scan.",
+                if(!overlay)Label("Each bar uses the last complete scan of the day. Striped bars have no scan.",
                     new(Pad,Height-35,Inner,34),cap,soft);
                 return;
             }
@@ -281,7 +281,7 @@ partial class Loot {
                 return;
             }
             if(compactDetails && !SideDetails && shownStock.Length>0){
-                DrawItemDetails(g,Picked,new(Pad,y+StockButton+8,Inner,Height-y-StockButton-18),true);
+                DrawItemDetails(g,Picked,new(Pad,y+StockButton+8,Inner,Height-y-StockButton-(overlay?44:18)),true);
                 return;
             }
             bool shortTabs=TableWidth<810;

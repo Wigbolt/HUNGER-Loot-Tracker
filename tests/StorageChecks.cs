@@ -216,6 +216,12 @@ partial class Loot {
     }
     sealed partial class TradePanel {
         public void PreviewSelection(Bitmap frame,string path){
+            foreach(int page in new[]{1,2,0}){
+                stockPage=page;
+                LayoutStorageSearch();
+                DrawToBitmap(frame,ClientRectangle);
+                if(page!=0)frame.Save(Path.Combine(path,(page==1?"History-":"Review-")+Width+".png"));
+            }
             var key=shownStock.Single(h=>h.Name=="Jacques Folly Key");
             ViewBids(key);
             DrawToBitmap(frame,ClientRectangle);

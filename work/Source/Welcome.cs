@@ -205,7 +205,7 @@ partial class Loot {
         PriceMode("Per stack (default)",246,152,!setup.IndividualPrices);
         var individual=PriceMode("Per item",404,96,setup.IndividualPrices);
         var gains=Option(0,4,"Loot gains","Show a brief amount when you pick up loot.",showGain.Checked);
-        var book=Option(1,0,"Recipe Book   ·   F6","Open the book anywhere in the Château.",setup.BookEnabled);
+        var book=Option(1,0,"Crafting Assistant   ·   F6","Open crafting tools anywhere in the Château.",setup.BookEnabled);
         var hints=Option(1,1,"Recipe hints","See recipes on hover. Hold Alt in a raid.",setup.Recipes);
         var stars=Option(1,2,"Wishlist markers","Mark ingredients you need on the loot overlay.",setup.WishlistMarks);
         var shortcuts=Option(1,3,"Stash shortcut bar","Show available stash shortcuts and value.",setup.Shortcuts);
@@ -293,7 +293,7 @@ partial class Loot {
         trade.CheckedChanged+=delegate{PaintBid();};
         form.Disposed+=delegate{art.Dispose();plain.Dispose();units.Dispose();alert.Dispose();example.Dispose();};
         string[] titles={"Choose what you see","Crafting tools","Choose your professions","Market tools","Raid tracking"};
-        string[] notes={"Use the English game UI for item recognition.","The launcher book stays available with F6 off.",
+        string[] notes={"Use the English game UI for item recognition.","Crafting stays available in the launcher with F6 off.",
             "Only selected professions appear in the book and recipe hints.",
             "Compare offers with the vendor before selling.","Open Tab or a loot panel after spawning to start tracking."};
         form.Paint+=(_,e)=>{

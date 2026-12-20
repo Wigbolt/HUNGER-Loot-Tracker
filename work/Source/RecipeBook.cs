@@ -9,7 +9,7 @@ partial class Loot {
     const int RecipeKeyId=5;
     bool recipeKey,recipeKeyAttempted;
     RecipeBook recipeBook;
-    static string RecipeShortcut="Recipes  F6";
+    static string RecipeShortcut="Crafting  F6";
     const int RecipeWidth=128;
     static Rectangle RecipeHit(Rectangle bar,float zoom){
         int width=(int)Math.Round(RecipeWidth*zoom);
@@ -24,7 +24,7 @@ partial class Loot {
         if(recipeKeyAttempted)return;
         recipeKeyAttempted=true;
         recipeKey=RegisterHotKey(Handle,RecipeKeyId,0x4000,(uint)Keys.F6);
-        RecipeShortcut=recipeKey?"Recipes  F6":"Recipes";
+        RecipeShortcut=recipeKey?"Crafting  F6":"Crafting";
         if(!recipeKey)WriteLog("F6 unavailable for Chateau recipes");
     }
     void ReleaseRecipeKey(){
@@ -169,7 +169,7 @@ partial class Loot {
         static float BookScale(Size screen)=>.70f*Math.Min(screen.Width/1600f,screen.Height/900f);
         public RecipeBook(Product source,bool saved=false,TradePanel trade=null,Loot owner=null){
             assistant=new CraftAssistant(owner,RefreshAssistant);
-            Text=Brand+"   /   Recipe Book";
+            Text=Brand+"   /   Crafting Assistant";
             FormBorderStyle=FormBorderStyle.None;
             StartPosition=FormStartPosition.Manual;
             AutoScaleMode=AutoScaleMode.None;
@@ -196,6 +196,7 @@ partial class Loot {
             search.TextChanged+=delegate{Filter();};
             Controls.Add(search);
             marketView=trade;
+            if(trade==null && owner!=null)assistant.Toggle();
             if(trade!=null){
                 Text=Brand+(trade.StorageMode?"   /   My Stash":"   /   Trading Post");
                 trade.Dock=DockStyle.Fill;
@@ -364,9 +365,12 @@ partial class Loot {
         }
         protected override void OnPaint(PaintEventArgs e){
             if(marketView!=null)return;
+            var state=e.Graphics.Save();
             e.Graphics.ScaleTransform(zoom,zoom);
             PaintPage(e.Graphics);
             PaintMenu(e.Graphics);
+            e.Graphics.Restore(state);
+            OverlayFrame(e.Graphics,ClientRectangle,Math.Max(40,(int)(84*zoom)));
         }
         void PaintPage(Graphics g){
             g.Clear(AtlasInk);
@@ -430,10 +434,8 @@ partial class Loot {
             Label(Assist && assistant.Scanned?assistant.Hint:scoped?"Uses "+material:scope??"All recipes",new Rectangle(346,145,307,34),17,gold);
             Label(names.Length>PageSize?$"{first+1} – {Math.Min(first+PageSize,names.Length)} of {names.Length}":scope==Materials?$"{names.Length} items":$"{names.Length} / {all.Length} recipes",
                 new Rectangle(648,145,150,34),16,muted,true);
-            if(hoverHint!=null)Label(hoverHint,new Rectangle(36,727,740,52),17,muted);
-            else if(Assist && assistant.Scanned)Label("Estimate   ·   One output per craft   ·   Best bids, then vendor",new(36,727,740,52),16,muted);
-            if(wishReadError || savingFailed)Label("Could not save wishlist. Check local files.",new(759,727,646,52),16,Brushes.LightCoral,true);
-            else if(scope==Materials)Label("Wishlist totals exclude owned items",new(759,727,646,52),16,muted,true);
+            if(hoverHint!=null)Label(hoverHint,new Rectangle(36,721,565,38),16,muted);
+            if(wishReadError || savingFailed)Label("Could not save wishlist. Check local files.",new(840,721,550,38),16,Brushes.LightCoral,true);
             if(Assist && (!assistant.Scanned || names.Length==0)){
                 assistant.Draw(g,null,1,new(846,112,547,74),0,0,560,PriceLayer.Tile,null);
                 if(names.Length==0)return;
@@ -510,7 +512,7 @@ partial class Loot {
             Label(plan.Crafts.ToString(),new Rectangle(batch.Track.Right,by,54,batch.Bounds.Height),20,gold,true);
             ActionBox(batch.Plus,"+",false);
             ActionBox(batch.Max,"Max 50",false);
-            Label(Assist?assistant.Status:"Estimated vendor values   ·   Assumes 1 item per craft",
+            Label(Assist?assistant.Status:"Vendor estimate   ·   1 item per craft",
                 new Rectangle(846,602,547,32),15,Assist && assistant.Estimated?gold:muted);
             var saved=wishes.GetValueOrDefault(name);
             if(saved!=null && saved!=plan){

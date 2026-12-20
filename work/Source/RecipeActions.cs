@@ -19,7 +19,7 @@ partial class Loot {
         bool IsMaterial(string key)=>scope==Materials || key.StartsWith(Pin,StringComparison.Ordinal);
         string Detail=>info??(names.Length>0 && IsMaterial(names[selected])?Plain(names[selected]):null);
         string[] Uses(string part)=>all.Where(n=>Catalog.Recipes[n].Parts.ContainsKey(part)).ToArray();
-        void Remember()=>trail.Push((scope,search.Text,names[selected],first,info,usesPage));
+        void Remember()=>trail.Push((scope,search.Text,names[selected],first,info,usesPage,assistant.Filter));
         void Inspect(string part){
             if(all.Contains(part)){OpenPart(part);return;}
             Remember();
@@ -38,7 +38,7 @@ partial class Loot {
                 return scope==Materials?Pin+names[i]:names[i];
             }
             if(material!=null && ItemBox.Contains(p))return Pin+material;
-            if(names.Length==0)return null;
+            if(names.Length==0 || Assist && !assistant.Scanned)return null;
             if(TitleBox.Contains(p) || TrackBox.Contains(p))
                 return Detail!=null?Pin+Detail:names[selected];
             var link=LinkAt(p);

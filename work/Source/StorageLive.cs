@@ -64,6 +64,7 @@ partial class Loot {
         hubPerf.Enqueue(()=>UserData.SaveJson(Storage.FileName,current));
         WriteLog($"STASH slots={current.Slots.Count}/{current.Used} capacity={current.Capacity} subtotal={current.Vendor} cached={current.Cached.Count}");
         if(atlasStorage?.Visible==true)atlasStorage.Reload();
+        if(atlasBook?.Visible==true)atlasBook.Sync();
     }
     void HideStorage(){
         storageMarks?.Hide();

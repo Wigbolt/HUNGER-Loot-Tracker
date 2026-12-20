@@ -108,18 +108,20 @@ partial class Loot {
             Invalidate();
         }
         readonly Dictionary<string,Plan> drafts=new();
-        readonly Stack<(string scope,string query,string name,int first,string info,int page)> trail=new();
+        readonly Stack<(string scope,string query,string name,int first,string info,int page,CraftFilter filter)> trail=new();
         string savePath=WishlistPath;
         bool savingFailed;
         Plan Current(string name)=>drafts.GetValueOrDefault(name)??wishes.GetValueOrDefault(name)??new Plan();
         void OpenPart(string name){
             if(!all.Contains(name))return;
             Remember();
+            assistant.Filter=CraftFilter.All;
             Navigate(Catalog.Recipes[name].Job);
             SelectRow(Array.IndexOf(names,name));
         }
         void GoBack(){
             if(!trail.TryPop(out var previous))return;
+            assistant.Filter=previous.filter;
             Navigate(previous.scope);
             search.Text=previous.query;
             SelectRow(Array.IndexOf(names,previous.name));
@@ -128,6 +130,7 @@ partial class Loot {
             ScrollRows(previous.first);
         }
         string LinkAt(Point p){
+            if(Assist && !assistant.Scanned)return null;
             if(names.Length==0 || p.X<846 || p.X>=1393)return null;
             if(Detail is string part)return UsageAt(p,part);
             if(p.Y<PartY)return null;
@@ -138,7 +141,7 @@ partial class Loot {
             if(WishTab.Contains(p)){Navigate(Saved);return true;}
             if(MaterialTab.Contains(p)){Navigate(Materials);return true;}
             if(BackBox.Contains(p)){GoBack();return true;}
-            if(names.Length==0)return false;
+            if(names.Length==0 || Assist && !assistant.Scanned)return false;
             var name=names[selected];
             var link=LinkAt(p);
             if(link!=null){Inspect(link);return true;}

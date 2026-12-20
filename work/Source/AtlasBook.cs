@@ -13,7 +13,7 @@ partial class Loot {
             return;
         }
         if(atlasBook==null){
-            atlasBook=new AtlasBook();
+            atlasBook=new AtlasBook(this);
             Controls.Add(atlasBook);
             Activated+=delegate{if(atlasBook.Visible)atlasBook.Sync();};
         }
@@ -44,7 +44,11 @@ partial class Loot {
         Point mouse=new(-1,-1);
         int Split=>Width*39/100;
         int Row=>Height<620?49:60;
-        const int ListY=145;
+        readonly CraftAssistant assistant;
+        bool Assist=>assistant.Active && !saved;
+        Rectangle AssistToggle=>new(0,120,Split-1,31);
+        Rectangle Filters=>new(0,155,Split+3,64);
+        int ListY=>saved?145:Assist && assistant.Scanned?242:178;
         int Count=>Math.Max(1,(Height-ListY-30)/Row);
         Rectangle Track=>new(Split-10,ListY,10,Count*Row);
         Rectangle Thumb{
@@ -53,7 +57,9 @@ partial class Loot {
                 return new(Track.X+2,Track.Y+(Track.Height-h)*offset/Math.Max(1,rows.Length-Count),6,h);
             }
         }
-        public AtlasBook(){
+        public AtlasBook(Loot owner){
+            assistant=new CraftAssistant(owner,()=>Reload(true));
+            VisibleChanged+=delegate{assistant.SetVisible(Visible);};
             DoubleBuffered=true;
             ResizeRedraw=true;
             BackColor=AtlasInk;
@@ -65,6 +71,7 @@ partial class Loot {
         }
         protected override void Dispose(bool disposing){
             if(disposing){
+                assistant.Dispose();
                 hints.Dispose();
                 searchFont.Dispose();
                 ClearTiles();
@@ -87,6 +94,7 @@ partial class Loot {
         }
         public void Open(bool wishlist){
             if(snapshot!=wishes)drafts.Clear();
+            assistant.Sync();
             if(saved!=wishlist || !Visible){
                 saved=wishlist;
                 materials=false;
@@ -96,6 +104,7 @@ partial class Loot {
             }else Sync();
         }
         public void Sync(){
+            assistant.Sync();
             if(snapshot!=wishes || preferences!=setup){
                 drafts.Clear();
                 Reload(true);
@@ -114,8 +123,8 @@ partial class Loot {
                 (!saved || wishes.ContainsKey(n)) && (Match(n) || Catalog.Recipes[n].Parts.Keys.Any(Match)));
             if(materials)results=targets.Keys.Where(Match).OrderBy(n=>n).Select(n=>Pin+n);
             else if(saved)results=results.Concat(wishes.Keys.Where(n=>n.StartsWith(Pin) && Match(Plain(n))).OrderBy(Plain));
-            rows=results.ToArray();
-            if(!preserve || !rows.Contains(detail)){
+            rows=Assist?assistant.Apply(results):results.ToArray();
+            if(!preserve || !rows.Contains(detail) && (!Assist || back.Count==0)){
                 offset=0;
                 SelectItem(rows.FirstOrDefault());
             }
@@ -164,7 +173,7 @@ partial class Loot {
         BatchSlider CraftSlider=>new(new Rectangle(Split+25,WishY-46-BreathingRoom,Width-Split-26,32));
         string dragRecipe;
         readonly ToolTip hints=new();
-        bool OnSlider(Point p)=>detail!=null && detail==Plain(detail) && CraftSlider.Track.Contains(p);
+        bool OnSlider(Point p)=>(!Assist || assistant.Scanned) && detail!=null && detail==Plain(detail) && CraftSlider.Track.Contains(p);
         void SetCrafts(string name,int value){
             int crafts=Math.Clamp(value,1,999);
             if(drafts.TryGetValue(name,out var old) && old.Crafts==crafts)return;
@@ -251,7 +260,7 @@ partial class Loot {
                 if(value.HasValue)CardMoney(g,Math.Abs(value.Value),right?bounds.Right:bounds.Left,bounds.Y+bounds.Height/2,small?14:16,bounds.Width,right?StringAlignment.Far:StringAlignment.Near,compact:true);
                 else DashText(g,"Unknown",bounds,13,AtlasSoft,false,false,right);
             }
-            BookTitle(g,saved?"My wishlist":"Recipe book",new(0,7,Width-(back.Count>0?405:320),56),small?23:29);
+            BookTitle(g,saved?"My wishlist":Assist?"Crafting Assistant":"Recipe book",new(0,7,Width-(back.Count>0?405:320),56),small?Assist && back.Count>0?18:23:29);
             Button(new(Width-316,17,133,34),saved?"Recipe book":"My wishlist",()=>Open(!saved));
             var category=new Rectangle(Width-173,17,172,34);
             if(!saved)Button(category,(job??"All professions")+"   ▾",()=>Jobs(category));
@@ -268,7 +277,19 @@ partial class Loot {
                 g.DrawEllipse(glass,12,88,12,12);
                 g.DrawLine(glass,22,98,28,104);
             }
-            BookText(g,(materials?"Materials":saved?"Saved":job??"All recipes")+"   ·   "+rows.Length+(materials?"":" / "+recipes.Length),new(0,116,Split,28),14,AtlasGold);
+            if(!saved){
+                assistant.Controls(g,AssistToggle,Filters,Split<260?11:13);
+                hits.Add((AssistToggle,()=>{
+                    assistant.Toggle();
+                    Reload(false);
+                },null));
+                if(Assist && assistant.Scanned)for(int i=0;i<4;i++){
+                    int index=i;
+                    hits.Add((CraftAssistant.Chip(Filters,i),()=>{assistant.Choose(index);Reload(false);},null));
+                }
+                string title=Assist && assistant.Scanned?assistant.Hint:job??"All recipes";
+                BookText(g,title+"  ·  "+rows.Length,new(0,ListY-26,Split,26),Split<270?11:13,AtlasGold);
+            }else BookText(g,(materials?"Materials":saved?"Saved":job??"All recipes")+"   ·   "+rows.Length+(materials?"":" / "+recipes.Length),new(0,116,Split,28),14,AtlasGold);
             for(int i=offset;i<Math.Min(offset+Count,rows.Length);i++){
                 string key=rows[i],item=Plain(key);
                 int y=ListY+(i-offset)*Row;
@@ -281,6 +302,7 @@ partial class Loot {
                 BookText(g,item,new(start,y+3,area.Width-start-28,Row/2),small?13:15,key==detail?AtlasGold:AtlasPaper,bold:true);
                 string hint=key==item?Catalog.Recipes[key].Job+" · Lv. "+Catalog.Recipes[key].Level:
                     materials?"Target × "+targets[item]:"Material";
+                if(Assist)hint=assistant.RowHint(item)??hint;
                 DashText(g,hint,new(start,y+Row/2,area.Width-start-24,Row/2-3),13,AtlasSoft);
                 var star=new Rectangle(area.Right-27,y,27,Row);
                 hits.Insert(hits.Count-1,(star,()=>Wish(key,false),key));
@@ -290,6 +312,10 @@ partial class Loot {
             bool failed=saveFailed || wishReadError;
             if(failed || materials)DashText(g,failed?"Could not save your wishlist. Check local files.":"Wishlist totals exclude owned items",
                 new(0,bottom,Width,28),13,failed?Color.LightSalmon:AtlasSoft);
+            if(Assist && (!assistant.Scanned || detail==null)){
+                assistant.Draw(g,null,1,new(x,80,w,60),0,0,WishY,Tile,null);
+                return;
+            }
             if(detail==null){
                 BookTitle(g,query.TextLength>0?"No matches":saved?"Nothing saved here yet":"No recipes",new(x,100,w,45),23);
                 DashText(g,query.TextLength>0?"Try another recipe or ingredient.":saved?"Right-click an item in the recipe book.":"Check your profession settings.",
@@ -309,7 +335,7 @@ partial class Loot {
             if(!pin && small){
                 Money(ValueOf(name),new(x+w-106,77,106,23));
             }else if(!pin){
-                DashText(g,"Sell value each",new(x+w-unitWidth,78,unitWidth,22),13,AtlasSoft,false,false,true);
+                DashText(g,Assist?"Vendor each":"Sell value each",new(x+w-unitWidth,78,unitWidth,22),13,AtlasSoft,false,false,true);
                 Money(ValueOf(name),new(x+w-unitWidth,100,unitWidth,35));
             }
             var old=wishes.GetValueOrDefault(detail);
@@ -342,7 +368,7 @@ partial class Loot {
             }
             var batch=CraftSlider;
             int by=batch.Bounds.Y;
-            BookText(g,"Vendor estimate · Assumes 1 item per craft",new(x,WishY+42,w,25),12,AtlasSoft,true);
+            BookText(g,Assist?assistant.Status:"Vendor estimate · Assumes 1 item per craft",new(x,WishY+42,w,25),12,Assist && assistant.Estimated?AtlasGold:AtlasSoft,true);
             BookText(g,"Crafts",new(x,by,65,32),15,AtlasSoft);
             Button(batch.Minus,"−",()=>SetCrafts(name,plan.Crafts-1));
             batch.Draw(g,plan.Crafts);
@@ -355,11 +381,16 @@ partial class Loot {
             int available=by-tableY-10-gap;
             int dataRows=Catalog.Recipes[name].Parts.Count+1;
             int rowH=Math.Min(76,Math.Max(available/(dataRows+1),(available-34)/dataRows));
-            if(gap>=10)g.DrawLine(rule,x,by-gap,x+w,by-gap);
-            PaintEstimate(g,name,plan,new(x,gainTop,w,bar),tableGap,Math.Max(16,rowH),recipes.Contains,(item,area)=>{
+            if(!Assist && gap>=10)g.DrawLine(rule,x,by-gap,x+w,by-gap);
+            bool HoverPart(string item,Rectangle area){
                 hits.Add((area,()=>SelectItem(recipes.Contains(item)?item:Pin+item,true),Pin+item));
                 return area.Contains(mouse);
-            },Tile);
+            }
+            var panel=new Rectangle(x,gainTop,w,bar);
+            if(Assist){
+                int height=Math.Clamp((by-tableY-49)/(dataRows-1),18,58);
+                assistant.Draw(g,name,plan.Crafts,panel,tableGap,height,by-5,Tile,HoverPart);
+            }else PaintEstimate(g,name,plan,panel,tableGap,Math.Max(16,rowH),recipes.Contains,HoverPart,Tile);
         }
     }
 }

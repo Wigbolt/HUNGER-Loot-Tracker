@@ -259,6 +259,7 @@ partial class Loot
         CheckMatchToast();
         CheckBuddyTools();
         CheckTradingPost();
+        CheckAssistant();
         CheckLossFeedback();
         CheckBridge();
         CheckDecemberClips();

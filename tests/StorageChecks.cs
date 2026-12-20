@@ -6,11 +6,77 @@ using System.Drawing;
 using System.IO;
 
 partial class Loot {
+    // Private videos stay outside the source tree. Read ordered, full-size frames.
+    public static int StorageFrames(string folder){
+        Init();
+        var scan=new StorageScan();
+        int general=0,accepted=0,native=0;
+        using var wide=new WideFrame(new Size(5120,1440),CaptureMode.Hub);
+        foreach(var file in Directory.GetFiles(folder,"*.png").OrderBy(x=>x)){
+            using var image=new Bitmap(file);
+            if(image.Height!=1440 || image.Width is not (2560 or 5120))throw new Exception("Expected native 1440p frames");
+            int left=ViewLeft(image.Size,1);
+            using var crop=new Bitmap(NativeStash.Width,NativeStash.Height);
+            var source=new Rectangle(left,0,crop.Width,crop.Height);
+            using(var g=Graphics.FromImage(crop)){
+                if(image.Width==5120){
+                    wide.Select(CaptureMode.Hub);
+                    if(wide.StashReady(NativeStash))throw new Exception("Stale coverage");
+                    var plan=wide.NextPlan(CaptureMode.Hub,true);
+                    using(var staged=Graphics.FromImage(wide.Image))
+                        staged.DrawImage(image,source,source,GraphicsUnit.Pixel);
+                    wide.Select(CaptureMode.Hub,plan);
+                    if(!wide.StashReady(NativeStash) || !wide.Copy(g,source,0,0))
+                        throw new Exception("Missing DXGI crop");
+                }else g.DrawImageUnscaled(image,0,0);
+            }
+            if(StashWidth(crop,50,201)!=106){scan=new StorageScan();continue;}
+            general++;
+            var frame=scan.Analyze(crop,false);
+            if(frame==null)continue;
+            if(scan.CapacitySource=="digits")native++;
+            accepted++;
+            scan.Merge(frame);
+            scan.Markers(frame);
+        }
+        var result=scan.Current;
+        Console.WriteLine($"General={general} accepted={accepted} digits={native} header={result.Used}/{result.Capacity} valued={result.Slots.Count} missing={result.Missing}");
+        return result.Capacity>0 && result.Slots.Count>0 && result.Missing>=0?0:1;
+    }
     static void CheckStorage(){
         static void Expect(bool ok,string message){
             if(!ok)throw new Exception("Stash: "+message);
         }
         Expect(Path.GetFullPath(Storage.FileName).StartsWith(AppContext.BaseDirectory,StringComparison.OrdinalIgnoreCase),"fixture profile");
+        using(var wide=new WideFrame(new Size(5120,1440),CaptureMode.Hub)){
+            if(wide.StashReady(NativeStash))throw new Exception("Stale stash crop");
+            var plan=wide.NextPlan(CaptureMode.Hub,true);
+            Expect(plan.Contains(new Rectangle(1280,0,1210,1292)),"centered DXGI stash request");
+            Expect(!wide.StashReady(NativeStash),"uncommitted region");
+            wide.Select(CaptureMode.Hub,plan);
+            Expect(wide.StashReady(NativeStash),"fresh crop unavailable");
+            Expect(wide.NextPlan(CaptureMode.Hub,true).Length==wide.Plan(CaptureMode.Hub).Length,"persistent stash overhead");
+        }
+        using(var badge=new Bitmap(1210,250)){
+            // Independent, compressed header observations, upright dark ink.
+            void Glyph(int x,params int[] columns){
+                for(int i=0;i<columns.Length;i++)
+                for(int j=0;j<16;j++)
+                    if((columns[i]&(1<<j))!=0)badge.SetPixel(x+i,216+j,Color.Black);
+            }
+            using(var g=Graphics.FromImage(badge))g.Clear(Color.White);
+            Glyph(1053,32796,49182,64515,56835,51139,50175,49278);
+            Glyph(1063,3,3,65535,65535);
+            Glyph(1071,8184,16380,49155,49155,49155,32766,4080);
+            Glyph(1098,32796,57374,63495,56835,51139,49663,49278);
+            Glyph(1108,3,3,65535,65535);
+            Glyph(1116,16384,49272,49279,49251,28900,32707,8067);
+            Expect(StorageBadge.Read(badge)==default,"missing slash");
+            for(int y=0;y<16;y++)badge.SetPixel(1091-(y+2)*10/22,216+y,Color.Black);
+            Expect(StorageBadge.Read(badge)==(210,215),"offline capacity");
+            using(var g=Graphics.FromImage(badge))g.FillRectangle(Brushes.Black,1098,216,7,16);
+            Expect(StorageBadge.Read(badge)==default,"covered digit");
+        }
         var a=new Stock("Gold Key",2,2560);
         var b=new Stock("Silver Key",1,1260);
         var c=new Stock("Bronze Key",5,460);

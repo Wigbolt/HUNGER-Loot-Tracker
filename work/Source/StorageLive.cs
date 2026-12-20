@@ -11,11 +11,16 @@ partial class Loot {
     bool storageKey,storageAttempt,storageGeneral;
     Storage storage=Storage.Load();
     bool storagePaused;
+    string storageHint,storageSource;
+    long storageRequestedAt;
+    static readonly Rectangle NativeStash=new(0,0,1210,1292);
     bool forceFreshStorage;
     void RestartStorage(bool fresh=false){
         forceFreshStorage|=fresh;
         storageMarks?.Hide();
         storageScan=null;
+        storageHint=storageSource=null;
+        storageRequestedAt=0;
         storageEpoch++;
         badStorage=0;
         storagePaused=true;
@@ -93,6 +98,7 @@ partial class Loot {
             // simply drag the scrollbar. Verify the layout after release.
             storageMarks?.Hide();
             if(workEpoch==storageEpoch)storageEpoch++;
+            storageRequestedAt=0;
             nextStorage=now+350;
         }else if(storageGeneral){
             try{
@@ -100,6 +106,10 @@ partial class Loot {
                     var done=storageWork;storageWork=null;
                     var frame=done.GetAwaiter().GetResult();
                     if(workEpoch==storageEpoch){
+                        if(storageSource!=storageScan.CapacitySource){
+                            storageSource=storageScan.CapacitySource;
+                            WriteLog("STASH capacity reader="+storageSource);
+                        }
                         if(frame!=null && storageScan.Merge(frame)){
                             if(storageScan.ResetReason!=null)WriteLog("STASH new layout "+storageScan.ResetReason);
                             if(frame.Titled>0)WriteLog($"STASH title verified slot={frame.Titled}");
@@ -108,20 +118,42 @@ partial class Loot {
                         }
                         UpdateStorageMarks(frame);
                         badStorage=frame==null?badStorage+1:0;
+                        storageHint=badStorage>=3?storageScan.Blocked:null;
+                        if(badStorage==3 || (badStorage>3 && now-lastStorageLog>15000)){
+                            WriteLog($"STASH waiting {storageHint} source={hubPerf.Source} origin={viewLeft} size={preparedDisplay}");
+                            lastStorageLog=now;
+                        }
                         storagePaused=badStorage>=3 || storageScan.Verifying || storageScan.Current.Capacity==0;
                     }
                 }
-                if(storageWork==null && now>=nextStorage && Control.MouseButtons==MouseButtons.None){
+                if(storageWork==null && Control.MouseButtons==MouseButtons.None){
+                    // Ask one hub tick ahead. Do not copy the full stash from
+                    // the desktop when the current DXGI frame has only probes.
+                    if(now+145<nextStorage)return;
+                    if(wideFrame!=null && preparedDisplay==new Size(5120,1440) && !wideFrame.StashReady(NativeStash)){
+                        if(storageRequestedAt==0)storageRequestedAt=now;
+                        if(now-storageRequestedAt>1500){
+                            storageHint="Waiting for capture";
+                            if(now-lastStorageLog>10000){
+                                WriteLog($"STASH waiting DXGI crop source={hubPerf.Source} origin={viewLeft}");
+                                lastStorageLog=now;
+                            }
+                        }
+                        return;
+                    }
+                    if(now<nextStorage)return;
+                    storageRequestedAt=0;
                     nextStorage=now+220;
                     bool tall=TallHud(preparedDisplay);
-                    int height=tall?1440:1292;
+                    int height=tall?1440:NativeStash.Height;
                     if(storageBitmap?.Height!=height){
                         storageBitmap?.Dispose();
-                        storageBitmap=new Bitmap(1210,height);
+                        storageBitmap=new Bitmap(NativeStash.Width,height);
                     }
                     var image=storageBitmap;
                     image.Tag=scale==1?null:(object)preparedDisplay;
                     using(var g=Graphics.FromImage(image))CaptureRegion(g,0,0,image.Width,height,true);
+                    if(storageScan==null)WriteLog($"STASH capture source={hubPerf.Source} origin={viewLeft} size={preparedDisplay} gdiCalls={hubPerf.Calls}");
                     if(storageScan==null)storagePaused=true;
                     var scan=storageScan??=new StorageScan(storagePixels??=new int[2560*1440],
                         forceFreshStorage?null:storage);
@@ -131,6 +163,7 @@ partial class Loot {
                 }
             }catch(Exception ex){
                 storageMarks?.Hide();
+                storageHint="Retrying capture";
                 nextStorage=now+3000;
                 if(now-lastStorageLog>10000){WriteLog("STASH scan failed "+ex.Message);lastStorageLog=now;}
             }

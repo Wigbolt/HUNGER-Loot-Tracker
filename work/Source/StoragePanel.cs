@@ -216,7 +216,7 @@ partial class Loot {
             var review=new Rectangle(RightEdge-span,StockHeader,span,StockMeta);
             hits.Add((review,()=>Page(2)));
             Caption(g,status+"   ›",review,cap,review.Contains(mouse)||s.Missing>0?AtlasGold:paper,false,true);
-            string info=overlay && owner.storagePaused?"Verifying layout · last scan shown":!setup.MyStash?"Scanning disabled in Settings":s.Capacity==0?"Scroll through storage to scan":
+            string info=overlay && owner.storageHint!=null?owner.storageHint:overlay && owner.storagePaused?"Verifying layout · last scan shown":!setup.MyStash?"Scanning disabled in Settings":s.Capacity==0?"Scroll through storage to scan":
                 stockPage==1?s.History.Count==0?"No complete scans yet":$"{CountLabel(s.History.Count,"complete scan")}   ·   Last complete {s.History[^1].Seen:dd MMM, HH:mm}":
                 $"{s.Used} / {s.Capacity} occupied   ·   {s.Slots.Count} stacks valued   ·   Scanned {s.Seen:HH:mm}";
             Label("General Storage    ·    "+info,new(Pad,StockHeader,Inner-span,StockMeta),cap,paper);

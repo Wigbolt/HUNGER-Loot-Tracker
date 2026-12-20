@@ -222,7 +222,7 @@ partial class Loot {
         var marketData=Option(3,0,"Market data","Refresh HUNGER Companion prices every 5 minutes.",setup.Market);
         var trade=Option(3,1,"Trading Post   ·   F7","Open all orders or hover an item to see its offers.",setup.TradeKey);
         var bids=Option(3,2,"Bid hints","Show higher bids beneath the item tooltip.",setup.BidHints);
-        var storage=Option(3,3,"My Stash   ·   F8","Scan General Storage and save totals locally.",setup.MyStash);
+        var storage=Option(3,3,"My Stash   ·   F8","Scan items and weapons and save totals locally.",setup.MyStash);
         var startRaid=Option(4,0,"Auto raid start","Detect your spawn and track the expedition.",autoStart);
         var endRaid=Option(4,1,"Auto raid end","Recognize the results screen and finish the run.",autoReport);
         var alerts=Option(4,2,"Match alerts","Notify me after Alt+Tab while queued.",matchAlerts);

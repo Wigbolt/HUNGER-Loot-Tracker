@@ -118,6 +118,17 @@ partial class Loot {
         v.SelectPage(0);
         v.SelectPage(2);
         Save("Ready-launcher");
+        v.storage.Slots[++v.storage.Used]=new("Old Gunpowder",96,1);
+        v.storage.Cached.Add(1);
+        book.ReloadCachedPreview();
+        v.ClientSize=new(1527,856);
+        Save("Cached-1527");
+        v.ClientSize=new(826,572);
+        Save("Cached-826");
+        v.ClientSize=new(1250,856);
+        v.storage.Cached.Clear();
+        v.storage.Slots.Remove(v.storage.Used--);
+        book.ReloadCachedPreview();
         book.AssistantCase(name);
         Save("Assistant-launcher");
         v.ClientSize=new(826,572);
@@ -127,6 +138,7 @@ partial class Loot {
         Console.WriteLine("PASS assistant launcher and F6 selection, filters, five ingredients and stash refresh");
     }
     sealed partial class AtlasBook {
+        public void ReloadCachedPreview(){assistant.Toggle();assistant.Toggle();Reload(false);}
         public void StartAssistant(){
             if(!Assist || assistant.Scanned)throw new Exception("Assistant should open without a scan");
             using var frame=new Bitmap(Width,Height);

@@ -2,6 +2,8 @@
 
 Windows x64 · Unsigned local test build
 
+- Scan Weapon Storage as five wide slots per row. Switch between General and Weapons in My Stash with separate saved values and history.
+- Fit estimated crafting limits including the approximation sign in narrow rows.
 - Open Crafting Assistant directly from the launcher or F6. Select Recipe book for vendor estimates without a stash scan.
 - Start on Craftable now, ranked by available crafts. Use the stock preset to plan a batch of up to 999 crafts. Gold counts identify limiting ingredients.
 - Compare the maximum craftable quantity with the selected quantity. Browse professions and sort recipes in F6 or a wide launcher window.

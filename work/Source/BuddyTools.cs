@@ -32,15 +32,17 @@ partial class Loot {
     }
     sealed class BuddyPanel:Glass {
         public bool book,trade;
+        bool weapons;
         public bool stash;
         long subtotal=-1;
         string progress;
         const int CraftKeyWidth=219;
         public int ShortcutWidth=>203+(book?CraftKeyWidth:0)+(trade?177:0)+(stash?177:0)+(progress!=null?370:0);
-        public void SetShortcuts(bool recipes,bool orders,bool storageKey,bool showValue,Storage snapshot,bool verifying,string hint=null){
+        public void SetShortcuts(bool recipes,bool orders,bool storageKey,bool showValue,Storage snapshot,bool verifying,string hint=null,bool weaponTab=false){
             string next=showValue?snapshot?.Capacity>0?(snapshot.Cached.Count>0?"~ ":"")+$"{snapshot.Slots.Count} / {snapshot.Used}"+(verifying?" …":""):hint??"Scanning…":null;
             long value=showValue && snapshot?.Capacity>0?snapshot.Vendor:-1;
-            if(book==recipes && trade==orders && stash==storageKey && progress==next && subtotal==value)return;
+            if(weapons==weaponTab && book==recipes && trade==orders && stash==storageKey && progress==next && subtotal==value)return;
+            weapons=weaponTab;
             book=recipes;trade=orders;stash=storageKey;progress=next;subtotal=value;
             Invalidate();
         }
@@ -84,7 +86,7 @@ partial class Loot {
                     int edge=(int)((x-20)*z);
                     g.DrawLine(trim,edge,Height/4,edge,Height*3/4);
                     Rectangle Box(int dx,int w)=>new((int)((x+dx)*z),0,(int)(w*z),Height);
-                    TextRenderer.DrawText(g,z<.65f?"Value":"Stash value",text,Box(0,100),AtlasPaper,AtlasFlags);
+                    TextRenderer.DrawText(g,z<.65f?"Value":weapons?"Weapons":"Stash value",text,Box(0,100),AtlasPaper,AtlasFlags);
                     if(subtotal>=0)AtlasMoney(g,subtotal,Box(105,166),Math.Max(11,(int)(18*z)));
                     TextRenderer.DrawText(g,progress,shortcut,Box(subtotal<0?108:276,subtotal<0?230:98),AtlasGold,AtlasFlags);
                 }
@@ -153,10 +155,10 @@ partial class Loot {
                 tradeKey=RegisterHotKey(Handle,TradeKeyId,0x4000,(uint)Keys.F7);
                 if(!tradeKey)WriteLog("F7 unavailable for Trading Post");
             }
-            bool showValue=setup.MyStash && storageGeneral;
+            bool showValue=setup.MyStash && stashVisible;
             if(setup.Shortcuts && stashVisible && (recipeKey || tradeKey || storageKey || showValue)){
                 stashTools??=new BuddyPanel();
-                stashTools.SetShortcuts(recipeKey,tradeKey,storageKey,showValue,storageScan?.Current,storagePaused,storageHint);
+                stashTools.SetShortcuts(recipeKey,tradeKey,storageKey,showValue,storageScan?.Current,storagePaused,storageHint,!storageGeneral);
                 stashTools.Place(new(67,12,stashTools.ShortcutWidth,54));
             }else stashTools?.Hide();
         }else if(tradeAttempted)CloseBuddyTools();

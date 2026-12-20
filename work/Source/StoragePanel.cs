@@ -39,8 +39,22 @@ partial class Loot {
             stockOffset=Math.Clamp(stockOffset+delta,0,stockEnd);
             Invalidate();
         }
+        bool weaponView;
+        Storage Store=>weaponView?owner.weaponStorage:owner.storage;
+        string StoreName=>weaponView?"Weapon Storage":"General Storage";
+        bool CurrentTab=>overlay && weaponView!=owner.storageGeneral;
+        StorageScan ActiveScan=>owner.storageScan?.Weapons==weaponView?owner.storageScan:null;
+        void SelectStorage(bool weapons){
+            if(weaponView==weapons)return;
+            weaponView=weapons;
+            selectedFilter=compactDetails=false;
+            stockOffset=reviewId=0;
+            pickedName=error=null;
+            query.Clear();
+            Reload();
+        }
         void RefreshStorage(){
-            stock=Holdings(owner.storage,byName);
+            stock=Holdings(Store,byName);
             if(!selectedFilter)stockFilter=!setup.Market || data.Length==0 || !stock.Any(h=>h.Demand>0)?2:0;
             string q=query.Text.Trim();
             shownStock=stock.Where(h=>(stockFilter==2 || (stockFilter==0?h.Demand>0:stockFilter==1?h.Profit.extra>0:!(h.Best?.Price>0))) &&
@@ -99,7 +113,7 @@ partial class Loot {
             if(!s.Complete || s.Cached.Count>0){
                 AlertIcon(g,new(l,y+3,17,17));
                 Caption(g,s.Complete?"Scroll and hover gold slots to confirm cached values for history.":
-                    "Hover items marked with a red ! in General Storage to complete your scan.",
+                    weaponView?"Uncover weapon slots and pause scrolling to complete your scan.":"Hover items marked with a red ! in General Storage to complete your scan.",
                     new(l+25,y,r-l-25,24),cap,paper);
                 y+=30;
             }
@@ -179,7 +193,7 @@ partial class Loot {
             }
         }
         void DrawStorage(Graphics g){
-            var s=owner.storage;
+            var s=Store;
             g.Clear(AtlasInk);
             int px=Small?13:Math.Clamp(Inner/76,14,19),cap=Math.Max(11,px-2);
             var paper=AtlasPaper;
@@ -215,10 +229,30 @@ partial class Loot {
             var review=new Rectangle(RightEdge-span,StockHeader,span,StockMeta);
             hits.Add((review,()=>Page(2)));
             Caption(g,status+"   ›",review,cap,review.Contains(mouse)||s.Missing>0?AtlasGold:paper,false,true);
-            string info=overlay && owner.storageHint!=null?owner.storageHint:overlay && owner.storagePaused?"Verifying layout · last scan shown":!setup.MyStash?"Scanning disabled in Settings":s.Capacity==0?"Scroll through storage to scan":
+            string info=CurrentTab && owner.storageHint!=null?owner.storageHint:CurrentTab && owner.storagePaused?"Verifying layout · last scan shown":!setup.MyStash?"Scanning disabled in Settings":s.Capacity==0?"Scroll through storage to scan":
                 stockPage==1?s.History.Count==0?"No complete scans yet":$"{CountLabel(s.History.Count,"complete scan")}   ·   Last complete {s.History[^1].Seen:dd MMM, HH:mm}":
-                $"{s.Used} / {s.Capacity} occupied   ·   {s.Slots.Count} stacks valued   ·   Scanned {s.Seen:HH:mm}";
-            Label("General Storage    ·    "+info,new(Pad,StockHeader,Inner-span,StockMeta),cap,paper);
+                $"{s.Used} / {s.Capacity} occupied   ·   {s.Slots.Count} {(weaponView?"weapons":"stacks")} valued   ·   Scanned {s.Seen:HH:mm}";
+            int tabWidth=Small?76:Math.Clamp(Inner/8,91,140);
+            int headerY=StockHeader+(StockMeta-30)/2;
+            Link("General",new(Pad,headerY,tabWidth-4,30),()=>SelectStorage(false),!weaponView);
+            Link("Weapons",new(Pad+tabWidth,headerY,tabWidth-4,30),()=>SelectStorage(true),weaponView);
+            int metaLeft=Pad+2*tabWidth+6;
+            bool both=owner.storage.Capacity>0 && owner.weaponStorage.Capacity>0;
+            int bothWidth=both?Math.Clamp(Inner/4,170,290):0;
+            int metaWidth=review.Left-metaLeft-bothWidth;
+            if(metaWidth<395 && s.Capacity>0 && stockPage!=1 && setup.MyStash &&
+                (!CurrentTab || owner.storageHint==null && !owner.storagePaused))
+                info=$"{s.Used}/{s.Capacity} occupied · {s.Seen:HH:mm}";
+            Label(info,new(metaLeft,StockHeader,metaWidth,StockMeta),cap,paper);
+            if(both){
+                int left=review.Left-bothWidth;
+                bool estimate=!owner.storage.Complete || !owner.weaponStorage.Complete ||
+                    owner.storage.Cached.Count+owner.weaponStorage.Cached.Count>0;
+                int labelWidth=bothWidth<260?60:131;
+                Label((estimate?"≈ ":"")+(bothWidth<260?"Both":"Both · vendor"),new(left,StockHeader,labelWidth,StockMeta),cap,AtlasGold);
+                AtlasMoney(g,owner.storage.Vendor+owner.weaponStorage.Vendor,
+                    new(left+labelWidth,StockHeader,bothWidth-labelWidth-4,StockMeta),px,false,paper,true,compact:true);
+            }
             int top=StockHeader+StockMeta;
             int y=StockControls;
             stockEnd=0;
@@ -247,37 +281,38 @@ partial class Loot {
                 else AtlasMoney(g,i==0?s.Vendor:i==1?s.Vendor+extra:extra,value,i==1?px*9/5:px*3/2,false,i==2?green:paper,true,compact:true,gain:i==2);
             }
             if(stockPage==2){
+                int columns=weaponView?5:10,percent=60/columns;
                 int cell=Math.Max(24,StockRow*2/3);
                 int visible=Math.Max(1,(Height-y-38)/cell);
-                stockEnd=Math.Max(0,(s.Capacity+9)/10-visible);
+                stockEnd=Math.Max(0,(s.Capacity+columns-1)/columns-visible);
                 stockOffset=Math.Min(stockEnd,stockOffset);
-                for(int r=0;r<visible;r++)for(int col=0;col<10;col++){
-                    int id=(r+stockOffset)*10+col+1;
+                for(int r=0;r<visible;r++)for(int col=0;col<columns;col++){
+                    int id=(r+stockOffset)*columns+col+1;
                     if(id>s.Capacity)break;
-                    var rect=new Rectangle(SX(col*6),y+cell*r,Inner*6/100-3,cell-3);
+                    var rect=new Rectangle(SX(col*percent),y+cell*r,Inner*percent/100-3,cell-3);
                     bool ok=s.Slots.TryGetValue(id,out var slot);
                     bool cached=s.Cached.Contains(id);
                     DashBox(g,rect,cached?Color.FromArgb(62,49,29):ok?Color.FromArgb(31,53,43):Color.FromArgb(42,40,37),rule.Color);
-                    if(!ok && owner.storageScan?.Unresolved.Contains(id)==true){
+                    if(!ok && ActiveScan?.Unresolved.Contains(id)==true){
                         AlertIcon(g,new(rect.X+1,rect.Bottom-15,14,14));
                     }
                     if(id==reviewId)g.DrawRectangle(Pens.Wheat,rect);
                     Label(id.ToString(),rect,cap,cached?Color.Wheat:ok?green:soft,true);
                     if(rect.Contains(mouse) && ok)Label(slot.Name+" × "+slot.Units,new(SX(63),y+cell*4,Inner*36/100,cell),px,paper);
                 }
-                string[] help={"Green = confirmed","Grey = unread or empty",s.Cached.Count>0?$"Gold = cached ({s.Cached.Count})":"Scroll through General Storage.","Hover items with a red !."};
+                string[] help={"Green = confirmed","Grey = unread or empty",s.Cached.Count>0?$"Gold = cached ({s.Cached.Count})":"Scroll through "+StoreName+".",weaponView?"Keep weapon slots uncovered.":"Hover items with a red !."};
                 for(int i=0;i<help.Length;i++)Label(help[i],new(SX(63),y+i*cell,Inner*36/100,cell),cap,i==0?green:soft);
                 if(s.Missing>0)Link("Next unread slot",new(SX(63),y+cell*5,Inner*34/100,StockButton),()=>{
                     for(int i=0;i<s.Capacity;i++){
                         reviewId=reviewId%s.Capacity+1;
-                        if(owner.storageScan?.Unresolved.Count>0?owner.storageScan.Unresolved.Contains(reviewId):
+                        if(ActiveScan?.Unresolved.Count>0?ActiveScan.Unresolved.Contains(reviewId):
                             !s.Slots.ContainsKey(reviewId))break;
                     }
-                    stockOffset=Math.Clamp((reviewId-1)/10-visible/2,0,stockEnd);
+                    stockOffset=Math.Clamp((reviewId-1)/columns-visible/2,0,stockEnd);
                     Invalidate();
                 });
-                if(overlay && setup.MyStash)Link("Rescan stash",new(SX(63),y+cell*7,Inner*34/100,StockButton),
-                    ()=>{owner.RestartStorage(fresh:true);Dismiss?.Invoke();});
+                if(CurrentTab && setup.MyStash)Link("Rescan stash",new(SX(63),y+cell*7,Inner*34/100,StockButton),
+                    ()=>{owner.RestartStorage(fresh:true,weapons:weaponView);Dismiss?.Invoke();});
                 return;
             }
             if(compactDetails && !SideDetails && shownStock.Length>0){

@@ -179,9 +179,25 @@ partial class Loot {
         }
         public void DrawLimit(Graphics g,string name,Rectangle bounds,bool selected=false){
             var single=Quote(name,1);
-            if(bounds.Height>=40){
-                Text(g,"Max "+Limit(single.Max).TrimEnd('×'),new(bounds.X,bounds.Y,bounds.Width,bounds.Height/2),
-                    bounds.Height>48?17:14,AtlasGold,true,StringAlignment.Far);
+            string value="Max "+Limit(single.Max).TrimEnd('×');
+            bool twoLines=bounds.Height>=40;
+            if(!twoLines)DashBox(g,bounds,Color.FromArgb(53,45,33),Color.FromArgb(97,76,45));
+            // Fit the complete glyph outlines, including the cached estimate symbol.
+            using var font=new Font("Segoe UI",twoLines?bounds.Height>48?17:14:12,FontStyle.Bold,GraphicsUnit.Pixel);
+            using var path=new System.Drawing.Drawing2D.GraphicsPath();
+            using var fmt=StringFormat.GenericTypographic;
+            path.AddString(value,font.FontFamily,(int)font.Style,font.Size,Point.Empty,fmt);
+            var ink=path.GetBounds();
+            float fit=Math.Min(1f,(bounds.Width-6)/ink.Width);
+            var state=g.Save();
+            float left=twoLines?bounds.Right-3-ink.Width*fit:bounds.X+(bounds.Width-ink.Width*fit)/2;
+            g.TranslateTransform(left-ink.Left*fit,bounds.Y+bounds.Height/(twoLines?4f:2f)-(ink.Y+ink.Height/2)*fit);
+            g.ScaleTransform(fit,fit);
+            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var gold=new SolidBrush(AtlasGold);
+            g.FillPath(gold,path);
+            g.Restore(state);
+            if(twoLines){
                 var lower=new Rectangle(bounds.X,bounds.Y+bounds.Height/2,bounds.Width,bounds.Height/2);
                 if(selected && single.Advantage is long gain && gain!=0){
                     CardMoney(g,gain,bounds.Right-25,lower.Y+lower.Height/2,12,bounds.Width-25,
@@ -190,10 +206,6 @@ partial class Loot {
                 }else Text(g,"craftable",lower,12,AtlasSoft,false,StringAlignment.Far);
                 return;
             }
-            var value="Max "+Limit(single.Max).TrimEnd('×');
-            DashBox(g,bounds,Color.FromArgb(53,45,33),Color.FromArgb(97,76,45));
-            int size=Math.Clamp((bounds.Width-4)*8/(5*value.Length),10,bounds.Height*3/5);
-            Text(g,value,bounds,size,AtlasGold,true,StringAlignment.Center);
         }
         public string RowHint(string name){
             var q=Quote(name,1);

@@ -7,6 +7,44 @@ using System.IO;
 
 partial class Loot {
     // Private videos stay outside the source tree. Read ordered, full-size frames.
+    public static int WeaponFrame(string file){
+        Init();
+        using var image=new Bitmap(file);
+        using var crop=image.Clone(NativeStash,System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        if(new StorageScan().Analyze(crop,false)!=null)throw new Exception("General accepted a weapon tab");
+        var scan=new StorageScan(weapons:true);
+        for(int i=0;i<2;i++){
+            var frame=scan.Analyze(crop,false);
+            Console.WriteLine($"tab={StashWidth(crop,50,201)} source={scan.CapacitySource} blocked={scan.Blocked} used={frame?.Used}/{frame?.Capacity} count={frame?.Read.Count} unread={frame?.Unread.Count}");
+            if(frame==null)return 1;
+            if(scan.Merge(frame)!=(i==1))throw new Exception("Two-frame confirmation");
+        }
+        foreach(var group in scan.Current.Slots.GroupBy(p=>p.Value))
+            Console.WriteLine($"{group.Key} slots={string.Join(",",group.Select(p=>p.Key))}");
+        var weapons=scan.Current;
+        Console.WriteLine($"Total {weapons.Vendor}");
+        if(!weapons.Complete || weapons.Vendor!=28776 || weapons.Slots.Count!=30 ||
+            weapons.Slots.Any(p=>p.Value.Units!=1 || p.Value.Name!=(p.Key==1?"Morgan":p.Key<=12?"Deux":p.Key<=25?"Spear":"Longsword")))
+            throw new Exception("Weapon counts or value");
+        using var v=new PreviewLauncher();
+        SampleStash(v);
+        var prior=v.storage;
+        v.stashVisible=true;
+        v.storageGeneral=false;
+        v.RecordStorage(weapons,true);
+        v.hubPerf.Drain();
+        if(v.storage!=prior || Storage.LoadWeapons().Vendor!=28776 || v.weaponStorage.History.Count!=1)
+            throw new Exception("Weapon data mixed into general storage");
+        string dir=Path.Combine(AppContext.BaseDirectory,"..","screens");
+        Directory.CreateDirectory(dir);
+        foreach(int width in new[]{960,1600}){
+            using var panel=new TradePanel(v,null,true,true){Size=new(width,width*9/16)};
+            panel.CheckWeaponPanel(dir);
+        }
+        CheckStorage();
+        Console.WriteLine("PASS 30 weapon slots, ammo excluded, independent storage, history, F8 and tab switching");
+        return 0;
+    }
     public static int StorageFrames(string folder){
         Init();
         var scan=new StorageScan();
@@ -77,6 +115,14 @@ partial class Loot {
             using(var g=Graphics.FromImage(badge))g.FillRectangle(Brushes.Black,1098,216,7,16);
             Expect(StorageBadge.Read(badge)==default,"covered digit");
         }
+        var weaponScan=new StorageScan(weapons:true);
+        var sword=new Stock("Longsword",1,525);
+        var bad=new Shelf(1,30,new(){[1]=sword with{Units=90}});
+        Expect(!weaponScan.Merge(bad) && !weaponScan.Merge(bad),"weapon counted ammo");
+        var one=new Shelf(1,30,new(){[5]=sword});
+        Expect(!weaponScan.Merge(one) && weaponScan.Merge(one) && weaponScan.Current.Vendor==525,"weapon value");
+        var empty=new Shelf(0,30,new());
+        Expect(!weaponScan.Merge(empty) && weaponScan.Merge(empty) && weaponScan.Current.Vendor==0,"empty weapon tab");
         var a=new Stock("Gold Key",2,2560);
         var b=new Stock("Silver Key",1,1260);
         var c=new Stock("Bronze Key",5,460);
@@ -215,6 +261,21 @@ partial class Loot {
         Console.WriteLine("PASS stash reorder, conflicts, overlap, quantities, capacity, quotes and navigation");
     }
     sealed partial class TradePanel {
+        public void CheckWeaponPanel(string dir){
+            using var bmp=new Bitmap(Width,Height);
+            DrawToBitmap(bmp,ClientRectangle);
+            if(!weaponView || stock.Length!=4 || stock.Sum(h=>h.Units)!=30)throw new Exception("Wrong F8 tab");
+            bmp.Save(Path.Combine(dir,$"Weapons-{Width}.png"));
+            hits.Single(h=>h.rect.Contains(Pad+20,StockHeader+StockMeta/2)).click();
+            if(weaponView || stock.Length!=12)throw new Exception("Cannot return to general");
+            DrawToBitmap(bmp,ClientRectangle);
+            hits.Single(h=>h.rect.Contains(Pad+(Small?76:Math.Clamp(Inner/8,91,140))+20,StockHeader+StockMeta/2)).click();
+            if(!weaponView || stock.Length!=4)throw new Exception("Cannot return to weapons");
+            stockPage=2;
+            LayoutStorageSearch();
+            DrawToBitmap(bmp,ClientRectangle);
+            bmp.Save(Path.Combine(dir,$"Weapons-review-{Width}.png"));
+        }
         public void PreviewSelection(Bitmap frame,string path){
             foreach(int page in new[]{1,2,0}){
                 stockPage=page;

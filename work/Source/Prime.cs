@@ -11,6 +11,8 @@ partial class Loot {
             "SetBase","ConfirmGain","ReadItems","Amount","ReadAmount","SampleIcon","StrongSplit","Recognize","StackDigits","ReadPair",
             "CachedMatch","IconFeatures","CachePixels","CopySnapshot","Match","Searching",
             "Row","WriteLog","ReconcileBox","Accept","RetryBagIcon","AddFind","SlotDetails",
+            "GearBounds","Side","VisibleBagSize","HighlightRim","CheckedCount","EmptyCorners",
+            "ResolveStartingGear","ResolveStartingStacks","ResolveTitleLoot","FormatMoney","UpdateHover",
             "Header","Edge","Filled","SameCounter","Signature","ReadQuantity","ObserveContainerSling"
         };
         foreach(var m in typeof(Loot).GetMethods(BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic))

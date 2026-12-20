@@ -141,6 +141,13 @@ partial class Loot {
                 Expect(clipped.Analyze(tall,true)==null && clipped.Blocked=="Uncover scrollbar",
                     "tall capture with hidden scrollbar");
             }
+            // The scaled leading 1 has a five-column gap. Never publish 10 for 110.
+            using(var g=Graphics.FromImage(badge))g.FillRectangle(Brushes.White,1053,216,7,16);
+            Glyph(1053,3,3,65535,65535);
+            Expect(StorageBadge.Read(badge)==default,"ambiguous leading one should require OCR");
+            using(var g=Graphics.FromImage(badge))g.FillRectangle(Brushes.White,1053,216,7,16);
+            Glyph(1054,3,3,65535,65535);
+            Expect(StorageBadge.Read(badge)==(110,215),"clear leading one");
             using(var g=Graphics.FromImage(badge))g.FillRectangle(Brushes.Black,1098,216,7,16);
             Expect(StorageBadge.Read(badge)==default,"covered digit");
         }

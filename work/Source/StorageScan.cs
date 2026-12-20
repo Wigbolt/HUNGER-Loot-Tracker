@@ -214,18 +214,24 @@ partial class Loot {
             CapacitySource=engine==null?"OCR unavailable":"Windows OCR";
             if(engine==null)return default;
             using var image=new SoftwareBitmap(BitmapPixelFormat.Gray8,w,h);
-            image.CopyFromBuffer(bytes.AsBuffer());
-            var words=engine.RecognizeAsync(image).AsTask().GetAwaiter().GetResult().Text.Replace(" ","").Split('/');
-            // A resampled slash can disappear from the grayscale OCR result.
-            if(words.Length!=2 && b.Tag is Size display && TallHud(display)){
-                for(int i=0;i<bytes.Length;i++)bytes[i]=bytes[i]<125?(byte)0:(byte)255;
+            (int used,int capacity) ReadBadge(){
                 image.CopyFromBuffer(bytes.AsBuffer());
-                words=engine.RecognizeAsync(image).AsTask().GetAwaiter().GetResult().Text.Replace(" ","").Split('/');
+                var words=engine.RecognizeAsync(image).AsTask().GetAwaiter().GetResult().Text.Replace(" ","").Split('/');
+                if(words.Length!=2 || !int.TryParse(words[0],out int used) || !int.TryParse(words[1],out int cap) ||
+                    used<0 || cap<1 || used>cap || cap>int.MaxValue/112)return default;
+                return (used,cap);
             }
-            if(words.Length!=2 || !int.TryParse(words[0],out int used) || !int.TryParse(words[1],out int cap) ||
-                used<0 || cap<1 || used>cap || cap>int.MaxValue/112)return default;
+            var result=ReadBadge();
+            // Resampling can erase the slash or a digit. Retry only invalid scaled reads.
+            if(result.capacity==0 && ScaledInput(b)){
+                var original=bytes;
+                bytes=Array.ConvertAll(original,v=>v<160?(byte)0:(byte)255);
+                result=ReadBadge();
+                bytes=original;
+            }
+            if(result.capacity==0)return default;
             last=bytes;
-            return text=(used,cap);
+            return text=result;
         }
         // A tooltip can hide half the artwork while leaving a high combined
         // edge score. Verify both rims independently against the outer gap.

@@ -12,7 +12,9 @@ partial class Loot {
     static Rectangle StorageArea(bool tall)=>tall?new Rectangle(67,275,1114,1165):StashGrid;
 
     // Selected storage tab has an ivory rim, the other a muted grey one.
-    static int StashWidth(Bitmap tabs,int dx=0,int dy=0){
+    static int StashWidth(Bitmap tabs,int dx=0,int dy=0)=>Math.Max(0,StashSelection(tabs,dx,dy));
+    const int SwitchingStorage=-2;
+    static int StashSelection(Bitmap tabs,int dx=0,int dy=0){
         int At(int x,int y)=>G(tabs,x+dx,y+dy);
         int Rim(int x){
             int sum=0;
@@ -21,8 +23,28 @@ partial class Loot {
             return sum/28;
         }
         int a=Rim(4),b=Rim(68);
-        if(Math.Max(a,b)<166 || Math.Min(a,b) is <35 or >135 || Math.Abs(a-b)<85)return 0;
-        for(int x=49;x<=62;x+=4)if(At(x,22)>65)return 0;
+        int bright=Math.Max(a,b),dim=Math.Min(a,b);
+        if(bright<166 || dim<35)return 0;
+        bool DarkGap(int y){
+            for(int x=49;x<=62;x+=4)if(At(x,y)>65)return false;
+            return true;
+        }
+        // A pointer over the edge of the button can extend into the divider.
+        bool covered=!DarkGap(22);
+        if(covered && !(DarkGap(5) && DarkGap(38)))return 0;
+        bool switching=bright<210 && dim>=145 && bright-dim<42;
+        if(covered || dim>135 || bright-dim<85){
+            // Hover lights the inactive button without changing the selected tab.
+            // Require an ivory selection and the dark cells of the 3x3 grid.
+            // During a crossfade neither tab is safe to use.
+            if(!switching && (bright<210 || dim>195 || bright-dim<42))return 0;
+            int cells=0;
+            for(int y=12;y<=30;y+=9)
+                for(int x=13;x<=31;x+=9)
+                    if(At(x,y)<a-34)cells++;
+            if(cells<5)return 0;
+            if(switching)return SwitchingStorage;
+        }
         return a>b?106:218;
     }
 
@@ -126,7 +148,7 @@ partial class Loot {
             inventorySpan=preparedDisplay.Width-2560;
             return true;
         }
-        width=StashWidth(wideHubStrip,viewLeft,33);
+        width=StashSelection(wideHubStrip,viewLeft,33);
         return false;
     }
 
@@ -135,11 +157,13 @@ partial class Loot {
         bool tall=TallHud(preparedDisplay);
         bool pricesEnabled=CanPriceInHub && hud.style.ShowIn(true,false);
         if(!pricesEnabled && (!setup.MyStash || !overlayEnabled || !HubOnly || ending))return false;
-        if(width<0){
+        if(width==-1){
             stashTabs??=new Bitmap(112,44);
             using(var g=Graphics.FromImage(stashTabs))CaptureRegion(g,50,201,112,44,true);
-            width=StashWidth(stashTabs);
+            width=StashSelection(stashTabs);
         }
+        // Stay in Château during the fade, without capturing either grid.
+        if(width==SwitchingStorage){stashItem=null;return true;}
         if(width==0)return false;
         stashVisible=true;
         storageGeneral=width==106;

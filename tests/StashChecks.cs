@@ -22,6 +22,7 @@ partial class Loot {
         }
     }
     static void CheckStash(){
+        CheckStorageTabs();
         using var app=new Loot();
         using var panel=new PriceLayer();
         var flour=TestItem("Flour",1,10);

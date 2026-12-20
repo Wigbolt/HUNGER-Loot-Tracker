@@ -2,6 +2,7 @@
 
 Windows x64 · Unsigned local performance test
 
+- Keep the saved stash while the first rows load after switching tabs. Hovering the inactive grid or weapon button no longer hides the stash. Wait for the selected tab to settle before scanning.
 - The stash bar shows newly confirmed slots and a green check when all occupied slots are verified. Cached slots still need confirmation.
 - Scroll first, then hover only the remaining red marks. Reopening a matching completed stash keeps the saved total without asking for another scan.
 - Scale fully captured inventory and loot panels directly from the current frame. Keep the existing path for clipped regions and hover samples.

@@ -73,6 +73,7 @@ partial class Loot {
     sealed class StorageScan {
         readonly Dictionary<int,Stock> previous=new();
         Storage resume;
+        int resumeRetries;
         // A stored slot is a previous observation, not evidence for the
         // current scan. Require two fresh frames and a distinctive layout.
         bool CanResume(Storage saved,Storage fresh,Shelf page){
@@ -94,10 +95,7 @@ partial class Loot {
                 if(saved.Slots.TryGetValue(id,out var prior) && prior!=value)return false;
             return true;
         }
-        void Restore(Storage next,Shelf frame){
-            var saved=resume;
-            resume=null;
-            if(!CanResume(saved,next,frame))return;
+        void Restore(Storage saved,Storage next){
             foreach(var (id,old) in saved.Slots){
                 if(next.Slots.ContainsKey(id))continue;
                 next.Slots[id]=old;
@@ -200,12 +198,18 @@ partial class Loot {
                 next.Cached.Remove(p.Key);
             }
             if(resume!=null && reset){
-                if(header && next.Used>0 && next.Slots.Count==0 && resume.Capacity==next.Capacity &&
-                    resume.Used==next.Used && resume.Slots.Count>0 && (frame.Read.Count>0 || frame.Unread.Count==0)){
+                // The first capture after a tab switch may only contain a few icons.
+                // Keep the save intact until two populated pages agree. Bound the
+                // wait for non-distinctive layouts and never relax CanResume.
+                if(CanResume(resume,next,frame))Restore(resume,next);
+                else if(header && next.Used>0 && resume.Capacity==next.Capacity &&
+                    resume.Used==next.Used && resume.Slots.Count>next.Slots.Count &&
+                    next.Slots.All(p=>!resume.Slots.TryGetValue(p.Key,out var old) || old==p.Value) &&
+                    resumeRetries++<3){
                     pending=frame;
                     return false;
                 }
-                Restore(next,frame);
+                resume=null;
             }
             Current=next;
             return true;

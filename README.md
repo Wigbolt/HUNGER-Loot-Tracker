@@ -12,26 +12,47 @@
 
 [Join Discord](https://discord.gg/RTkhmy8ZMt) · [☕ Support development on Ko-fi](https://ko-fi.com/wigbolt) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
-## New in RC188 · Faster loot prices, steadier raid totals
+## Scanner performance compared with RC187
 
-**Pick up an item and watch the next price appear.** Buddy checks newly revealed items sooner, clears labels when slots empty and keeps prices visible as you open a crafting recipe. The green F7 offer stays below the tooltip, in front of nearby price labels.
+| Scanner task | RC187 | Early RC188 | Speedup |
+|---|---:|---:|---:|
+| Match 10 unchanged icons | 0.283 ms | **0.070 ms** | 4.03× |
+| Read 50 stack counts | 0.134 ms | **0.026 ms** | 5.24× |
+| Read 50 scaled counts | 0.214 ms | **0.026 ms** | 8.13× |
+| Scan a 16:9 stash frame | 3.254 ms | **2.618 ms** | 1.24× |
+| Scan a 16:10 stash frame | 2.495 ms | **1.807 ms** | 1.38× |
+| Scan a 32:9 stash frame | 3.666 ms | **2.765 ms** | 1.33× |
 
-| What changed | Earlier RC188 build | After the change |
-| --- | ---: | ---: |
-| First raid inventory total | 141 ms | **66 ms** |
-| First container price from a readable panel | 108 ms | **94 ms** |
-| Restore a price after an interrupted read | 79 ms | **31 ms** |
-| Another price appears beside the first | 77 ms | **29 ms** |
-| Stash bar reflects a change | 208 ms | **113 ms** |
-| A marked Jacques Folly Key is confirmed | 482 ms | **194 ms** |
+## Storage and loot response times
 
-Local medians from separate tests during development. [See the test conditions and scanner comparisons with RC187](docs/RC188-performance.md).
+| Action | Before | After | Less time |
+|---|---:|---:|---:|
+| Confirm a marked Jacques Folly Key | 481.57 ms | **194.40 ms** | 60% |
+| Show a stash change in the top bar | 207.75 ms | **113.38 ms** | 45% |
+| Prepare the stash buffer on reopening | 2.72 ms | **1.75 ms** | 36% |
+| Show the first inventory total | 140.94 ms | **66.34 ms** | 53% |
+| Show the first price from a readable panel | 108.39 ms | **93.96 ms** | 13% |
+| Add another container price | 77.0 ms | **29.3 ms** | 62% |
+| Replace the last label with another slot | 77.8 ms | **29.9 ms** | 62% |
+| Restore a price after an interrupted read | 78.7 ms | **31.3 ms** | 60% |
+| Process the first recipe click | 5.20 ms | **3.05 ms** | 41% |
+| Prepare the first price slide | 9.15 ms | **7.73 ms** | 16% |
 
-- **Inventory** · Hovering your backpack or purse no longer makes covered loot look missing. Moving a verified pickup into your lockbox counts it once.
-- **Recognition** · Fixed price flicker on Cashmere Shawl, Latch Hook and Burgundy Ragout and a Weapon Storage scan that could stall at **28 / 30**.
-- **Stash** · Scroll first, then hover the remaining red marks. Click **F6**, **F7** or **F8** on the stash bar to open the corresponding tool.
+Local Windows medians. The second table compares separate RC188 development steps. The key test uses one shared icon. Results vary by hardware and scene. [Full timings, slower cases and test methods](docs/RC188-performance.md)
 
-**[Read all RC188 changes](docs/RELEASE-DRAFT.md)** · Includes the first crafting click, green bid timing, empty-slot checks, Alt+Tab, lockbox transfers and scanner benchmarks.
+## RC188 fixes
+
+- **Loot prices** stay steady on Cashmere Shawl, Latch Hook and Burgundy Ragout.
+- **Empty slots** clear their price even under the cursor glow.
+- **Ctrl+click** checks the last pickup sooner.
+- **Trading Post** can show the vendor price and bid together on a stable tooltip.
+- **F7 offers** stay below the tooltip, in front of neighbouring prices.
+- **Crafting** keeps loot prices visible on the first recipe click.
+- **Backpack and purse** tooltips no longer make covered loot drop from the total.
+- **Lockbox transfers** count a verified pickup once in raid history.
+- **Weapon Storage** reads the alternate 8 in 28 / 30.
+- **Stash markers** update sooner after two matching tooltip reads.
+- **Alt+Tab** can trigger an earlier scan when Windows reports a focus change.
 
 ## Tools for the Château
 
@@ -53,13 +74,13 @@ Open **Crafting Assistant** in the launcher or press **F6** in the Château. **C
 
 ### My Stash
 
-Open **General Storage** or **Weapon Storage** in the Château. Scroll slowly and pause briefly after each move. Press **F8** to review your scan or open **My Stash** in the launcher. **General** and **Weapons** keep separate totals and value histories. The combined vendor estimate uses both saved scans.
+Scroll through both storage tabs, pausing briefly after each move. **F8** shows separate totals and histories, plus a combined vendor estimate.
 
 - **Items** compares your stock with current buyer demand. **Extra total** uses the available quantities at each price above vendor. Select an item to view the calculation. **View all bids** opens Trading Post. The external arrow opens Companion.
 - **Scan review** shows which slots need attention. Hover items marked with a red ! to reveal their titles. Gold slots use cached values. Recheck shared icons after sorting or use **Rescan stash** in the overlay.
 - **Value history** shows the last fully confirmed scan per day over 7 or 30 days. A subtotal or a scan that still uses cached slots does not replace that day's complete reading.
 
-The launcher keeps your last inventory reading when the game closes. With market data enabled, bids refresh about every five minutes while Buddy runs. A grouped bid shows the first expiry. Offers can be filled earlier. Check Companion before trading.
+Buddy saves your last scan. Grouped bids show the earliest expiry. Check Companion before trading.
 
 ![My Stash showing buyer demand, expiry, vendor prices and potential extra value](docs/my-stash-186.png)
 
@@ -73,25 +94,9 @@ The launcher keeps your last inventory reading when the game closes. With market
 
 ![One confirmed day of stash value with six days without scans](docs/value-history-186.png)
 
-## Earlier crafting benchmarks
-
-| Preview time | RC163 | RC181 | Reduction |
-| --- | ---: | ---: | ---: |
-| Return to a previous material | 11.72 ms | **1.30 ms** | **89%** |
-| Switch to another material | 2.31 ms | **1.04 ms** | **55%** |
-| Open the first preview after setup | 16.58 ms | **14.35 ms** | **13%** |
-
-Median time to select and draw a preview in ten paired tests. [Test method and full results](docs/RC181-performance.md)
-
 ![Container loot with individual prices and a total](docs/loot-prices.png)
 
-## Architecture
-
-The Windows Forms app now separates [screen geometry](work/Source/DisplayGeometry.cs), [panel recognition](work/Source/PanelRecognition.cs), [raid detection](work/Source/RaidEntry.cs) and [item valuation](work/Source/InventoryValuation.cs). Each can be tested without running HUNGER.
-
-[Focus handling](work/Source/FocusSession.cs) coordinates background window capture and foreground DXGI scans. The [animated price layer](work/Source/PriceSlide.cs) reuses a Direct3D device for DirectComposition. [Search progress](work/Source/RevealProgress.cs) only affects the display, so a counter change cannot add loot.
-
-[Compare RC187 with RC188](https://github.com/Wigbolt/HUNGER-Loot-Tracker/compare/v1.0.0-rc.187...v1.0.0-rc.188) · [Display testing](#display-testing) · [Build from source](#build-from-source)
+[Earlier crafting benchmarks](docs/RC181-performance.md) · [Compare RC187 with RC188](https://github.com/Wigbolt/HUNGER-Loot-Tracker/compare/v1.0.0-rc.187...v1.0.0-rc.188) · [Display testing](#display-testing) · [Build from source](#build-from-source)
 
 ## Trading Post
 
@@ -123,7 +128,7 @@ Open **Crafting Assistant** and choose **Recipe book**. Search by recipe or ingr
 
 ![Recipe book showing ingredient costs and expected vendor profit for 15 Apple Pies](docs/recipe-186.png)
 
-For example, set **Apple Pie** to **15 crafts**. The calculator shows 45 Fine Cinnamon, 60 Fresh Apples and 60 Flour. With the bundled vendor prices and one pie per craft, the output is worth **24 silver and 75 copper more** than the ingredients.
+**15 Apple Pies** take 45 Fine Cinnamon, 60 Fresh Apples and 60 Flour. Vendor gain is **24 silver and 75 copper**.
 
 - Follow **View recipe** to craft an ingredient or **View uses** to find other recipes that need it.
 - Click a star or right-click a recipe or material to save it. **My wishlist** keeps your targets. **Materials** combines the quantities you need across recipes.
@@ -133,7 +138,7 @@ For example, set **Apple Pie** to **15 crafts**. The calculator shows 45 Fine Ci
 
 ![HUNGER Buddy overview with extraction rate, loot by map and recent expeditions using sample data](docs/overview-186.png)
 
-The sidebar puts **Crafting Assistant**, **Trading Post** and **My Stash** inside the launcher. In game, **F6**, **F7** and **F8** open the same tools over your stash. On **Overview**, select a map and scroll through **Recent expeditions** to find a report. You can revisit each setup choice in **Settings**.
+Open **F6** Crafting Assistant, **F7** Trading Post or **F8** My Stash in the Château. Find raid reports under **Overview → Recent expeditions**.
 
 ### Session and expedition reports
 
@@ -240,7 +245,7 @@ On Windows x64 with the [.NET 10 SDK](https://dotnet.microsoft.com/en-us/downloa
 .\work\Source\build.cmd
 ```
 
-The project embeds local recipe and skin catalogs when available. It needs no Companion credentials. The build produces a versioned EXE in `work\Source`. The first build may restore SDK components. No game installation is needed to compile. See [build.cmd](work/Source/build.cmd), [recognition](work/Source/Batch.cs), [capture](work/Source/Duplication.cs) and [raid detection](work/Source/RaidCycle.cs).
+[Build](work/Source/build.cmd) without the game or Companion credentials. The first build may restore SDK components. Find the EXE in `work\Source`.
 
 [Contributing and tests](CONTRIBUTING.md) · [Release procedure](docs/RELEASING.md) · [Security contact](SECURITY.md)
 

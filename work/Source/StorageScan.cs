@@ -269,10 +269,10 @@ partial class Loot {
         // A tooltip can hide half the artwork while leaving a high combined
         // edge score. Verify both rims independently against the outer gap.
         public static bool StorageRims(Bitmap b,int x,int y){
-            int top=0,bottom=0;
+            int top=0,bottom=0,below=Math.Min(y+108,b.Height-1);
             for(int i=x+10;i<x+98;i+=9){
                 if(G(b,i,y)>G(b,i,y-3)+12)top++;
-                if(G(b,i,y+105)>G(b,i,Math.Min(y+108,b.Height-1))+12)bottom++;
+                if(G(b,i,y+105)>G(b,i,below)+12)bottom++;
             }
             return top>=4 && bottom>=4;
         }
@@ -361,10 +361,11 @@ partial class Loot {
             if(used==0)return new(0,capacity,new());
             int height=tall?1176:1016,rows=(capacity+columns-1)/columns;
             int travel=Math.Max(0,rows*112-height),scroll=0;
+            int edge=Math.Min(b.Height,275+height);
             if(travel>0){
                 var lit=new List<int>();
                 // Tall layouts extend eleven pixels past the normalized capture. Keep full thumb geometry.
-                for(int y=275;y<Math.Min(b.Height,275+height);y++)if(G(b,1199,y)>Math.Max(G(b,1194,y),G(b,1204,y))+30)lit.Add(y);
+                for(int y=275;y<edge;y++)if(G(b,1199,y)>Math.Max(G(b,1194,y),G(b,1204,y))+30)lit.Add(y);
                 double thumb=(height-6d)*height/(rows*112);
                 if(lit.Count==0 || Math.Abs(lit.Count-thumb)>Math.Max(24,thumb*.12))
                     return Weapons?null:ResolveCovered(b,used,capacity,height,verified);
@@ -400,13 +401,13 @@ partial class Loot {
                     int id=r*columns+col+1,x=67+col*(width+6);
                     if(id>capacity)break;
                     int best=160,row=-1;
-                    for(int y=Math.Max(275,guess-2);y<=Math.Min(guess+2,Math.Min(b.Height,275+height)-107);y++){
+                    for(int y=Math.Max(275,guess-2);y<=Math.Min(guess+2,edge-107);y++){
                         int score=0;
                         for(int i=x+10;i<x+98;i+=9)
                             score+=Math.Min(70,G(b,i,y)-G(b,i,y+5))+Math.Min(70,G(b,i,y+105)-G(b,i,y+100));
                         if(score>best){best=score;row=y;}
                     }
-                    if(row<0 || row+106>=b.Height || !StorageRims(b,x,row))continue;
+                    if(row<0 || row+106>=edge || !StorageRims(b,x,row))continue;
                     if(Weapons && (!StorageRims(b,x+112,row) || !WideSlot(b,x,row)))continue;
                     int index=-1;
                     if(HubFilled(b,x,row,width)){
@@ -470,9 +471,13 @@ partial class Loot {
                 System.Drawing.Imaging.PixelFormat.Format32bppArgb);
             try{
                 scanPixels=buffer??=new int[2560*1440];
-                for(int y=200;y<b.Height;y++)
-                    System.Runtime.InteropServices.Marshal.Copy(bits.Scan0+y*bits.Stride,scanPixels,2560*y,b.Width);
+                for(int y=200;y<bits.Height;y++)
+                    System.Runtime.InteropServices.Marshal.Copy(bits.Scan0+y*bits.Stride,scanPixels,2560*y,bits.Width);
             }finally{b.UnlockBits(bits);}
+            return AnalyzeBuffer(b,tall,verified);
+        }
+        public Shelf AnalyzeBuffer(Bitmap b,bool tall,Entry verified=null){
+            scanPixels=buffer;
             cachedFrame=b;
             try{return Read(b,tall,verified);}
             finally{cachedFrame=null;scanPixels=null;}

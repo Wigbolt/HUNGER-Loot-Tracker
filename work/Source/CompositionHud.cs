@@ -36,12 +36,13 @@ internal sealed unsafe class CompositionHud : IDisposable
     public int Uploads {get;private set;}
 
     public string Adapter {get;}
-    // One cached D3D device per Slide UI thread. Every constructor retains its
-    // own reference. Targets, visuals and surfaces remain window-owned.
-    [ThreadStatic] static nint slideDevice;
+    // Share prepared D3D and D2D devices only on the same UI thread and GPU.
+    // Targets, visuals, surfaces and composition commits remain window-owned.
+    [ThreadStatic] static nint slideDevice,slideD2D;
     [ThreadStatic] static string slideAdapter;
     internal static bool SlideDeviceReady=>slideDevice!=0 && Call(slideDevice,39)>=0;
     internal static void ResetSlideDevice(){
+        Drop(ref slideD2D);
         Drop(ref slideDevice);
         slideAdapter=null;
     }
@@ -49,7 +50,8 @@ internal sealed unsafe class CompositionHud : IDisposable
         this.size=size;
         nint d3d=0,dxgi=0,d2d=0,d=0,t=0,v=0,s=0;
         try {
-            if(slide && SlideDeviceReady){
+            if(SlideDeviceReady && (slide ||
+                Duplication.WithPrimary(Size.Empty,static (_,_)=>{})==slideAdapter)){
                 Adapter=slideAdapter;
                 d3d=slideDevice;
                 Marshal.AddRef(d3d);
@@ -68,7 +70,16 @@ internal sealed unsafe class CompositionHud : IDisposable
             }
             Guid iid=new("54ec77fa-1377-44e6-8c32-88fd5f44c84c");
             Check(Marshal.QueryInterface(d3d,in iid,out dxgi));
-            Check(D2D1CreateDevice(dxgi,0,&d2d));
+            if(slideD2D!=0 && d3d==slideDevice){
+                d2d=slideD2D;
+                Marshal.AddRef(d2d);
+            }else{
+                Check(D2D1CreateDevice(dxgi,0,&d2d));
+                if(slide){
+                    Marshal.AddRef(d2d);
+                    slideD2D=d2d;
+                }
+            }
             iid=new Guid("5f4633fe-1e08-4cb8-8c75-ce24333f5602");
             Check(DCompositionCreateDevice2(d2d,&iid,&d));
             device=d;
@@ -152,15 +163,21 @@ internal sealed unsafe class CompositionHud : IDisposable
             }
             long upload=System.Diagnostics.Stopwatch.GetTimestamp();
             var bits=bitmap.LockBits(new Rectangle(Point.Empty,size),ImageLockMode.ReadOnly,bitmap.PixelFormat);
-            nint layer=0;
+            nint layer=layers[index];
             try {
-                var props=new BitmapProps{Format=87,Alpha=1,DpiX=96,DpiY=96};
-                Check(((delegate* unmanaged[Stdcall]<nint,Size,nint,uint,BitmapProps*,nint*,int>)Method(context,4))
-                    (context,size,bits.Scan0,(uint)bits.Stride,&props,&layer));
+                // ID2D1Bitmap::CopyFromMemory, same size and premultiplied BGRA format.
+                // Keep the create path for unsupported updates and device errors.
+                if(layer==0 || ((delegate* unmanaged[Stdcall]<nint,nint,nint,uint,int>)Method(layer,10))
+                    (layer,0,bits.Scan0,(uint)bits.Stride)<0){
+                    layer=0;
+                    var props=new BitmapProps{Format=87,Alpha=1,DpiX=96,DpiY=96};
+                    Check(((delegate* unmanaged[Stdcall]<nint,Size,nint,uint,BitmapProps*,nint*,int>)Method(context,4))
+                        (context,size,bits.Scan0,(uint)bits.Stride,&props,&layer));
+                    Drop(ref layers[index]);
+                    layers[index]=layer;
+                }
             } finally {bitmap.UnlockBits(bits);}
-            Drop(ref layers[index]);
             keys[index]=key;
-            layers[index]=layer;
             UploadMs+=System.Diagnostics.Stopwatch.GetElapsedTime(upload).TotalMilliseconds;
             Uploads++;
         }

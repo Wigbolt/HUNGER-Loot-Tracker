@@ -33,6 +33,13 @@ partial class Loot {
     long nextStorage,lastStorageLog,lastStorage;
     int badStorage;
     int[] storagePixels;
+    // Same 2560-pixel stride as Pixel(). The UI never writes while storageWork
+    // owns the capture. Keep the pinned array alive for the lifetime of the bitmap.
+    static unsafe Bitmap StorageCapture(int height,int[] pixels){
+        fixed(int* data=pixels)
+            return new Bitmap(NativeStash.Width,height,2560*4,
+                System.Drawing.Imaging.PixelFormat.Format32bppArgb,(IntPtr)data);
+    }
     int storageEpoch,workEpoch;
 
     sealed record Holding(string Name,long Units,long Price,Bid[] Orders){
@@ -156,8 +163,10 @@ partial class Loot {
                     bool tall=TallHud(preparedDisplay);
                     int height=tall?1440:NativeStash.Height;
                     if(storageBitmap?.Height!=height){
+                        storagePixels??=GC.AllocateArray<int>(2560*1440,pinned:true);
+                        var next=StorageCapture(height,storagePixels);
                         storageBitmap?.Dispose();
-                        storageBitmap=new Bitmap(NativeStash.Width,height);
+                        storageBitmap=next;
                     }
                     var image=storageBitmap;
                     image.Tag=scale==1?null:(object)preparedDisplay;
@@ -166,11 +175,11 @@ partial class Loot {
                     if(storageScan==null)storagePaused=true;
                     var saved=storageGeneral?storage:weaponStorage;
                     bool fresh=storageGeneral?forceFreshStorage:forceFreshWeapons;
-                    var scan=storageScan??=new StorageScan(storagePixels??=new int[2560*1440],
+                    var scan=storageScan??=new StorageScan(storagePixels,
                         fresh?null:saved,weapons:weapons);
                     workEpoch=storageEpoch;
                     var verified=hoverSample && stashItem?.slot==-1?stashItem:null;
-                    storageWork=Task.Run(()=>scan.Analyze(image,tall,verified));
+                    storageWork=Task.Run(()=>scan.AnalyzeBuffer(image,tall,verified));
                 }
             }catch(Exception ex){
                 storageMarks?.Hide();

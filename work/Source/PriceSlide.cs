@@ -115,9 +115,9 @@ partial class Loot {
                 }
             }
             // Pay the first composition commit once during window preparation.
-            // Present clears the surface. No bitmap upload, animation or Show.
+            // Upload a transparent layer without showing the window or starting motion.
             public void PrimeHiddenSurface(){
-                if(!Visible && renderer.Commits==0)renderer.Present(static _=>{});
+                if(!Visible && renderer.Commits==0)renderer.Present(static gpu=>gpu.Layer(0,"",static _=>{},1));
             }
             public void Render(Form owner,Rectangle bounds,Action<Graphics> paint,float from,float to,double seconds,ref PaintTiming timing){
                 long start=Stopwatch.GetTimestamp();

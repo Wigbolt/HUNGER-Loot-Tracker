@@ -885,6 +885,13 @@ partial class Loot : Form
         return result;
     }
     Timer pulse = new Timer { Interval = 145 };
+    int resumeInterval;
+    // Move just the confirmation tick forward. Never commit a single observation.
+    int ConfirmationDelay(int normal,bool full,bool firstBaseline){
+        if(full)return firstBaseline && start==null && candidate.Length>0 &&
+            Control.MouseButtons==MouseButtons.None ? 45 : normal;
+        return prices.TakeFirstCheck() && Control.MouseButtons==MouseButtons.None ? 35 : normal;
+    }
     CheckBox automatic = new PanelCheck { Checked = true, Text = "Auto scan", FlatStyle = FlatStyle.Flat };
     string candidate = "", previous = "";
     DateTime confirmed;
@@ -3089,6 +3096,7 @@ partial class Loot : Form
                     var prev=previous;
                     long liveBytes=GC.GetAllocatedBytesForCurrentThread();
                     long liveStart=System.Diagnostics.Stopwatch.GetTimestamp();
+                    bool firstBaseline=start==null && candidate.Length==0;
                     using(new Measure(Stage.Live))Live(frame,ready);
                     cost.Live=GC.GetAllocatedBytesForCurrentThread()-liveBytes;
                     sample.Live=System.Diagnostics.Stopwatch.GetElapsedTime(liveStart).TotalMilliseconds;
@@ -3097,7 +3105,10 @@ partial class Loot : Form
                     bool settled=full && start!=null && prev==previous && !awaitingGain &&
                         hoverGrid=="full accepted" && !retryingTransfer && pendingCapacity=="" &&
                         Control.MouseButtons==MouseButtons.None && pointer==GridCursor;
-                    pulse.Interval=cadence.Delay(full,settled,pointer);
+                    int normal=cadence.Delay(full,settled,pointer);
+                    int delay=ConfirmationDelay(normal,full,firstBaseline);
+                    if(delay!=normal)resumeInterval=normal;
+                    pulse.Interval=delay;
                     sample.Slowed=full && pulse.Interval==145;
                 }
                 else {
@@ -4575,6 +4586,12 @@ partial class Loot : Form
         public List<Rectangle> Misses=>memory.Misses;
         List<TagPrice> labels;
         public bool SingleRepeated=>memory.SingleRepeated;
+        bool firstCheck,checkedOpening;
+        public bool TakeFirstCheck(){
+            if(!firstCheck || checkedOpening)return false;
+            checkedOpening=true;
+            return true;
+        }
         public int revealed, allItems, depth;
         RevealProgress discovery;
         int displayTotal;
@@ -4589,6 +4606,7 @@ partial class Loot : Form
         }
         public void ClearAll()
         {
+            firstCheck=checkedOpening=false;
             ResetCraft();
             lastComplete=0;
             painted.Clear();
@@ -4646,6 +4664,8 @@ partial class Loot : Form
             using(new PriceStep(Part.Confirm)){
             stable=memory.Confirm(frame,tags,scrollRow,now,pressed,
                 scrollRow>0 || (gridDepth>0 && hiddenCount==0 && unknownCount==0) ? shown : null);
+            firstCheck=!checkedOpening && !pressed && !Visible && stable.Count==0 &&
+                tags.Exists(t=>t.qty>0 && !t.held && !t.behindTooltip);
             labels=memory.ForDisplay(frame,tags,stable,scrollRow,now,pressed,cursor);
             }
             bool same=CompareLabels(out int extent);
@@ -6612,6 +6632,7 @@ partial class Loot : Form
             clickProbe.Tick += delegate { CheckClick(); };
             pulse.Tick += delegate
             {
+                if(resumeInterval!=0){pulse.Interval=resumeInterval;resumeInterval=0;}
                 ScanTick();
             };
             if(usePrepare){PrepareActions();if(showPrices.Checked)prices.PrepareWindow();}

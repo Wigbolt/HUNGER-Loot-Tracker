@@ -143,6 +143,7 @@ partial class Loot
         raidLocation=map;
         hud.PromptAtSpawn();
         WriteLog("AUTO START  "+(map??"unknown map")+" via "+kind+". Awaiting starting gear.");
+        if(panelWake!=null)WriteLog(panelWake.Summary());
     }
 
     void ProbeEntry()

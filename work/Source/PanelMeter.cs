@@ -100,6 +100,7 @@ partial class Loot {
     }
     readonly Samples residual=new("post-other"),repeats=new("inventory-repeat"),containers=new("container"),roaming=new("raid-idle"),reopens=new("inventory-reopen"),showCosts=new("actions-reopen");
     void FlushPanels(){
+        if(panelWake!=null)inventoryLog.Add(panelWake.Summary());
         residual.Flush(inventoryLog);repeats.Flush(inventoryLog);containers.Flush(inventoryLog);roaming.Flush(inventoryLog);
         reopens.Flush(inventoryLog);showCosts.Flush(inventoryLog);
         priceSamples.Flush(priceLog);stableSamples.Flush(priceLog);

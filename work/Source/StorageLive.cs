@@ -38,6 +38,42 @@ partial class Loot {
         verified!=null && now>=priorityAfter ? storageScan?.MarkedTitle(verified)??0 : 0;
     int badStorage;
     int[] storagePixels;
+    Task<int[]> storageReserve;
+    long reserveUntil;
+    bool storagePrepared;
+    static int[] AllocateStoragePixels()=>GC.AllocateArray<int>(2560*1440,pinned:true);
+    // Reserve only memory. Never capture game pixels or create a bitmap on this worker.
+    static int[] PrepareStoragePixels(){
+        try{
+            var pixels=AllocateStoragePixels();
+            for(int i=0;i<pixels.Length;i+=1024)pixels[i]=0;
+            return pixels;
+        }catch(OutOfMemoryException){return null;}
+    }
+    void ManageStorageReserve(){
+        if(!storagePrepared && hubLooks<3 && storagePixels==null)return;
+        if(storageReserve!=null && Environment.TickCount64>=reserveUntil)storageReserve=null;
+        if(!setup.MyStash || !HubOnly){
+            storagePrepared=false;
+            storageReserve=null;
+            if(storageBitmap==null)storagePixels=null;
+        }else if(!storagePrepared && usePrepare && hubLooks>=3 && !stashVisible && wasFocused==true){
+            storagePrepared=true;
+            if(storagePixels==null){
+                reserveUntil=Environment.TickCount64+60000;
+                storageReserve=Task.Run(PrepareStoragePixels);
+            }
+        }
+    }
+    string EnsureStoragePixels(){
+        if(storagePixels!=null)return "reuse";
+        // A fast open must not wait on a worker or depend on the reservation.
+        if(storageReserve?.IsCompletedSuccessfully==true)storagePixels=storageReserve.Result;
+        storageReserve=null;
+        if(storagePixels!=null)return "prepared";
+        storagePixels=AllocateStoragePixels();
+        return "cold";
+    }
     // Same 2560-pixel stride as Pixel(). The UI never writes while storageWork
     // owns the capture. Keep the pinned array alive for the lifetime of the bitmap.
     static unsafe Bitmap StorageCapture(int height,int[] pixels){
@@ -153,8 +189,9 @@ partial class Loot {
             if(recipeBook==null && now-lastStorage>750){
                 if(storageScan!=null)RestartStorage();
                 if(storageWork?.IsCompleted!=false && storageBitmap!=null){
-                    storageBitmap.Dispose();storageBitmap=null;storagePixels=null;
+                    storageBitmap.Dispose();storageBitmap=null;
                 }
+                if(storageBitmap==null && (!setup.MyStash || !HubOnly || now-lastStorage>30000))storagePixels=null;
             }
             return;
         }
@@ -202,8 +239,9 @@ partial class Loot {
                     nextStorage=now+220;
                     bool tall=TallHud(preparedDisplay);
                     int height=tall?1440:NativeStash.Height;
+                    string buffer="active";
                     if(storageBitmap?.Height!=height){
-                        storagePixels??=GC.AllocateArray<int>(2560*1440,pinned:true);
+                        buffer=EnsureStoragePixels();
                         var next=StorageCapture(height,storagePixels);
                         storageBitmap?.Dispose();
                         storageBitmap=next;
@@ -211,7 +249,7 @@ partial class Loot {
                     var image=storageBitmap;
                     image.Tag=scale==1?null:(object)preparedDisplay;
                     using(var g=Graphics.FromImage(image))CaptureRegion(g,0,0,image.Width,height,true);
-                    if(storageScan==null)WriteLog($"STASH capture source={hubPerf.Source} origin={viewLeft} size={preparedDisplay} gdiCalls={hubPerf.Calls}");
+                    if(storageScan==null)WriteLog($"STASH capture source={hubPerf.Source} origin={viewLeft} size={preparedDisplay} gdiCalls={hubPerf.Calls} buffer={buffer}");
                     if(storageScan==null)storagePaused=true;
                     var saved=storageGeneral?storage:weaponStorage;
                     bool fresh=storageGeneral?forceFreshStorage:forceFreshWeapons;

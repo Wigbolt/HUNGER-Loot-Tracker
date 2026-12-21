@@ -16,7 +16,8 @@ partial class Loot {
                busy || ending || !automatic.Checked || !Enabled || !hud.locked || displayDirty ||
                showing.Value==(inventoryOpen || inContainer))return;
         }else if(wasFocused==(foreground==liveWindow))return;
-        ScanTick();
+        panelWake.Started++;
+        ScanTick(showing==true?"show":showing==false?"hide":"focus",panelWake.SignalAt);
     }
 
     sealed partial class PanelWake : IDisposable {
@@ -36,6 +37,10 @@ partial class Loot {
         bool? pending;
         bool focused,disposed;
         long lastCursor;
+        public long SignalAt { get; private set; }
+        int shows,hides,focusChanges,fired;
+        public int Started;
+        public string Summary()=>$"wake cumulative cursorHook={cursorHook!=0} focusHook={focusHook!=0} shows={shows} hides={hides} focus={focusChanges} fired={fired} started={Started}";
         public PanelWake(Action<bool?> scan){
             this.scan=scan;
             notify=Receive;
@@ -61,18 +66,24 @@ partial class Loot {
                 bool next=window==game;
                 if(focused==next)return;
                 focused=next;
+                focusChanges++;
                 Request(null);
             }else if(hook==cursorHook && obj==CursorObject && focused){
+                if(kind==Show)shows++;else hides++;
                 Request(kind==Show);
             }
         }
         void Request(bool? showing){
             if(disposed || (timer.Enabled && pending==null))return;
             if(showing.HasValue){
-                if(timer.Enabled){pending=showing;return;}
+                if(timer.Enabled){
+                    if(pending!=showing)SignalAt=System.Diagnostics.Stopwatch.GetTimestamp();
+                    pending=showing;return;
+                }
                 if(Environment.TickCount64-lastCursor<75)return;
             }
             pending=showing;
+            SignalAt=System.Diagnostics.Stopwatch.GetTimestamp();
             timer.Interval=showing==true?25:1;
             timer.Start();
         }
@@ -81,6 +92,7 @@ partial class Loot {
             timer.Stop();
             if(disposed)return;
             if(pending.HasValue)lastCursor=Environment.TickCount64;
+            fired++;
             scan(pending);
         }
         public void Dispose(){

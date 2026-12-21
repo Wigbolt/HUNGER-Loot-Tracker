@@ -2018,7 +2018,7 @@ partial class Loot : Form
     bool inventoryOpen;
     IntPtr gameWindow;
 
-    async void ScanTick()
+    async void ScanTick(string wake=null,long signalAt=0)
     {
         if(recipeBook!=null){
             hubPerf.Stop();
@@ -2092,6 +2092,8 @@ partial class Loot : Form
                     roaming.Add(total,inventoryLog);
             }
             CaptureTrace(total,measuredPanel);
+            if(wake!=null)
+                inventoryLog.Add(FormattableString.Invariant($"qpc={sample.Begin} wake={wake} waitMs={System.Diagnostics.Stopwatch.GetElapsedTime(signalAt,sample.Begin).TotalMilliseconds:F3} scanMs={total:F3} panel={measuredPanel} inventory={inventoryOpen} container={inContainer} focused={wasFocused}"));
             if(total>=SlowMs && (sample.Path!=null || hubPerf.Source!=null || hubPerf.Calls>0 || hubPerf.FlushMs>0))
                 TraceSlow(total);
         } finally {
@@ -2780,6 +2782,7 @@ partial class Loot : Form
     }
     void FinishRun(DialogResult choice, DateTime ended)
     {
+        if(panelWake!=null)WriteLog(panelWake.Summary());
         FlushPanels();
         Directory.CreateDirectory(reportFolder);
         string path = Path.Combine(reportFolder, "history.txt");
@@ -6671,6 +6674,7 @@ partial class Loot : Form
         };
         FormClosed += delegate
         {
+            if(panelWake!=null)inventoryLog.Add(panelWake.Summary());
             panelWake?.Dispose();
             panelWake=null;
             FlushPng();

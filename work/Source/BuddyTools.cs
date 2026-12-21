@@ -245,6 +245,7 @@ partial class Loot {
             !Enabled || recipeBook!=null || gameWindow==0 || GetForegroundWindow()!=gameWindow ||
             hoverReason=="focus-lost" || !HungerFocused(gameWindow);
     void SyncBuddyTools(){
+        ManageStorageReserve();
         if(BuddyToolsBlocked){
             CloseBuddyTools();
             return;

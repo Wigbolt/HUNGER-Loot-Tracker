@@ -61,6 +61,7 @@ partial class Loot {
         liveWindow=gameWindow;
         livePid=pid;
         liveStamp=stamp;
+        panelWake?.Attach(gameWindow,pid);
     }
     bool QueueIdentity(bool focused,long now){
         GetWindowThreadProcessId(queueWindow,out uint current);

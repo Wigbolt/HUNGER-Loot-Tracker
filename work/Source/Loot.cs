@@ -6649,8 +6649,10 @@ partial class Loot : Form
                 WriteLog("PRICE OVERLAY " + (prices.Visible ? "shown via " + panelMode : "hidden"));
             };
             clickProbe.Tick += delegate { CheckClick(); };
+            if(DefaultOn("LOOT_PANEL_WAKE"))panelWake=new PanelWake(WakeScan);
             pulse.Tick += delegate
             {
+                panelWake?.Cancel();
                 if(resumeInterval!=0){pulse.Interval=resumeInterval;resumeInterval=0;}
                 ScanTick();
             };
@@ -6669,6 +6671,8 @@ partial class Loot : Form
         };
         FormClosed += delegate
         {
+            panelWake?.Dispose();
+            panelWake=null;
             FlushPng();
             StopMarketSync();
             ClearSearch();

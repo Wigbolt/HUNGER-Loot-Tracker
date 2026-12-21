@@ -2,7 +2,7 @@
 
 Previously HUNGER Loot Tracker. The download and executable still use the LootTracker name so existing clients can update. Settings, raid history and your wishlist stay in the same folder.
 
-**1.0.0-rc.188** · Windows x64 local test build by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.188** · Windows x64 pre-release by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. Loot tracking runs locally and works offline.
 

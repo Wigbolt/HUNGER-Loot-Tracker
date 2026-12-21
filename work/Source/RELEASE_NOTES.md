@@ -1,10 +1,16 @@
 # HUNGER Buddy 1.0.0-rc.188
 
-Windows x64 · Unsigned local performance test
+Windows x64 · Unsigned pre-release
 
-- Test faster raid inventory and container checks when Windows reports game cursor visibility changes.
-- Recheck focus on Alt+Tab. Regular scanning remains active if notifications are unavailable.
-- Check for stale prices when removing the last item from a container.
+## Faster loot prices, steadier raid totals
+
+- New and returning container labels appear sooner. In local development tests, a second label took 29 ms instead of 77 ms after recognition. The first readable label stayed around 32 ms.
+- The Trading Post offer can appear with the vendor price. It stays below the tooltip and in front of container labels. If the card is slow to settle, the vendor price can still appear first.
+- The first crafting click keeps prices visible while recipe details open. Confirmed empty slots clear sooner.
+- Backpack and purse tooltips no longer remove covered items from the tracker. Fixed a Cashmere Shawl price flicker and duplicate pickup history after a verified move to the lockbox.
+- Stash feedback arrives sooner. Marked slots still require two matching reads. Fixed the Weapon Storage counter getting stuck on “Check capacity badge” at 28 / 30.
+
+[Performance tests and limitations](https://github.com/Wigbolt/HUNGER-Loot-Tracker/blob/v1.0.0-rc.188/docs/RC188-performance.md)
 
 Verify the Windows archive before launching LootTracker-1.0.0-rc.188.exe.
 

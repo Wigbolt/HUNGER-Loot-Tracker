@@ -19,6 +19,8 @@ partial class Loot {
             new[]{15360,32638,49603,49539,50115,32767,7168},
             new[]{248,510,50055,62211,16131,4094,508}
         };
+        // A second rasterization of 8 has a stronger centre stroke and rounded ends.
+        static readonly int[] roundedEight={7704,32638,57831,49347,49347,32638,15900};
         static int Match(ReadOnlySpan<int> ink){
             int best=1000,second=1000,result=-1;
             for(int d=0;d<digits.Length;d++){
@@ -27,7 +29,11 @@ partial class Loot {
                 if(errors<best){second=best;best=errors;result=d;}
                 else second=Math.Min(second,errors);
             }
-            return best<=12 && second-best>=7?result:-1;
+            if(best<=12 && second-best>=7)return result;
+            int distance=0;
+            for(int i=0;i<7;i++)distance+=BitOperations.PopCount((uint)(ink[i]^roundedEight[i]));
+            int other=result==8?second:best;
+            return distance<=4 && other-distance>=7?8:-1;
         }
         static int Number(ReadOnlySpan<int> ink,int right,out int start){
             int result=0;

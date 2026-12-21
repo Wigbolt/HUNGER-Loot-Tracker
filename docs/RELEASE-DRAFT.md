@@ -1,56 +1,42 @@
-# HUNGER Buddy RC186 — Crafting Assistant & Weapon Storage
+# HUNGER Buddy RC188 — Faster loot prices, steadier raid totals
 
-Windows x64 · Unsigned pre-release
+**Windows x64 · Pre-release · Unsigned**
 
-[Download for Windows x64](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.186/LootTracker-1.0.0-rc.186-win-x64.zip) · [SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.186/SHA256SUMS.txt) · [Installation guide](https://github.com/Wigbolt/HUNGER-Loot-Tracker#your-first-raid)
+[Download RC188](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.188/LootTracker-1.0.0-rc.188-win-x64.zip) · [SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.188/SHA256SUMS.txt) · [Install guide](https://github.com/Wigbolt/HUNGER-Loot-Tracker/tree/v1.0.0-rc.188#your-first-raid)
 
-![Looting a jacket in HUNGER with three Damp Rags and the green F7 offers bar](raid-hover.png)
+When a second item appears in a container, Buddy can now confirm its price while you're still looking at it. Hover your backpack or purse and the tracker keeps your last reliable total while the tooltip covers your loot.
 
-*From a raid. The vendor pays 12 copper for all three Damp Rags. A buyer offered 50 silver for one. Press **F7** to check the orders.*
+![A raid hover showing the stack value and a green F7 buyer offer for Damp Rags](raid-hover.png)
 
-## Crafting Assistant
+*The vendor pays 12 copper for the stack. A player offered 50 silver for each rag. Press **F7** to check the order before selling.*
 
-Press **F6** in the Château or open **Crafting Assistant** in the launcher. After scanning General Storage, start with **Craftable now**. See how many items you can make, which ingredient limits you and how much you could gain compared with selling the materials.
+## Less waiting while you loot
 
-- Use **Almost there** to find recipes missing one or two ingredient types and check what buying them would cost.
-- Compare **Most profitable** and **Better to sell**. Estimates assume one output per craft and depend on saved stock, available offers and vendor prices.
-- Select **Plan craft** for quantity controls, detailed prices and the wishlist. Saving a plan leaves your stash untouched.
-- Choose **Recipe book** to browse recipes and vendor estimates without a stash scan.
+| What we timed | Before | After | Less time |
+| --- | ---: | ---: | ---: |
+| Show a second price beside an existing one | 77 ms | **29 ms** | 62% |
+| Show a price after an interrupted read | 79 ms | **31 ms** | 60% |
+| Update the stash bar after a change | 208 ms | **113 ms** | 45% |
+| Confirm a marked Jacques Folly Key | 482 ms | **194 ms** | 60% |
 
-### Crafting Assistant previews
+Local median timings from individual stages of RC188 development. The first readable container price stayed around 32 ms. The key test used one shared icon. Your results depend on the scene and hardware.
 
-![Crafting Assistant showing the limiting ingredient and total gain for 12 Deux](deux-f6-186.png)
+**Compared with RC187**, the first RC188 scanner build processed the same ten icons **4× as fast** and read 50 scaled stack counts **8× as fast** in repeat tests. These figures measure specific scanner tasks. Game FPS and live Radeon performance remain unverified. [See the measurements and limits](https://github.com/Wigbolt/HUNGER-Loot-Tracker/blob/v1.0.0-rc.188/docs/RC188-performance.md)
 
-![Crafting Assistant in the launcher](deux-launcher-186.png)
+## Fixes you can see
 
-*Both examples use sample inventory and prices.*
+- **Trading Post** · Buddy measures the tooltip while you hover so the vendor price and green bid can appear together. The bid stays below the tooltip, in front of nearby price labels.
+- **Container loot** · Fixed the Cashmere Shawl flickering between 678 copper and Madder Root's 71 copper. Empty slots clear their old prices sooner.
+- **Crafting** · Opening the first recipe keeps the price panel visible while the details appear.
+- **Raid totals** · A backpack or purse tooltip could make five items look missing. Buddy now waits for a clear view before changing your total.
+- **Lockbox** · Moving a verified pickup from your bag to the lockbox counts it once in expedition history.
+- **My Stash** · Completed scans update the bar sooner. Marked slots still require two matching reads. Scroll through storage first, then hover the remaining red marks.
+- **Weapon Storage** · Fixed a digit recognition issue that could leave the bar stuck on **Check capacity badge** at 28 / 30.
 
-## My Stash and Trading Post
+## Updating
 
-- **F8** now tracks General Storage and Weapon Storage separately, with a combined vendor estimate and independent value histories. Each weapon counts once, regardless of ammunition.
-- **F7** and the launcher show clearer order columns and more compact prices. The in-game panels share the same frame and HUNGER Buddy footer.
-- If scanning pauses, check the stash bar for the next step. Hover unresolved items and confirm cached slots before relying on the total.
+Finish your raid, then choose **Settings → Updates → Update & Restart**. For a manual install, verify the ZIP, extract it to a writable folder and run `LootTracker-1.0.0-rc.188.exe`. Requires the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
 
-![My Stash showing stock, buyer demand and extra value above vendor](my-stash-186.png)
+If a tooltip takes longer to settle, the vendor price can still appear first. Shared icons and unreadable counts can leave a raid total marked **Estimated**.
 
-### Weapon Storage, value history and Trading Post
-
-![Weapon Storage showing weapons grouped by type](weapons-186.png)
-
-![Value history with one confirmed day and six days without scans](value-history-186.png)
-
-![Trading Post showing prices and expiry times for Jacques Folly Key](trading-f7-186.png)
-
-## Fixes since RC185
-
-- Fixed a 16:10 scan that could read beyond the bottom of the stash capture. Improved scaled capacity readings and centered the stash capture at 5120 × 1440.
-- Fixed a case where Buddy read 16 Woodchips as 6, temporarily reducing the total by 20 copper.
-- Fixed clipped maximum craft counts in narrow launcher rows.
-
-## Before updating
-
-Small stack digits may still be unreadable at lower resolutions. Stash recordings were checked at 2560 × 1440, 2304 × 1440 and 5120 × 1440. Live AMD performance remains unverified.
-
-Finish your raid before using **Update & Restart**. For a manual install, verify the Windows ZIP against SHA256SUMS.txt, extract it to a writable folder and run LootTracker-1.0.0-rc.186.exe. The app requires the .NET 10 Desktop Runtime for Windows x64.
-
-[Compare RC185 and RC186](https://github.com/Wigbolt/HUNGER-Loot-Tracker/compare/v1.0.0-rc.185...v1.0.0-rc.186)
+[Compare RC187 and RC188](https://github.com/Wigbolt/HUNGER-Loot-Tracker/compare/v1.0.0-rc.187...v1.0.0-rc.188) · [Join Discord](https://discord.gg/RTkhmy8ZMt) · [Support development on Ko-fi](https://ko-fi.com/wigbolt)

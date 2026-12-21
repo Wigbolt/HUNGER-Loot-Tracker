@@ -6,13 +6,29 @@
 
 *From a raid. The vendor pays 12 copper for all three Damp Rags. A buyer offered 50 silver for one. Press **F7** to check the orders.*
 
-## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.186/LootTracker-1.0.0-rc.186-win-x64.zip)
+## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.188/LootTracker-1.0.0-rc.188-win-x64.zip)
 
-[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.186/SHA256SUMS.txt) · [Installation](#your-first-raid) · [RC186 release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.186)
+[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.188/SHA256SUMS.txt) · [Installation](#your-first-raid) · [RC188 release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.188)
 
 [Join Discord](https://discord.gg/RTkhmy8ZMt) · [☕ Support development on Ko-fi](https://ko-fi.com/wigbolt) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
-## New in RC186
+## New in RC188 · Faster loot prices, steadier raid totals
+
+**Pick up an item and watch the next price appear.** Buddy checks newly revealed items sooner, clears labels when slots empty and keeps prices visible as you open a crafting recipe. The green F7 offer stays below the tooltip, in front of nearby price labels.
+
+| What changed | Earlier RC188 build | After the change |
+| --- | ---: | ---: |
+| Another price appears beside the first | 77 ms | **29 ms** |
+| Stash bar reflects a change | 208 ms | **113 ms** |
+| A marked Jacques Folly Key is confirmed | 482 ms | **194 ms** |
+
+Local medians from separate tests during development. [See the test conditions and scanner comparisons with RC187](docs/RC188-performance.md).
+
+- **Inventory** · Hovering your backpack or purse no longer makes covered loot look missing. Moving a verified pickup into your lockbox counts it once.
+- **Recognition** · Fixed a Cashmere Shawl price flicker and a Weapon Storage scan that could stall at **28 / 30**.
+- **Stash** · Scroll first, then hover the remaining red marks. Click **F6**, **F7** or **F8** on the stash bar to open the corresponding tool.
+
+## Tools for the Château
 
 ### Crafting Assistant
 
@@ -29,12 +45,6 @@ Open **Crafting Assistant** in the launcher or press **F6** in the Château. **C
 ![Crafting Assistant in game with the F6 panel open](docs/deux-f6-186.png)
 
 *Both examples use sample stock and prices.*
-
-### Scanner and overlay fixes
-
-- Fixed a stack reading that could turn 16 Woodchips into 6 and temporarily lower the displayed loot value by 20 copper.
-- Fixed a 16:10 stash scan that could read beyond the bottom of the captured image. Improved capacity recognition on scaled displays and centered capture at 5120 × 1440.
-- Updated Trading Post and the crafting panels with clearer columns, compact prices and matching in-game controls.
 
 ### My Stash
 
@@ -76,7 +86,7 @@ The Windows Forms app now separates [screen geometry](work/Source/DisplayGeometr
 
 [Focus handling](work/Source/FocusSession.cs) coordinates background window capture and foreground DXGI scans. The [animated price layer](work/Source/PriceSlide.cs) reuses a Direct3D device for DirectComposition. [Search progress](work/Source/RevealProgress.cs) only affects the display, so a counter change cannot add loot.
 
-[Compare RC185 with RC186](https://github.com/Wigbolt/HUNGER-Loot-Tracker/compare/v1.0.0-rc.185...v1.0.0-rc.186) · [Display testing](#display-testing) · [Build from source](#build-from-source)
+[Compare RC187 with RC188](https://github.com/Wigbolt/HUNGER-Loot-Tracker/compare/v1.0.0-rc.187...v1.0.0-rc.188) · [Display testing](#display-testing) · [Build from source](#build-from-source)
 
 ## Trading Post
 
@@ -92,12 +102,12 @@ Move the quantity slider to see how much buyers offer for the whole stack. Selec
 
 **Market prices are available to everyone.** No account or API key is needed to browse. Data comes from [HUNGER Companion](https://hunger-companion.com/community/trade) and refreshes every five minutes. Disable **Settings → Trading Post → Market data** to stop automatic checks.
 
-> **Already using Loot Tracker?** Finish your raid, then choose **Settings → Updates → Update & Restart**. RC186 keeps your saved reports and preferences. The ZIP and EXE still say `LootTracker` so older versions can install this update. Check the version below **Check for updates** in the sidebar.
+> **Already using Loot Tracker?** Finish your raid, then choose **Settings → Updates → Update & Restart**. RC188 keeps your saved reports and preferences. The ZIP and EXE still say `LootTracker` so older versions can install this update. Check the version below **Check for updates** in the sidebar.
 
 ## Your first raid
 
 1. Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Choose **.NET Desktop Runtime → Windows → x64**.
-2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.186/LootTracker-1.0.0-rc.186-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.186/SHA256SUMS.txt). [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
+2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.188/LootTracker-1.0.0-rc.188-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.188/SHA256SUMS.txt). [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
 3. Set HUNGER to **English**, borderless fullscreen and default UI scale on your primary display. Complete the five setup tabs and click **Save settings**. You can reopen any section directly from **Settings**.
 4. **Set your starting inventory before looting.** Open Tab after spawn and wait for the counter. Opening a loot panel first also works, though hidden gear may be estimated. Items already in your bag at the first scan count as starting gear.
 5. Check Tab again after a bag swap or fast transfers. Before leaving, give Buddy one last look at your inventory and leave the XP screen visible briefly. If detection misses the ending, press **Ctrl + F11**.
@@ -199,10 +209,10 @@ At 2304 × 1440 the Sarlat Farm loading title can be missed. The tracker checks 
 
 ## Check your download
 
-RC186 is unsigned. Run this in PowerShell from your download folder and compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** from the same release.
+RC188 is unsigned. Run this in PowerShell from your download folder and compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** from the same release.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.186-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.188-win-x64.zip
 ```
 
 If they differ, stop. A matching hash checks integrity. It cannot verify the publisher independently. Keep Windows security protections enabled.

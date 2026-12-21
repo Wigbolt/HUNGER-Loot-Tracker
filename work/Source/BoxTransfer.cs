@@ -56,6 +56,11 @@ partial class Loot {
     }
 
     void ForgetBoxMove(){
+        pickupOverlap=pickupGap=null;
+        pickupSource=null;
+        ClearTitleMove();
+    }
+    void ClearTitleMove(){
         checkingReplacement=false;
         replacementUntil=0;
         boxOrigin=null;
@@ -81,20 +86,20 @@ partial class Loot {
     void FollowBoxMove(Reading current,long now){
         if(start==null || !current.full || !current.lockboxVisible || current.gearPartial ||
             current.provisional || current.ambiguous || !current.slingVisible){
-            ForgetBoxMove();
+            ClearTitleMove();
             return;
         }
         // A tooltip can obscure the grid during a drag. Only an observed overlap
         // may use the longer source window. Repeated overlaps never renew it.
         if(boxOrigin!=null && (now-boxOriginAt>(movingSource==null?BoxDragWindowMs:BoxMoveWindowMs) ||
             boxOrigin.capacity!=current.capacity))
-            ForgetBoxMove();
+            ClearTitleMove();
         Entry target=null;
         foreach(var e in current.slots){
-            if(e.count<1){ForgetBoxMove();return;}
+            if(e.count<1){ClearTitleMove();return;}
             if(e.item!=null)continue;
             if(target!=null || e.sharedIcon==null || e.count!=1 || e.slot>100){
-                ForgetBoxMove();
+                ClearTitleMove();
                 return;
             }
             target=e;
@@ -106,7 +111,7 @@ partial class Loot {
                 foreach(var e in prior.slots){
                     if(e.sharedIcon!=target.sharedIcon &&
                        !(e.item!=null && sharedArt.TryGetValue(e.item,out var known) && known==target.sharedIcon))continue;
-                    if(source!=null){ForgetBoxMove();return;}
+                    if(source!=null){ClearTitleMove();return;}
                     source=e;
                 }
             }
@@ -131,7 +136,7 @@ partial class Loot {
                 }
             }
         }
-        ForgetBoxMove();
+        ClearTitleMove();
         if(target!=null && target.item==null)return;
         boxOrigin=current;
         boxOriginAt=now;

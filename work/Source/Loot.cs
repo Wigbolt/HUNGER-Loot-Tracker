@@ -4624,6 +4624,24 @@ partial class Loot : Form
                 Hide();
         }
         long lastComplete;
+        // A gold hover glow can wash out the absolute brightness test. Only
+        // release a held label when both strokes of all four corners survive.
+        static bool HoveredVacancy(Bitmap frame,TagPrice old)
+        {
+            if(old.width!=106 || !HighlightRim(frame,old.x,old.y))return false;
+            for(int sx=-1;sx<=1;sx+=2)
+            for(int sy=-1;sy<=1;sy+=2){
+                int x=old.x+(sx>0?12:93),y=old.y+(sy>0?12:93);
+                int horizontal=0,vertical=0;
+                for(int d=1;d<=4;d++){
+                    int u=x+sx*d,v=y+sy*d;
+                    if(G(frame,u,y)-G(frame,u,y-3*sy)>35)horizontal++;
+                    if(G(frame,x,v)-G(frame,x-3*sx,v)>35)vertical++;
+                }
+                if(horizontal<3 || vertical<3)return false;
+            }
+            return true;
+        }
         // Hold only a complete, recently verified display. Never infer a pickup from it.
         public bool KeepView(Bitmap b,List<TagPrice> tags,Point cursor,bool pressed,long now)
         {
@@ -4649,7 +4667,8 @@ partial class Loot : Form
             if(!hover || lastComplete==0 || now-lastComplete>limit)return false;
             foreach(var old in shown)
                 if(!tags.Exists(t=>t.x==old.x && t.y==old.y) &&
-                    (EmptyCorners(b,old.x,old.y,old.width) || ConfirmedEye(b,old.x+old.width/2,old.y+53))){
+                    (EmptyCorners(b,old.x,old.y,old.width) || ConfirmedEye(b,old.x+old.width/2,old.y+53) ||
+                     HoveredVacancy(b,old))){
                     lastComplete=0;
                     return false;
                 }

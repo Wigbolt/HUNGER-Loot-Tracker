@@ -10,6 +10,7 @@ partial class Loot {
         bool composed,rasterSlide;
         bool allowSlide=DefaultOn("LOOT_COMPOSITION") && DefaultOn("LOOT_SLIDE");
         SlideWindow slide;
+        public Action SlideShown;
         int SlidePosition {
             get {
                 double left=Math.Max(0,1-Stopwatch.GetElapsedTime(started).TotalMilliseconds/SlideMs);
@@ -65,11 +66,13 @@ partial class Loot {
                 int prior=lastDrop;
                 try{
                     rasterSlide=true;
+                    bool wasVisible=slide.Visible;
                     slide.Render(this,area,g=>{
                         g.TranslateTransform(gridOffset.X,gridOffset.Y-inset-top);
                         g.ScaleTransform(scale,scale);
                         DrawTimed(g);
                     },(from-MaxSlide)*scale,(dropTo-MaxSlide)*scale,remaining/1000,ref paintTiming);
+                    if(!wasVisible)SlideShown?.Invoke();
                 }finally{rasterSlide=false;lastDrop=prior;}
                 if(craftItem!=null)card.Offset(0,dropTo-MaxSlide);
                 target?.Hide();

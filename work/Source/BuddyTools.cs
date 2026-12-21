@@ -347,6 +347,12 @@ partial class Loot {
         if(priceDeadline==0)priceDeadline=now+120;
         return now<priceDeadline;
     }
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SetWindowPos")]
+    static extern bool PositionBidWindow(nint window,nint after,int x,int y,int width,int height,uint flags);
+    void RaiseBid(){
+        // HWND_TOPMOST, without moving, resizing or taking focus from HUNGER.
+        if(market is {Visible:true})PositionBidWindow(market.Handle,-1,0,0,0,0,0x0001|0x0002|0x0010);
+    }
     bool TryMarket(){
         using var marketStep=new Measure(Stage.Market);
         if(!hoverEnabled.Checked || Control.MouseButtons!=MouseButtons.None)return false;
@@ -373,7 +379,9 @@ partial class Loot {
         market.vendor=item.UnitPrice;
         market.trade=tradeKey;
         market.count=count;
+        // Keep the measured lower edge, even when another item sits behind it.
         market.Place(bar);
+        RaiseBid();
         market.Refresh();
         WriteLog($"BID SHOW {item.name} paired={!preparedBar.IsEmpty}");
         return true;

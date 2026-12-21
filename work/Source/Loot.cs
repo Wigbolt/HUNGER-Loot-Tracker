@@ -3411,6 +3411,28 @@ partial class Loot : Form
         // A missing leading digit must never look like another stack.
         return !extra.Exists(e=>before.slots.Exists(a=>a.item==e.item));
     }
+    // A gear tooltip can hide several adjacent top borders while every bottom
+    // border still passes Row(). Empty slots retain the same rim as filled ones.
+    static bool GearCoversBag(Bitmap frame,int capacity){
+        int dark=0,clear=0;
+        for(int i=0;i<Math.Min(10,capacity);i++){
+            int bright=0;
+            for(int x=1116+i*112+10,end=x+90;x<end;x+=10){
+                if(G(frame,x,731)>45 || G(frame,x,730)>45 || G(frame,x,732)>45){
+                    if(++bright==3)break;
+                }
+            }
+            if(bright==3)clear++;
+            else if(bright==0){
+                int left=1116+i*112;
+                // A card anchored to the item row starts at y=715. Only
+                // reject a dark band that continues up into the gap above.
+                if(G(frame,left+15,705)<48 && G(frame,left+87,705)<48)dark++;
+            }
+            if(dark>=2 && clear>0)return true;
+        }
+        return false;
+    }
     static bool ContainerStartGrid(Bitmap frame,Reading r)
     {
         if(!r.valid || r.full || r.capacity<5 || r.capacity>50)return false;
@@ -3449,6 +3471,11 @@ partial class Loot : Form
         string label;
         if(ready!=null && ready.Full==full){data=ready.Reading;label=ready.Label;}
         else label=Scan(frame,full?12:10);
+        if(!full && data.valid && GearCoversBag(frame,data.capacity)){
+            // Keep the normal rejected-frame hover path, including F7.
+            data.valid=false;
+            label="Covered container inventory";
+        }
         // Validate the player's right-hand grid before Accept can commit a capacity.
         if(openingBag && !ContainerStartGrid(frame,data)){
             candidate="";
@@ -6403,6 +6430,7 @@ partial class Loot : Form
     Loot()
     {
         hover.WaitForBid=PrepareHoverBid;
+        prices.SlideShown=RaiseBid;
         hud.TracePaint=line=>inventoryLog.Add(line);
         prices.SlotCache=pricing.slots;
         prices.PaintTrace=priceLog.Add;
@@ -6711,6 +6739,7 @@ partial class Loot : Form
             SyncOverlay(HungerFocused(GetForegroundWindow()));
             prices.VisibleChanged += delegate
             {
+                if(prices.Visible)RaiseBid();
                 WriteLog("PRICE OVERLAY " + (prices.Visible ? "shown via " + panelMode : "hidden"));
             };
             clickProbe.Tick += delegate { CheckClick(); };

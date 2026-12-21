@@ -890,7 +890,7 @@ partial class Loot : Form
     int ConfirmationDelay(int normal,bool full,bool firstBaseline){
         if(full)return firstBaseline && start==null && candidate.Length>0 &&
             Control.MouseButtons==MouseButtons.None ? 45 : normal;
-        return prices.TakeFirstCheck() && Control.MouseButtons==MouseButtons.None ? 25 : normal;
+        return Control.MouseButtons==MouseButtons.None && prices.TakePriceCheck() ? 25 : normal;
     }
     CheckBox automatic = new PanelCheck { Checked = true, Text = "Auto scan", FlatStyle = FlatStyle.Flat };
     string candidate = "", previous = "";
@@ -3002,7 +3002,11 @@ partial class Loot : Form
             if (!full && !grid && !pouch)
                 return;
             timingMode = full ? 12 : 10;
-            if(!full) pulse.Interval=65;
+            if(!full){
+                // A pouch-only frame or a held view may not reach confirmation.
+                prices.CancelPriceCheck();
+                pulse.Interval=65;
+            }
             if (full)
                 EndContainer();
             else
@@ -3127,6 +3131,8 @@ partial class Loot : Form
                     int delay=ConfirmationDelay(normal,full,firstBaseline);
                     if(delay!=normal)resumeInterval=normal;
                     pulse.Interval=delay;
+                    if(!full && delay!=normal)
+                        priceLog.Add($"qpc={sample.Begin} confirmMs={delay} visibleBefore={prices.shown.Count}");
                     sample.Slowed=full && pulse.Interval==145;
                 }
                 else {
@@ -4604,11 +4610,30 @@ partial class Loot : Form
         public List<Rectangle> Misses=>memory.Misses;
         List<TagPrice> labels;
         public bool SingleRepeated=>memory.SingleRepeated;
-        bool firstCheck,checkedOpening;
-        public bool TakeFirstCheck(){
-            if(!firstCheck || checkedOpening)return false;
-            checkedOpening=true;
+        bool pendingPriceCheck;
+        int priceChecks;
+        public void CancelPriceCheck()=>pendingPriceCheck=false;
+        public bool TakePriceCheck(){
+            if(!pendingPriceCheck)return false;
+            pendingPriceCheck=false;
+            priceChecks++;
             return true;
+        }
+        // A reveal can be interrupted by a masked frame. Allow one retry,
+        // then require a confirmed addition before accelerating another slot.
+        void PlanPriceCheck(List<TagPrice> tags,List<TagPrice> stable,bool pressed){
+            pendingPriceCheck=false;
+            if(pressed)return;
+            // Scrolling can move every slot at once. Keep its one opening check.
+            if(scrollRow!=0){
+                if(Visible || priceChecks!=0 || stable.Count!=0)return;
+            }else if(stable.Count>shown.Count)priceChecks=0;
+            if(priceChecks>=2 || tags.Count<=stable.Count)return;
+            foreach(var tag in tags){
+                if(tag.qty<=0 || tag.held || tag.behindTooltip || stable.Contains(tag))continue;
+                pendingPriceCheck=true;
+                return;
+            }
         }
         public int revealed, allItems, depth;
         RevealProgress discovery;
@@ -4624,7 +4649,8 @@ partial class Loot : Form
         }
         public void ClearAll()
         {
-            firstCheck=checkedOpening=false;
+            pendingPriceCheck=false;
+            priceChecks=0;
             ResetCraft();
             lastComplete=0;
             painted.Clear();
@@ -4701,8 +4727,7 @@ partial class Loot : Form
             using(new PriceStep(Part.Confirm)){
             stable=memory.Confirm(frame,tags,scrollRow,now,pressed,
                 scrollRow>0 || (gridDepth>0 && hiddenCount==0 && unknownCount==0) ? shown : null);
-            firstCheck=!checkedOpening && !pressed && !Visible && stable.Count==0 &&
-                tags.Exists(t=>t.qty>0 && !t.held && !t.behindTooltip);
+            PlanPriceCheck(tags,stable,pressed);
             labels=memory.ForDisplay(frame,tags,stable,scrollRow,now,pressed,cursor);
             }
             bool same=CompareLabels(out int extent);

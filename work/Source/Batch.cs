@@ -31,6 +31,7 @@ partial class Loot {
         static int[] OffsetsFor(int width) => Array.ConvertAll(active,i=>
             (i/20*106/20+2)*2560+i%20*width/20+(width==218?4:2));
         static readonly float[] table;
+        static readonly int tableStart;
         static readonly int[] indices;
         static readonly float[][] unique;
         public static readonly int Width;
@@ -58,10 +59,15 @@ partial class Loot {
             squareOffsets=OffsetsFor(106);
             wideOffsets=OffsetsFor(218);
             int padded=(unique.Length+Block-1)/Block*Block;
-            table=new float[padded*active.Length];
+            // Keep each 64-byte SIMD load inside one cache line. The pinned array
+            // owns the padding, so the offset stays valid across collections.
+            table=GC.AllocateArray<float>(padded*active.Length+15,pinned:true);
+            unsafe {
+                fixed(float* p=table)tableStart=(int)((64-((nuint)p & 63)) & 63)/sizeof(float);
+            }
             for(int i=0;i<unique.Length;i++) {
                 var f=unique[i];
-                int offset=i/Block*Block*active.Length+i%Block;
+                int offset=tableStart+i/Block*Block*active.Length+i%Block;
                 for(int k=0;k<active.Length;k++)table[offset+k*Block]=f[active[k]];
             }
         }
@@ -123,7 +129,7 @@ partial class Loot {
             var a2=inputs[i+2];
             var a3=inputs[i+3];
             fixed(float* src=table){
-                float* p=src;
+                float* p=src+tableStart;
                 for(int j=0;j<unique.Length;j+=Block){
                     Vector512<float> s00=default,s01=default,s02=default,s03=default;
                     Vector512<float> s10=default,s11=default,s12=default,s13=default;
@@ -171,7 +177,7 @@ partial class Loot {
             var a0=inputs[i+0];
             var a1=inputs[i+1];
             fixed(float* src=table){
-                float* p=src;
+                float* p=src+tableStart;
                 for(int j=0;j<unique.Length;j+=Block){
                     Vector256<float> s00=default,s01=default,s02=default,s03=default,s04=default,s05=default,s06=default,s07=default;
                     Vector256<float> s10=default,s11=default,s12=default,s13=default,s14=default,s15=default,s16=default,s17=default;
@@ -219,7 +225,7 @@ partial class Loot {
         }
         static unsafe void Wide(float[] input,float[] output){
             fixed(float* src=table, dst=output){
-                float* p=src;
+                float* p=src+tableStart;
                 for(int j=0;j<unique.Length;j+=Block){
                     var s0=Vector512<float>.Zero;
                     var s1=Vector512<float>.Zero;
@@ -242,7 +248,7 @@ partial class Loot {
         }
         static unsafe void Narrow(float[] input,float[] output){
             fixed(float* src=table, dst=output){
-                float* p=src;
+                float* p=src+tableStart;
                 for(int j=0;j<unique.Length;j+=Block){
                     var s0=Vector256<float>.Zero;
                     var s1=Vector256<float>.Zero;

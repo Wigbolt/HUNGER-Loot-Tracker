@@ -21,8 +21,8 @@ partial class Loot {
         static Dictionary<string,string> rarity=>Catalog.Rarities;
         // Only the container panel retains scaled sprites. Other callers borrow one for a single draw.
         readonly record struct SpriteKey(string Name,Size Size);
-        readonly Dictionary<SpriteKey,Bitmap> sprites=new();
-        readonly Queue<SpriteKey> spriteOrder=new();
+        readonly Dictionary<SpriteKey,Bitmap> sprites=new(8);
+        readonly Queue<SpriteKey> spriteOrder=new(8);
         static unsafe void ApplyMatte(Bitmap sprite){
             var bounds=new Rectangle(Point.Empty,sprite.Size);
             var bits=sprite.LockBits(bounds,ImageLockMode.ReadWrite,PixelFormat.Format32bppArgb);

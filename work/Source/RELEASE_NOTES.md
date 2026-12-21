@@ -1,3 +1,17 @@
+# HUNGER Buddy 1.0.0-rc.188
+
+Windows x64 · Unsigned local performance test
+
+- Test faster raid inventory and container checks when Windows reports game cursor visibility changes.
+- Recheck focus on Alt+Tab. Regular scanning remains active if notifications are unavailable.
+- Check for stale prices when removing the last item from a container.
+
+Verify the Windows archive before launching LootTracker-1.0.0-rc.188.exe.
+
+---
+
+## Previous releases
+
 # HUNGER Buddy 1.0.0-rc.187
 
 Windows x64 · Unsigned local performance test
@@ -20,8 +34,6 @@ Windows x64 · Unsigned local performance test
 Verify the Windows archive before launching LootTracker-1.0.0-rc.187.exe.
 
 ---
-
-## Previous releases
 
 # HUNGER Buddy 1.0.0-rc.186
 

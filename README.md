@@ -18,6 +18,9 @@
 
 | What changed | Earlier RC188 build | After the change |
 | --- | ---: | ---: |
+| First raid inventory total | 141 ms | **66 ms** |
+| First container price from a readable panel | 108 ms | **94 ms** |
+| Restore a price after an interrupted read | 79 ms | **31 ms** |
 | Another price appears beside the first | 77 ms | **29 ms** |
 | Stash bar reflects a change | 208 ms | **113 ms** |
 | A marked Jacques Folly Key is confirmed | 482 ms | **194 ms** |
@@ -25,8 +28,10 @@
 Local medians from separate tests during development. [See the test conditions and scanner comparisons with RC187](docs/RC188-performance.md).
 
 - **Inventory** · Hovering your backpack or purse no longer makes covered loot look missing. Moving a verified pickup into your lockbox counts it once.
-- **Recognition** · Fixed a Cashmere Shawl price flicker and a Weapon Storage scan that could stall at **28 / 30**.
+- **Recognition** · Fixed price flicker on Cashmere Shawl, Latch Hook and Burgundy Ragout and a Weapon Storage scan that could stall at **28 / 30**.
 - **Stash** · Scroll first, then hover the remaining red marks. Click **F6**, **F7** or **F8** on the stash bar to open the corresponding tool.
+
+**[Read all RC188 changes](docs/RELEASE-DRAFT.md)** · Includes the first crafting click, green bid timing, empty-slot checks, Alt+Tab, lockbox transfers and scanner benchmarks.
 
 ## Tools for the Château
 

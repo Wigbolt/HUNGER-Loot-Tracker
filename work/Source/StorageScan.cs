@@ -109,6 +109,23 @@ partial class Loot {
         public Storage Current=new();
         Shelf pending,lastVisible;
         public readonly HashSet<int> Unresolved=new();
+        // A marker can request an earlier capture, never identify an item.
+        // Bound retries even when the tooltip covers all usable neighbours.
+        int prioritySlot,priorityReads;
+        public int MarkedTitle(Entry hover){
+            if(Weapons || Verifying || lastVisible==null || Unresolved.Count==0 ||
+               hover is not {slot:-1,count:>0} || hover.item.name==KeyLabel ||
+               hover.bounds.Width!=106 || hover.bounds.X>=1280)return 0;
+            foreach(var (id,p) in lastVisible.Unread){
+                if(p.X==hover.bounds.X && Math.Abs(p.Y-hover.bounds.Y)<=1 &&
+                   (id!=prioritySlot || priorityReads<2) && Unresolved.Contains(id))return id;
+            }
+            return 0;
+        }
+        public void CapturedTitle(int id){
+            if(prioritySlot!=id){prioritySlot=id;priorityReads=0;}
+            priorityReads++;
+        }
         // A visible marker alone says nothing about the unseen pages. Only
         // prompt for manual checks when every remaining slot has a marker.
         public bool ReviewReady=>!Verifying && Unresolved.Count>0 &&

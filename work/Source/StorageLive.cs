@@ -31,6 +31,11 @@ partial class Loot {
     Bitmap storageBitmap;
     Task<Shelf> storageWork;
     long nextStorage,lastStorageLog,lastStorage;
+    // Let a marked tooltip use the next hover tick. A click or error still
+    // requires a normal capture before early reads can resume.
+    long priorityAfter=long.MaxValue;
+    int PriorityTitle(long now,Entry verified)=>
+        verified!=null && now>=priorityAfter ? storageScan?.MarkedTitle(verified)??0 : 0;
     int badStorage;
     int[] storagePixels;
     // Same 2560-pixel stride as Pixel(). The UI never writes while storageWork
@@ -105,6 +110,7 @@ partial class Loot {
         }
     }
     void StorageFailure(Exception ex,long now){
+        priorityAfter=long.MaxValue;
         storageMarks?.Hide();
         storageHint="Retrying capture";
         nextStorage=now+3000;
@@ -170,10 +176,12 @@ partial class Loot {
             if(workEpoch==storageEpoch)storageEpoch++;
             storageRequestedAt=0;
             nextStorage=now+350;
+            priorityAfter=long.MaxValue;
         }else{
             try{
                 ConsumeStorage(now);
                 if(storageWork==null && Control.MouseButtons==MouseButtons.None){
+                    var verified=hoverSample && stashItem?.slot==-1?stashItem:null;
                     // Ask one hub tick ahead. Do not copy the full stash from
                     // the desktop when the current DXGI frame has only probes.
                     if(now+145<nextStorage)return;
@@ -188,7 +196,8 @@ partial class Loot {
                         }
                         return;
                     }
-                    if(now<nextStorage)return;
+                    int marked=PriorityTitle(now,verified);
+                    if(now<nextStorage && marked==0)return;
                     storageRequestedAt=0;
                     nextStorage=now+220;
                     bool tall=TallHud(preparedDisplay);
@@ -209,7 +218,8 @@ partial class Loot {
                     var scan=storageScan??=new StorageScan(storagePixels,
                         fresh?null:saved,weapons:weapons);
                     workEpoch=storageEpoch;
-                    var verified=hoverSample && stashItem?.slot==-1?stashItem:null;
+                    priorityAfter=now+80;
+                    if(marked!=0)scan.CapturedTitle(marked);
                     storageWork=Task.Run(()=>scan.AnalyzeBuffer(image,tall,verified));
                     _=NotifyStorage(storageWork,StorageReady);
                 }

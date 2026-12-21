@@ -890,7 +890,7 @@ partial class Loot : Form
     int ConfirmationDelay(int normal,bool full,bool firstBaseline){
         if(full)return firstBaseline && start==null && candidate.Length>0 &&
             Control.MouseButtons==MouseButtons.None ? 45 : normal;
-        return prices.TakeFirstCheck() && Control.MouseButtons==MouseButtons.None ? 35 : normal;
+        return prices.TakeFirstCheck() && Control.MouseButtons==MouseButtons.None ? 25 : normal;
     }
     CheckBox automatic = new PanelCheck { Checked = true, Text = "Auto scan", FlatStyle = FlatStyle.Flat };
     string candidate = "", previous = "";
@@ -1572,8 +1572,9 @@ partial class Loot : Form
         acceptedCapacity = r.capacity;
         return true;
     }
-    // Watch only a stable, fully priced last slot. No extra screen captures.
+    // Watch only a stable, fully priced last slot.
     readonly Timer clickProbe = new Timer { Interval = 15 };
+    long pickupPress;
     IntPtr panelWindow;
     TagPrice watched, clicked, preview;
     DateTime clickTime;
@@ -1593,11 +1594,13 @@ partial class Loot : Form
         if (tag == null || tag.product.CoinValue!=0 || start == null || preview != null || tag.qty <= 0 || tag.price <= 0)
         {
             watched = null;
+            pickupPress=0;
             clickProbe.Stop();
             return;
         }
         if (watched != null && watched.id == tag.id)
             return;
+        pickupPress=0;
         watched = tag;
         panelWindow = GetForegroundWindow();
         wasDown = Control.MouseButtons == MouseButtons.Left;
@@ -1611,10 +1614,21 @@ partial class Loot : Form
             new Rectangle(watched.x, watched.y, watched.width, 106).Contains(GridCursor))
         {
             clicked = watched;
+            pickupPress=System.Diagnostics.Stopwatch.GetTimestamp();
             beforeClick = CountOf(clicked.product.name);
             clickTime = DateTime.UtcNow;
         }
+        // A regular scan during the press consumes this hint. Otherwise sample
+        // once on release, without treating the click as evidence of removal.
+        long press=pickupPress;
         wasDown = down;
+        if(down || press==0)return;
+        pickupPress=0;
+        if(!scanning && pulse.Enabled && inContainer && prices.Visible && watched!=null &&
+           clicked==watched && !busy && !ending && !displayDirty && recipeBook==null &&
+           Control.MouseButtons==MouseButtons.None && panelWindow==GetForegroundWindow() &&
+           System.Diagnostics.Stopwatch.GetElapsedTime(press).TotalMilliseconds<=150)
+            ScanTick("pickup",press);
     }
     void DismissPrices()
     {
@@ -2020,6 +2034,7 @@ partial class Loot : Form
 
     async void ScanTick(string wake=null,long signalAt=0)
     {
+        pickupPress=0;
         if(recipeBook!=null){
             hubPerf.Stop();
             if(!recipeBook.OwnsKeyboard || displayDirty || !overlayEnabled)recipeBook.Close();
@@ -4792,7 +4807,7 @@ partial class Loot : Form
         void DrawLayer(PaintEventArgs e)
         {
             if(TrySlide())return;
-            if(slide!=null){
+            if(!keepSlide && slide!=null){
                 long begin=System.Diagnostics.Stopwatch.GetTimestamp();
                 slide.Hide();
                 paintTiming.HideWindow=System.Diagnostics.Stopwatch.GetElapsedTime(begin).TotalMilliseconds;

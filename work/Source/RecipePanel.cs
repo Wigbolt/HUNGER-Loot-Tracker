@@ -205,7 +205,7 @@ partial class Loot {
         }
         static Bitmap MakeDetail(string name,int width,PriceLayer owner=null){
             var recipe=Catalog.Recipes[name];
-            var bmp=new Bitmap(width,60+((recipe.Parts.Count+1)/2)*46);
+            var bmp=new Bitmap(width,DetailHeight(recipe));
             try{
                 using var g=Graphics.FromImage(bmp);
                 SlotFrame(g,new Rectangle(Point.Empty,bmp.Size));
@@ -231,14 +231,36 @@ partial class Loot {
                 return bmp;
             }catch{bmp.Dispose();throw;}
         }
+        static int DetailHeight(Recipe recipe)=>60+((recipe.Parts.Count+1)/2)*46;
+        static Rectangle DetailArea(Rectangle strip,int height,bool above){
+            bool below=!above && strip.Bottom+42+height<=1330;
+            return new Rectangle(strip.Left,below?strip.Bottom+42:strip.Top-height-(above?42:16),strip.Width,height);
+        }
+        bool DetailFits(string[] rows){
+            if(card.IsEmpty || motion.Enabled || rows==null || selection<0 || selection>=rows.Length)return false;
+            var area=DetailArea(card,DetailHeight(Catalog.Recipes[Output(rows[selection])]),false);
+            int offset=gridOffset.Y-inset;
+            return area.Top*scale+offset>=2 && area.Bottom*scale+offset<=Height-2;
+        }
+        bool keepSlide;
         public void ToggleRecipe(int index){
             var rows=CraftRows(craftItem);
             if(rows==null || index<0 || index>=rows.Length)return;
             selection=selection==index ? -1 : index;
             details=Rectangle.Empty;
-            // A selected recipe can extend above or below the animated strip.
-            if(selection>=0 && Visible && hubSource.IsEmpty && inset!=0 && ExpandLayer())return;
-            Invalidate();
+            if(Visible && hubSource.IsEmpty)RequestPaint(false);
+            if(selection<0 || !Visible || !hubSource.IsEmpty){Invalidate();return;}
+            // The settled slide is still the visible frame. Retire it only after
+            // the owner's buffered paint has returned and opacity is restored.
+            keepSlide=slide?.Visible==true;
+            try{
+                if(inset!=0 && !DetailFits(rows) && ExpandLayer())return;
+                if(keepSlide)RefreshPrices();
+                else Invalidate();
+            }finally{
+                if(keepSlide)slide?.Hide();
+                keepSlide=false;
+            }
         }
         static int CardWidth(int totalWidth,int count)=>Math.Clamp(Math.Max(totalWidth,count*Cell+22),484,850);
         void DrawCraft(Graphics g,int totalWidth,int y,int center=560,bool above=false){
@@ -255,8 +277,8 @@ partial class Loot {
                 int x=card.Left+Center(width,rows.Length,selection);
                 using var line=new Pen(Gold,2);
                 var detail=RecipeImage(rows,width,selection,true);
-                bool below=!above && card.Bottom+42+detail.Height<=1330;
-                details=new Rectangle(card.Left,below?card.Bottom+42:card.Top-detail.Height-(above?42:16),width,detail.Height);
+                details=DetailArea(card,detail.Height,above);
+                bool below=details.Top>=card.Bottom;
                 g.DrawLine(line,x,below?card.Bottom-5:card.Top,x,below?details.Top:details.Bottom);
                 g.DrawImage(detail,details);
             }

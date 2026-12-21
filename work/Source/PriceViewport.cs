@@ -18,14 +18,25 @@ partial class Loot {
             foreach(var tag in labels)if(tag.y+106!=edge)return canvas;
             int top=Math.Max(0,(int)Math.Floor(edge*scale)+gridOffset.Y-8);
             int bottom=Math.Min(canvas.Height,(int)Math.Ceiling(edge*scale)+gridOffset.Y+SlideHeight+8);
+            // Reserve room when the strip moves, before any recipe can be clicked.
+            // A long tooltip can put some details above and others below the strip.
+            if(craftItem!=null && CraftRows(craftItem) is {} rows){
+                var strip=new Rectangle(0,edge+12+dropTo+43+53,1,116);
+                foreach(string row in rows){
+                    var detail=DetailArea(strip,DetailHeight(Catalog.Recipes[Output(row)]),false);
+                    top=Math.Min(top,Math.Max(0,(int)Math.Floor(detail.Top*scale)+gridOffset.Y-8));
+                    bottom=Math.Max(bottom,Math.Min(canvas.Height,(int)Math.Ceiling(detail.Bottom*scale)+gridOffset.Y+8));
+                }
+            }
             return bottom>top?new Rectangle(canvas.X,canvas.Y+top,canvas.Width,bottom-top):canvas;
         }
         bool FitLayer(int extent,bool expand=false){
             using var position=new PriceStep(Part.Position);
             if(canvas.IsEmpty)canvas=Bounds;
             var area=Viewport(extent,expand);
-            bool band=area==canvas && extent==0 && depth==0 && viewportRow==0 && selection<0 &&
-                hubSource.IsEmpty && labels is { Count:>0 } && (focus!=null || motion.Enabled);
+            bool band=area==canvas && extent==0 && depth==0 && viewportRow==0 &&
+                hubSource.IsEmpty && labels is { Count:>0 } && (focus!=null || motion.Enabled) &&
+                (selection<0 || !expand && DetailFits(CraftRows(craftItem)));
             if(band)area=HoverBand();
             if(Bounds==area || Visible && Bounds.Contains(area))return false;
             if(Visible && !band)area=canvas;

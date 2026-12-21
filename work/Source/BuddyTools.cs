@@ -237,10 +237,15 @@ partial class Loot {
             return prices.shown.Find(t=>t.qty>0 && !t.behindTooltip && new Rectangle(t.x,t.y,t.width,106).Contains(p))?.product?.name;
         return null;
     }
-    void SyncBuddyTools(){
-        if(!overlayEnabled || !automatic.Checked || !hud.locked || busy || ending || displayDirty ||
+    void RefreshStorageBar(bool showValue){
+        stashTools.SetShortcuts(recipeKey,tradeKey,storageKey,showValue,storageScan?.Current,storagePaused,storageHint,
+            !storageGeneral,storageMarks?.Visible==true,storageScan?.ReviewReady==true);
+    }
+    bool BuddyToolsBlocked=>!overlayEnabled || !automatic.Checked || !hud.locked || busy || ending || displayDirty ||
             !Enabled || recipeBook!=null || gameWindow==0 || GetForegroundWindow()!=gameWindow ||
-            hoverReason=="focus-lost" || !HungerFocused(gameWindow)){
+            hoverReason=="focus-lost" || !HungerFocused(gameWindow);
+    void SyncBuddyTools(){
+        if(BuddyToolsBlocked){
             CloseBuddyTools();
             return;
         }
@@ -254,8 +259,7 @@ partial class Loot {
             bool showValue=setup.MyStash && stashVisible;
             if(setup.Shortcuts && stashVisible && (recipeKey || tradeKey || storageKey || showValue)){
                 stashTools??=new BuddyPanel{ActivateKey=ClickShortcut};
-                stashTools.SetShortcuts(recipeKey,tradeKey,storageKey,showValue,storageScan?.Current,storagePaused,storageHint,
-                    !storageGeneral,storageMarks?.Visible==true,storageScan?.ReviewReady==true);
+                RefreshStorageBar(showValue);
                 stashTools.Place(new(67,12,stashTools.ShortcutWidth,54));
             }else stashTools?.Hide();
         }else if(tradeAttempted)CloseBuddyTools();

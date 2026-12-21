@@ -82,6 +82,60 @@ partial class Loot {
         if(storageKey)UnregisterHotKey(Handle,StorageKeyId);
         storageAttempt=storageKey=false;
     }
+    // Keep polling as the fallback. Only the UI thread may release the shared
+    // capture, merge the result or repaint. A later tick may have won the race.
+    static async Task NotifyStorage(Task<Shelf> work,Action<Task<Shelf>> ready){
+        if(System.Threading.SynchronizationContext.Current is not WindowsFormsSynchronizationContext)return;
+        if(work.IsCompleted)await Task.Yield();
+        try{await work;}
+        catch(Exception){return;} // ConsumeStorage handles errors on the normal tick.
+        ready(work);
+    }
+    void StorageReady(Task<Shelf> work){
+        long now=Environment.TickCount64;
+        if(work!=storageWork || workEpoch!=storageEpoch || scanning || IsDisposed || Disposing ||
+           !IsHandleCreated || now-lastStorage>=90 || storageScan==null ||
+           storageScan.Weapons==storageGeneral || !stashVisible || !setup.MyStash || !HubOnly ||
+           stashTools?.ShortcutPressed==true || Control.MouseButtons!=MouseButtons.None || BuddyToolsBlocked)return;
+        try{
+            ConsumeStorage(now);
+            if(stashTools?.Visible==true && setup.Shortcuts)RefreshStorageBar(true);
+        }catch(Exception ex){
+            StorageFailure(ex,now);
+        }
+    }
+    void StorageFailure(Exception ex,long now){
+        storageMarks?.Hide();
+        storageHint="Retrying capture";
+        nextStorage=now+3000;
+        if(now-lastStorageLog>10000){WriteLog("STASH scan failed "+ex.Message);lastStorageLog=now;}
+    }
+    void ConsumeStorage(long now){
+        if(storageWork?.IsCompleted==true){
+            var done=storageWork;storageWork=null;
+            var frame=done.GetAwaiter().GetResult();
+            if(workEpoch==storageEpoch){
+                if(storageSource!=storageScan.CapacitySource){
+                    storageSource=storageScan.CapacitySource;
+                    WriteLog("STASH capacity reader="+storageSource);
+                }
+                if(frame!=null && storageScan.Merge(frame)){
+                    if(storageScan.ResetReason!=null)WriteLog("STASH new layout "+storageScan.ResetReason);
+                    if(frame.Titled>0)WriteLog($"STASH title verified slot={frame.Titled}");
+                    if(storageScan.Weapons)forceFreshWeapons=false;else forceFreshStorage=false;
+                    RecordStorage(storageScan.Current,storageScan.Weapons);
+                }
+                UpdateStorageMarks(frame);
+                badStorage=frame==null?badStorage+1:0;
+                storageHint=badStorage>=3?storageScan.Blocked:null;
+                if(badStorage==3 || (badStorage>3 && now-lastStorageLog>15000)){
+                    WriteLog($"STASH waiting {storageHint} source={hubPerf.Source} origin={viewLeft} size={preparedDisplay}");
+                    lastStorageLog=now;
+                }
+                storagePaused=badStorage>=3 || storageScan.Verifying || storageScan.Current.Capacity==0;
+            }
+        }
+    }
     void SyncStorage(){
         long now=Environment.TickCount64;
         if(!stashVisible && storageKey && hubPerf.Source=="waiting" && now-lastStorage<750 && HubOnly && setup.MyStash){
@@ -118,30 +172,7 @@ partial class Loot {
             nextStorage=now+350;
         }else{
             try{
-                if(storageWork?.IsCompleted==true){
-                    var done=storageWork;storageWork=null;
-                    var frame=done.GetAwaiter().GetResult();
-                    if(workEpoch==storageEpoch){
-                        if(storageSource!=storageScan.CapacitySource){
-                            storageSource=storageScan.CapacitySource;
-                            WriteLog("STASH capacity reader="+storageSource);
-                        }
-                        if(frame!=null && storageScan.Merge(frame)){
-                            if(storageScan.ResetReason!=null)WriteLog("STASH new layout "+storageScan.ResetReason);
-                            if(frame.Titled>0)WriteLog($"STASH title verified slot={frame.Titled}");
-                            if(storageScan.Weapons)forceFreshWeapons=false;else forceFreshStorage=false;
-                            RecordStorage(storageScan.Current,storageScan.Weapons);
-                        }
-                        UpdateStorageMarks(frame);
-                        badStorage=frame==null?badStorage+1:0;
-                        storageHint=badStorage>=3?storageScan.Blocked:null;
-                        if(badStorage==3 || (badStorage>3 && now-lastStorageLog>15000)){
-                            WriteLog($"STASH waiting {storageHint} source={hubPerf.Source} origin={viewLeft} size={preparedDisplay}");
-                            lastStorageLog=now;
-                        }
-                        storagePaused=badStorage>=3 || storageScan.Verifying || storageScan.Current.Capacity==0;
-                    }
-                }
+                ConsumeStorage(now);
                 if(storageWork==null && Control.MouseButtons==MouseButtons.None){
                     // Ask one hub tick ahead. Do not copy the full stash from
                     // the desktop when the current DXGI frame has only probes.
@@ -180,12 +211,10 @@ partial class Loot {
                     workEpoch=storageEpoch;
                     var verified=hoverSample && stashItem?.slot==-1?stashItem:null;
                     storageWork=Task.Run(()=>scan.AnalyzeBuffer(image,tall,verified));
+                    _=NotifyStorage(storageWork,StorageReady);
                 }
             }catch(Exception ex){
-                storageMarks?.Hide();
-                storageHint="Retrying capture";
-                nextStorage=now+3000;
-                if(now-lastStorageLog>10000){WriteLog("STASH scan failed "+ex.Message);lastStorageLog=now;}
+                StorageFailure(ex,now);
             }
         }
     }

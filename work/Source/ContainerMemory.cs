@@ -22,6 +22,8 @@ partial class Loot
 
         public void Clear()
         {
+            lastGrid=null;
+            interrupted=null;
             references.Clear();
             visible.Clear();
             displayTop=0;
@@ -200,13 +202,55 @@ partial class Loot
                 InlineContours(old.detail,IconDetail(frame,old.x,old.y),covered,recognized:at!=null);
         }
 
+        List<TagPrice> lastGrid;
+        TagPrice interrupted;
+        long gridTime;
+
+        // A reveal can briefly classify the same artwork as another product.
+        // Bridge one disagreement and the first matching read on return, display only.
+        List<TagPrice> GridDisplay(Bitmap frame,List<TagPrice> raw,List<TagPrice> confirmed,long now)
+        {
+            var prior=lastGrid;
+            var retry=interrupted;
+            long elapsed=now-gridTime;
+            lastGrid=confirmed;
+            gridTime=now;
+            interrupted=null;
+            if(prior==null || elapsed<0 || elapsed>HoldMs || raw.Count!=confirmed.Count+1)return confirmed;
+            // Confirm preserves raw order, omitting unconfirmed slots.
+            for(int i=0;i<raw.Count;i++){
+                var t=raw[i];
+                if(i<confirmed.Count && confirmed[i]==t)continue;
+                if(t.width!=106 || t.held || t.behindTooltip || t.qty<=0)return confirmed;
+                var old=retry;
+                if(old==null){
+                    foreach(var p in prior)
+                        if(p.x==t.x && p.y==t.y){old=p;break;}
+                }
+                if(old==null || old.held || old.behindTooltip || old.x!=t.x || old.y!=t.y ||
+                   old.width!=t.width || old.panelOffset!=t.panelOffset || old.qty!=t.qty ||
+                   (old.product.name==t.product.name)!=(retry!=null) ||
+                   !SameInlineArt(frame,old) || EmptyCorners(frame,t.x,t.y,t.width) ||
+                   ConfirmedEye(frame,t.x+53,t.y+53))return confirmed;
+                if(retry==null)interrupted=old;
+                var view=new List<TagPrice>(confirmed);
+                view.Insert(i,old);
+                return view;
+            }
+            return confirmed;
+        }
+
         public List<TagPrice> ForDisplay(Bitmap frame,List<TagPrice> raw,List<TagPrice> confirmed,int top,long now,bool pressed,Point? pointer=null)
         {
+            if(top!=0 || pressed){
+                lastGrid=null;
+                interrupted=null;
+            }
             if(top<=0 || pressed){
                 references.Clear();
                 visible.Clear();
                 displayTop=0;
-                return confirmed;
+                return top==0 && !pressed ? GridDisplay(frame,raw,confirmed,now) : confirmed;
             }
             var output=confirmed;
             RecoverVisible(frame,raw,confirmed,now,ref output);

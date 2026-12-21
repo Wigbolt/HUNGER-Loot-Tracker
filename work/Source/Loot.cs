@@ -4781,7 +4781,7 @@ partial class Loot : Form
             bool same=CompareLabels(out int extent);
             int raw=tags.Count+unknownCount;
             allItems=raw+hiddenCount;
-            bool incomplete=unknownCount>0 || stable.Count!=tags.Count || stable.Exists(t=>t.qty<0);
+            bool incomplete=unknownCount>0 || (scrollRow==0?labels:stable).Count!=tags.Count || stable.Exists(t=>t.qty<0);
             var progress=discovery.Read(labels,raw,hiddenCount,incomplete,gridHalfWidth,gridDepth,scrollRow,pressed,now);
             revealed=progress.Count;
             displayTotal=progress.Total;

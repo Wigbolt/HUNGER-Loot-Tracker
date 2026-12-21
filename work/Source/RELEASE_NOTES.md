@@ -66,7 +66,7 @@ Across 28 recordings, 4,940 sampled frames yielded **1,223 matching panel observ
 
 These measurements come from one Windows PC. Some slow frames took longer, including a container p99 of 132.21 ms versus 130.80 ms in the first-price test. We have no measured game FPS increase or new live AMD GPU result.
 
-[Full timings, test methods and trade-offs](https://github.com/Wigbolt/HUNGER-Loot-Tracker/blob/v1.0.0-rc.188/docs/RC188-performance.md) · [Compare RC187 and RC188](https://github.com/Wigbolt/HUNGER-Loot-Tracker/compare/v1.0.0-rc.187...v1.0.0-rc.188)
+[Full timings, test methods and trade-offs](https://github.com/Wigbolt/HUNGER-Loot-Tracker/blob/v1.0.0-rc.188/docs/RC188-performance.md)
 
 Verify the Windows archive before launching LootTracker-1.0.0-rc.188.exe.
 

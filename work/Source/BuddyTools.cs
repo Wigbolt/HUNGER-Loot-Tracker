@@ -219,6 +219,7 @@ partial class Loot {
             OpenBook(null,new TradePanel(this,null,true,true));
     }
     void CloseBuddyTools(){
+        ResetBidProbe();
         pendingShortcut=0;
         HideStorage();
         stashTools?.Hide();
@@ -265,7 +266,11 @@ partial class Loot {
             }else stashTools?.Hide();
         }else if(tradeAttempted)CloseBuddyTools();
         else stashTools?.Hide();
-        if(!setup.Market || !setup.BidHints || !TryMarket())market?.Hide();
+        if(!setup.Market || !setup.BidHints || !TryMarket()){
+            market?.Hide();
+            if(!bidSlot.Contains(GridCursor) || Control.MouseButtons!=MouseButtons.None ||
+                (!hoverSample && !inContainer))ResetBidProbe();
+        }
     }
     Rectangle bidSlot;
     Bitmap bidTile,bidRule;
@@ -306,6 +311,42 @@ partial class Loot {
         if(last>=0)return last+1;
         return -1;
     }
+    Product probeItem;
+    Rectangle preparedBar;
+    long priceDeadline;
+    void ResetBidProbe(){
+        probeItem=null;
+        bidSlot=pendingBid=measuredBar=preparedBar=Rectangle.Empty;
+        priceDeadline=nextProbe=measuredAt=0;
+    }
+    void SelectProbe(Product item,Rectangle slot){
+        if(item==probeItem && slot==bidSlot)return;
+        ResetBidProbe();
+        probeItem=item;
+        bidSlot=slot;
+        market?.Hide();
+    }
+    (Bid best,int count) HoverBid(Product item){
+        if(item==null || item.UnitPrice<=0 || !(marketSnapshot??localBids.Value).TryGetValue(item.name,out var bids))
+            return default;
+        return BestBid(bids,item.UnitPrice,DateTimeOffset.UtcNow);
+    }
+    // Measure during the existing dwell. Never let a missing game tooltip block a price indefinitely.
+    bool PrepareHoverBid(Product item,Rectangle slot,bool due){
+        if(!setup.Market || !setup.BidHints || !hoverEnabled.Checked || Control.MouseButtons!=MouseButtons.None ||
+           HoverBid(item).best==null)return false;
+        if(!slot.Contains(GridCursor)){ResetBidProbe();return true;}
+        SelectProbe(item,slot);
+        bool ready=MeasureBid(slot,out var bar);
+        if(!slot.Contains(GridCursor)){ResetBidProbe();return true;}
+        return WaitForGeometry(due,ready?bar:Rectangle.Empty,Environment.TickCount64);
+    }
+    bool WaitForGeometry(bool due,Rectangle bar,long now){
+        if(!due)return false;
+        if(!bar.IsEmpty){preparedBar=bar;return false;}
+        if(priceDeadline==0)priceDeadline=now+120;
+        return now<priceDeadline;
+    }
     bool TryMarket(){
         using var marketStep=new Measure(Stage.Market);
         if(!hoverEnabled.Checked || Control.MouseButtons!=MouseButtons.None)return false;
@@ -319,13 +360,27 @@ partial class Loot {
             var tag=prices.shown.Find(t=>t.qty>0 && !t.behindTooltip && new Rectangle(t.x,t.y,t.width,106).Contains(p));
             if(tag!=null){item=tag.product;slot=new(tag.x,tag.y,tag.width,106);}
         }
-        if(item==null || item.UnitPrice<=0 || !(marketSnapshot??localBids.Value).TryGetValue(item.name,out var bids))return false;
-        var (best,count)=BestBid(bids,item.UnitPrice,DateTimeOffset.UtcNow);
+        var (best,count)=HoverBid(item);
         if(best==null)return false;
+        SelectProbe(item,slot);
         market??=new BuddyPanel();
         if(market.Visible && bidSlot==slot && market.bid==best && market.count==count &&
             market.trade==tradeKey && market.vendor==item.UnitPrice)return true;
-        if(slot==bidSlot && Environment.TickCount64<nextProbe)return false;
+        var bar=preparedBar;
+        if(bar.IsEmpty && !MeasureBid(slot,out bar))return false;
+        if(!slot.Contains(GridCursor) || Control.MouseButtons!=MouseButtons.None)return false;
+        market.bid=best;
+        market.vendor=item.UnitPrice;
+        market.trade=tradeKey;
+        market.count=count;
+        market.Place(bar);
+        market.Refresh();
+        WriteLog($"BID SHOW {item.name} paired={!preparedBar.IsEmpty}");
+        return true;
+    }
+    bool MeasureBid(Rectangle slot,out Rectangle bar){
+        bar=Rectangle.Empty;
+        if(Environment.TickCount64<nextProbe)return false;
         int x=slot.Right+6,y=slot.Top-16;
         if(y<0 || y+156>=1440)return false;
         // A new game's tooltip takes a tick to settle. Ask DXGI for its rule
@@ -338,9 +393,7 @@ partial class Loot {
             if(!ready && pendingBid!=slot){pendingBid=slot;return false;}
         }
         pendingBid=Rectangle.Empty;
-        if(bidSlot!=slot)measuredBar=Rectangle.Empty;
-        bidSlot=slot;
-        nextProbe=Environment.TickCount64+100;
+        nextProbe=Environment.TickCount64+(hover.Visible || hover.ActiveSlot!=slot?100:60);
         bidRule??=new Bitmap(1000,16);
         int width=0;
         try{
@@ -369,20 +422,13 @@ partial class Loot {
         if(!HasTooltipHeader(bidTile,0,16,224,true))return false;
         int drop=BidEdge(bidTile);
         if(drop<0 || drop+60>1440-y || !slot.Contains(GridCursor))return false;
-        var bar=new Rectangle(x,y+drop,width,60);
+        bar=new Rectangle(x,y+drop,width,60);
         long now=Environment.TickCount64;
         bool stable=now-measuredAt<=500 && Math.Abs(bar.Left-measuredBar.Left)<=2 &&
             Math.Abs(bar.Right-measuredBar.Right)<=2 && Math.Abs(bar.Top-measuredBar.Top)<=2;
         measuredAt=now;
         measuredBar=bar;
-        if(!stable){nextProbe=now;return false;}
-        measuredBar=Rectangle.Empty;
-        market.bid=best;
-        market.vendor=item.UnitPrice;
-        market.trade=tradeKey;
-        market.count=count;
-        market.Place(bar);
-        market.Invalidate();
-        return true;
+        nextProbe=now;
+        return stable;
     }
 }

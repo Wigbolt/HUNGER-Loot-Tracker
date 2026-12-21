@@ -1730,6 +1730,8 @@ partial class Loot : Form
         bool fullPanel;
         public Product ActiveItem=>item;
         public Rectangle ActiveSlot=>target;
+        public Func<Product,Rectangle,bool,bool> WaitForBid;
+        bool priceDue;
         public Entry Previous(bool full, Point cursor)
         {
             return full == fullPanel && target.Contains(cursor) ? tracked : null;
@@ -1774,6 +1776,7 @@ partial class Loot : Form
             if (Visible) Hide();
             target = Rectangle.Empty;
             tracked = null;
+            priceDue=false;
             dwell.Reset();
         }
         public double FollowMs;
@@ -1810,7 +1813,14 @@ partial class Loot : Form
             item = e.item;
             quantity = e.count;
             // A title-verified slot already waited for OCR and a second frame.
-            if ((!Visible && (e.slot==-1 || dwell.ElapsedMilliseconds >= 225)) || (Visible && changed))
+            priceDue=priceDue || Visible || e.slot==-1 || dwell.ElapsedMilliseconds>=225;
+            if((!Visible || moved) && WaitForBid?.Invoke(item,target,priceDue)==true){
+                if(Visible)Hide();
+                recipes.Hide();
+                hubRecipes?.CloseHub();
+                return;
+            }
+            if (priceDue && (!Visible || changed))
             {
                 labelScale=zoom;
                 int width=(int)Math.Ceiling((craft==null?target.Width:280)*zoom);
@@ -2045,6 +2055,7 @@ partial class Loot : Form
         try {
             inventoryOpen = false;
             hoverSample = false;
+            preparedBar=Rectangle.Empty;
             stashVisible=false;
             titleVisited=false;
             hoverReason = "inactive";
@@ -4231,10 +4242,14 @@ partial class Loot : Form
         return rim>=5;
     }
     // Only re-verify a confirmed item. Exclude the cursor and the inline price.
-    static bool MaskedHoverMatch(Bitmap b,TagPrice old,Point pointer){
+    static bool MaskedHoverMatch(Bitmap b,TagPrice old,Point pointer,Product alternative=null){
         var features=IconFeatures(b,old.x,old.y,false);
         var mask=new Rectangle(pointer.X-old.x-6,pointer.Y-old.y-6,40,52);
-        foreach(var art in old.product.variants){
+        return MatchesExposed(features,mask,old.product) &&
+            (alternative==null || !MatchesExposed(features,mask,alternative));
+    }
+    static bool MatchesExposed(float[] features,Rectangle mask,Product product){
+        foreach(var art in product.variants){
             double a=0,c=0,aa=0,cc=0,ac=0;
             int n=0;
             for(int y=4;y<14;y++)
@@ -4450,11 +4465,17 @@ partial class Loot : Form
                 if(prior!=null && cursor.HasValue && region.Contains(cursor.Value))
                 {
                     anchor=PriorSlot(prior,x,y,w,offset,true);
-                    if(anchor!=null && item==null && (w==218 || SameCounter(b,anchor) ||
-                        CoveredCounter(b,anchor,cursor.Value)) && (HoverDetail(b,anchor,cursor,true) ||
-                        (w==106 && HighlightRim(b,x,y) && ItemTooltip(b,anchor,cursor) &&
-                        MaskedHoverMatch(b,anchor,cursor.Value))))
+                    // A pointer can turn a known icon into a different positive match.
+                    // Require both the original contour and unambiguous exposed artwork.
+                    if(anchor!=null && (item==null || (item!=anchor.product && w==106)) &&
+                       (w==218 || SameCounter(b,anchor) || CoveredCounter(b,anchor,cursor.Value)) &&
+                       (item==null
+                           ? HoverDetail(b,anchor,cursor,true) || (w==106 && HighlightRim(b,x,y) &&
+                             ItemTooltip(b,anchor,cursor) && MaskedHoverMatch(b,anchor,cursor.Value))
+                           : HighlightRim(b,x,y) && HoverDetail(b,anchor,cursor,true) &&
+                             MaskedHoverMatch(b,anchor,cursor.Value,item)))
                     {
+                        if(item!=null)trace+="cursor conflict "+item.name+" ";
                         anchor.held=true;
                         tags.Add(anchor);
                         trace+="hover verified "+anchor.product.name;
@@ -6381,6 +6402,7 @@ partial class Loot : Form
     }
     Loot()
     {
+        hover.WaitForBid=PrepareHoverBid;
         hud.TracePaint=line=>inventoryLog.Add(line);
         prices.SlotCache=pricing.slots;
         prices.PaintTrace=priceLog.Add;

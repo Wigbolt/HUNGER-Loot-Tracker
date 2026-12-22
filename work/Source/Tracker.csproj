@@ -15,7 +15,8 @@
     <AssemblyName>$(Harness)</AssemblyName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Harness)'==''">
-    <!-- Normalize embedded PDB paths across clean package and source-archive builds. -->
+    <!-- Keep symbols outside the launcher for clients with a 32 MiB update limit. -->
+    <DebugType Condition="'$(Configuration)'=='Release'">portable</DebugType>
     <PathMap Condition="'$(Configuration)'=='Release'">$(MSBuildProjectDirectory)=/_/Source</PathMap>
     <PublishSingleFile>true</PublishSingleFile>
     <OutputType>WinExe</OutputType>

@@ -20,14 +20,14 @@ partial class Loot {
         public bool Complete=>done;
         public int Added=>added;
         public string Hint {get;private set;}
-        public bool Update(Storage s,bool verifying,long now,bool marked=false,bool weapons=false,bool reviewReady=false){
+        public bool Update(Storage s,bool verifying,long now,bool marked=false,bool weapons=false,bool reviewReady=false,bool conflict=false){
             bool restored=s.SavedScan && !verifying;
             int count=restored?s.Used:s.Slots.Count-s.Cached.Count;
             bool cached=s.Cached.Count>0;
             bool complete=s.Used>0 && s.Complete && !cached && !verifying;
             bool reset=capacity!=s.Capacity || used!=s.Used || count<confirmed || restored!=saved;
             string hint=complete || restored || verifying || s.Used==0?null:
-                !reviewReady?"Scroll to auto-scan":!marked?"Find red ! slots":
+                conflict?"Price uncertain":!reviewReady?"Scroll to auto-scan":!marked?"Find red ! slots":
                 weapons?"Uncover red ! slots":"Hover red ! only";
             bool changed=reset || count!=confirmed || paused!=verifying || cached!=Cached || complete!=done || Hint!=hint;
             float target=s.Used>0?(float)count/s.Used:0;

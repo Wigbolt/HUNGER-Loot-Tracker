@@ -1,3 +1,17 @@
+# HUNGER Buddy 1.0.0-rc.189
+
+Windows x64 · Unsigned bugfix pre-release
+
+- Improved hover recognition for Filthy François' Secret Diary and The Lefèvre Findings.
+- Added a fallback for accented titles during the existing hover retry. Small or blurred text may still remain unreadable, especially at 720p.
+- The Erosion of Conscience now uses its rarity marker to distinguish Epic and Legendary prices.
+- The stash bar shows “Price uncertain” when a title matches conflicting prices, including the two identical Empusa's Tonic recipe entries. Unverified prices stay out of confirmed totals.
+- First-time setup now recommends Windowed Fullscreen (Borderless). Exclusive fullscreen may cause freezes or crashes with F6–F8. This patch adds a warning. The crash itself remains under investigation.
+
+Extract the full ZIP and run LootTracker-1.0.0-rc.189.exe.
+
+## Previous releases
+
 # HUNGER Buddy 1.0.0-rc.188
 
 Windows x64 · Unsigned pre-release
@@ -47,8 +61,6 @@ Local Windows medians. The second table compares separate RC188 development step
 Verify the Windows archive before launching LootTracker-1.0.0-rc.188.exe.
 
 ---
-
-## Previous releases
 
 # HUNGER Buddy 1.0.0-rc.187
 

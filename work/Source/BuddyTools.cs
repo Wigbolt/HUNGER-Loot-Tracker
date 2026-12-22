@@ -103,10 +103,10 @@ partial class Loot {
             }
         }
         public int ShortcutWidth=>203+KeySpan+(progress!=null?420:0);
-        public void SetShortcuts(bool recipes,bool orders,bool storageKey,bool showValue,Storage snapshot,bool verifying,string hint=null,bool weaponTab=false,bool marked=false,bool reviewReady=false){
+        public void SetShortcuts(bool recipes,bool orders,bool storageKey,bool showValue,Storage snapshot,bool verifying,string hint=null,bool weaponTab=false,bool marked=false,bool reviewReady=false,bool conflict=false){
             bool known=showValue && snapshot?.Capacity>0;
             if(weapons!=weaponTab || !known)scan=default;
-            bool repaint=known && scan.Update(snapshot,verifying,Environment.TickCount64,marked,weaponTab,reviewReady);
+            bool repaint=known && scan.Update(snapshot,verifying,Environment.TickCount64,marked,weaponTab,reviewReady,conflict);
             string next=!showValue?null:known?scan.Label:hint??"Scanning…";
             long value=known?snapshot.Vendor:-1;
             if(!repaint && weapons==weaponTab && book==recipes && trade==orders && stash==storageKey && progress==next && subtotal==value)return;
@@ -240,7 +240,8 @@ partial class Loot {
     }
     void RefreshStorageBar(bool showValue){
         stashTools.SetShortcuts(recipeKey,tradeKey,storageKey,showValue,storageScan?.Current,storagePaused,storageHint,
-            !storageGeneral,storageMarks?.Visible==true,storageScan?.ReviewReady==true);
+            !storageGeneral,storageMarks?.Visible==true,storageScan?.ReviewReady==true,
+            storageGeneral && Environment.TickCount64<priceConflictUntil);
     }
     bool BuddyToolsBlocked=>!overlayEnabled || !automatic.Checked || !hud.locked || busy || ending || displayDirty ||
             !Enabled || recipeBook!=null || gameWindow==0 || GetForegroundWindow()!=gameWindow ||

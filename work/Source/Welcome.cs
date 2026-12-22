@@ -346,7 +346,11 @@ partial class Loot {
                 }
             }
             if(mode<0 && step!=2)status="In-game overlay off. Press Ctrl + F9 to turn it back on.";
-            DashText(g,status,new(32,548,536,38),14,AtlasSoft);
+            if(step==0 && !editing && !returning){
+                DashBox(g,new(32,533,536,60),Color.FromArgb(54,42,26),BookAccent,4);
+                DashText(g,"Set HUNGER to Windowed Fullscreen (Borderless).",new(44,537,510,24),15,BookAccent,true);
+                DashText(g,"In exclusive fullscreen, F6–F8 may freeze or crash the game.",new(44,562,510,24),14,AtlasPaper);
+            }else DashText(g,status,new(32,548,536,38),14,AtlasSoft);
         };
         MoveTo(step);
         return form;

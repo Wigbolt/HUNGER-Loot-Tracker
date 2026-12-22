@@ -14,9 +14,12 @@ partial class Loot {
     // All three template sizes must agree. Titles can only disambiguate within a family.
     static readonly Dictionary<Product,Product[]> sharedArt=new();
     static readonly HashSet<string> conflictingTitles=new();
+    static readonly HashSet<string> catalogTitles=new();
     static void IndexArt(){
         sharedArt.Clear();
         conflictingTitles.Clear();
+        catalogTitles.Clear();
+        foreach(var p in products)catalogTitles.Add(TitleKey(p.name));
         foreach(var group in products.GroupBy(p=>TitleKey(p.name)))
             if(group.Select(p=>(p.price,p.max)).Distinct().Skip(1).Any())
                 conflictingTitles.Add(group.Key);
@@ -43,6 +46,12 @@ partial class Loot {
         .ToUpperInvariant().Replace("M","RN");
     static Product ResolveTitle(Product[] candidates,string text){
         var key=TitleKey(text);
+        // Full-line Windows OCR errors reproduced at 1440p. Never override a real title.
+        if(!catalogTitles.Contains(key))key=key switch {
+            "FILTHYFRANGOISSECRETDIARY"=>"FILTHYFRANCOISSECRETDIARY",
+            "THELEFTVREFINDINGS"=>"THELEFEVREFINDINGS",
+            _=>key
+        };
         if(key.Length<4 || conflictingTitles.Contains(key))return null;
         Product result=null;
         foreach(var p in candidates){
@@ -91,18 +100,31 @@ partial class Loot {
     }
 
     static OcrEngine titleEngine;
-    static async Task<string> RecognizeTitle(byte[] ink,Product[] family){
+    static bool KnownTitle(Product[] family,string text)=>ResolveTitle(family,text)!=null ||
+        conflictingTitles.Contains(TitleKey(text));
+    static async Task<string> RecognizeTitle(byte[] ink,Product[] family,bool scaledRetry=false){
         string title=await ReadTitle(ink);
-        if(ResolveTitle(family,title)!=null)return title;
+        if(KnownTitle(family,title))return title;
         if(family[0].skin || family.Any(p=>p.name.Contains(" Recipe - "))){
             title=await ReadTitle(ink,threshold:122);
-            if(ResolveTitle(family,title)!=null)return title;
+            if(KnownTitle(family,title))return title;
         }
         // A second pass preserves fine strokes lost to scaling. No fuzzy price guesses.
         title=await ReadTitle(ink,true);
-        if(ResolveTitle(family,title)!=null)return title;
-        return await ReadTitle(ink,padded:true);
+        if(KnownTitle(family,title))return title;
+        title=await ReadTitle(ink,padded:true);
+        if(!KnownTitle(family,title) && family.Any(p=>p.name.IndexOfAny(AccentLetters)>=0)){
+            // Downsampling fades thin strokes. Only the scheduled retry uses
+            // lighter masks, and only accept complete names from this icon family.
+            foreach(int cutoff in scaledRetry?ScaledTitleCutoffs:NativeTitleCutoffs){
+                var alternate=await ReadTitle(ink,threshold:cutoff);
+                if(KnownTitle(family,alternate))return alternate;
+            }
+        }
+        return title;
     }
+    static readonly char[] AccentLetters={'é','É','è','ç'};
+    static readonly int[] NativeTitleCutoffs={180},ScaledTitleCutoffs={40,100,70,130};
     static async Task<string> ReadTitle(byte[] ink,bool grayscale=false,bool padded=false,int threshold=117){
         // One small monochrome line on a worker. No game frames or text leave this process.
         try {
@@ -198,6 +220,27 @@ partial class Loot {
         return VerifyTitle(source,slot,x,y,family,ReadHoverTitle(slot),Environment.TickCount64);
     }
 
+    // MetaForge lists epic and legendary copies of this missive. The title alone
+    // cannot select a price. Check the original corner marks, never the hover rim.
+    static Product MissiveByRarity(Bitmap source,int x,int y,Product[] family,string title){
+        const string name="The Erosion of Conscience";
+        if(TitleKey(title)!=TitleKey(name) || x<0 || y<0 || x+27>source.Width || y+26>source.Height)return null;
+        bool epic=RarityPips(source,x,y,true);
+        bool GoldTip(int row){
+            int matches=0;
+            for(int j=row-2;j<=row+2;j++)
+            for(int i=15;i<=20;i++){
+                var c=Color.FromArgb(Pixel(source,x+i,y+j));
+                if(c.R>180 && c.G>140 && c.R>c.G+8 && c.G>c.B+18)matches++;
+            }
+            return matches>=10;
+        }
+        bool legendary=GoldTip(14) && GoldTip(23);
+        if(epic==legendary)return null;
+        return Array.Find(family,p=>p.name==name && p.price==(epic?6233:2111));
+    }
+
+    long priceConflictUntil,nextTitleLog;
     Entry VerifyTitle(Bitmap source,Rectangle slot,int x,int y,Product[] family,byte[] ink,long now){
         if(slot!=titleSlot || family!=titleFamily || now-titleSeen>1500){
             titleFamily=family;
@@ -212,6 +255,15 @@ partial class Loot {
         if(ink==null)return null;
         if(SameTitle(ink,titlePixels) && titleWork?.IsCompletedSuccessfully==true){
             var p=ResolveTitle(family,titleWork.Result);
+            if(p==null && conflictingTitles.Contains(TitleKey(titleWork.Result))){
+                p=MissiveByRarity(source,x,y,family,titleWork.Result);
+                if(p==null && slot.Left<1280 && family.Any(c=>TitleKey(c.name)==TitleKey(titleWork.Result)))
+                    priceConflictUntil=now+1200;
+            }
+            if(p==null && titleRetried && now>=nextTitleLog){
+                nextTitleLog=now+3000;
+                WriteLog($"TITLE unresolved slot={slot} candidates={family.Length} conflict={conflictingTitles.Contains(TitleKey(titleWork.Result))}");
+            }
             if(p!=null){
                 int qty=p.max==1 || slot.Width==218?1:CheckedCount(p,HoverAmount(source,x+74,y+77));
                 if(qty<1){
@@ -227,7 +279,8 @@ partial class Loot {
         if(now-titleAttempt>=200){
             titleAttempt=now;
             titlePixels=ink;
-            titleWork=Task.Run(()=>RecognizeTitle(ink,family));
+            bool scaledRetry=titleRetried && (scale!=1 || ScaledInput(source));
+            titleWork=Task.Run(()=>RecognizeTitle(ink,family,scaledRetry));
         }
         return null;
     }

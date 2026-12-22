@@ -2,7 +2,7 @@
 
 Previously HUNGER Loot Tracker. The download and executable still use the LootTracker name so existing clients can update. Settings, raid history and your wishlist stay in the same folder.
 
-**1.0.0-rc.188** · Windows x64 pre-release by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.189** · Windows x64 pre-release by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. Loot tracking runs locally and works offline.
 
@@ -23,10 +23,10 @@ GitHub receives a standard request with the app name and your IP address. No gam
 Download the Windows ZIP and SHA256SUMS.txt from the same GitHub release. Verify the archive before extraction.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.188-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.189-win-x64.zip
 ```
 
-Compare the full hash with the matching ZIP entry. Stop if the values differ. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.188.exe as a standard user.
+Compare the full hash with the matching ZIP entry. Stop if the values differ. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.189.exe as a standard user.
 
 ## Setup and preferences
 
@@ -92,7 +92,7 @@ Use the sidebar to open Crafting Assistant, My Stash or Trading Post inside the 
 
 Help and support shows the primary display and any shortcut conflicts. Copy setup puts a brief technical summary on the clipboard, without account details, paths, screenshots or logs. Nothing is sent automatically.
 
-Use English, default UI scale and borderless fullscreen on the primary display. 2560 × 1440 is the reference layout. The 5120 × 1440 scanner supports a split inventory and centered stash. We tested player recordings at that resolution. Other ultrawide layouts, 4K and GPU-stretched modes still need field testing. Automatic scanning requires a matching game window and a landscape display at least 640 × 480 and 5:4 or wider. Small digits can be missed.
+Exclusive fullscreen may cause freezes or crashes when opening F6, F7 or F8. Use English, default UI scale and borderless fullscreen on the primary display. 2560 × 1440 is the reference layout. The 5120 × 1440 scanner supports a split inventory and centered stash. We tested player recordings at that resolution. Other ultrawide layouts, 4K and GPU-stretched modes still need field testing. Automatic scanning requires a matching game window and a landscape display at least 640 × 480 and 5:4 or wider. Small digits can be missed.
 
 The default HUD sits near the right edge of the central 16:9 area on ultrawide monitors. Existing custom positions are preserved. For display issues, include game and desktop resolutions, GPU scaling mode and the relevant time in `%LOCALAPPDATA%\\HungerLootTracker\\Logs\\Overlay-performance.txt`. The timing log measures Buddy scans.
 

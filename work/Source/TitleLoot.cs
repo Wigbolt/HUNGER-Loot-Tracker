@@ -77,6 +77,38 @@ partial class Loot {
         return ResolveSlotNames(old,current,hint,frame);
     }
 
+    // A sorted pickup can insert an envelope before another one. Match the
+    // entire bag with one gap. Two possible gaps mean the names are ambiguous.
+    static int DocumentGap(Reading longer,Reading shorter,Product[] family,bool equal=false,bool removal=false){
+        if(!longer.valid || !shorter.valid || longer.capacity!=shorter.capacity)return -1;
+        var a=longer.slots.FindAll(e=>e.slot<100);
+        var b=shorter.slots.FindAll(e=>e.slot<100);
+        if(a.Count!=b.Count+(equal?0:1) || !b.Exists(e=>e.item!=null && e.sharedIcon==null))return -1;
+        int gap=-1;
+        for(int i=0;i<=(equal?0:b.Count);i++){
+            if(!equal && (a[i].sharedIcon!=family || a[i].slot!=i+1))continue;
+            int j=0,anchors=0;
+            bool shiftedAnchor=false;
+            for(;j<b.Count;j++){
+                int k=equal || j<i?j:j+1;
+                var x=a[k];var y=b[j];
+                if(x.slot!=k+1 || y.slot!=j+1)break;
+                if(x.sharedIcon==family && y.sharedIcon==family)continue;
+                if(x.item==null || x.item!=y.item || x.count<1)break;
+                // The pointer can mask the count of the item sliding into the dropped slot.
+                if(removal && j==i && y.count<1)continue;
+                if(x.count!=y.count)break;
+                anchors++;
+                if(k!=j)shiftedAnchor=true;
+            }
+            // Without a shifted anchor, keep the existing last-slot click check.
+            if(j!=b.Count || anchors==0 || (removal && !shiftedAnchor))continue;
+            if(gap!=-1)return -1;
+            gap=i+1;
+        }
+        return gap;
+    }
+
     bool ResolveSlotNames(Reading old,Reading current,TitleLoot hint,Bitmap frame){
         if(start==null || old==null)return false;
         if(hint is {Container:false} && !current.slots.Exists(e=>e.sharedIcon==hint.Family && e.bounds==hint.Source)){
@@ -87,8 +119,9 @@ partial class Loot {
             if(old.full!=current.full && old.valid && current.valid && old.capacity==current.capacity &&
                source is {slot:>0 and <100} && dest!=null &&
                (source.item==null || source.item==hint.Item) &&
-               old.slots.Count(e=>e.sharedIcon==hint.Family)==1 &&
-               current.slots.Count(e=>e.sharedIcon==hint.Family)==1)
+               ((old.slots.Count(e=>e.sharedIcon==hint.Family)==1 &&
+                 current.slots.Count(e=>e.sharedIcon==hint.Family)==1) ||
+                DocumentGap(old,current,hint.Family,true)>0))
                 hint=hint with {Source=dest.bounds};
             else hint=pendingTitleLoot=null;
         }
@@ -99,6 +132,29 @@ partial class Loot {
         foreach(var group in current.slots.Where(e=>e.sharedIcon!=null).GroupBy(e=>e.sharedIcon)){
             var prior=old.slots.FindAll(e=>e.sharedIcon==group.Key);
             var slots=group.ToList();
+            if(prior.Count>0 && Math.Abs(prior.Count-slots.Count)==1 &&
+               !startingIcons.Contains(group.Key) && prior.TrueForAll(e=>e.slot<100) &&
+               slots.TrueForAll(e=>e.slot<100)){
+                bool pickup=slots.Count>prior.Count;
+                int gap=pickup?DocumentGap(current,old,group.Key):DocumentGap(old,current,group.Key,removal:true);
+                if(gap>0){
+                    foreach(var dest in slots){
+                        if(pickup && dest.slot==gap){
+                            if(hint is {Container:true} && hint.Family==group.Key &&
+                               (current.full ? hint.Closed && current.lockboxVisible :
+                                frame!=null && TitleFamily(frame,hint.Source.X,hint.Source.Y)!=group.Key)){
+                                NameSlot(dest,hint.Item);
+                                used=true;
+                            }
+                            continue;
+                        }
+                        int source=dest.slot<gap?dest.slot:dest.slot+(pickup?-1:1);
+                        var known=prior.Find(e=>e.slot==source);
+                        if(known?.item!=null && known.count==1)NameSlot(dest,known.item);
+                    }
+                    if(hint?.Container!=false)continue;
+                }
+            }
             // The icon alone cannot say which of two envelopes disappeared.
             if(slots.Count==1 && prior.Count==2 && pressedDocument!=null && hint==null){
                 var kept=prior[0]==pressedDocument?prior[1]:prior[0];

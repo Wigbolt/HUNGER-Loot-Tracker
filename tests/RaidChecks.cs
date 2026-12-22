@@ -610,9 +610,8 @@ partial class Loot
         var now=DateTime.UtcNow;
         foreach(var expected in new[]{EntrySignal.Queue,EntrySignal.Spawn,EntrySignal.Queue,EntrySignal.Loading})
             if(cycle.Next(now,false)!=expected || cycle.Next(now)!=expected)throw new Exception("Capture advanced queue");
-        foreach(var (w,h) in new[]{(640,480),(1280,720),(1366,768),(1600,900),(1920,1080),(2560,1440),(3840,2160),
-            (1280,1024),(1440,1080),(1600,1200),(1920,1440),(1680,1050),(1728,1080),(1920,1200),(2304,1440),(2560,1600),
-            (2560,1080),(3440,1440),(3840,1600),(3840,1080),(5120,1440)}){
+        var sizes=measure ? ResolutionChecks.Benchmark : ResolutionChecks.All;
+        foreach(var (w,h) in sizes){
             Size size=new(w,h);
             var bounds=new Rectangle(Point.Empty,size);
             if(measure)using(var layer=new PriceLayer())layer.CheckHoverPixels(size);
@@ -651,7 +650,7 @@ partial class Loot
             }
             if(w==5120 || w==3840 || w==2560)Console.WriteLine($"Hub {size} pixels={idle}");
         }
-        Console.WriteLine("PASS 21 capture sizes, hub/queue/report/raid plans and panel isolation");
+        Console.WriteLine($"PASS {sizes.Length} capture sizes, hub/queue/report/raid plans and panel isolation");
     }
 
     public static int CheckControls(){

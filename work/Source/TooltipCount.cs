@@ -41,8 +41,22 @@ partial class Loot {
         (9,new[]{248,508,508,924,924,908,908,924,988,508,504,496,448,192,224,96,112,56})
     };
 
-    static int BadgeCount(byte[] ink){
-        if(ink==null || ink.Length!=TitleWidth*TitleHeight)return -1;
+    // Sample only the captured loot panel. An off-panel or clipped badge
+    // cannot renew a masked counter, even if the previous price was correct.
+    static bool TooltipConfirmsStack(Bitmap frame,Rectangle slot,int expected){
+        if(expected is <2 or >9)return false;
+        var title=TitleRegion(slot);
+        int width=Math.Min(title.Width,Math.Min(1006,frame.Width)-title.Left);
+        if(width<48 || title.Bottom>frame.Height)return false;
+        Span<byte> ink=stackalloc byte[TitleWidth*TitleHeight];
+        ink.Clear();
+        for(int y=0;y<TitleHeight;y++)
+            for(int x=0;x<width;x++)ink[y*TitleWidth+x]=(byte)G(frame,title.X+x,title.Y+y);
+        return BadgeCount(ink,expected)==expected;
+    }
+
+    static int BadgeCount(ReadOnlySpan<byte> ink,int expected=0){
+        if(ink.Length!=TitleWidth*TitleHeight)return -1;
         int left=-1,right=-1;
         for(int x=0;x<TitleWidth;x++){
             int white=0;
@@ -83,6 +97,17 @@ partial class Loot {
             if(score>best){second=best;best=score;value=digit.value;}
             else second=Math.Max(second,score);
         }
-        return best>=.86 && best-second>=.07?value:-1;
+        if(best>=.86 && best-second>=.07)return value;
+        // Thin rasterization of 4. Only verify an existing count, never infer one.
+        if(expected==4 && (value==4 || best<.75)){
+            ReadOnlySpan<int> thin=[384,448,448,480,480,432,432,408,408,392,396,1020,1020,384,384,384,384,384];
+            for(int dy=3;dy<=7;dy++){
+                int errors=0;
+                for(int y=0;y<rows.Length;y++)
+                    errors+=BitOperations.PopCount((uint)(rows[y]^((uint)(y-dy)<thin.Length?thin[y-dy]:0)));
+                if(errors<=6)return 4;
+            }
+        }
+        return -1;
     }
 }

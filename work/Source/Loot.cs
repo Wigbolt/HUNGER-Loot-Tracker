@@ -516,6 +516,10 @@ partial class Loot : Form
         if (wide && found!=null && best>.91f && best>next && best-next<=.035 &&
             ((container || stowed) && found.name=="Club" ||
              container && found.name=="Longboy" && best-next>=.015f) && ConfirmWideDetail(a,found))return found;
+        // Only WideRetry supplies a wide prior, after verifying the original
+        // contours at this exact slot. Never resolve a tie or override a winner.
+        if(wide && container && priorIcon!=null && found==priorIcon &&
+           best>.60f && best>next)return found;
         if(best<=.67 || best-next<=.035) return null;
         // A dark overlay can make a plate resemble a box. Only inspect close
         // calls on square container icons and leave an uncertain price blank.
@@ -1217,6 +1221,7 @@ partial class Loot : Form
     }
     Entry possibleBox;
     List<Entry> previousBag;
+    bool previousBagBoxVisible;
     bool sawEmptyBox;
     // Two-pixel cells sampled from the English LEDGER DESK heading in the
     // 1440p raid recording. Check both strokes and gaps, never the loot icons.
@@ -1298,7 +1303,10 @@ partial class Loot : Form
             {
                 // Only retain a single whole, distinct stack. A real drop can look identical.
                 var missing = previousBag.FindAll(e => OutsideCount(r, e.item) == 0);
-                if (missing.Count == 1 && missing[0].count == 1)
+                // Preserve transfers when leaving Tab. While the box stays hidden,
+                // losing an envelope in the loot panel isn't evidence of a transfer.
+                if (missing.Count == 1 && missing[0].count == 1 &&
+                    (missing[0].sharedIcon==null || previousBagBoxVisible))
                 {
                     var e = missing[0];
                     if(opening!=null && e.item.name=="Bronze Key" && LedgerDesk(opening))
@@ -1316,8 +1324,10 @@ partial class Loot : Form
             r.cachedBox = true;
             r.provisional = true;
         }
-        if (reliable)
+        if (reliable) {
             previousBag = bag;
+            previousBagBoxVisible = r.lockboxVisible;
+        }
     }
     // T1..T6 and E1..E9 keep their identities when the inventory changes layout.
     static Rectangle GearBounds(bool full,int i)
@@ -4192,6 +4202,30 @@ partial class Loot : Form
         if(recognized)return edges>=10 && c>a*.2 && dot>.80*Math.Sqrt(a*c);
         return edges>=16 && c>a*.5 && c<a*2 && dot>.90*Math.Sqrt(a*c);
     }
+    // A pointer over a searching slot can obscure the outer rays. Use the
+    // pupil and eight points on the iris only to release an old price.
+    static bool ExposedIris(Bitmap frame,int x,int y){
+        int pupil=G(frame,x,y);
+        if(pupil>85)return false;
+        int bright=0;
+        for(int dx=-1;dx<=1;dx++)
+            for(int dy=-1;dy<=1;dy++){
+                if(dx==0 && dy==0)continue;
+                int step=dx*dy==0?12:9;
+                if(G(frame,x+dx*step,y+dy*step)>pupil+76)bright++;
+            }
+        return bright>=7;
+    }
+    static bool TrayArtwork(Bitmap b,TagPrice old,Point? cursor){
+        int x=old.x,y=old.y;
+        if(EmptyCorners(b,x,y,106) || ConfirmedEye(b,x+53,y+53) || ExposedIris(b,x+53,y+53))return false;
+        // The highlight can wash out both sides for one frame as it fades.
+        // In that case also require a fresh, unambiguous catalog match.
+        if(!Side(b,x,y,1) && !Side(b,x+105,y,-1) &&
+           (Edge(b,x,y,106)<7 || Match(b,x,y,container:true)!=old.product))return false;
+        return HoverDetail(b,old,cursor,true) ||
+            InlineContours(old.detail,IconDetail(b,x,y),recognized:true);
+    }
     static bool CoveredCounter(Bitmap b,TagPrice old,Point cursor)
     {
         if(old.width!=106 || !old.hasCounter || old.qty<1) return false;
@@ -4343,7 +4377,7 @@ partial class Loot : Form
     }
 
     static void RestoreTooltipSlots(Bitmap b,List<TagPrice> prior,List<TagPrice> tags,List<Rectangle> occupied,
-        Point? cursor=null,List<Rectangle> unknown=null,List<Rectangle> hidden=null,bool playerGrid=false)
+        Point? cursor=null,List<Rectangle> unknown=null,List<Rectangle> hidden=null)
     {
         if(prior==null || prior.Count<2 || tags.Count==0) return;
         int visible=tags.Count;
@@ -4355,8 +4389,9 @@ partial class Loot : Form
                !prior.Exists(t=>t.y>=source.y && t.x>right)) continue;
             bool tooltip=ItemTooltip(b,source,cursor);
             // A rarity rim and the previous row's bottom edge can imitate a tooltip.
-            // A fresh icon inside the expected card with intact slot sides rules it out.
-            if(playerGrid && tooltip){
+            // Both fixed and scrolling grids can show a fresh icon inside the
+            // supposed card. Two intact sides rule out an opaque tooltip.
+            if(tooltip){
                 for(int j=0;j<visible;j++){
                     var t=tags[j];
                     if(t.held || t.y!=source.y || t.x<=right || t.x>=right+240 || t.qty<=0)continue;
@@ -4513,8 +4548,10 @@ partial class Loot : Form
                 if (item == null)
                 {
                     var old = PriorSlot(prior,x,y,w,offset);
-                    if(old!=null && old.product.max==1 && (SameInlineArt(b,old) || (scrolling &&
-                        HighlightRim(b,x,y) && HoverDetail(b,old,playerPointer,true)))){
+                    if(old!=null && old.product.max==1 && (SameInlineArt(b,old) ||
+                        (HighlightRim(b,x,y) && (scrolling || (w==106 && old.qty==1 &&
+                         ItemTooltip(b,old,cursor) && !ConfirmedEye(b,x+53,y+53))) &&
+                         HoverDetail(b,old,playerPointer,true)))){
                         old.held=true;
                         tags.Add(old);
                         trace+=" verified single "+old.product.name;
@@ -4570,11 +4607,13 @@ partial class Loot : Form
                     continue;
                 }
                 // The highlight can arrive a scan before the cursor position.
-                // Bridge at most six unreadable counts with matching artwork.
+                // Beyond six reads require the tooltip to corroborate the count.
                 if(n<1 && !scrolling && prior!=null && HighlightRim(b,x,y)) {
-                    var recent=PriorSlot(prior,x,y,w,offset,true,item,masked:true);
-                    if(recent!=null && HoverDetail(b,recent,new Point(x,y))) {
-                        recent.maskedReads++;
+                    var recent=PriorSlot(prior,x,y,w,offset,true,item);
+                    if(recent!=null && HoverDetail(b,recent,new Point(x,y)) &&
+                       (recent.maskedReads<6 || (restorePlayer && ItemTooltip(b,recent,cursor) &&
+                        TooltipConfirmsStack(b,region,recent.qty)))) {
+                        if(recent.maskedReads<6)recent.maskedReads++;
                         recent.held=true;
                         tags.Add(recent);
                         x+=56;
@@ -4599,8 +4638,21 @@ partial class Loot : Form
                 if(scrolling && (old.y<firstVisible || old.y>747+offset || (old.y-scrollRow)%112!=0 || (old.x-216)%112!=0)) continue;
                 if(!scrolling && (old.x-115)%56!=0) continue;
                 var rect = new Rectangle(old.x, old.y, old.width, 106);
-                if (Intersects(occupied,rect) || !SameCounter(b,old))
+                if (Intersects(occupied,rect))continue;
+                // Wide weapons have no stack counter. A hover can erase one side
+                // of the frame, so re-identify the weapon at its original bounds.
+                if(!scrolling && restorePlayer && old.width==218 && old.qty==1 &&
+                   !old.behindTooltip && HighlightRim(b,old.x,old.y) &&
+                   (Side(b,old.x,old.y,1) || Side(b,old.x+217,old.y,-1)) &&
+                   Edge(b,old.x,old.y,218)>=21 && !EmptyCorners(b,old.x,old.y,218) &&
+                   SameInlineArt(b,old) && Match(b,old.x,old.y,true,true)==old.product){
+                    old.held=true;
+                    tags.Add(old);
+                    gridDepth=Math.Max(gridDepth,Math.Abs(old.y-centerRow));
+                    trace+=" wide verified "+old.product.name;
                     continue;
+                }
+                if(!SameCounter(b,old))continue;
                 bool hovered=HoverDetail(b,old,cursor);
                 if(!hovered && (tags.Count==0 || !SameIcon(b,old))) continue;
                 old.held=hovered;
@@ -4613,7 +4665,7 @@ partial class Loot : Form
         // Require the same grid origin and a verified source before carrying its neighbours.
         if(restorePlayer && (!scrolling || (prior!=null && prior.Count>0 && prior.TrueForAll(t=>
             t.x>=216 && (t.x-216)%112==0 && t.y>=firstVisible && (t.y-scrollRow)%112==0))))
-            using(new PriceStep(Part.Overlap))RestoreTooltipSlots(b,prior,tags,occupied,cursor,unknown,hidden,scrolling);
+            using(new PriceStep(Part.Overlap))RestoreTooltipSlots(b,prior,tags,occupied,cursor,unknown,hidden);
         if(pp!=null){
             pp.visible=occupied.Count;pp.recognized=tags.Count;
             foreach(var slot in tags)if(slot.behindTooltip)pp.occluded++;
@@ -4760,14 +4812,15 @@ partial class Loot : Form
             foreach(var old in shown)
                 if(!tags.Exists(t=>t.x==old.x && t.y==old.y) &&
                     (EmptyCorners(b,old.x,old.y,old.width) || ConfirmedEye(b,old.x+old.width/2,old.y+53) ||
-                     HoveredVacancy(b,old))){
+                     HoveredVacancy(b,old) || (old.width==106 && old.y==533+old.panelOffset &&
+                     ExposedIris(b,old.x+53,old.y+53)))){
                     lastComplete=0;
                     return false;
                 }
             return true;
         }
 
-        public void RefreshTags(Bitmap frame,List<TagPrice> tags,Point cursor,bool showCraft)
+        public void RefreshTags(Bitmap frame,List<TagPrice> tags,Point cursor,bool showCraft,TagPrice removed=null)
         {
             long now=Environment.TickCount64;
             bool pressed=Control.MouseButtons!=MouseButtons.None;
@@ -4776,7 +4829,10 @@ partial class Loot : Form
             stable=memory.Confirm(frame,tags,scrollRow,now,pressed,
                 scrollRow>0 || (gridDepth>0 && hiddenCount==0 && unknownCount==0) ? shown : null);
             PlanPriceCheck(tags,stable,pressed);
-            labels=memory.ForDisplay(frame,tags,stable,scrollRow,now,pressed,cursor);
+            labels=memory.ForDisplay(frame,tags,stable,scrollRow,now,pressed,cursor,removed);
+            if(labels!=stable)
+                foreach(var label in labels)
+                    if(!stable.Contains(label))trace+=" display "+label.x+","+label.y+" "+label.product.name+" x"+label.qty;
             }
             bool same=CompareLabels(out int extent);
             int raw=tags.Count+unknownCount;
@@ -5310,11 +5366,15 @@ partial class Loot : Form
         if(scrollRow!=0) clicked=null;
         if (clicked != null && tags.Exists(t => t.id != clicked.id))
             clicked = null;
+        TagPrice removed=null;
         if (Control.MouseButtons == MouseButtons.Left)
         {
             Point cursor = GridCursor;
-            if (tags.RemoveAll(t => new Rectangle(t.x, t.y, t.width, 106).Contains(cursor)) > 0)
+            removed=tags.Find(t=>new Rectangle(t.x,t.y,t.width,106).Contains(cursor));
+            if(removed!=null){
+                tags.Remove(removed);
                 possibleFinal = true;
+            }
         }
         var hoverPoint=GridCursor;
         bool showCraft=hoverEnabled.Checked && (Control.MouseButtons==MouseButtons.None || prices.OnRecipe(hoverPoint)) && scrollRow>=0;
@@ -5327,7 +5387,7 @@ partial class Loot : Form
             return;
         }
         bool hiddenBefore = !prices.Visible && prices.shown.Count > 0;
-        using(new PriceStep(Part.Labels))prices.RefreshTags(b,tags,hoverPoint,showCraft);
+        using(new PriceStep(Part.Labels))prices.RefreshTags(b,tags,hoverPoint,showCraft,removed);
         WatchLast(scrollRow==0 && prices.SingleRepeated && prices.allItems==1 && !prices.shown[0].held ? prices.shown[0] : null);
         if (hiddenBefore && prices.Visible)
             WriteLog("PANEL restored hidden labels");

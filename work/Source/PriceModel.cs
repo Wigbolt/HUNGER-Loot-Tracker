@@ -61,11 +61,11 @@ partial class Loot {
         return false;
     }
     static TagPrice PriorSlot(List<TagPrice> prior,int x,int y,int w,int offset,
-        bool positive=false,Product item=null,int? count=null,bool masked=false){
+        bool positive=false,Product item=null,int? count=null){
         if(prior!=null)foreach(var t in prior)
             if(t.x==x && t.y==y && t.width==w && t.panelOffset==offset &&
                (!positive || t.qty>0) && (item==null || item==t.product) &&
-               (!count.HasValue || count==t.qty) && (!masked || t.maskedReads<6))return t;
+               (!count.HasValue || count==t.qty))return t;
         return null;
     }
     partial class PriceLayer {

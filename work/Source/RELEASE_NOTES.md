@@ -2,6 +2,8 @@
 
 Windows x64 · Unsigned bugfix pre-release
 
+- Price labels stay visible through brief recognition gaps when hovering items or moving loot out of a container. Wide weapons get a second check when the first match disappears.
+- Missives with the same icon retain their identity through more pickups, drops and inventory shifts.
 - Improved hover recognition for Filthy François' Secret Diary and The Lefèvre Findings.
 - Added a fallback for accented titles during the existing hover retry. Small or blurred text may still remain unreadable, especially at 720p.
 - The Erosion of Conscience now uses its rarity marker to distinguish Epic and Legendary prices.

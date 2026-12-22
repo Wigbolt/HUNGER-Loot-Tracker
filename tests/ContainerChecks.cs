@@ -79,10 +79,313 @@ partial class Loot
         Console.WriteLine("PASS inline price overlap, removal and empty marks");
     }
 
+    static void CheckPlayerHover(Bitmap frame)
+    {
+        var slot=new Rectangle(395,477,106,106);
+        // Thin ×4 from the player tooltip, with the slot's own count covered.
+        using(var g=Graphics.FromImage(frame)){
+            g.Clear(Color.Black);
+            g.FillRectangle(Brushes.White,727,530,41,38);
+            for(int i=0;i<7;i++){
+                g.FillRectangle(Brushes.Black,739+i,547+i,2,1);
+                g.FillRectangle(Brushes.Black,745-i,547+i,2,1);
+            }
+            g.FillRectangle(Brushes.Black,755,541,2,18);
+            g.FillRectangle(Brushes.Black,750,552,8,2);
+            int y=542;
+            foreach(int x in new[]{754,754,753,753,752,752,751,751,751,750})
+                g.FillRectangle(Brushes.Black,x,y++,2,1);
+        }
+        if(!TooltipConfirmsStack(frame,slot,4) || TooltipConfirmsStack(frame,slot,3))
+            throw new Exception("Covered player count did not require a matching badge");
+        using(var g=Graphics.FromImage(frame))g.FillRectangle(Brushes.Black,747,535,2,20);
+        if(TooltipConfirmsStack(frame,slot,4))throw new Exception("Broken badge confirmed a count");
+
+        using var buffer=new MemoryStream(PreviewBytes("Short Sword"));
+        using var sword=new Bitmap(buffer);
+        using(var g=Graphics.FromImage(frame)){
+            g.Clear(Color.Black);
+            g.DrawImage(sword,451,476,218,109);
+            g.FillRectangle(Brushes.White,451,477,3,106);
+            g.FillRectangle(Brushes.White,451,477,218,1);
+            g.FillRectangle(Brushes.White,451,582,218,1);
+        }
+        var old=new TagPrice{x=451,y=477,width=218,qty=1,product=TestItem("Short Sword",1,1).item,
+            detail=IconDetail(frame,451,477,218)};
+        if(Inspect(frame,new(){old}).Count!=1 || !old.held)throw new Exception("Lost one-sided sword");
+        using(var g=Graphics.FromImage(frame))g.FillRectangle(Brushes.Black,457,480,210,100);
+        if(Inspect(frame,new(){old}).Count!=0)throw new Exception("Retained removed sword");
+        using(var g=Graphics.FromImage(frame))g.Clear(Color.Black);
+    }
+
+    static void CheckPlayerPricePaint(Bitmap frame)
+    {
+        var bag=new TagPrice{x=339,y=477,width=106,qty=1,product=TestItem("Leather Barrel Bag",1,1).item};
+        var sword=new TagPrice{x=451,y=477,width=218,qty=1,product=TestItem("Short Sword",1,1).item};
+        var prior=new List<TagPrice>{bag,sword};
+        using var layer=new PriceLayer();
+        using var overlay=new Bitmap(1006,1000);
+        bool SwordPainted(bool covered){
+            using(var g=Graphics.FromImage(frame)){
+                g.Clear(Color.Black);
+                g.DrawLine(Pens.Gold,340,477,340,582);
+                g.DrawLine(Pens.Gray,451,465,706,465);
+                if(!covered){
+                    g.DrawLine(Pens.GreenYellow,451,477,451,582);
+                    g.DrawLine(Pens.GreenYellow,668,477,668,582);
+                }
+            }
+            layer.shown=covered ? new(){bag} : new(prior);
+            RestoreTooltipSlots(frame,prior,layer.shown,new());
+            if(layer.shown.Count!=2)throw new Exception("Lost sword from total");
+            using(var g=Graphics.FromImage(overlay)){
+                g.Clear(Color.Transparent);
+                layer.PaintPrices(g);
+            }
+            return overlay.GetPixel(458,560).A!=0;
+        }
+        if(!SwordPainted(false))throw new Exception("Intact sword price hidden by a false tooltip");
+        if(SwordPainted(true))throw new Exception("Sword price drawn over an actual tooltip");
+        using(var g=Graphics.FromImage(frame))g.Clear(Color.Black);
+    }
+
+    static void CheckPlayerReflow(Bitmap frame)
+    {
+        var memory=new ContainerMemory();
+        TagPrice At(string name,int x,int y)=>new(){x=x,y=y,width=106,qty=1,product=TestItem(name,1,1).item};
+        var a=At("Pitch",227,365);
+        var b=At("Leather Helmet",227,477);
+        var old=new List<TagPrice>{a,b,At("Cloth Armour Plate",339,477),
+            At("Crude Bloodbag",451,477),At("Rusty Tongs",563,477)};
+        var torn=new List<TagPrice>{a,b};
+        var moved=new List<TagPrice>{a,b,At("Crude Bloodbag",339,477),At("Rusty Tongs",451,477)};
+        List<TagPrice> Show(int ms,List<TagPrice> tags,bool pressed=false){
+            var stable=memory.Confirm(frame,tags,0,ms,pressed);
+            var view=memory.ForDisplay(frame,tags,stable,0,ms,pressed);
+            if(stable.Count>tags.Count)throw new Exception("Reflow changed scan evidence");
+            return view;
+        }
+        void Start(){
+            memory.Clear();
+            Show(100,old);
+            Show(170,old);
+        }
+        // The highlight survives on the left while the trailing dividers vanish.
+        using(var g=Graphics.FromImage(frame))g.FillRectangle(Brushes.White,339,477,3,106);
+        Start();
+        if(Show(240,torn).Count!=5)throw new Exception("Player row blinked during reflow");
+        var view=Show(310,moved);
+        if(view.Count!=4 || view[2]!=moved[2] || view[3]!=moved[3])
+            throw new Exception("Player labels did not move to fresh slots");
+        // A slower scan may skip the warped frame altogether.
+        Start();
+        if(Show(254,moved).Count!=4)throw new Exception("Direct pickup blinked with hidden slots");
+        Start();
+        var changed=new List<TagPrice>{a,b,moved[2],At("Pitch",451,477)};
+        if(Show(254,changed).Count!=2)throw new Exception("Accepted mismatched shifted items");
+        Start(); Show(240,torn);
+        if(Show(310,torn).Count!=2)throw new Exception("Repeated incomplete scan held old prices");
+        Start();
+        if(Show(240,torn,true).Count!=2)throw new Exception("Held prices during click");
+        Start();
+        if(Show(440,torn).Count!=2)throw new Exception("Held expired row");
+        Start();
+        using(var g=Graphics.FromImage(frame)){
+            g.Clear(Color.Black);
+            g.DrawLine(Pens.Gray,339,477,339,582);
+        }
+        if(Show(240,torn).Count!=5 || Show(310,moved).Count!=4)
+            throw new Exception("Lost prices when the pickup highlight faded before the row settled");
+        Start();
+        if(Show(240,torn).Count!=2)throw new Exception("Reused a past highlight after reset");
+        using(var g=Graphics.FromImage(frame))g.Clear(Color.Black);
+        Start();
+        if(Show(240,torn).Count!=2)throw new Exception("Held prices without a highlighted edge");
+    }
+
+    static void CheckSmallContainers(Bitmap frame)
+    {
+        var m=new ContainerMemory();
+        TagPrice Square(string name,int x,int qty)=>new(){x=x,y=533,width=106,qty=qty,
+            product=TestItem(name,1,1).item,hasCounter=true,detail=IconDetail(frame,x,533)};
+        using(var g=Graphics.FromImage(frame)){
+            g.Clear(Color.Black);
+            foreach(int x in new[]{395,507,619})
+                for(int y=560;y<610;y+=6)g.FillRectangle(Brushes.White,x+22,y,65,3);
+            g.DrawLine(Pens.Gold,396,533,396,638);
+            g.DrawLine(Pens.Gray,451,521,710,521);
+        }
+        var chips=Square("Woodchips",395,18);
+        var flour=Square("Flour",507,8);
+        flour.held=flour.behindTooltip=true;
+        flour.tooltipSource=395;
+        var prior=new List<TagPrice>{chips,flour};
+        void Start(){
+            m.Clear();
+            m.ForDisplay(frame,prior,prior,0,100,false);
+        }
+        var shifted=Square("Flour",395,8);
+        Start();
+        var click=m.ForDisplay(frame,new(),new(),0,178,true,new Point(450,575),chips);
+        if(click.Count!=1 || click[0]!=flour)throw new Exception("Woodchips click hid Flour or retained Woodchips");
+        var moved=m.ForDisplay(frame,new(){shifted},new(),0,208,false);
+        if(moved.Count!=1 || moved[0]!=shifted)throw new Exception("Flour blinked after pickup");
+        if(m.ForDisplay(frame,new(),new(),0,285,false).Count!=0)throw new Exception("Retained removed Flour");
+        Start();
+        if(m.ForDisplay(frame,new(),new(),0,178,true).Count!=0)throw new Exception("Unrelated click retained a price");
+        Start();
+        var exposed=Square("Flour",507,8);
+        m.ForDisplay(frame,new(){exposed},new(){exposed},0,178,true,new Point(450,575),chips);
+        if(m.ForDisplay(frame,new(){shifted},new(),0,255,false).Count!=1)
+            throw new Exception("Exposed survivor blinked when the mouse was released");
+        Start();
+        if(m.ForDisplay(frame,new(){Square("Flour",395,7)},new(),0,178,false).Count!=0)
+            throw new Exception("Changed stack bypassed confirmation");
+        Start();
+        if(m.ForDisplay(frame,new(){shifted},new(),0,410,false).Count!=0)
+            throw new Exception("Expired shift");
+        var coin=Square("Copper Coin",395,11);
+        var dye=Square("Indigo Flakes",507,4);
+        var horn=Square("Ram’s Horn",619,1);
+        var all=new List<TagPrice>{coin,dye,horn};
+        var fresh=new List<TagPrice>{Square("Indigo Flakes",395,4),Square("Ram’s Horn",507,1)};
+        var covered=new List<TagPrice>{coin,dye};
+        m.Clear();
+        m.ForDisplay(frame,covered,covered,0,100,false);
+        var first=m.ForDisplay(frame,fresh,new(),0,179,false);
+        if(first.Count!=1 || first[0]!=fresh[0])throw new Exception("Unconfirmed third slot inherited a price");
+        m.Clear();
+        m.Confirm(frame,all,0,10);
+        var stable=m.Confirm(frame,all,0,88);
+        m.ForDisplay(frame,all,stable,0,88,false);
+        stable=m.Confirm(frame,fresh,0,166);
+        var view=m.ForDisplay(frame,fresh,stable,0,166,false);
+        if(view.Count!=2 || stable.Count!=0 || m.SingleRepeated)throw new Exception("Two shifted labels or pickup evidence");
+        using(var g=Graphics.FromImage(frame))g.Clear(Color.Black);
+    }
+
+    static void CheckWideRetry(Bitmap frame)
+    {
+        foreach(var name in new[]{"Short Sword","Longboy"}){
+            using var stream=new MemoryStream(PreviewBytes(name));
+            using var art=new Bitmap(stream);
+            using(var g=Graphics.FromImage(frame)){
+                g.Clear(Color.Black);
+                g.DrawImage(art,451,532,218,109);
+            }
+            var m=new ContainerMemory();
+            var w=new TagPrice{x=451,y=533,width=218,qty=1,product=TestItem(name,1,1).item,
+                detail=IconDetail(frame,451,533,218)};
+            // Recorded confidence and margin, independent of the synthetic art.
+            var scores=new float[3*iconProducts.Length];
+            int best=Array.IndexOf(iconProducts,w.product)*3;
+            int otherIndex=Array.FindIndex(iconProducts,p=>p.name=="Volcan")*3;
+            scores[best]=name=="Longboy"?.834f:.647f;
+            scores[otherIndex]=scores[best]-(name=="Longboy"?.005f:.100f);
+            Product Classify(Product prior)=>Identify(frame,451,533,new float[400],wide:true,
+                container:true,priorIcon:prior,scores:scores);
+            if(Classify(null)!=null || Classify(w.product)!=w.product)
+                throw new Exception("Wide confidence escaped retry path for "+name);
+            scores[otherIndex]=scores[best];
+            if(Classify(w.product)!=null)throw new Exception("Wide tie accepted");
+            List<TagPrice> Read(int ms,TagPrice tag){
+                m.Misses.Clear();
+                if(tag==null)m.Misses.Add(new Rectangle(451,533,218,106));
+                var raw=tag==null?new List<TagPrice>():new(){tag};
+                var stable=m.Confirm(frame,raw,0,ms);
+                var labels=m.ForDisplay(frame,raw,stable,0,ms,false);
+                if(stable.Count!=0 || m.SingleRepeated)throw new Exception("Wide retry confirmed a pickup");
+                return labels;
+            }
+            if(Read(10,w).Count!=0 || Read(41,null).Count!=1 || Read(119,w).Count!=1)
+                throw new Exception("Missed wide retry for "+name);
+            m.Clear();
+            Read(200,w);
+            using(var g=Graphics.FromImage(frame))g.Clear(Color.Black);
+            if(Read(230,null).Count!=0)throw new Exception("Blank wide slot retained its price");
+            var other=new TagPrice{x=451,y=533,width=218,qty=1,product=TestItem("Volcan",1,1).item};
+            if(Read(310,other).Count!=0)throw new Exception("Substituted a different weapon");
+            m.Clear();
+            Read(400,w);
+            if(Read(430,null).Count!=0 || Read(500,null).Count!=0 || Read(565,w).Count!=0)
+                throw new Exception("Reused wide candidate after repeated misses");
+        }
+    }
+
+    static void CheckTrayHover(Bitmap frame)
+    {
+        var m=new ContainerMemory();
+        var pointer=new Point(496,593);
+        var pos=new Rectangle(451,533,106,106);
+        using(var g=Graphics.FromImage(frame)){
+            g.Clear(Color.Black);
+            g.DrawRectangle(Pens.White,451,533,105,105);
+            for(int y=557;y<610;y+=6)g.FillRectangle(Brushes.White,477,y,54,3);
+        }
+        var bag=new TagPrice{x=451,y=533,width=106,product=TestItem("Muriel's Box",1,1).item,
+            qty=1,detail=IconDetail(frame,451,533),hasCounter=true};
+        var prior=new List<TagPrice>{bag};
+        void Start(){
+            m.Clear();
+            m.ForDisplay(frame,prior,prior,0,100,false);
+            m.Misses.Clear();
+            m.Misses.Add(pos);
+        }
+        Start();
+        using(var g=Graphics.FromImage(frame)){
+            g.FillRectangle(Brushes.Gold,451,533,3,106);
+            g.FillRectangle(Brushes.Black,496,593,30,31);
+        }
+        for(int ms=180;ms<=900;ms+=80){
+            var stable=new List<TagPrice>();
+            var view=m.ForDisplay(frame,new(),stable,0,ms,false,pointer);
+            if(view.Count!=1 || view[0]!=bag || stable.Count!=0 || m.SingleRepeated)
+                throw new Exception("Hovered bag lost its display or generated pickup evidence");
+        }
+        if(m.ForDisplay(frame,new(),new(),0,980,true,pointer).Count!=0)
+            throw new Exception("Kept backpack after click");
+        Start();
+        if(m.ForDisplay(frame,new(),new(),0,450,false,pointer).Count!=0)
+            throw new Exception("Expired hover returned");
+        Start();
+        var other=new TagPrice{x=451,y=533,width=106,product=TestItem("Flour",1,1).item,qty=3};
+        if(m.ForDisplay(frame,new(){other},new(),0,180,false,pointer).Count!=0)
+            throw new Exception("Ignored a replacement");
+        Start();
+        using(var g=Graphics.FromImage(frame)){
+            g.FillEllipse(Brushes.White,487,569,35,35);
+            g.FillEllipse(Brushes.Black,499,581,11,11);
+        }
+        if(!ExposedIris(frame,504,586) || m.ForDisplay(frame,new(),new(),0,180,false,pointer).Count!=0)
+            throw new Exception("Held a price on a search eye");
+        Start();
+        using(var g=Graphics.FromImage(frame))g.FillRectangle(Brushes.Black,456,540,95,90);
+        if(m.ForDisplay(frame,new(),new(),0,180,false,pointer).Count!=0)
+            throw new Exception("Kept a price on a highlighted vacancy");
+        using(var g=Graphics.FromImage(frame))
+            for(int y=557;y<610;y+=6)g.FillRectangle(Brushes.White,477,y,54,3);
+        var stack=new TagPrice{x=451,y=533,width=106,product=other.product,qty=9,
+            detail=IconDetail(frame,451,533),hasCounter=true};
+        m.Clear();
+        m.ForDisplay(frame,new(){stack},new(){stack},0,100,false);
+        var masked=new TagPrice{x=451,y=533,width=106,product=stack.product,qty=-1};
+        var covered=m.ForDisplay(frame,new(){masked},new(),0,180,false,pointer);
+        if(covered.Count!=1 || covered[0].qty!=9)throw new Exception("Lost the obscured quantity");
+        if(m.ForDisplay(frame,new(){other},new(),0,260,false,pointer).Count!=0)
+            throw new Exception("Held a stack of nine over a fresh count of three");
+        using(var g=Graphics.FromImage(frame))g.Clear(Color.Black);
+    }
+
     static void CheckContainerMemory()
     {
         CheckInlineCorners();
         using var frame=new Bitmap(2560,1440);
+        CheckPlayerHover(frame);
+        CheckPlayerPricePaint(frame);
+        CheckPlayerReflow(frame);
+        CheckSmallContainers(frame);
+        CheckWideRetry(frame);
+        CheckTrayHover(frame);
         var memory=new ContainerMemory();
         var a=TestItem("Thin Gruel",1,1).item;
         var b=TestItem("Hornbeam",2,1).item;

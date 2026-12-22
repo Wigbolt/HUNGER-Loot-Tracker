@@ -23,6 +23,12 @@ partial class Loot
         public void Clear()
         {
             lastGrid=null;
+            tray=null;
+            trayPending=false;
+            lastHighlight=null;
+            wideRead=null;
+            wideMiss=false;
+            reflow=null;
             interrupted=null;
             references.Clear();
             visible.Clear();
@@ -82,6 +88,29 @@ partial class Loot
                 if(Order(t,p)<0)moved++;
             }
             return skip==1 && moved>=2;
+        }
+
+        // Player loot can recenter and repack wide items across rows. Use only
+        // fresh reads at the new positions, never the vanished price or count.
+        static bool Repacked(List<TagPrice> old,List<TagPrice> tags){
+            if(old==null || old.Count!=tags.Count+1 || tags.Count<3)return false;
+            int moved=0;
+            foreach(var t in tags){
+                if(t.held || t.behindTooltip || t.qty<=0)return false;
+                TagPrice match=null;
+                foreach(var p in old){
+                    if(p.product!=t.product || p.width!=t.width || p.qty!=t.qty || p.panelOffset!=t.panelOffset)continue;
+                    if(match!=null)return false;
+                    match=p;
+                }
+                if(match==null)return false;
+                foreach(var other in tags){
+                    if(other==t)break;
+                    if(other.product==t.product && other.qty==t.qty && other.width==t.width)return false;
+                }
+                if(match.x!=t.x || match.y!=t.y)moved++;
+            }
+            return moved>=2;
         }
 
         // A single visible stack cannot win the multi-slot motion vote. Require
@@ -203,25 +232,201 @@ partial class Loot
         }
 
         List<TagPrice> lastGrid;
+        List<TagPrice> tray;
+        bool trayPending;
+        TagPrice lastHighlight;
+        TagPrice wideRead;
+        bool wideMiss;
+        long wideTime;
+        List<TagPrice> reflow;
         TagPrice interrupted;
         long gridTime;
+
+        // A pickup can warp the trailing slots for one frame. Only bridge a
+        // broken row after an unchanged prefix, never an empty or searching slot.
+        static bool TornRow(Bitmap frame,List<TagPrice> prior,List<TagPrice> raw,TagPrice highlight){
+            if(raw.Count<2 || prior.Count-raw.Count<2)return false;
+            for(int i=0;i<raw.Count;i++)
+                if(raw[i].qty<=0 || raw[i].behindTooltip || new Slot(raw[i])!=new Slot(prior[i]))return false;
+            var first=prior[raw.Count];
+            // The pickup animation can fade the rim before the slots settle.
+            if(first.y==prior[0].y || (first!=highlight && !HighlightRim(frame,first.x,first.y)) ||
+               !Side(frame,first.x,first.y,1))return false;
+            for(int i=raw.Count;i<prior.Count;i++){
+                var p=prior[i];
+                if(p.y!=first.y || p.x!=first.x+112*(i-raw.Count) || p.width!=106 ||
+                   p.qty<=0 || Side(frame,p.x+105,p.y,-1) ||
+                   EmptyCorners(frame,p.x,p.y,106) || ConfirmedEye(frame,p.x+53,p.y+53))return false;
+            }
+            return true;
+        }
+
+        // A lone weapon can alternate between a strong read and an ambiguous
+        // silhouette under the pointer. Permit one missed scan, display only.
+        List<TagPrice> WideRetry(Bitmap frame,List<TagPrice> raw,List<TagPrice> view,long now,Point? pointer){
+            var old=wideRead;
+            bool retry=wideMiss;
+            bool recent=old!=null && now-wideTime is >=0 and <=240;
+            wideRead=null;
+            wideMiss=false;
+            if(raw.Count==1){
+                var t=raw[0];
+                if(t.width!=218 || t.y!=533+t.panelOffset || t.qty!=1 || t.held || t.behindTooltip)return view;
+                wideRead=t;
+                wideTime=now;
+                if(recent && retry && view.Count==0 && new Slot(t)==new Slot(old))
+                    return new(){t};
+            }else if(raw.Count==0 && view.Count==0 && recent && !retry && now-wideTime<=120 &&
+                     Misses.Count==1 && Misses[0]==new Rectangle(old.x,old.y,218,106) &&
+                     !EmptyCorners(frame,old.x,old.y,218) && !ConfirmedEye(frame,old.x+109,old.y+53)){
+                wideRead=old;
+                wideMiss=true;
+                if((SameInlineArt(frame,old) || HoverDetail(frame,old,pointer,true)) &&
+                   Identify(frame,old.x,old.y,SampleIcon(frame,old.x,old.y,true),
+                     wide:true,container:true,priorIcon:old.product)==old.product)
+                    return new(){old};
+            }
+            return view;
+        }
+
+        static TagPrice OverlappingSlot(List<TagPrice> slots,TagPrice square){
+            foreach(var p in slots)
+                if(p.y==square.y && p.x<square.x+106 && p.x+p.width>square.x)return p;
+            return null;
+        }
+
+        // Only renew a square from its exposed contours.
+        // HoverDetail excludes the pointer and samples inside the glowing rim.
+        List<TagPrice> TrayHover(Bitmap frame,List<TagPrice> raw,List<TagPrice> view,Point? pointer){
+            var result=view;
+            foreach(var old in tray){
+                if(old.width!=106 || old.y!=533+old.panelOffset || old.qty<1 ||
+                   old.detail==null || old.behindTooltip)continue;
+                if(OverlappingSlot(view,old)!=null)continue;
+                var read=OverlappingSlot(raw,old);
+                if(read!=null && (read.x!=old.x || read.width!=106 ||
+                   read.panelOffset!=old.panelOffset || read.behindTooltip || read.qty>0 && read.qty!=old.qty))continue;
+                // A covered digit resets normal confirmation. On its return the
+                // fresh item and count can immediately replace the painted row.
+                if(!trayPending && read!=null && !read.held && read.product==old.product && read.qty==old.qty){
+                    if(result==view)result=new List<TagPrice>(view);
+                    result.Add(read);
+                    continue;
+                }
+                bool pointed=pointer.HasValue && new Rectangle(old.x,old.y,106,106).Contains(pointer.Value);
+                bool glow=HighlightRim(frame,old.x,old.y);
+                // A first reading needs a second visual match and a readable
+                // counter. Never promote a competing product during reveal.
+                bool sameCount=old.product.max!=1 && SameCounter(frame,old);
+                if(trayPending && (!pointed || !glow || read!=null || !sameCount))continue;
+                if(read!=null && read.product!=old.product && (!sameCount || !SameInlineArt(frame,old)))continue;
+                if(!glow && !pointed && read==null && !sameCount)continue;
+                if(!TrayArtwork(frame,old,pointer))continue;
+                // A bag's capacity badge is not a stack count.
+                if(old.product.max!=1 && !sameCount &&
+                   !(pointed && CoveredCounter(frame,old,pointer.Value)) &&
+                   !(read!=null && read.product==old.product && read.qty<1 && SameInlineArt(frame,old)))continue;
+                if(result==view)result=new List<TagPrice>(view);
+                result.Add(old);
+            }
+            if(result!=view)result.Sort((a,b)=>a.x.CompareTo(b.x));
+            return result;
+        }
+
+        // A two- or three-slot tray can lose every fixed anchor after a pickup.
+        // Only paint fresh survivors that moved exactly one slot to the left.
+        static List<TagPrice> SmallShift(List<TagPrice> prior,List<TagPrice> raw,List<TagPrice> confirmed){
+            if(prior.Count is <2 or >3 || raw.Count is <1 or >2 || raw.Count>prior.Count ||
+               raw.Count==confirmed.Count)return confirmed;
+            var view=confirmed;
+            foreach(var t in raw){
+                if(t.width!=106 || t.y!=533+t.panelOffset || t.held || t.behindTooltip ||
+                   t.qty<1 || t.detail==null || confirmed.Contains(t))continue;
+                var source=prior.Find(p=>p.x==t.x+112 && p.y==t.y && p.width==106);
+                if(source==null || source.product!=t.product || source.qty!=t.qty ||
+                   source.panelOffset!=t.panelOffset || source.detail==null ||
+                   !prior.Exists(p=>p.x==t.x && p.y==t.y && p.width==106 && p.product!=t.product) ||
+                   raw.Exists(p=>p!=t && p.product==t.product) ||
+                   !InlineContours(source.detail,t.detail,recognized:true))continue;
+                if(view==confirmed)view=new List<TagPrice>(confirmed);
+                view.Add(t);
+            }
+            if(view!=confirmed)view.Sort((a,b)=>a.x.CompareTo(b.x));
+            return view;
+        }
+
+        // Left-click filtering removes the source before confirmation. An
+        // adjacent item under its tooltip may be invisible for this scan.
+        List<TagPrice> ClickSurvivor(Bitmap frame,TagPrice removed,Point? pointer){
+            if(lastGrid.Count!=2 || new Slot(lastGrid[0])!=new Slot(removed))return null;
+            var next=lastGrid[1];
+            if(next.x!=removed.x+112 || next.y!=removed.y || next.width!=106 ||
+               !next.behindTooltip || next.tooltipSource!=removed.x || next.qty<=0 ||
+               !ItemTooltip(frame,removed,pointer) || EmptyCorners(frame,next.x,next.y,106) ||
+               ConfirmedEye(frame,next.x+53,next.y+53))return null;
+            return new(){next};
+        }
 
         // A reveal can briefly classify the same artwork as another product.
         // Bridge one disagreement and the first matching read on return, display only.
         List<TagPrice> GridDisplay(Bitmap frame,List<TagPrice> raw,List<TagPrice> confirmed,long now)
         {
             var prior=lastGrid;
+            var highlight=lastHighlight;
+            lastHighlight=null;
+            // Only a slot followed by another on this row can start a torn suffix.
+            for(int i=confirmed.Count-2;i>=2;i--){
+                var t=confirmed[i];
+                if(t.y!=confirmed[i+1].y || t.y==confirmed[0].y || t.width!=106 || t.behindTooltip)continue;
+                if(HighlightRim(frame,t.x,t.y)){lastHighlight=t;break;}
+            }
+            var beforeMove=reflow;
+            reflow=null;
             var retry=interrupted;
             long elapsed=now-gridTime;
             lastGrid=confirmed;
             gridTime=now;
             interrupted=null;
-            if(prior==null || elapsed<0 || elapsed>HoldMs || raw.Count!=confirmed.Count+1)return confirmed;
+            if(prior==null || elapsed<0 || elapsed>HoldMs)return confirmed;
+            if(elapsed<=120 && raw.Count>confirmed.Count){
+                var small=SmallShift(beforeMove??prior,raw,confirmed);
+                if(small!=confirmed)return small;
+            }
+            // Slower scans can go straight from a full row to its new positions.
+            var sourceGrid=beforeMove ?? (elapsed<=120 && confirmed.Count>=2 ? prior : null);
+            if(sourceGrid!=null && raw.Count==sourceGrid.Count-1 && raw.Count>confirmed.Count){
+                var moved=new List<TagPrice>(raw);
+                if(Compacted(sourceGrid,moved))return moved;
+            }
+            if(beforeMove==null && elapsed<=120 && raw.Count==confirmed.Count &&
+               Misses.Count==0 && TornRow(frame,prior,raw,highlight)){
+                reflow=prior;
+                return prior;
+            }
+            if(raw.Count!=confirmed.Count+1)return confirmed;
             // Confirm preserves raw order, omitting unconfirmed slots.
             for(int i=0;i<raw.Count;i++){
                 var t=raw[i];
                 if(i<confirmed.Count && confirmed[i]==t)continue;
                 if(t.width!=106 || t.held || t.behindTooltip || t.qty<=0)return confirmed;
+                // During reveal the bag can shrink by one wide weapon before
+                // the next icon appears. Confirm a unique, freshly read survivor.
+                if(t.detail!=null && prior.Count==raw.Count+1 && confirmed.Count>0 &&
+                   !raw.Exists(p=>p!=t && p.product==t.product)){
+                    TagPrice source=null;
+                    foreach(var p in prior){
+                        if(p.product!=t.product)continue;
+                        if(source!=null)return confirmed;
+                        source=p;
+                    }
+                    if(source!=null && source.detail!=null &&
+                       source.width==t.width && source.qty==t.qty && source.panelOffset==t.panelOffset &&
+                       source.y==t.y && source.x-t.x is 112 or 224 && InlineContours(source.detail,t.detail)){
+                        var moved=new List<TagPrice>(confirmed);
+                        moved.Insert(i,t);
+                        return moved;
+                    }
+                }
                 var old=retry;
                 if(old==null){
                     foreach(var p in prior)
@@ -240,17 +445,35 @@ partial class Loot
             return confirmed;
         }
 
-        public List<TagPrice> ForDisplay(Bitmap frame,List<TagPrice> raw,List<TagPrice> confirmed,int top,long now,bool pressed,Point? pointer=null)
+        public List<TagPrice> ForDisplay(Bitmap frame,List<TagPrice> raw,List<TagPrice> confirmed,int top,long now,bool pressed,Point? pointer=null,TagPrice removed=null)
         {
+            bool smallClick=pressed && top==0 && removed!=null && removed.width==106 &&
+                removed.y==533+removed.panelOffset && lastGrid?.Count is 2 or 3 && now-gridTime is >=0 and <=120 &&
+                lastGrid.Exists(p=>new Slot(p)==new Slot(removed));
+            var survivor=smallClick && raw.Count==0 ? ClickSurvivor(frame,removed,pointer) : null;
             if(top!=0 || pressed){
-                lastGrid=null;
+                tray=null;
+                wideRead=null;
+                wideMiss=false;
+                reflow=smallClick && (survivor!=null || confirmed.Count>0) ? lastGrid : null;
+                lastGrid=reflow!=null ? confirmed : null;
+                gridTime=now;
+                lastHighlight=null;
                 interrupted=null;
             }
             if(top<=0 || pressed){
                 references.Clear();
                 visible.Clear();
                 displayTop=0;
-                return top==0 && !pressed ? GridDisplay(frame,raw,confirmed,now) : confirmed;
+                if(top!=0 || pressed)return survivor??confirmed;
+                bool check=tray!=null && now-gridTime is >=0 and <=HoldMs;
+                var view=WideRetry(frame,raw,GridDisplay(frame,raw,confirmed,now),now,pointer);
+                if(check && gridDepth==0)view=TrayHover(frame,raw,view,pointer);
+                tray=gridDepth==0 && view.Count>0 ? view : null;
+                trayPending=gridDepth==0 && view.Count==0 && raw.Count==1 && raw[0].width==106 &&
+                    !raw[0].held && raw[0].qty>0 && raw[0].hasCounter;
+                if(trayPending)tray=raw;
+                return view;
             }
             var output=confirmed;
             RecoverVisible(frame,raw,confirmed,now,ref output);
@@ -338,7 +561,8 @@ partial class Loot
             if(top<0 || now<last || now-last>500 || (top>0)!=(origin>0))Clear();
             bool playerMove=top>0 && origin>0 && !pressed && now-last<=180;
             int dy=pressed?0:Motion(tags,top);
-            bool compact=top==0 && last!=0 && Compacted(displayed,tags);
+            bool compact=top==0 && last!=0 && (Compacted(displayed,tags) ||
+                (now-last<=180 && Repacked(displayed,tags)));
             if(pressed || top!=origin)recent.Clear();
             if(recent.Count>0) {
                 expired.Clear();

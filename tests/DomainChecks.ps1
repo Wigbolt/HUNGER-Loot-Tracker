@@ -3,13 +3,14 @@
 $ErrorActionPreference='Stop'
 $stage=New-Item -ItemType Directory (Join-Path $env:TEMP ('hb-domain-'+[guid]::NewGuid().ToString('N')))
 try{
+    Copy-Item "$PSScriptRoot/ResolutionChecks.cs" $stage.FullName
     foreach($name in 'MarketRules','QuantityRules','InventoryValuation','CraftingRules','ReportCalculations','DisplayGeometry','RaidEntry','OverlayPolicy'){
         Copy-Item "$PSScriptRoot/../work/Source/$name.cs" $stage.FullName
     }
     '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup></Project>' | Set-Content "$stage/Domain.csproj"
     @'
 using System;
-foreach(var (w,h) in new[]{(1280,1024),(1920,1440),(2304,1440),(1920,1080),(2560,1440),(3440,1440),(5120,1440),(3840,2160)}){
+foreach(var (w,h) in ResolutionChecks.All){
     var size=new System.Drawing.Size(w,h);
     var s=Math.Min(w/2560f,h/1440f);
     if(DisplayScale(size)!=s || ViewLeft(size,s)!=(w-(int)Math.Round(2560*s))/2 ||

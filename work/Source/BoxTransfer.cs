@@ -17,6 +17,17 @@ partial class Loot {
     bool checkingReplacement;
     long replacementUntil;
 
+    // Dragging a named recipe can paint an unrelated sprite over the empty
+    // lockbox before the source slot changes. Arm once from the previous hover.
+    void BeginBoxDrag(Reading prior,System.Drawing.Rectangle hovered,Product item,long now){
+        if(prior is not {valid:true,full:true,lockboxVisible:true,slingVisible:true} ||
+           hovered.IsEmpty || item is not {max:1} || !sharedArt.TryGetValue(item,out var family) ||
+           startingIcons.Contains(family) || EpicKeys.Contains(item.name) ||
+           prior.slots.Exists(e=>e.slot==100) ||
+           !prior.slots.Exists(e=>e.slot is >0 and <100 && e.bounds==hovered && e.item==item && e.count==1))return;
+        replacementUntil=now+600;
+    }
+
     // A sprite moving across a previously empty lockbox or sling can itself
     // look like a new item. Only defer an isolated addition while all original
     // slots are still occupied by the same items. Never extend the deadline.

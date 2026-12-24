@@ -177,7 +177,7 @@ internal sealed unsafe partial class Duplication : IDisposable
     [StructLayout(LayoutKind.Sequential)]
     struct Box { public uint Left,Top,Front,Right,Bottom,Back; }
 
-    public Status Capture(Span<int> destination,uint timeoutMs=0,Rectangle[] regions=null,Func<Rectangle[]> panelRegions=null,Rectangle[] predicted=null)
+    public Status Capture(Span<int> destination,uint timeoutMs=0,Rectangle[] regions=null,Func<Rectangle[]> panelRegions=null,Rectangle[] predicted=null,bool excludedPrices=false)
     {
         Copies.Clear();
         Maps=Bytes=0;
@@ -199,7 +199,9 @@ internal sealed unsafe partial class Duplication : IDisposable
                 Stats.Gap=lastPresentation==0?0:frame.Presented-lastPresentation;
                 lastPresentation=frame.Presented;
             }
-            if(frame.Protected!=0) return Status.Protected;
+            // Windows flags the whole desktop even when only our own price layer
+            // was excluded. The delivered texture already has OS masking applied.
+            if(frame.Protected!=0 && !excludedPrices) return Status.Protected;
             if(frame.Presented==0) return Status.PointerOnly;
             begin=Stopwatch.GetTimestamp();
             texture=Query(resource,new Guid("6f15aaf2-d208-4e89-9ab4-489535d34f9c"));

@@ -10,6 +10,8 @@ partial class Loot {
     void SyncOverlay(bool focused,bool inventory=false,bool container=false)
     {
         if(!focused || !overlayEnabled)CloseBuddyTools();
+        if(!focused || !overlayEnabled || !hud.locked || HubOnly || (!inventory && !container))
+            HideBagPrices();
         // Explicit launcher previews and unlocked positioning work outside the game.
         bool tracking=focused && overlayEnabled && hud.locked && !HubOnly && (readyForBag || start!=null);
         bool visible=OverlayPolicy.Visible(new(inventory,container),hud.style.mode,focused,

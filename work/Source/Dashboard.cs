@@ -16,10 +16,71 @@ partial class Loot {
             int dark=1,ink=0x191b1b,text=0xe1eef4;
             DwmSetWindowAttribute(window.Handle,20,ref dark,4);
             if(!OperatingSystem.IsWindowsVersionAtLeast(10,0,22000))return;
-            DwmSetWindowAttribute(window.Handle,34,ref ink,4);
+            int border=window is BuddyDialog ? 0x5189bd : ink;
+            DwmSetWindowAttribute(window.Handle,34,ref border,4);
             DwmSetWindowAttribute(window.Handle,35,ref ink,4);
             DwmSetWindowAttribute(window.Handle,36,ref text,4);
         };
+    }
+
+    // Freeze only the disabled owner's client area, never the game or desktop.
+    // Using an ordinary child control also works without layered-child support.
+    sealed class DialogShade : Control {
+        readonly Bitmap snapshot;
+        public DialogShade(Form owner){
+            TabStop=false;
+            SetStyle(ControlStyles.Selectable,false);
+            SetStyle(ControlStyles.Opaque,true);
+            Bounds=owner.ClientRectangle;
+            Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;
+            using var frame=new Bitmap(owner.Width,owner.Height);
+            owner.DrawToBitmap(frame,new Rectangle(Point.Empty,frame.Size));
+            var offset=owner.PointToScreen(Point.Empty)-new Size(owner.Location);
+            snapshot=frame.Clone(new Rectangle(offset,owner.ClientSize),frame.PixelFormat);
+            using var g=Graphics.FromImage(snapshot);
+            using var dim=new SolidBrush(Color.FromArgb(152,Color.Black));
+            g.FillRectangle(dim,ClientRectangle);
+        }
+        protected override void OnPaint(PaintEventArgs e)=>e.Graphics.DrawImageUnscaled(snapshot,0,0);
+        protected override void Dispose(bool disposing){
+            if(disposing)snapshot?.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+    sealed class BuddyDialog : Form {
+        DialogShade shade;
+        public BuddyDialog(){DoubleBuffered=true;}
+        protected override void OnVisibleChanged(EventArgs e){
+            if(Visible && Modal && shade==null && Owner is { Visible:true } owner &&
+               owner is Loot or BuddyDialog && owner.WindowState!=FormWindowState.Minimized &&
+               owner.ClientSize.Width>0 && owner.ClientSize.Height>0 && !SystemInformation.HighContrast){
+                try{
+                    shade=new DialogShade(owner);
+                    owner.Controls.Add(shade);
+                    shade.BringToFront();
+                }catch(Exception ex)when(ex is ArgumentException or ExternalException or InvalidOperationException){
+                    shade?.Dispose();
+                    shade=null;
+                    WarnOnce("Dialog background",ex);
+                }
+            }
+            if(!Visible){shade?.Dispose();shade=null;}
+            base.OnVisibleChanged(e);
+        }
+        protected override void Dispose(bool disposing){
+            if(disposing)shade?.Dispose();
+            base.Dispose(disposing);
+        }
+        protected override void OnPaint(PaintEventArgs e){
+            var g=e.Graphics;
+            var state=g.Save();
+            base.OnPaint(e);
+            g.Restore(state);
+            using var rim=new Pen(Color.FromArgb(148,116,76));
+            g.DrawRectangle(rim,0,0,ClientSize.Width-1,ClientSize.Height-1);
+            using var accent=new Pen(BookAccent,2);
+            g.DrawLine(accent,1,1,ClientSize.Width-2,1);
+        }
     }
 
     Button shareRecap,older,newer;

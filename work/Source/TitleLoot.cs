@@ -182,10 +182,13 @@ partial class Loot {
 
             if(slots.Count!=prior.Count+1 || (startingIcons.Contains(group.Key) && prior.Count==0))continue;
             if(current.full){
-                if(!hint.Closed || prior.Count!=0 || !current.lockboxVisible ||
-                    current.slots.Count(e=>e.slot<100)!=old.slots.Count(e=>e.slot<100)+1 ||
-                    old.slots.Any(e=>e.slot<100 && (e.item==null || !current.slots.Exists(s=>
-                        s.slot==e.slot && s.item==e.item && s.count==e.count))))continue;
+                if(!hint.Closed || prior.Count!=0 || !current.lockboxVisible)continue;
+                // The first envelope can sort before existing items too. Keep the
+                // exact-position fallback for empty bags and sparse layouts.
+                if(DocumentGap(current,old,group.Key)!=slots[0].slot &&
+                    (current.slots.Count(e=>e.slot<100)!=old.slots.Count(e=>e.slot<100)+1 ||
+                     old.slots.Any(e=>e.slot<100 && (e.item==null || !current.slots.Exists(s=>
+                        s.slot==e.slot && s.item==e.item && s.count==e.count)))))continue;
             }else if(TitleFamily(frame,hint.Source.X,hint.Source.Y)==group.Key)continue;
             if(prior.Exists(e=>!slots.Exists(s=>s.slot==e.slot)))continue;
             var added=slots.Find(e=>!prior.Exists(p=>p.slot==e.slot));

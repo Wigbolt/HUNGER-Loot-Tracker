@@ -92,7 +92,7 @@ partial class Loot {
         PaintTiming paintTiming;
         void DrawTimed(Graphics g){
             long start=Stopwatch.GetTimestamp();
-            PaintPrices(g);
+            PaintPrices(g,true);
             paintTiming.Draw+=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         }
         public Action<string,double> PaintTrace;

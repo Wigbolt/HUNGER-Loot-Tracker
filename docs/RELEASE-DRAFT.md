@@ -1,30 +1,37 @@
-# HUNGER Buddy RC189 — Missive recognition and steadier loot prices
+# HUNGER Buddy RC190 🎄 Christmas update — Prices in your inventory
 
-**Windows x64 · Unsigned pre-release**
+**Merry Christmas!** 🎁
 
-[Download the Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.189/LootTracker-1.0.0-rc.189-win-x64.zip) · [SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.189/SHA256SUMS.txt)
+One last slot in your bag and three things worth taking? Open your inventory and compare their vendor prices at a glance. You can now see prices right on the items during a raid, without hovering over each one.
 
-## Missives and stash prices
+## Make it yours
 
-- Buddy can now identify **Filthy François’ Secret Diary** and **The Lefèvre Findings** on the two original 1440p screenshots. Hover the item to show its title.
-- Picking up or dropping one missive is less likely to clear the value of another that shares its icon.
-- **The Erosion of Conscience** now uses its rarity marker to distinguish Epic and Legendary prices.
-- **Price uncertain** warns you when matching titles have conflicting prices, including Empusa’s Tonic recipes. Unverified prices stay out of confirmed totals.
+The first time you open Buddy after updating, you’ll see a preview with five items. Try a few looks, switch prices on or off, then choose **Save settings** or **Keep current**. New players can set this up during Quick setup.
 
-## Looting
+You can change everything later under **Settings → Overlay**.
 
-Prices stay visible through more brief recognition gaps when you hover items or take loot from a player. Buddy rechecks wide weapons after a missed scan and clears old labels sooner when a search icon appears.
+| Option | Choices |
+| --- | --- |
+| Inventory prices | On or off |
+| Style | Classic, Fade, Engraved, Tinted, Split, Pennant or Tinted Fade |
+| Size | Small, Medium or Large |
+| Price display | Per stack (default) or per item. This also applies to hover and container prices. |
 
-## Display tests and known issues
+**Try Tinted Fade on Medium** if you want to keep the item artwork easy to see. Hover still gives you extra details such as Trading Post bids and crafting hints when enabled.
 
-We scaled the two screenshots to 38 sizes. Buddy identified the Diary at 26 sizes and the Findings at 29. Both worked at 24 sizes, including 1920 × 1080, 2560 × 1440 and 3840 × 2160. At 1280 × 720 only the Findings worked. At 1366 × 768 neither did. These are simulated title checks. Native 8K remains unverified. [Results by resolution](https://github.com/Wigbolt/HUNGER-Loot-Tracker/blob/v1.0.0-rc.189/docs/RC189-missives.csv)
+For items worth at least one gold, the small labels leave out copper to save space. Your raid total still counts every coin. Some recording tools may leave the labels out of captures.
 
-If a stash title stays unread, move the pointer off the item for two seconds and hover it again. A brief price flicker can still occur when slots shift.
+## Also in this update
 
-Use **Windowed Fullscreen (Borderless)**. First-time setup now recommends it. A reported freeze and crash when using F6 in exclusive fullscreen remains under investigation.
+- Steadier prices when hovering over equipment or moving items between slots.
+- Better missive tracking when a pickup changes the order of your bag.
+- Improved recognition of Brass Plate and Bag of Maratha.
+- Fewer false prices while dragging a recipe into the lockbox.
+- Settings and other dialogs now dim the window behind them.
+- A little Christmas greenery, gold ornaments and winter lights in the Expedition atlas for December.
 
-## Updating
+**[Join the HUNGER Buddy Discord](https://discord.gg/RTkhmy8ZMt)**
 
-Finish your raid, then choose **Settings → Updates → Update & Restart**. For a manual install, verify the ZIP, extract it to a writable folder and run **LootTracker-1.0.0-rc.189.exe**. Requires the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
+Happy holidays and good luck getting that loot home!
 
-[Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose) · [Join Discord](https://discord.gg/RTkhmy8ZMt) · [Compare RC188 and RC189](https://github.com/Wigbolt/HUNGER-Loot-Tracker/compare/v1.0.0-rc.188...v1.0.0-rc.189)
+— Wigbolt

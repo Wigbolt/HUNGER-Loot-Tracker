@@ -256,7 +256,7 @@ partial class Loot
             wideGpu=null;
             wideVersion=-1;
         }
-        public Task<(WideFrame frame,string path)> ReadWide(int version,Size size,CaptureMode mode,Point cursor,bool inContainer){
+        public Task<(WideFrame frame,string path)> ReadWide(int version,Size size,CaptureMode mode,Point cursor,bool inContainer,bool excludedPrices=false){
             var done=new TaskCompletionSource<(WideFrame,string)>(TaskCreationOptions.RunContinuationsAsynchronously);
             var timing=Queued();
             long cpu=-1;
@@ -307,7 +307,7 @@ partial class Loot
                         return actual==expected || (actual is {Length:1} && expected is {Length:1}
                             && actual[0]==expected[0])?null:actual;
                     }
-                    var state=wideGpu.Capture(wide.Pixels,Opened?12u:0u,plan,ResolvePanel,expected);
+                    var state=wideGpu.Capture(wide.Pixels,Opened?12u:0u,plan,ResolvePanel,expected,excludedPrices);
                     if(state==Duplication.Status.Protected){
                         wideVersion=-1;
                         Complete((null,"protected"));

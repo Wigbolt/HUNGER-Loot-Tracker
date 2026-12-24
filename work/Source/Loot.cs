@@ -9,13 +9,13 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.189")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.190")]
 [assembly: System.Reflection.AssemblyTitle(Loot.Brand)]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 // Existing clients verify ProductName before installing an update.
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.189")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.190")]
 partial class Loot : Form
 {
     internal const string Brand="HUNGER Buddy";
@@ -401,7 +401,7 @@ partial class Loot : Form
         return purple?Pip(18,13) && Pip(13,22) && Pip(23,22):Pip(14,14) && Pip(22,22);
     }
 
-    static Product Identify(Bitmap b, int x, int y, float[] a, Action<string> report = null, bool highlighted = false, bool wide = false, Product priorIcon = null, bool container = false, bool lockbox=false, bool stowed=false, float[] scores=null)
+    static Product Identify(Bitmap b, int x, int y, float[] a, Action<string> report = null, bool highlighted = false, bool wide = false, Product priorIcon = null, bool container = false, bool lockbox=false, bool stowed=false, float[] scores=null,bool equippedBag=false)
     {
         float best = 0, next = 0;
         Color rim = Color.FromArgb(Pixel(b,x + 32, y + 1));
@@ -433,6 +433,13 @@ partial class Loot : Form
         if (report != null && found != null)
             report(String.Format("candidate={0} similarity={1:F3} margin={2:F3}", found.name, best, best - next));
         if(found?.skin==true)return null; // Only the tooltip can name a cosmetic schema.
+        if(equippedBag && found!=null && priorIcon==found && best>=.60f && best-next>=.08f)return found;
+        // A common plate's top border varies around the Laudanum cutoff as
+        // the scene moves. Verify the centre and the neutral corner as well.
+        if(!wide && found?.name=="Brass Plate" && runner?.name=="Bottle of Laudanum" &&
+           best>.95f && best>next && best-next<=.035f && rim.R-rim.B<40 &&
+           Color.FromArgb(Pixel(b,x+12,y+1)) is var corner && Math.Abs(corner.R-corner.B)<15 &&
+           KeyCore(a,found)>.96)return found;
         if(container && found!=null && found.name=="Gold Coin") {
             if(wide || best<.88f || best-next<=.035f) return null;
             // Reject grey loading animation frames and similarly round icons.
@@ -1397,7 +1404,20 @@ partial class Loot : Form
         if(prior==null)return;
         // Reconcile in slot order only after cover, title and transfer validation.
         for(int i=0;i<15;i++){
-            if((scan.Retain&(1<<i))==0)continue;
+            if((scan.Retain&(1<<i))==0){
+                // A gold hover can wash out an equipped bag even with its capacity
+                // still readable. Reconfirm the same winner, never infer from size.
+                if(i is 6 or 7 && (scan.Unread&(1<<i))!=0 && prior.valid &&
+                   prior.full==r.full && prior.capacity==r.capacity){
+                    var box=GearBounds(r.full,i);
+                    var previous=prior.equipped.Find(e=>e.slot==i && e.bounds==box);
+                    if(previous!=null && ConfirmBagHover(b,box,previous.item)){
+                        r.equipped.Add(new Entry{slot=i,bounds=box,item=previous.item,count=1});
+                        r.unreadGear&=~(1<<i);
+                    }
+                }
+                continue;
+            }
             var old=prior.equipped.Find(e=>e.slot==i);
             if(old==null)continue;
             int remaining=0;
@@ -1513,6 +1533,11 @@ partial class Loot : Form
     }
     // A container tooltip can truncate the grid. Only expand it when the two
     // visible bag slots independently account for the complete new capacity.
+    static bool ConfirmBagHover(Bitmap frame,Rectangle box,Product prior){
+        if(prior==null || prior.max!=1 || !HighlightRim(frame,box.X,box.Y))return false;
+        var features=IconFeatures(frame,box.X,box.Y,false);
+        return Identify(frame,box.X,box.Y,features,priorIcon:prior,equippedBag:true)==prior;
+    }
     static int VisibleBagSize(Bitmap frame,Rectangle box)
     {
         int x=box.X,y=box.Y;
@@ -1642,6 +1667,7 @@ partial class Loot : Form
     }
     void DismissPrices()
     {
+        HideBagPrices();
         WatchLast(null);
         clicked = null;
         prices.ClearAll();
@@ -1711,7 +1737,7 @@ partial class Loot : Form
     void LogHover()
     {
         if (hoverInfo.Length == 0 && lastHover.Length == 0) return;
-        string state = hoverInfo.Length == 0 ? "EXIT" : hover.Visible ? "VISIBLE" : "WAIT";
+        string state = hoverInfo.Length == 0 ? "EXIT" : hover.Visible ? "VISIBLE" : hover.Active ? "INLINE" : "WAIT";
         string key = state+" "+hoverReason+" "+hoverGrid;
         if (key == lastHover && hoverHeartbeat.ElapsedMilliseconds < 2000) return;
         WriteLog("HOVER "+key+" "+hoverInfo);
@@ -1741,7 +1767,9 @@ partial class Loot : Form
         public Product ActiveItem=>item;
         public Rectangle ActiveSlot=>target;
         public Func<Product,Rectangle,bool,bool> WaitForBid;
-        bool priceDue;
+        public Func<Entry,bool> HasInlinePrice;
+        bool priceDue,inlineReady;
+        public bool Active=>Visible || inlineReady;
         public Entry Previous(bool full, Point cursor)
         {
             return full == fullPanel && target.Contains(cursor) ? tracked : null;
@@ -1749,7 +1777,7 @@ partial class Loot : Form
         readonly System.Diagnostics.Stopwatch seen = new System.Diagnostics.Stopwatch();
         public bool CanHold(Entry prior, Point cursor, float score)
         {
-            return Visible && prior != null && target == prior.bounds && target.Contains(cursor) &&
+            return Active && prior != null && target == prior.bounds && target.Contains(cursor) &&
                 item == prior.item && quantity == prior.count && score >= .50f && seen.ElapsedMilliseconds < 360;
         }
         public string Description
@@ -1786,7 +1814,7 @@ partial class Loot : Form
             if (Visible) Hide();
             target = Rectangle.Empty;
             tracked = null;
-            priceDue=false;
+            priceDue=inlineReady=false;
             dwell.Reset();
         }
         public double FollowMs;
@@ -1806,7 +1834,7 @@ partial class Loot : Form
             bool moved = target != e.bounds;
             if (fullPanel != full || moved || item == null || item.name != e.item.name)
             {
-                if (!Visible || fullPanel!=full || !CanSlideHover(tracked,e,prior,seen.ElapsedMilliseconds))
+                if (!Active || fullPanel!=full || !CanSlideHover(tracked,e,prior,seen.ElapsedMilliseconds))
                     Clear();
                 target = e.bounds;
                 dwell.Restart();
@@ -1817,14 +1845,18 @@ partial class Loot : Form
             float zoom=Math.Max(.75f,scale);
             var hints=!hub && (ModifierKeys & Keys.Alt)!=0 ? CraftRows(e.item) : null;
             string hint=hub && stash && setup.BookEnabled && CraftRows(e.item)!=null?RecipeShortcut:null;
-            bool changed = moved || item != e.item || quantity != e.count || labelScale!=zoom || craft!=hints || shortcut!=hint;
+            bool inline=!hub && !stash && HasInlinePrice?.Invoke(e)==true;
+            bool changed = moved || item != e.item || quantity != e.count || labelScale!=zoom || craft!=hints || shortcut!=hint || inlineReady!=inline;
             shortcut=hint;
             craft=hints;
             item = e.item;
             quantity = e.count;
             // A title-verified slot already waited for OCR and a second frame.
-            priceDue=priceDue || Visible || e.slot==-1 || dwell.ElapsedMilliseconds>=225;
-            if((!Visible || moved) && WaitForBid?.Invoke(item,target,priceDue)==true){
+            priceDue=priceDue || Active || e.slot==-1 || dwell.ElapsedMilliseconds>=225;
+            bool waiting=(!Active || moved) && WaitForBid?.Invoke(item,target,priceDue)==true;
+            // Trading Post and F7 follow the slot even when no vendor window is needed.
+            inlineReady=inline && priceDue && !waiting;
+            if(waiting || (inline && hints==null)){
                 if(Visible)Hide();
                 recipes.Hide();
                 hubRecipes?.CloseHub();
@@ -1834,7 +1866,7 @@ partial class Loot : Form
             {
                 labelScale=zoom;
                 int width=(int)Math.Ceiling((craft==null?target.Width:280)*zoom);
-                int height=(int)Math.Ceiling((PriceLayer.BarHeight+CraftHeight(craft))*zoom);
+                int height=(int)Math.Ceiling(((inlineReady?0:PriceLayer.BarHeight)+CraftHeight(craft))*zoom);
                 int left=Math.Max(0, Math.Min(Screen.PrimaryScreen.Bounds.Right - width,
                     PanelOrigin(target.Left)+gridOffset.X+(int)Math.Round((target.Left+target.Width/2)*scale)-width/2));
                 if(shortcut!=null){
@@ -1870,6 +1902,7 @@ partial class Loot : Form
                 return;
             }
             if(craft!=null)PaintCraft(g,craft);
+            if(inlineReady)return;
             PriceLayer.ItemBar(g,new Rectangle(0,CraftHeight(craft),craft==null?target.Width:280,PriceLayer.BarHeight),
                 price.amount,item.name==KeyLabel,price.each,PriceLayer.ItemSize(labelScale),MarkedMaterial(item.name));
         }
@@ -2431,7 +2464,7 @@ partial class Loot : Form
     bool ending;
     Form ReportWindow(string title, int w, int h)
     {
-        var dialog=new Form { Text = title, ClientSize = new Size(w,h), BackColor = AtlasInk,
+        var dialog=new BuddyDialog { Text = title, ClientSize = new Size(w,h), BackColor = AtlasInk,
             ForeColor = AtlasPaper, Icon = Icon, Font = AtlasBody, FormBorderStyle = FormBorderStyle.FixedDialog,
             StartPosition = FormStartPosition.CenterScreen, MaximizeBox = false, MinimizeBox = false,
             TopMost = true, AutoScaleMode = AutoScaleMode.None };
@@ -2895,7 +2928,8 @@ partial class Loot : Form
             // Prepare just the next scheduled banner. CaptureRegion handles late transitions.
             if(start!=null && !reported && now.AddMilliseconds(40)>=nextResultProbe)
                 mode|=checkDeath?CaptureMode.Death:CaptureMode.Extraction;
-            var capture=await scanner.ReadWide(epoch,display,mode,Cursor.Position,inContainer);
+            var capture=await scanner.ReadWide(epoch,display,mode,Cursor.Position,inContainer,
+                inventoryLayer?.VerifiedVisible==true || prices.ExcludedLoot);
             wideEnd=System.Diagnostics.Stopwatch.GetTimestamp();
             if(IsDisposed || Disposing)return;
             if(displayDirty || generation!=epoch || busy || ending || !automatic.Checked || !Enabled ||
@@ -2999,6 +3033,8 @@ partial class Loot : Form
             if (pouch)
                 full = false;
             if(grid || full || pouch) resultSequence.Clear();
+            if(inventoryLayer?.Visible==true && (!(grid || full || pouch) || inventoryLayer.Full!=full))
+                HideBagPrices();
             if(grid || full) Calibrate(full);
             hoverReason = full || grid ? "header-lost" : pouch ? "pouch-only" : "no-panel";
             inventoryOpen = full;
@@ -3115,6 +3151,7 @@ partial class Loot : Form
                 if (!full && !Header(frame,1098,674))
                 {
                     if(!PouchAnchor(frame,1314,139)) {
+                        HideBagPrices();
                         WatchLast(null);
                         prices.ClearAll();
                         WriteLog("PANEL capture lost both anchors");
@@ -3141,6 +3178,7 @@ partial class Loot : Form
                     long liveStart=System.Diagnostics.Stopwatch.GetTimestamp();
                     bool firstBaseline=start==null && candidate.Length==0;
                     using(new Measure(Stage.Live))Live(frame,ready);
+                    if(inventoryLayer?.Expired==true)HideBagPrices();
                     cost.Live=GC.GetAllocatedBytesForCurrentThread()-liveBytes;
                     sample.Live=System.Diagnostics.Stopwatch.GetElapsedTime(liveStart).TotalMilliseconds;
                     using var cadenceTiming=new Measure(Stage.Cadence);
@@ -3157,6 +3195,7 @@ partial class Loot : Form
                     sample.Slowed=full && pulse.Interval==145;
                 }
                 else {
+                    RefreshExposedPrices(frame,data,false);
                     using(new Measure(Stage.Pending))if(awaitingGain && VerifyPendingPickup(frame))ConfirmGain();
                     if(hoverEnabled.Checked && hud.Visible && Control.MouseButtons==MouseButtons.None) {
                         var point=GridCursor;
@@ -3465,10 +3504,13 @@ partial class Loot : Form
         }
         bool openingBag=!full && start==null;
         Reading old = data;
+        if(full && start!=null && ReferenceEquals(frame,liveFrame) && Control.MouseButtons==MouseButtons.Left &&
+           !hover.ActiveSlot.IsEmpty)
+            BeginBoxDrag(old,hover.ActiveSlot,hover.ActiveItem,Environment.TickCount64);
         if(!full && start!=null && ReferenceEquals(frame,liveFrame) && Control.MouseButtons!=MouseButtons.None &&
-           (hover.Visible || pressedDocument!=null)){
+           (hover.Active || pressedDocument!=null)){
             var cursor=GridCursor;
-            if(hover.Visible || !pressedDocument.bounds.Contains(cursor))
+            if(hover.Active || !pressedDocument.bounds.Contains(cursor))
                 RememberDocumentPress(old,hover.Previous(false,cursor),cursor,Environment.TickCount64);
         }
         // Desktop capture includes our hover label. Check its position before Follow moves it.
@@ -3511,8 +3553,15 @@ partial class Loot : Form
         if (ReferenceEquals(frame,liveFrame) && hoverEnabled.Checked && hud.Visible &&
             Control.MouseButtons == MouseButtons.None)
             using(new Measure(Stage.Hover))UpdateHover(frame,full,GridCursor,old);
-        if(!cover.IsEmpty && CoveredSlotChanged(old,data,cover)) {
+        // A held ownership scan must still refresh the independently verified
+        // price cells. Expiring the entire layer interrupts capture and hover.
+        void HoldReading(){
             data=old;
+            if(ReferenceEquals(frame,liveFrame))
+                RefreshExposedPrices(frame,old,full,hoverSample?hover.Previous(full,GridCursor):null);
+        }
+        if(!cover.IsEmpty && CoveredSlotChanged(old,data,cover)) {
+            HoldReading();
             candidate="";
             return;
         }
@@ -3521,7 +3570,7 @@ partial class Loot : Form
                    " | coins=" + String.Join(",", data.coins));
         if (rejected)
         {
-            data = old;
+            HoldReading();
             candidate = "";
             return;
         }
@@ -3552,7 +3601,7 @@ partial class Loot : Form
         bool usedTitle;
         using(new Measure(Stage.Resolve))usedTitle=ResolveTitleLoot(frame,old,data);
         if(start!=null && RetryTitleReplacement(old,data)){
-            data=old;
+            HoldReading();
             Notice("HOLD  Checking title replacement");
             return;
         }
@@ -3570,7 +3619,7 @@ partial class Loot : Form
             (retryIcon || (suspect != beforeSections && lastAcceptedRaw != beforeSections)))
         {
             suspect = beforeSections;
-            data = old;
+            HoldReading();
             Notice("HOLD  Waiting for repeat scan: " + label);
             return;
         }
@@ -3580,7 +3629,7 @@ partial class Loot : Form
         bool retryTransfer;
         using(new Measure(Stage.Transfer))retryTransfer=start!=null && RetryTransfer(old,data);
         if(retryTransfer) {
-            data=old;
+            HoldReading();
             Notice("HOLD  Checking equipment or lockbox transfer");
             return;
         }
@@ -3632,6 +3681,7 @@ partial class Loot : Form
             hud.pending = false;
             hud.Invalidate();
         }
+        if(ReferenceEquals(frame,liveFrame))ShowBagPrices(frame,data);
         if (signature == previous)
         {
             if(usedTitle)pendingTitleLoot=null;
@@ -4804,6 +4854,17 @@ partial class Loot : Form
                 lastComplete=now;
                 return false;
             }
+            // A covered digit can alternate between 1 and unreadable for the
+            // whole hover. Keep the connector only with fresh evidence of the
+            // same item at the pointer. A click, missing item or new count wins.
+            if(tags.Count==shown.Count && unknownCount==0 && System.Linq.Enumerable.Count(tags,t=>t.qty<1)==1){
+                var obscured=tags.Find(t=>t.qty<1);
+                var prior=PriorSlot(shown,obscured.x,obscured.y,106,obscured.panelOffset,true,obscured.product,1);
+                if(prior!=null && !obscured.behindTooltip && !obscured.held &&
+                   new Rectangle(prior.x,prior.y,106,106).Contains(cursor) &&
+                   HighlightRim(b,prior.x,prior.y) && ItemTooltip(b,prior,cursor) &&
+                   !ConfirmedEye(b,prior.x+53,prior.y+53))return true;
+            }
             // A covered count on an otherwise unchanged row has stronger evidence than a missing slot.
             bool hover=shown.Exists(old=>new Rectangle(old.x,old.y,old.width,106).Contains(cursor) ||
                 HighlightRim(b,old.x,old.y));
@@ -4869,6 +4930,8 @@ partial class Loot : Form
             // combined by Windows. Any moving or interactive layout repaints in full.
             int nextY=focus==null && craftItem==null && !motion.Enabled && (extent>0 || viewportRow>0)
                 ? (viewportRow>0?886:678+extent)+labels[0].panelOffset : -1;
+            // Resizing may synchronously repaint the vendor bars.
+            SyncPlayerPrices(extent>0 || viewportRow>0);
             bool resized=FitLayer(extent);
             bool partial=aligned && Visible && !resized && nextY>=0 && nextY==summaryY;
             summaryY=nextY;
@@ -5031,7 +5094,7 @@ partial class Loot : Form
                 g.Restore(state);
             }
         }
-        public void PaintPrices(Graphics g)
+        public void PaintPrices(Graphics g,bool live=false)
         {
             using var layoutStep=new PriceStep(Part.Layout);
             var shown=labels??this.shown;
@@ -5056,6 +5119,8 @@ partial class Loot : Form
                 int gridBottom = 639 + offset + extent;
                 bool scrolling=viewportRow>0;
                 bool inline=scrolling || extent>0;
+                bool unified=inline && (!live || ExcludedLoot);
+                if(unified && !live)InventoryLayer.DrawLoot(g,shown);
                 // Aim for 15 screen pixels while keeping the amount within its own column.
                 int itemSize;
                 using(var transform=g.Transform)
@@ -5074,11 +5139,11 @@ partial class Loot : Form
                         if(IsFocus(t))
                             g.DrawLine(thread,t.x+t.width/2,t.y+106,t.x+t.width/2,pricesTop);
                     }
-                    if(!inline || (!t.behindTooltip && g.IsVisible(bar))){
+                    if(!unified && (!inline || (!t.behindTooltip && g.IsVisible(bar)))){
                         var price=LabelPrice(t.qty,t.UnitPrice);
                         ItemBar(g,bar,price.amount,t.product.name==KeyLabel,price.each,itemSize,MarkedMaterial(t.product.name));
                     }
-                    if(IsFocus(t) && !t.behindTooltip)
+                    if(!unified && IsFocus(t) && !t.behindTooltip)
                         g.DrawRectangle(thread,bar);
                     left = Math.Min(left, t.x);
                     right = Math.Max(right, t.x + t.width);
@@ -6490,6 +6555,11 @@ partial class Loot : Form
     Loot()
     {
         hover.WaitForBid=PrepareHoverBid;
+        // Keep OCR, F7 and crafting active without opening a second vendor window
+        // while the first inline frame is being prepared or a tooltip covers it.
+        hover.HasInlinePrice=e=>setup.InventoryPrices && !inventoryLayerFailed &&
+            (inventoryLayer?.Covers(e)==true || (hud.locked && e.slot>0 && e.slot<100));
+        prices.PriceWarning=WriteLog;
         prices.SlideShown=RaiseBid;
         hud.TracePaint=line=>inventoryLog.Add(line);
         prices.SlotCache=pricing.slots;
@@ -6880,6 +6950,7 @@ partial class Loot : Form
 
             if (labeled != null)
                 labeled.Dispose();
+            inventoryLayer?.Dispose();
             prices.Dispose();
             gain.Dispose();
             if (liveFrame != null)

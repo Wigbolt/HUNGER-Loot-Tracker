@@ -98,6 +98,7 @@ partial class Loot {
         }
         protected override void OnVisibleChanged(EventArgs e){
             if(!Visible){
+                playerLayer?.Hide();
                 slide?.Hide();
                 composed=false;
                 motion.Stop();
@@ -114,6 +115,7 @@ partial class Loot {
                 foreach(var sprite in sprites.Values)sprite.Dispose();
                 sprites.Clear();
                 spriteOrder.Clear();
+                playerLayer?.Dispose();
                 motion.Dispose();
                 slide?.Dispose();
                 target?.Dispose();

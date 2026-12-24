@@ -5,6 +5,11 @@ using System.Text.Json;
 
 internal sealed class SetupOptions {
     public bool IndividualPrices {get;set;}
+    public bool InventoryPrices {get;set;}=true;
+    public bool InventoryPricesIntroduced {get;set;}
+    internal SetupOptions Copy()=>(SetupOptions)MemberwiseClone();
+    public int InventoryPriceSize {get;set;}=1;
+    public int InventoryPriceStyle {get;set;}=6;
     public bool ContainerPrices {get;set;}=true;
     public bool Gains {get;set;}=true;
     public bool Hover {get;set;}=true;

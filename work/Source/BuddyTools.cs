@@ -233,7 +233,7 @@ partial class Loot {
     string TradeSelection(){
         var p=GridCursor;
         if(stashVisible && stashItem!=null && stashItem.bounds.Contains(p))return stashItem.item.name;
-        if(hover.Visible && hover.ActiveSlot.Contains(p))return hover.ActiveItem?.name;
+        if(hover.Active && hover.ActiveSlot.Contains(p))return hover.ActiveItem?.name;
         if(inContainer && prices.Visible)
             return prices.shown.Find(t=>t.qty>0 && !t.behindTooltip && new Rectangle(t.x,t.y,t.width,106).Contains(p))?.product?.name;
         return null;
@@ -360,7 +360,7 @@ partial class Loot {
         var p=GridCursor;
         Product item=null;
         Rectangle slot=default;
-        if(hoverSample && hover.Visible && hover.ActiveSlot.Contains(p)){
+        if(hoverSample && hover.Active && hover.ActiveSlot.Contains(p)){
             item=hover.ActiveItem;
             slot=hover.ActiveSlot;
         }else if(!HubOnly && prices.Visible && inContainer){
@@ -402,7 +402,7 @@ partial class Loot {
             if(!ready && pendingBid!=slot){pendingBid=slot;return false;}
         }
         pendingBid=Rectangle.Empty;
-        nextProbe=Environment.TickCount64+(hover.Visible || hover.ActiveSlot!=slot?100:60);
+        nextProbe=Environment.TickCount64+(hover.Active || hover.ActiveSlot!=slot?100:60);
         bidRule??=new Bitmap(1000,16);
         int width=0;
         try{

@@ -42,7 +42,12 @@ partial class Loot {
         if(IsDisposed || Disposing)return false;
         var kind=WelcomeFor(setup.Seen,File.Exists(GuideFile),journal.Count,
             File.Exists(StylePath) || File.Exists(positionFile) || File.Exists(SetupPath));
-        return kind==WelcomeKind.None || ShowWelcome(this,kind==WelcomeKind.Returning);
+        if(kind!=WelcomeKind.None)return ShowWelcome(this,kind==WelcomeKind.Returning);
+        if(!setup.InventoryPricesIntroduced){
+            using var intro=InventoryIntro(SetupPath);
+            intro.ShowDialog(this);
+        }
+        return true;
     }
     bool ShowWelcome(Form parent,bool returning){
         using var dialog=WelcomeWindow(returning);
@@ -109,6 +114,7 @@ partial class Loot {
     void ApplyPreferences(SetupOptions options,int mode,bool editing){
         bool marketChanged=setup.Market!=options.Market;
         setup=options;
+        HideBagPrices();
         visibleRecipes=FilterRecipes(options);
         RefreshNeeded();
         showPrices.Checked=options.ContainerPrices;
@@ -194,6 +200,27 @@ partial class Loot {
         visibility.Click+=delegate{menu.Show(visibility,0,visibility.Height);};
         var containers=Option(0,1,"Container prices","Show values on items while looting.",showPrices.Checked);
         var hovering=Option(0,2,"Hover prices","Show the vendor value as you point at an item.",hoverEnabled.Checked);
+        var bag=Option(0,0,"Inventory prices","In raids. May be hidden in recordings.",setup.InventoryPrices);
+        bag.Bounds=new Rectangle(550,380,344,64);
+        string[] sizes={"Small","Medium","Large"};
+        int sizeIndex=Math.Clamp(setup.InventoryPriceSize,0,2);
+        int styleIndex=Math.Clamp(setup.InventoryPriceStyle,0,InventoryLayer.Styles.Length-1);
+        string StyleLabel()=>((char)('A'+styleIndex))+"  "+InventoryLayer.Styles[styleIndex]+"   ▸";
+        var styleButton=ReportButton(form,StyleLabel(),550,454,140);
+        styleButton.AccessibleName="Inventory price style";
+        pages.Add((styleButton,0));
+        styleButton.Click+=delegate{
+            styleIndex=(styleIndex+1)%InventoryLayer.Styles.Length;
+            styleButton.Text=StyleLabel();
+            form.Invalidate();
+        };
+        string SizeLabel()=>sizes[sizeIndex]+"   ▸";
+        var sizeButton=ReportButton(form,SizeLabel(),698,454,105);
+        sizeButton.AccessibleName="Inventory label size";
+        pages.Add((sizeButton,0));
+        styleButton.Enabled=sizeButton.Enabled=bag.Checked;
+        bag.CheckedChanged+=delegate{styleButton.Enabled=sizeButton.Enabled=bag.Checked;};
+        sizeButton.Click+=delegate{sizeIndex=(sizeIndex+1)%sizes.Length;sizeButton.Text=SizeLabel();form.Invalidate();};
         PriceChoice PriceMode(string text,int x,int width,bool selected){
             var choice=new PriceChoice{Text=text,Bounds=new(x,408,width,38),Checked=selected,
                 AccessibleDescription="Price display for hover and container labels"};
@@ -255,6 +282,7 @@ partial class Loot {
                 var options=new SetupOptions{
                     Seen=Tour,ContainerPrices=containers.Checked,Hover=hovering.Checked,Gains=gains.Checked,
                     IndividualPrices=individual.Checked,
+                    InventoryPricesIntroduced=true,InventoryPrices=bag.Checked,InventoryPriceSize=sizeIndex,InventoryPriceStyle=styleIndex,
                     RecipeKey=book.Checked,Recipes=hints.Checked,WishlistMarks=stars.Checked,Shortcuts=shortcuts.Checked,
                     Hidden=professions.Where(b=>!b.Checked).Select(b=>b.Text).ToArray(),
                     MyStash=storage.Checked,Market=marketData.Checked,TradeKey=trade.Checked,BidHints=bids.Checked,
@@ -314,18 +342,20 @@ partial class Loot {
                 DashBox(g,new(536,146,372,359),AtlasRail,AtlasRule,4);
                 void Line(string text,int y,bool title=false)=>DashText(g,text,new(544,y,356,28),title?16:14,title?BookAccent:AtlasSoft,title,true);
                 if(step==0){
+                    if(bag.Checked)InventoryLayer.Example(g,sizeIndex,styleIndex,new Rectangle(808,454,88,38));
                     DashText(g,"Price display",new(32,404,209,26),16,AtlasPaper,true);
-                    DashText(g,"Hover and container labels",new(32,431,209,26),14,AtlasSoft);
+                    DashText(g,"Hover, loot and inventory",new(32,431,209,26),14,AtlasSoft);
                     g.DrawLine(rule,32,458,507,458);
                 }
                 if(step<=1){
                     bool show=step==1 && hovering.Checked && hints.Checked;
                     if(show)g.DrawImage(art,new Rectangle(610,158,224,299));
                     else{
-                        g.DrawImage(step==0 && individual.Checked?units:plain,new Rectangle(552,192,340,227),new Rectangle(0,0,540,360),GraphicsUnit.Pixel);
-                        Line("Ctrl + F9   ·   Toggle overlay",422,true);
+                        var areaBox=step==0 ? new Rectangle(579,191,286,186) : new Rectangle(552,192,340,227);
+                        g.DrawImage(step==0 && individual.Checked?units:plain,areaBox,new Rectangle(0,0,540,360),GraphicsUnit.Pixel);
+                        Line("Ctrl + F9   ·   Toggle overlay",step==0?153:422,true);
                     }
-                    Line(step==0?"Totals always include the full stack.":show?"Example   ·   Recipe hints":"Example   ·   Loot display",465);
+                    if(step==1)Line(show?"Example   ·   Recipe hints":"Example   ·   Loot display",465);
                     if(step==1 && !hovering.Checked && hints.Checked)status="Enable Hover prices in Overlay to see recipe hints.";
                 }else if(step==3){
                     Line("Jacques Folly Key",190,true);

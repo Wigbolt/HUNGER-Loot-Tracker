@@ -81,6 +81,15 @@ partial class Loot {
             if(!stack.Checked || individual.Checked)throw new Exception("Restore stack prices");
             individual.PerformClick();
             CheckVisibilityMenu(form);
+            Click("G  Tinted Fade   ▸");
+            Click("A  Classic   ▸");
+            Click("B  Fade   ▸");
+            Click("C  Engraved   ▸");
+            Click("D  Tinted   ▸");
+            Click("E  Split   ▸");
+            Click("F  Pennant   ▸");
+            Click("Medium   ▸");
+            Save("StyleG");
             Choice("Loot gains").Checked=false;
             Click("Continue");
             Save("Crafting");
@@ -107,7 +116,7 @@ partial class Loot {
                 try{
                     Click("Save settings");
                     var saved=System.Text.Json.JsonSerializer.Deserialize<SetupOptions>(File.ReadAllText(path));
-                    if(!saved.IndividualPrices || saved.Sound || saved.Recipes || !saved.BookEnabled || saved.Gains || saved.Market ||
+                    if(saved.InventoryPriceStyle!=6 || saved.InventoryPriceSize!=2 || !saved.IndividualPrices || saved.Sound || saved.Recipes || !saved.BookEnabled || saved.Gains || saved.Market ||
                         saved.Hidden.Single()!="Cook" || WelcomeFor(saved.Seen,true,5,true)!=WelcomeKind.None)
                         throw new Exception("Returning setup");
                     var previous=setup;
@@ -129,7 +138,7 @@ partial class Loot {
                     if(!System.Text.Json.JsonSerializer.Deserialize<SetupOptions>(File.ReadAllText(path)).Market)
                         throw new Exception("Enable after setup");
                     var restored=System.Text.Json.JsonSerializer.Deserialize<SetupOptions>(File.ReadAllText(path));
-                    if(!restored.IndividualPrices || restored.Gains || restored.Recipes || restored.Sound || restored.Hidden.Single()!="Cook")
+                    if(restored.InventoryPriceStyle!=6 || restored.InventoryPriceSize!=2 || !restored.IndividualPrices || restored.Gains || restored.Recipes || restored.Sound || restored.Hidden.Single()!="Cook")
                         throw new Exception("Saving one tab overwrote other choices");
                     setup=previous;visibleRecipes=FilterRecipes(previous);
                 }finally{File.Delete(path);}

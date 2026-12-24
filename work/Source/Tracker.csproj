@@ -15,7 +15,7 @@
     <AssemblyName>$(Harness)</AssemblyName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Harness)'==''">
-    <!-- Keep symbols outside the launcher for clients with a 32 MiB update limit. -->
+    <!-- Keep symbols outside the launcher for older 32 MiB updaters. -->
     <DebugType Condition="'$(Configuration)'=='Release'">portable</DebugType>
     <PathMap Condition="'$(Configuration)'=='Release'">$(MSBuildProjectDirectory)=/_/Source</PathMap>
     <PublishSingleFile>true</PublishSingleFile>
@@ -26,6 +26,8 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(Harness)'!='Smoke'">
     <Compile Include="*.cs"/>
+    <Compile Include="../../tests/BagVideo.cs" Condition="'$(Harness)'=='BagVideo'"/>
+    <Compile Include="../../tests/InventoryLayerProbe.cs" Condition="'$(Harness)'=='InventoryLayerChecks'"/>
     <EmbeddedResource Include="crafting.json" Condition="Exists('crafting.json')" LogicalName="crafting"/>
     <EmbeddedResource Include="skins.json" Condition="Exists('skins.json')" LogicalName="skins"/>
     <EmbeddedResource Include="guide.dat;eyes.dat;catalog.dat;digits.dat;currency.dat;finds.dat;chateau.jpg;maps.dat;wordmark.dat;notification.wav">

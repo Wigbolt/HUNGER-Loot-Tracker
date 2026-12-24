@@ -115,12 +115,18 @@ partial class Loot {
         bool full=start!=null;
         if(!OverlayPolicy.Actions(open,ending,overlayEnabled,hud.Visible,hud.locked,full,!full && open && AwaitingSpawn)){
             EndMove();
-            if(actions.Visible)using(new Measure(Stage.Host))actions.Hide();
+            if(actions.Visible){
+                using(new Measure(Stage.Host))actions.Hide();
+                WriteLog("RAID CONTROLS hidden");
+            }
             return;
         }
         if(!full)EndMove();
         using(new Measure(Stage.Layout))LayoutActions(full);
-        if(!actions.Visible)using(new Measure(Stage.Host))actions.Show();
+        if(!actions.Visible){
+            using(new Measure(Stage.Host))actions.Show();
+            WriteLog($"RAID CONTROLS shown full={full} inventory={inventoryOpen} scan={timingMode}");
+        }
     }
     void LayoutActions(bool full){
         if (eyeAction.active!=hud.style.frame) { eyeAction.active=hud.style.frame; eyeAction.Invalidate(); }

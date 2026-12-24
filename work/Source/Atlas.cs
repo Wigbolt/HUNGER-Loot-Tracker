@@ -248,6 +248,7 @@ partial class Loot {
     }
     void DrawRegion(Graphics g,Rectangle r,int i,bool hot){
         Landscape(g,i,r);
+        if(winterAtlas)WinterSky(g,r,i);
         using var dark=new LinearGradientBrush(r,Color.Transparent,Color.Black,90f);
         dark.InterpolationColors=new ColorBlend{
             Positions=new[]{0f,.16f,.61f,1f},
@@ -361,6 +362,7 @@ partial class Loot {
         DashText(g,"v"+Application.ProductVersion,new(RailWidth<190?46:60,h-86,RailWidth-67,19),12,Color.FromArgb(153,153,148));
         if(page>=2)return;
         if(page!=0){DrawStatistics(g,x,w,h);return;}
+        if(winterAtlas)WinterHeader(g,x,w);
         AtlasTitle(g,"Expedition atlas",new(x,15,w-174,60),w<725?30:37);
         for(int i=0;i<4;i++)AtlasStat(g,AtlasMetric(i),i);
         foreach(int y in new[]{87,176})g.DrawLine(line,x,y,x+w,y);

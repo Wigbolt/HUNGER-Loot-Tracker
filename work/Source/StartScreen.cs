@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Drawing;
 
@@ -85,19 +85,18 @@ partial class Loot
         } finally { tile.UnlockBits(bits); }
     }
 
-    static bool IsReturning(Bitmap tile)
-    {
-        return tile!=null && tile.Size==ReturnArea.Size &&
-            (StartTitle(tile,returningTitle,210,125,84,9,3,118) ||
-             StartTitle(tile,tallReturn,210,125,84,9,3,118));
-    }
+    static bool ReturnTitle(Bitmap tile,int x,int y)=>
+        StartTitle(tile,returningTitle,x,y,84,9,3,118) || StartTitle(tile,tallReturn,x,y,84,9,3,118) ||
+        (Native1050(tile) && StartTitle(tile,return1050,x,y,84,9,3,118));
+    static bool IsReturning(Bitmap tile)=>tile!=null && tile.Size==ReturnArea.Size && ReturnTitle(tile,210,125);
 
     static readonly byte[] smallPlottingTitle=Convert.FromBase64String(
         "SgDCSVIQZQoQJQGUSASRASBKlSRAAAiRCCIkgYQYiYACECoQRJJCCVFCKa0FAAAAAAAAAAAAAAA=");
     static bool IsQueue(Bitmap tile)
     {
         if(tile!=null && tile.Width==QueueArea.Width && tile.Height==QueueArea.Height+ExtraRows)
-            return StartTitle(tile,tallQueue,16,96,89,5,3,118) ||
+            return (Native1050(tile) && StartTitle(tile,queue1050,16,96,89,5,3,118)) ||
+                   StartTitle(tile,tallQueue,16,96,89,5,3,118) ||
                    BandTitle(tile,plottingTitle,16,17,89,5,3,118) ||
                    BandTitle(tile,tallQueue,16,17,89,5,3,118) ||
                    BandTitle(tile,smallPlottingTitle,16,17,89,5,3,98);
@@ -120,7 +119,8 @@ partial class Loot
     {
         if(tile==null || tile.Size!=LoadingArea.Size || !EnteringTitle(tile) || LoadingChateau(tile))return null;
         if(StartTitle(tile,loadingFarmTitle,17,44,108,8,4,125) ||
-            StartTitle(tile,tallFarmLoad,17,44,108,8,4,125))return Farm;
+            StartTitle(tile,tallFarmLoad,17,44,108,8,4,125) ||
+            (Native1050(tile) && StartTitle(tile,load1050,17,44,108,8,4,125)))return Farm;
         if(StartTitle(tile,tallForestLoad,17,44,110,8,4,125))return Forest;
         return StartTitle(tile,loadingBridgeTitle,17,44,110,9,4,125) ||
             StartTitle(tile,tallBridgeLoad,17,44,110,9,4,125)?Bridge:null;
@@ -129,6 +129,7 @@ partial class Loot
     static string SpawnMap(Bitmap tile)
     {
         if(tile!=null && tile.Width==SpawnArea.Width && tile.Height==SpawnArea.Height+ExtraRows){
+            if(Native1050(tile) && StartTitle(tile,spawn1050,16,13,140,9,5,190))return Farm;
             if(BandTitle(tile,spawnFarmTitle,16,13,140,9,5,190))return Farm;
             if(BandTitle(tile,spawnBridgeTitle,4,13,144,9,5,190))return Bridge;
             return BandTitle(tile,spawnForestTitle,4,13,144,9,5,190)?Forest:null;

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Drawing;
 
@@ -30,6 +30,24 @@ partial class Loot
         return 2*overlap>=.75*total;
     }
 
+    // Resampling thin strokes can erase the label under a fixed brightness
+    // threshold. Compare the grey levels with the existing packed ink mask.
+    static double TextCorrelation(Bitmap tile,ReadOnlySpan<byte> mask,int x,int y,int w,int h,
+                                  int step=1,int pad=0)
+    {
+        double sum=0,square=0,ink=0,lit=0,n=(w+2*pad)*(h+2*pad);
+        for(int j=-pad;j<h+pad;j++)for(int i=-pad;i<w+pad;i++){
+            int v=tile.GetPixel(x+i*step,y+j*step).G;
+            sum+=v;
+            square+=v*v;
+            int k=j*w+i;
+            if((uint)i<w && (uint)j<h && (mask[k>>3]&(1<<(k&7)))!=0){ink++;lit+=v;}
+        }
+        double variance=square-sum*sum/n;
+        if(variance<n*100 || ink==0 || ink==n)return 0;
+        return (lit-ink*sum/n)/Math.Sqrt(variance*ink*(1-ink/n));
+    }
+
     static bool IsDeathScreen(Bitmap tile)
     {
         if(tile==null || tile.Size!=DeathArea.Size) return false;
@@ -41,7 +59,8 @@ partial class Loot
                bottom.R>90 && bottom.R>bottom.G+24 && bottom.R>bottom.B+16 &&
                tile.GetPixel(x,60).G<65 && tile.GetPixel(x,140).G<65) hits++;
         }
-        return hits>=10 && MatchesEndText(tile,deathLetters,28,89,155,7,4,false);
+        return hits>=10 && (MatchesEndText(tile,deathLetters,28,89,155,7,4,false) ||
+            (Native1050(tile) && MatchesEndText(tile,death1050,28,89,155,7,4,false)));
     }
 
     static bool IsExtractionScreen(Bitmap tile)

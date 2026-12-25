@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 # Optional developer build. Keep the distributable build independent of private videos.
 [CmdletBinding()]
 param(

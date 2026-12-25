@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 # Run in PowerShell 7 on an interactive Windows desktop. Output must be new.
 param([Parameter(Mandatory)][string]$Raw,[Parameter(Mandatory)][string]$Out,
       [Parameter(Mandatory)][string]$Control,[string]$Candidate,[int]$Pairs=5)

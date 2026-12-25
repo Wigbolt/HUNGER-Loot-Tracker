@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Drawing;
 using System.Collections.Generic;
@@ -9,6 +9,8 @@ partial class Loot
 {
     string raidLocation;
     Expedition detailRun;
+    Expedition retryDetails,retryClock;
+    int detailAttempts,clockAttempts,retryMinutes;
     DateTime nextDetails,detailsUntil;
     int lastParty,party;
     string cause,lastCause;
@@ -17,12 +19,13 @@ partial class Loot
     static readonly byte[] shamblerMask=Convert.FromBase64String("AAAAAAgAeAMAMAwAbAIAIAgATAIAIAgADJ5To4g5MNr6J0k6YBLTJkkYRJKSJkkYRNLTJskaOLv+5pwdAAAAAAAA");
     static readonly byte[] forestLocation=Convert.FromBase64String("AAAAAAAAAAAAAAAwAAAAAABAAwAIAGAGAACIAAACABgBAAAGAIAAABIAAAjD++e9h2d5ZYObtEniYcnmj4AmSZIIGLIZJqJJkiQCgiwGi83b5h2H4Rl3DgAAAAAAAAAAAAAAAAAAAAAA");
     static bool IsForestLocation(Bitmap b)=>MatchesEndText(b,forestLocation,14,0,70,12,2,false);
-    string lastMap;
+    string lastMap,lastFooterMap;
     static readonly byte[] bridgeFooter=Convert.FromBase64String(
         "CAAAAAANCAIAAgAAAEACgACAGOcWM5CcOJ4hRSXlARwlSfIICUkJA0lIkgRSQlKCQBKSGIE8t7Q70Mx8zyEAIAAAAABABggACAAAAACQwQEAAgAAAAA8AA==");
     static string FooterMap(Bitmap tile,bool death){
         if(MatchesEndText(tile,tallForestFooter,38,0,70,10,2,!death))return Forest;
-        if(MatchesEndText(tile,tallFarm,60,0,58,10,2,!death))return Farm;
+        if(MatchesEndText(tile,tallFarm,60,0,58,10,2,!death) ||
+           (death && Native1050(tile) && MatchesEndText(tile,footer1050,60,0,58,10,2,false)))return Farm;
         foreach(int x in new[]{50,64})
             if(MatchesEndText(tile,farmMask,x,0,52,10,2,!death))return Farm;
         foreach(int x in new[]{22,36})
@@ -39,9 +42,10 @@ partial class Loot
     void ResetDetails(bool keepMap=false)
     {
         detailRun=null;
+        retryDetails=retryClock=null;
         if(!keepMap) raidLocation=null;
         lastParty=party=0;
-        lastMap=null;
+        lastMap=lastFooterMap=null;
         lastCause=cause=null;
         pendingPreview=null;
     }
@@ -51,15 +55,20 @@ partial class Loot
     static int ReadParty(Bitmap b)
     {
         bool tall=MatchesEndText(b,tallPartyIcon,268,0,15,12,2,false) &&
-            MatchesEndText(b,tallParty,0,0,106,7,2,false);
+            (MatchesEndText(b,tallParty,0,0,106,7,2,false) ||
+             (Native1050(b) && MatchesEndText(b,party1050,0,0,106,7,2,false)));
         if(!tall && (!MatchesEndText(b,partyIcon,260,0,15,12,2,false) ||
-           !MatchesEndText(b,partyMask,0,0,106,7,2,false)))return 0;
-        if(tall && MatchesEndText(b,tallSolo,292,0,26,18,1,false))return 1;
+           (!MatchesEndText(b,partyMask,0,0,106,7,2,false) &&
+            TextCorrelation(b,partyMask,0,0,106,7,2)<.78)))return 0;
+        if(tall && (MatchesEndText(b,tallSolo,292,0,26,18,1,false) ||
+            (Native1050(b) && MatchesEndText(b,solo1050,292,0,26,18,1,false))))return 1;
         var points=new List<Point>();
         for(int y=0;y<18;y++) for(int x=292;x<318;x++)
             if(Ink(b,x,y)) points.Add(new Point(x,y));
         int size=Recognize(points,false,true);
         if(size<0 && MatchesEndText(b,duoMask,292,0,26,18,1,false)) return 2;
+        ReadOnlySpan<byte> solo=[30,30,28,12,14,14,6,6,7,15,7];
+        if(size<0 && !tall && TextCorrelation(b,solo,300,4,8,11,pad:1)>=.81)return 1;
         return size>=1 && size<=3 ? size : 0;
     }
 
@@ -69,6 +78,8 @@ partial class Loot
     static string ReadDeathCause(Bitmap tile)
     {
         if(tile.Size!=new Size(240,64))return null;
+        if(Native1050(tile) && MatchesEndText(tile,why1050,26,0,106,8,2,false) &&
+            ReadCause(tile,26,dreg1050,30,62))return "Dreg";
         if(MatchesEndText(tile,farmTallHeading,26,0,106,8,2,false) &&
             ReadCause(tile,26,farmTallCause,40,80))return "Suicide";
         if(MatchesEndText(tile,bridgeCauseHeading,18,0,106,8,2,false) &&
@@ -120,6 +131,7 @@ partial class Loot
         bool death=run.result=="Died";
         nextDetails=now.AddMilliseconds(450);
         try {
+            RetryReportWrites(run);
             if(death && cause==null && party==0 && raidReport==null) {
                 if(raidLocation==null){
                     string match=ReadDetail(LocationArea,IsForestLocation)?Forest:null;
@@ -134,10 +146,13 @@ partial class Loot
                 if(hit>0 && hit==lastParty) party=hit;
                 lastParty=hit;
             }
-            if(raidLocation==null && lastParty>0) {
-                var hit=ReadDetail(FooterArea,b=>FooterMap(b,death));
-                if(hit!=null && hit==lastMap) raidLocation=hit;
-                lastMap=hit;
+            if(raidLocation==null) {
+                // A missing group label must not suppress a legible map. Require
+                // the matching XP banner instead, and two matching footer reads.
+                bool xp=lastParty>0 || ReadDetail(ExtractionArea,b=>death?FailedBanner(b):IsExtractionScreen(b));
+                var hit=xp?ReadDetail(FooterArea,b=>FooterMap(b,death)):null;
+                if(hit!=null && hit==lastFooterMap && GetForegroundWindow()==gameWindow) raidLocation=hit;
+                lastFooterMap=hit;
             }
             if(run==null || !reported || GetForegroundWindow()!=gameWindow) return;
             if(run.party==party && run.map==raidLocation && run.cause==cause) return;
@@ -168,11 +183,34 @@ partial class Loot
         return ReportCalculations.Protected(box.count,original,find?.quantity,find?.value??0,run.value-run.pouch);
     }
 
+    // Retry confirmed data even when the next frame adds no OCR changes.
+    // Only the active report can retry, within its existing detail window.
+    void RetryReportWrites(Expedition run)
+    {
+        if(!reported || run==null || run!=detailRun || DateTime.UtcNow>detailsUntil ||
+           Path.GetFileNameWithoutExtension(lastReport)!=run.id)return;
+        if(run==retryDetails && detailAttempts>0)WriteDetails(run);
+        if(run==retryClock && clockAttempts>0)WriteGameTime(run,retryMinutes);
+    }
+
     void SaveDetails(Expedition run)
     {
+        detailAttempts=4;
+        WriteDetails(run);
+    }
+    void WriteDetails(Expedition run)
+    {
+        detailAttempts--;
+        retryDetails=null;
         try {
-            File.WriteAllText(Path.Combine(reportFolder,run.id+".details"),
+            UserData.Write(Path.Combine(reportFolder,run.id+".details"),
                 String.Join("|",run.map??"",run.party,run.result!="Died"?"False":run.cause=="Brute"?"True":run.cause??"False",run.protectedLoot,run.cachedSplit));
+        } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){
+            if(detailAttempts>0)retryDetails=run;
+            WriteLog("Could not save report details "+run.id+" "+ex.Message);
+            return;
+        }
+        try {
             var row=journal.Find(r=>r.id==run.id);
             if(row!=null && (row.party!=run.party || row.map!=run.map || row.cause!=run.cause)) {
                 row.map=run.map; row.cause=run.cause;
@@ -180,8 +218,9 @@ partial class Loot
                 RefreshStats();
                 Invalidate();
             }
-        } catch(IOException) { WriteLog("Could not save report details"); }
-          catch(UnauthorizedAccessException) { WriteLog("Could not save report details"); }
+        } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){
+            WriteLog("Could not refresh report details "+run.id+" "+ex.Message);
+        }
     }
 
     void ReadDetails(Expedition run)

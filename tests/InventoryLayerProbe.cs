@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -17,8 +17,7 @@ class InventoryLayerChecks
 partial class Loot
 {
     [DllImport("dwmapi.dll")] static extern int DwmFlush();
-    [DllImport("user32.dll",EntryPoint="SetWindowDisplayAffinity")]
-    static extern bool SetProbeAffinity(IntPtr window,uint flag);
+    [DllImport("user32.dll")] static extern bool GetWindowDisplayAffinity(IntPtr window,out uint flag);
     public static void CheckInventoryLayer(string[] args)
     {
         Init();
@@ -122,20 +121,23 @@ partial class Loot
         var rect=new Rectangle(56,143,54,16);
         game.Show();
         game.Refresh();
-        void Test(string name,Color expected)
+        void Test(string name,Color expected,bool label=false)
         {
             DwmFlush();
             System.Threading.Thread.Sleep(60);
             DwmFlush();
             using var b=new Bitmap(rect.Width,rect.Height);
             using(var g=Graphics.FromImage(b))g.CopyFromScreen(rect.Location,Point.Empty,b.Size);
-            var status=dx.Capture(buf,150,new[]{rect},excludedPrices:layer.VerifiedVisible);
+            var status=dx.Capture(buf,150,new[]{rect});
             if(status!=Duplication.Status.Copied)throw new Exception(name+" DXGI "+status);
+            int changed=0;
             for(int y=0;y<rect.Height;y++)for(int x=0;x<rect.Width;x++) {
                 int gpu=buf[(rect.Y+y)*size.Width+rect.X+x],cpu=b.GetPixel(x,y).ToArgb();
-                if(cpu!=expected.ToArgb() || (gpu|unchecked((int)0xff000000))!=cpu)
+                if(cpu!=expected.ToArgb())changed++;
+                if((gpu|unchecked((int)0xff000000))!=cpu)
                     throw new Exception($"{name} unexpected GDI={cpu:X8} DXGI={gpu:X8}");
             }
+            if(label?changed<15:changed!=0)throw new Exception(name+" unexpected label coverage "+changed);
             Console.WriteLine($"PASS {name} GDI and DXGI {rect.Width*rect.Height} pixels {expected.Name}");
         }
         Test("base",game.BackColor);
@@ -147,13 +149,13 @@ partial class Loot
             game.Refresh();
             layer.Present(tab,single,new Point(-57,-164),1,i,Point.Empty,false,Rectangle.Empty);
             layer.Refresh();
-            if(!layer.VerifiedVisible || layer.Location!=game.Location)throw new Exception("No verified overlay");
+            if(!layer.Visible || !GetWindowDisplayAffinity(layer.Handle,out var policy) || policy!=0 || layer.Location!=game.Location)throw new Exception("No verified overlay");
             using var painted=new Bitmap(layer.Width,layer.Height);
             using(var g=Graphics.FromImage(painted))layer.PaintLabels(g);
             if(painted.GetPixel(11,91).A<100 || painted.GetPixel(88,95).A!=0 ||
                 painted.GetPixel(10,9).A!=0)throw new Exception("Wrong strip width, alpha or position");
             // Compare only the synthetic label on our own solid-color test surface.
-            Test(sizes[i],game.BackColor);
+            Test(sizes[i],game.BackColor,true);
             if(i==1) {
                 app.inventoryLayer=layer;
                 setup.InventoryPrices=true;
@@ -177,32 +179,27 @@ partial class Loot
                 app.inventoryLayer=null;
                 Console.WriteLine("PASS inline hover, bid probe, current slot, disabled fallback and reset");
             }
-            if(!SetProbeAffinity(layer.Handle,0))throw new Exception("Test control unavailable");
-            try {
-                DwmFlush();
-                System.Threading.Thread.Sleep(60);
-                DwmFlush();
-                using var visible=new Bitmap(rect.Width,rect.Height);
-                using(var g=Graphics.FromImage(visible))g.CopyFromScreen(rect.Location,Point.Empty,rect.Size);
-                var actual=visible.GetPixel(1,6);
-                int ink=0;
-                for(int y=0;y<visible.Height;y++)for(int x=0;x<visible.Width;x++)
-                    if(visible.GetPixel(x,y).R>190)ink++;
-                var pixel=painted.GetPixel(7,89);
-                int expected=(pixel.G*pixel.A+game.BackColor.G*(255-pixel.A))/255;
-                Console.WriteLine($"Visible {sizes[i]} green={actual.G}, expected={expected}, light pixels={ink}");
-                if(Math.Abs(actual.G-expected)>4 || ink<15)throw new Exception("Missing translucent strip or amount");
-            } finally {
-                if(!SetProbeAffinity(layer.Handle,17))throw new Exception("Test exclusion failed");
-            }
+            DwmFlush();
+            System.Threading.Thread.Sleep(60);
+            DwmFlush();
+            using var visible=new Bitmap(rect.Width,rect.Height);
+            using(var g=Graphics.FromImage(visible))g.CopyFromScreen(rect.Location,Point.Empty,rect.Size);
+            var actual=visible.GetPixel(1,6);
+            int ink=0;
+            for(int y=0;y<visible.Height;y++)for(int x=0;x<visible.Width;x++)
+                if(visible.GetPixel(x,y).R>190)ink++;
+            var pixel=painted.GetPixel(7,89);
+            int expected=(pixel.G*pixel.A+game.BackColor.G*(255-pixel.A))/255;
+            Console.WriteLine($"Visible {sizes[i]} green={actual.G}, expected={expected}, light pixels={ink}");
+            if(Math.Abs(actual.G-expected)>4 || ink<15)throw new Exception("Missing translucent strip or amount");
             layer.Present(tab,single,new Point(-57,-164),1,i,Point.Empty,false,game.Bounds);
             if(layer.Visible)throw new Exception("Covered slot was not hidden");
         }
         var tag=new TagPrice{x=227,y=365,width=106,product=item.item,qty=item.count};
         var origin=new Point(50-tag.x,60-tag.y);
         layer.PresentLoot(new(){tag},origin,1);
-        if(!layer.VerifiedVisible)throw new Exception("Player layer unavailable");
-        Test("player",game.BackColor);
+        if(!layer.Visible || !GetWindowDisplayAffinity(layer.Handle,out var lootPolicy) || lootPolicy!=0)throw new Exception("Player layer unavailable");
+        Test("player",game.BackColor,true);
         tag.behindTooltip=true;
         layer.PresentLoot(new(){tag},origin,1);
         if(layer.Visible)throw new Exception("Player price leaked through tooltip");

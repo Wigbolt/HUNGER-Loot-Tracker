@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -71,6 +71,7 @@ partial class Loot
             return result;
         }
         public void Select(CaptureMode mode,Rectangle[] captured=null){
+            Shift=Point.Empty;ShiftedHeader=Rectangle.Empty;
             requested.Clear();
             Mode=mode;
             panel=null;
@@ -80,6 +81,7 @@ partial class Loot
         Rectangle[] BuildRegions(CaptureMode mode){
             var list=new List<Rectangle>();
             void Add(Rectangle area,Point origin){
+                if(area==PanelRecognition.Inventory || area==PanelRecognition.Grid)area=PanelRecognition.Search(area,ratio);
                 var r=Physical(area,origin);
                 if(!list.Contains(r))list.Add(r);
             }
@@ -93,6 +95,10 @@ partial class Loot
             if(left!=0)Add(PanelRecognition.Inventory,Point.Empty);
             Add(PanelRecognition.Grid,mid); // loot hover is also available in the hub
             if((mode & CaptureMode.Hub)!=0)Add(PanelRecognition.Stash,mid);
+            if((mode & CaptureMode.Hub)!=0){
+                Add(TraderProbe,Point.Empty);
+                if(left!=0)Add(TraderProbe,mid);
+            }
             if((mode & (CaptureMode.Queue|CaptureMode.Approach|CaptureMode.Death|CaptureMode.Extraction))!=0)Raid(QueueArea);
             if((mode & (CaptureMode.Queue|CaptureMode.Loading))!=0)Raid(LoadingArea);
             if((mode & (CaptureMode.Queue|CaptureMode.Spawn))!=0)Raid(SpawnArea);
@@ -117,11 +123,12 @@ partial class Loot
             if((mode & CaptureMode.Death)!=0)Raid(DeathArea);
             // The post-raid clock reads the same banner for extraction and death.
             if((mode & (CaptureMode.Extraction|CaptureMode.Report))!=0)Raid(ExtractionArea);
-            if((mode & CaptureMode.Extraction)!=0)Raid(TimeArea);
-            if((mode & CaptureMode.Report)!=0){
+            if((mode & (CaptureMode.Extraction|CaptureMode.Report))!=0){
                 Raid(TimeArea);
                 Raid(PartyArea);
                 Raid(FooterArea);
+            }
+            if((mode & CaptureMode.Report)!=0){
                 Raid(CauseArea);
                 Raid(LocationArea);
             }
@@ -183,11 +190,36 @@ partial class Loot
             }
             return panel;
         }
+        public Point Shift {get;private set;}
+        public Rectangle ShiftedHeader {get;private set;}
+        public int ShiftedOrigin {get;private set;}
+        readonly Bitmap searchTile=new Bitmap(108,108);
+        internal bool FindShift(Rectangle area,int origin){
+            var padded=PanelRecognition.Search(area,ratio);
+            var r=Physical(padded,new Point(origin,0));
+            if(!Covered(Regions,r))return false;
+            using(var g=Graphics.FromImage(searchTile)){
+                g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.Bilinear;
+                g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                g.DrawImage(Image,new RectangleF((r.X-origin)/ratio-padded.X,r.Y/ratio-padded.Y,r.Width/ratio,r.Height/ratio),r,GraphicsUnit.Pixel);
+            }
+            if(PanelRecognition.Locate(searchTile,area.X-padded.X,ratio) is not Point found || found.IsEmpty)return false;
+            Shift=found;ShiftedHeader=area;ShiftedOrigin=origin;
+            return true;
+        }
         public Rectangle[] PanelRegions(Point cursor=default,bool inContainer=false){
+            Shift=Point.Empty;ShiftedHeader=Rectangle.Empty;
             var kind=PanelRecognition.Detect(this,Mode,left,inContainer);
             panel=kind switch {
                 PanelKind.LootGrid=>loot, PanelKind.Bag=>bag, PanelKind.SplitBag=>splitBag, _=>null
             };
+            if(!Shift.IsEmpty && panel!=null){
+                panel=(Rectangle[])panel.Clone();
+                for(int i=0;i<panel.Length;i++){
+                    panel[i].Offset(Shift);
+                    panel[i]=Rectangle.Intersect(panel[i],new Rectangle(Point.Empty,Size));
+                }
+            }
             if(kind==PanelKind.Hover){
                 hoverCrop[0]=HoverArea(cursor);
                 if(!hoverCrop[0].IsEmpty)panel=hoverCrop;
@@ -229,7 +261,7 @@ partial class Loot
             g.DrawImage(Image,new Rectangle(x,y,source.Width,source.Height),source,GraphicsUnit.Pixel);
             return true;
         }
-        public void Dispose(){probe?.Dispose();Image.Dispose();}
+        public void Dispose(){probe?.Dispose();searchTile.Dispose();Image.Dispose();}
     }
 
     sealed partial class Scanner
@@ -256,7 +288,7 @@ partial class Loot
             wideGpu=null;
             wideVersion=-1;
         }
-        public Task<(WideFrame frame,string path)> ReadWide(int version,Size size,CaptureMode mode,Point cursor,bool inContainer,bool excludedPrices=false){
+        public Task<(WideFrame frame,string path)> ReadWide(int version,Size size,CaptureMode mode,Point cursor,bool inContainer){
             var done=new TaskCompletionSource<(WideFrame,string)>(TaskCreationOptions.RunContinuationsAsynchronously);
             var timing=Queued();
             long cpu=-1;
@@ -307,7 +339,7 @@ partial class Loot
                         return actual==expected || (actual is {Length:1} && expected is {Length:1}
                             && actual[0]==expected[0])?null:actual;
                     }
-                    var state=wideGpu.Capture(wide.Pixels,Opened?12u:0u,plan,ResolvePanel,expected,excludedPrices);
+                    var state=wideGpu.Capture(wide.Pixels,Opened?12u:0u,plan,ResolvePanel,expected);
                     if(state==Duplication.Status.Protected){
                         wideVersion=-1;
                         Complete((null,"protected"));

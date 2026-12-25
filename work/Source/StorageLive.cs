@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Linq;
 using System.Drawing;
@@ -65,18 +65,24 @@ partial class Loot {
             }
         }
     }
-    string EnsureStoragePixels(){
-        if(storagePixels!=null)return "reuse";
+    // The grid starts 275px from the top and ends 149px above the bottom.
+    static int StorageViewport(Size display){
+        float ratio=DisplayScale(display);
+        return ratio>0?Math.Max(1016,(int)Math.Round(display.Height/ratio)-424):1016;
+    }
+    string EnsureStoragePixels(int height){
+        if(storagePixels!=null && storagePixels.Length/2560>=height)return "reuse";
         // A fast open must not wait on a worker or depend on the reservation.
         if(storageReserve?.IsCompletedSuccessfully==true)storagePixels=storageReserve.Result;
         storageReserve=null;
-        if(storagePixels!=null)return "prepared";
-        storagePixels=AllocateStoragePixels();
+        if(storagePixels!=null && storagePixels.Length/2560>=height)return "prepared";
+        storagePixels=GC.AllocateArray<int>(checked(2560*Math.Max(height,1440)),pinned:true);
         return "cold";
     }
     // Same 2560-pixel stride as Pixel(). The UI never writes while storageWork
     // owns the capture. Keep the pinned array alive for the lifetime of the bitmap.
     static unsafe Bitmap StorageCapture(int height,int[] pixels){
+        if(height>pixels.Length/2560)throw new ArgumentOutOfRangeException(nameof(height));
         fixed(int* data=pixels)
             return new Bitmap(NativeStash.Width,height,2560*4,
                 System.Drawing.Imaging.PixelFormat.Format32bppArgb,(IntPtr)data);
@@ -237,18 +243,18 @@ partial class Loot {
                     if(now<nextStorage && marked==0)return;
                     storageRequestedAt=0;
                     nextStorage=now+220;
-                    bool tall=TallHud(preparedDisplay);
-                    int height=tall?1440:NativeStash.Height;
+                    int viewport=StorageViewport(preparedDisplay),height=276+viewport;
                     string buffer="active";
                     if(storageBitmap?.Height!=height){
-                        buffer=EnsureStoragePixels();
-                        var next=StorageCapture(height,storagePixels);
                         storageBitmap?.Dispose();
-                        storageBitmap=next;
+                        storageBitmap=null;
+                        if(storageScan!=null)RestartStorage();
+                        buffer=EnsureStoragePixels(height);
+                        storageBitmap=StorageCapture(height,storagePixels);
                     }
                     var image=storageBitmap;
                     image.Tag=scale==1?null:(object)preparedDisplay;
-                    using(var g=Graphics.FromImage(image))CaptureRegion(g,0,0,image.Width,height,true);
+                    using(var g=Graphics.FromImage(image))CaptureRegion(g,0,0,image.Width,height,true,extended:true);
                     if(storageScan==null)WriteLog($"STASH capture source={hubPerf.Source} origin={viewLeft} size={preparedDisplay} gdiCalls={hubPerf.Calls} buffer={buffer}");
                     if(storageScan==null)storagePaused=true;
                     var saved=storageGeneral?storage:weaponStorage;
@@ -258,7 +264,7 @@ partial class Loot {
                     workEpoch=storageEpoch;
                     priorityAfter=now+80;
                     if(marked!=0)scan.CapturedTitle(marked);
-                    storageWork=Task.Run(()=>scan.AnalyzeBuffer(image,tall,verified));
+                    storageWork=Task.Run(()=>scan.AnalyzeBuffer(image,viewport,verified));
                     _=NotifyStorage(storageWork,StorageReady);
                 }
             }catch(Exception ex){

@@ -1,0 +1,380 @@
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
+using System;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+
+partial class Loot {
+    static void CheckTraderCurrencies(){
+        // Reduced chroma can turn copper into gold under a fixed red/green cutoff.
+        using var tile=new Bitmap(16,16);
+        var pixels=new TraderPixels(tile,0);
+        void Check(int r,int g,int b,int expected){
+            using(var canvas=Graphics.FromImage(tile))canvas.Clear(Color.FromArgb(r,g,b));
+            int scale=pixels.ReadGroup(0,7,0).Scale;
+            if(scale!=expected)throw new Exception($"Currency {r},{g},{b} produced {scale} instead of {expected}");
+        }
+        Check(184,169,134,1);
+        Check(185,183,181,100);
+        Check(201,198,150,10000);
+        Check(200,192,154,0); // In between copper and gold.
+        Check(118,106,82,0);  // Too dark to establish a denomination.
+        Console.WriteLine("PASS compressed copper, silver, gold and ambiguous colours");
+    }
+
+    static void CheckTraderTransitions(){
+        var now=DateTimeOffset.UnixEpoch;
+        var end=now.AddMinutes(1);
+        var shop=new TraderShop("Louis",4,TimeSpan.FromSeconds(60),[]);
+        bool Matches(TraderShop current)=>SameTraderCycle(shop.Vendor,shop.Rank,end,current,now);
+        if(!Matches(shop) || !Matches(shop with {Remaining=TimeSpan.FromSeconds(55)}) ||
+            Matches(null) || Matches(shop with {Vendor="Reynauld"}) || Matches(shop with {Rank=3}) ||
+            Matches(shop with {Remaining=null}) || Matches(shop with {Remaining=TimeSpan.Zero}) ||
+            Matches(shop with {Remaining=TimeSpan.FromSeconds(66)}) ||
+            SameTraderCycle(shop.Vendor,shop.Rank,end,shop with {Remaining=TimeSpan.FromSeconds(1)},end))
+            throw new Exception("Trader cycle must be current and independently identified");
+
+        var row=new TraderRow(2,"A",5,102,false);
+        var saved=new TraderSnapshot(now,"Live","Louis",4,end,[],[new("Stock",3,"A",5,102)]);
+        bool Same(TraderRow current)=>SameTraderStock(saved,new(shop,[current]));
+        if(!Same(row) || Same(row with {Copper=101}) || Same(row with {Quantity=4}) ||
+            Same(row with {Position=0}) || Same(row with {Name="B"}) || SameTraderStock(saved,new(shop,[])))
+            throw new Exception("Cannot preserve a changed offer when the timer is missing");
+
+        using(var panel=new TraderPanel()){
+            var live=DateTimeOffset.Now;
+            var first=new TraderView(shop,[row]);
+            panel.Prepare(first,0,1,null,null,null,null,live);
+            panel.HandleClick(220,15);
+            var tab=panel.RememberBuy(500);
+            if(tab==null || tab.Deadline!=1700 || !SameTraderCycle(tab.Vendor,tab.Rank,tab.End,shop,live) ||
+                SameTraderCycle(tab.Vendor,tab.Rank,tab.End,shop with {Rank=1},live))
+                throw new Exception("Lost Buy before the first confirmed inventory");
+            using var fresh=new TraderPanel();
+            fresh.Prepare(first,0,1,null,null,null,null,live);
+            tab.Restore(fresh);
+            if(fresh.TopY!=676)throw new Exception("Buy reverted to Sell across a missing frame");
+            fresh.HandleClick(50,15);
+            if(fresh.RememberBuy(650)!=null)throw new Exception("Sell must cancel Buy recovery");
+        }
+        using var tile=new Bitmap(32,32);
+        using(var g=Graphics.FromImage(tile)){
+            g.Clear(Color.Black);
+            g.FillRectangle(Brushes.White,0,0,8,32);
+        }
+        if(!TraderHourglass(tile,0,0) || TraderProbeShape(tile))
+            throw new Exception("Unrelated bright edge should not trigger a trader scan");
+        Console.WriteLine("PASS trader cycle and false probe");
+    }
+
+    static void CheckPanelOffsets(){
+        int checks=0;
+        foreach(var size in new[]{new Size(1280,720),new Size(1366,768),new Size(1680,1050),
+            new Size(1920,1080),new Size(2304,1440),new Size(2560,1440),new Size(3440,1440),new Size(3840,2160)}){
+            float z=DisplayScale(size);
+            using var display=new WideFrame(size,CaptureMode.Raid);
+            foreach(var r in new[]{PanelRecognition.Inventory,PanelRecognition.Grid}){
+                int left=r==PanelRecognition.Inventory?0:ViewLeft(size,z);
+                foreach(int d in new[]{-8,-4,-2,-1,1,2,4,8})
+                foreach(var shift in new[]{new Point(d,0),new Point(0,d),new Point(d,-d)}){
+                    display.Select(CaptureMode.Raid);
+                    using(var g=Graphics.FromImage(display.Image)){
+                        g.FillRectangle(Brushes.Black,left+r.X*z-20,r.Y*z-20,36*z+40,36*z+40);
+                        foreach(var (x,y) in new[]{(5,5),(17,5),(29,5),(17,17),(5,29)})
+                            g.FillRectangle(Brushes.White,left+(r.X+x-4)*z+shift.X,(r.Y+y-4)*z+shift.Y,9*z,9*z);
+                    }
+                    var plan=display.PanelRegions();
+                    if(plan?.Length!=5 || plan.Any(a=>!new Rectangle(Point.Empty,size).Contains(a)))
+                        throw new Exception($"Missed shifted panel {size} {r} {shift}");
+                    checks++;
+                }
+                using(var g=Graphics.FromImage(display.Image))g.Clear(Color.Black);
+                display.Select(CaptureMode.Raid);
+                if(display.PanelRegions()!=null || !display.Shift.IsEmpty)throw new Exception("Stale panel alignment");
+            }
+        }
+        Console.WriteLine($"PASS {checks} shifted inventory and loot headers");
+    }
+
+    public static int CheckTraders(string root,string preview,string titles){
+        Init();
+        CheckTraderCurrencies();
+        CheckTraderTransitions();
+        CheckPanelOffsets();
+        var counts=new Dictionary<int,string>{
+            [6]="5 5 10 10 20 5 10",[18]="25 0 30",[24]="0 2 8 4 20 0",[41]="0 10 0 0 0 10 0 0",
+            [51]="10 0 0 0",[63]="0 5 0 0",[74]="5 5 0 5 5 10 20 5",[84]="30 5 25 0 0 0",
+            [108]="0 0 0 0 0 0",[127]="10 0 0 5 5 20 5 20",[137]="30 15 15 15",[150]="5 5 5 20 5 5",
+            [164]="0 0 0 10 5 0",[176]="20 10 10 10",[190]="6 7 10 0",[201]="0 20 0 0 25 10",
+            [213]="10 10 30 30 10 20 20",[223]="5 0",[105]="5 5 5 5 5 0"
+        };
+        TraderTitle title=null;
+        int prices=0,badges=0,names=0;
+        var samples=File.ReadAllLines(Path.Combine(root,"captures.csv")).Skip(1)
+            .Select(line=>line.Split(',')).ToDictionary(f=>int.Parse(f[3]));
+        void Check(string file,int second,int length){
+            var f=samples[second];
+            using var raw=new Bitmap(Path.Combine(root,file+".bmp"));
+            using var frame=new Bitmap(raw);
+            if(!TraderHourglass(frame,232,272))throw new Exception("Probe "+file);
+            CachePixels(frame);
+            var view=ReadTraderView(frame,Point.Empty,ref title);
+            if(view==null || view.Shop.Vendor!=f[0] || view.Shop.Rank!=int.Parse(f[1]) ||
+                view.Shop.Remaining==null || view.Rows.Length!=length)throw new Exception("Shop "+file);
+            for(int i=0;i<length;i++){
+                var row=view.Rows[i];
+                if(row.Position!=int.Parse(f[4].Split(' ')[i]) || row.Copper!=int.Parse(f[5].Split(' ')[i]) ||
+                    (row.Quantity??0)!=int.Parse(counts[second].Split(' ')[i]))throw new Exception(file+" "+row);
+                prices++;
+                if(row.Quantity.HasValue)badges++;
+                if(row.Name!=null)names++;
+            }
+            if(file=="test-6"){
+                Console.WriteLine(string.Join(", ",view.Rows.Select(r=>r.Name+" x"+r.Quantity)));
+                using(var g=Graphics.FromImage(frame)){
+                    int h=TraderPanel.PanelHeight(view.Rows.Length);
+                    TraderPanel.Draw(g,view,new Rectangle(80,1290-h,996,h));
+                }
+                frame.Save(preview,ImageFormat.Png);
+            }
+            if(file=="repeat-37"){
+                var pointer=new Point(356,396);
+                ReadTraderView(frame,pointer,ref title);
+                Console.WriteLine("OCR "+title?.Work.GetAwaiter().GetResult());
+                var hovered=ReadTraderView(frame,pointer,ref title).Rows.Single(r=>r.Hovered);
+                Console.WriteLine("Hover "+hovered);
+                if(hovered.Name!="Lead Discovered Near Jacques Bridge")throw new Exception("Missive title");
+            }
+            cachedFrame=null;
+        }
+        foreach(var second in samples.Keys)Check("test-"+second,second,counts[second].Split(' ').Length);
+        Console.WriteLine($"PASS {samples.Count} shops, {prices} prices, {badges} quantities, {names} icon suggestions");
+        foreach(var (time,source,visible) in new[]{(8,63,2),(22,84,6),(37,51,3),(51,41,6),(68,18,3),(74,24,6),(93,6,7)})
+            Check("repeat-"+time,source,visible);
+        foreach(var file in Directory.GetFiles(root,"negative-*.bmp")){
+            using var frame=new Bitmap(file);
+            if(ReadTraderView(frame,Point.Empty,ref title)!=null || title!=null)throw new Exception("False positive "+file);
+        }
+        Console.WriteLine($"PASS {prices} total prices, {badges} explicit quantities, negatives rejected");
+        if(titles!=null){
+            int exact=0;
+            foreach(var (time,pos,name) in new (string,int,string)[]{
+                ("7",4,"Cloves For Oil"),("5",6,"Gathering Garlic"),("23",6,"Lavender For Elodie"),
+                ("39",2,"Copper in the Sombre Forest Region"),("37",4,"Lead Discovered Near Jacques Bridge"),
+                ("35",6,"A Miner’s Guide to Lead: Sombre Forest"),("109",0,"Ascensio - Longsword"),
+                ("110",2,"Partisan - Spear"),("111.5",4,"Honoured Agreement - Brown Betty"),
+                ("112.3",6,"Fire of Saint George - Brown Betty"),("114",8,"Sister of the Seventh Depth - Marie"),
+                ("115",10,"Austerlitz - Mace"),("189",6,"Outfitter Recipe - Leather Barrel Bag")
+            }){
+                using var raw=new Bitmap(Path.Combine(titles,time+".bmp"));
+                using var frame=new Bitmap(raw);
+                CachePixels(frame);
+                var slot=TraderSlot(pos);
+                var pointer=new Point(slot.X+53,slot.Y+53);
+                ReadTraderView(frame,pointer,ref title);
+                string read=title?.Work.GetAwaiter().GetResult();
+                var row=ReadTraderView(frame,pointer,ref title)?.Rows.SingleOrDefault(r=>r.Hovered);
+                Console.WriteLine($"{time}  {row?.Name??"—"}  ({read})");
+                if(row?.Name!=null && TitleKey(name)!=TitleKey(row.Name))throw new Exception("Wrong title "+time);
+                if(row?.Name!=null)exact++;
+                cachedFrame=null;
+            }
+            Console.WriteLine($"Title OCR {exact}/13");
+            if(exact!=13)throw new Exception("Incomplete tooltip recognition");
+        }
+        using var app=new Loot();
+        // A single set of known traders across UI scales. Count missing prices
+        // separately, but reject incorrect amounts and identities at every size.
+        foreach(int height in new[]{720,768,900,960,1024,1080,1152,1200,1224,1296,1440,1536}){
+            var size=new Size((int)Math.Round(height*16.0/9),height);
+            scale=DisplayScale(size);
+            viewLeft=ViewLeft(size,scale);
+            using var display=new WideFrame(size,CaptureMode.Hub);
+            display.Select(CaptureMode.Hub,new[]{new Rectangle(Point.Empty,size)});
+            app.preparedDisplay=size;
+            app.wideFrame=display;
+            int matched=0,expected=0,bids=0,available=0;
+            foreach(var (second,fields) in samples){
+                using var original=new Bitmap(Path.Combine(root,$"test-{second}.bmp"));
+                using var normalized=new Bitmap(original);
+                scale=1;
+                CachePixels(normalized);
+                var reference=ReadTraderShop(normalized);
+                var bag=ReadTraderInventory(normalized,TraderScroll(normalized)??0);
+                cachedFrame=null;
+                scale=DisplayScale(size);
+                using(var g=Graphics.FromImage(display.Image))g.DrawImage(original,new Rectangle(Point.Empty,size));
+                var seen=app.TraderAt(0)?app.CaptureTrader(0,true):null;
+                if(seen?.Shop.Vendor!=fields[0] || seen.Shop.Rank!=int.Parse(fields[1]) ||
+                    seen.Shop.Remaining!=reference.Remaining || seen.Shop.Offers.Except(reference.Offers).Any())
+                    throw new Exception($"Scaled trader or price mismatch {height}p {fields[0]}");
+                matched+=seen.Shop.Offers.Length;
+                expected+=reference.Offers.Length;
+                available+=bag.Count(q=>q.Copper.HasValue);
+                foreach(var q in seen.Bids){
+                    var originalBid=bag.Single(o=>o.Section==q.Section && o.Slot==q.Slot);
+                    if(q.Name!=originalBid.Name || q.Copper.HasValue && q.Copper!=originalBid.Copper ||
+                        q.Badge.HasValue && q.Badge!=originalBid.Badge)
+                        throw new Exception($"Scaled inventory mismatch {height}p {fields[0]} {q} vs {originalBid}");
+                    if(q.Copper.HasValue)bids++;
+                }
+            }
+            if(matched!=expected || available==0 ||
+                bids*100<available*(height==720?94:height==768?98:100))
+                throw new Exception($"Scaled prices {height}p {matched}/{expected}, bids {bids}/{available}");
+            Console.WriteLine($"PASS simulated {height}p, {samples.Count} shops and timers, {matched}/{expected} prices, {bids}/{available} bids");
+            app.wideFrame=null;
+        }
+        using var louis=new Bitmap(Path.Combine(root,"test-6.bmp"));
+        // A two-pixel margin puts both hourglass probes inside the same icon.
+        // Keep the content at its original aspect when centering the game view.
+        {
+            var size=new Size(1312,736);
+            scale=DisplayScale(size);
+            viewLeft=ViewLeft(size,scale);
+            using var display=new WideFrame(size,CaptureMode.Hub);
+            display.Select(CaptureMode.Hub,[new Rectangle(Point.Empty,size)]);
+            app.preparedDisplay=size;
+            app.wideFrame=display;
+            int timed=0,centeredPrices=0;
+            foreach(var (second,fields) in samples){
+                using var original=new Bitmap(Path.Combine(root,$"test-{second}.bmp"));
+                using(var g=Graphics.FromImage(display.Image))
+                    g.DrawImage(original,new Rectangle(viewLeft,0,ViewWidth(scale),size.Height));
+                int origin=app.TraderAt(0)?0:viewLeft;
+                var seen=app.CaptureAlignedTrader(ref origin,true,Point.Empty);
+                if(seen?.Shop.Vendor!=fields[0] || seen.Shop.Rank!=int.Parse(fields[1]))
+                    throw new Exception($"Centered shop mismatch {fields[0]}");
+                var wanted=fields[4].Split(' ').Select(int.Parse).Zip(fields[5].Split(' ').Select(int.Parse))
+                    .ToDictionary(p=>p.First,p=>p.Second);
+                if(seen.Shop.Offers.Any(q=>!wanted.TryGetValue(q.Position,out var price)||price!=q.Copper))
+                    throw new Exception($"Centered shop price mismatch {fields[0]}");
+                centeredPrices+=seen.Shop.Offers.Length;
+                if(seen.Shop.Remaining!=null)timed++;
+            }
+            app.wideFrame=null;
+            if(timed<18 || centeredPrices<99)throw new Exception($"Centered coverage {timed} timers, {centeredPrices} prices");
+            Console.WriteLine($"PASS centered grid, {samples.Count} shops, {timed} timers, {centeredPrices} prices");
+        }
+        // A narrow black border used to put the Silver Key in the Gold Key bucket.
+        {
+            var size=new Size(1928,1080);
+            scale=DisplayScale(size);
+            viewLeft=ViewLeft(size,scale);
+            using var display=new WideFrame(size,CaptureMode.Hub);
+            display.Select(CaptureMode.Hub,[new Rectangle(Point.Empty,size)]);
+            app.preparedDisplay=size;
+            using(var g=Graphics.FromImage(display.Image)){
+                g.Clear(Color.Black);
+                g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                g.DrawImage(louis,new Rectangle(4,0,1920,1080),0,0,louis.Width,louis.Height,GraphicsUnit.Pixel);
+            }
+            app.wideFrame=display;
+            int origin=app.TraderAt(0)?0:viewLeft;
+            var key=app.CaptureAlignedTrader(ref origin,true,Point.Empty)?.Rows.FirstOrDefault();
+            app.wideFrame=null;
+            if(key is not {Name:"Silver Key",Quantity:5,Copper:5287})
+                throw new Exception($"Bordered shop key mismatch {key}");
+            Console.WriteLine("PASS bordered shop Silver Key x5");
+        }
+        {
+            var size=new Size(2580,1440);
+            scale=DisplayScale(size);
+            viewLeft=ViewLeft(size,scale);
+            using var display=new WideFrame(size,CaptureMode.Hub);
+            display.Select(CaptureMode.Hub,[new Rectangle(Point.Empty,size)]);
+            app.preparedDisplay=size;
+            app.wideFrame=display;
+            foreach(int dx in new[]{-2,-1,-1,0,1,2,0}){
+                using(var g=Graphics.FromImage(display.Image)){
+                    g.Clear(Color.Black);
+                    g.DrawImageUnscaled(louis,viewLeft+dx,0);
+                }
+                int origin=app.TraderAt(0)?0:viewLeft;
+                var shop=app.CaptureAlignedTrader(ref origin,true,Point.Empty);
+                if(shop?.Shop.Vendor!="Louis" || origin+shop.InventoryOffset!=viewLeft+dx ||
+                    shop.Bids.Count(b=>b.Section=="Items"&&b.Copper>0)!=35)
+                    throw new Exception($"Bag alignment {dx}, offset {shop?.InventoryOffset}, origin {origin}");
+            }
+            app.wideFrame=null;
+            Console.WriteLine("PASS left and right bag alignment, cache and return to center");
+        }
+        viewLeft=0;
+        foreach(int height in new[]{1080,1440,2160}){
+            var size=new Size(height*16/9,height);
+            scale=DisplayScale(size);
+            app.preparedDisplay=size;
+            using var wide=new WideFrame(size,CaptureMode.Hub);
+            wide.Select(CaptureMode.Hub,new[]{new Rectangle(Point.Empty,size)});
+            using(var g=Graphics.FromImage(wide.Image))g.DrawImage(louis,new Rectangle(Point.Empty,size));
+            app.wideFrame=wide;
+            var scan=app.TraderAt(0)?app.CaptureTrader(0):null;
+            Console.WriteLine($"Capture {height}p: {scan?.Shop.Vendor} {string.Join(", ",scan?.Rows.Select(r=>r.Quantity+":"+r.Copper)??Array.Empty<string>())}");
+            if(height==1440 && (scan?.Shop.Vendor!="Louis" || scan.Rows.Length!=7 ||
+                !scan.Rows.Select(r=>r.Quantity??0).SequenceEqual(counts[6].Split(' ').Select(int.Parse))))
+                throw new Exception("Normalized shop capture failed");
+            using(var g=Graphics.FromImage(wide.Image))g.Clear(Color.Black);
+            if(app.TraderAt(0) || app.CaptureTrader(0)!=null)throw new Exception("Stale shop");
+            app.wideFrame=null;
+        }
+        // Native 2304x1440 capture sampled at 2 fps, zero-based s-000.bmp etc.
+        if(Environment.GetEnvironmentVariable("TRADER_2304_FRAMES") is string folder){
+            var size=new Size(2304,1440);
+            scale=DisplayScale(size);
+            using var wide=new WideFrame(size,CaptureMode.Hub);
+            wide.Select(CaptureMode.Hub,new[]{new Rectangle(Point.Empty,size)});
+            app.preparedDisplay=size;
+            app.wideFrame=wide;
+            foreach(var (id,vendor,rank,seconds,items) in new (int,string,int,int,string)[]{
+                (17,"Louis",4,624,"0:10957:5 2:2027:5 4:5814:5"),
+                (52,"Jean Fondeur",3,1325,"0:212:10 3:1454:0 6:77:10 9:2124:0 13:2453:0 21:1161:0"),
+                (69,"Filthy François",1,1557,"0:130:0 2:145:0 4:255:0 6:225:3"),
+                (105,"Reynauld",3,160,"1:5495:0 4:14:30 6:153:5 9:4865:0 13:765:0 16:77:5 20:36:20 23:594:0"),
+                (131,"Mr Sweet",2,926,"0:52:5 2:556:0 4:271:5 6:1264:5 8:247:0 10:637:0"),
+                (164,"Piro",3,1509,"0:14:30 3:477:0 7:473:0"),
+                (193,"Eloise",3,55,"0:108:0 2:914:5 4:18:20 6:153:5 8:203:5 10:3173:5 12:32:5 14:243:0"),
+                (117,null,0,0,null),(121,null,0,0,null),(150,null,0,0,null),(154,null,0,0,null)
+            }){
+                using var raw=new Bitmap(Path.Combine(folder,$"s-{id:000}.bmp"));
+                if(raw.Size!=size)throw new Exception("Unexpected capture dimensions");
+                using(var g=Graphics.FromImage(wide.Image))g.DrawImageUnscaled(raw,0,0);
+                var scan=app.TraderAt(0)?app.CaptureTrader(0):null;
+                if(scan?.Shop.Vendor!=vendor)throw new Exception("Wrong trader at "+id);
+                if(scan==null)continue;
+                var actual=string.Join(" ",scan.Rows.Select(r=>$"{r.Position}:{r.Copper}:{r.Quantity??0}"));
+                if(scan.Shop.Rank!=rank || scan.Shop.Remaining!=TimeSpan.FromSeconds(seconds) || actual!=items)
+                    throw new Exception($"2304x1440 frame {id} {scan.Shop} {actual}");
+                if(id==17){
+                    // Change only the name in this normalized recording. The timer
+                    // and the price rows must keep the original compact spacing.
+                    using var mixed=new Bitmap(app.traderFrame);
+                    var box=new Rectangle(36,127,375,30);
+                    foreach(int other in new[]{63,24}){
+                        using var otherShop=new Bitmap(Path.Combine(root,$"test-{other}.bmp"));
+                        using(var g=Graphics.FromImage(mixed))g.DrawImage(otherShop,box,box,GraphicsUnit.Pixel);
+                        CachePixels(mixed);
+                        var read=ReadTraderShop(mixed);
+                        if(read?.Vendor!=samples[other][0] || read.Font!=TraderFont.Compact ||
+                            read.Remaining!=scan.Shop.Remaining || !read.Offers.SequenceEqual(scan.Shop.Offers))
+                            throw new Exception("Heading changed timer or stock "+other);
+                    }
+                    using(var g=Graphics.FromImage(mixed))g.FillRectangle(Brushes.Black,274,275,175,27);
+                    CachePixels(mixed);
+                    if(ReadTraderShop(mixed) is not {Remaining:null})throw new Exception("Invented missing timer");
+                    using(var g=Graphics.FromImage(mixed))g.FillRectangle(Brushes.Black,box);
+                    CachePixels(mixed);
+                    if(ReadTraderShop(mixed)!=null)throw new Exception("Invented missing vendor");
+                    cachedFrame=null;
+                    Console.WriteLine("PASS mixed headings, missing timer and missing vendor");
+                }
+            }
+            app.wideFrame=null;
+            Console.WriteLine("PASS 2304x1440: 7 vendors, 38 offers, 4 negatives");
+        }
+        app.CloseTrader();
+        return 0;
+    }
+}

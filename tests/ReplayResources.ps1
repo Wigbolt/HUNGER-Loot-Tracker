@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 function Measure-ReplayResources([string]$Path,[int]$Fps=0) {
     $file=Join-Path $Path 'performance.csv'
     if(!(Test-Path -LiteralPath $file)){return}

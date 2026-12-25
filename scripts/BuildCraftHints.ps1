@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 # Local use with approved English Companion exports. Keep the output outside source control.
 param([Parameter(Mandatory)][string]$Exports,[Parameter(Mandatory)][string]$Destination)
 $ErrorActionPreference='Stop'

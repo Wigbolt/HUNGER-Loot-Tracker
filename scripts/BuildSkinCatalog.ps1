@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 # Build the local, offline snapshot from an English Companion export and four icon files.
 param([Parameter(Mandatory)][string]$Exports,[Parameter(Mandatory)][string]$Icons,
       [Parameter(Mandatory)][string]$Destination)

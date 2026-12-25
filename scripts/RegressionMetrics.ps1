@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 function Get-RunMedian([double[]]$Values){
     $sorted=@($Values | Sort-Object)
     $middle=$sorted.Count -shr 1

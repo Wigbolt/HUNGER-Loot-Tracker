@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.IO;
 using System.Drawing;
@@ -33,6 +33,7 @@ partial class Loot
     static QueueView QueueScene(Func<Rectangle,Bitmap> crop)
     {
         using var launch=crop(LaunchArea);
+        if(Native1050(launch) && StartTitle(launch,launch1050,10,9,138,6,3,140))return QueueView.Launch;
         if(launch.Height==LaunchArea.Height+ExtraRows?BandTitle(launch,launchTitle,10,9,138,6,3,140):
             StartTitle(launch,launchTitle,10,9,138,6,3,140))return QueueView.Launch;
         using var loading=crop(LoadingArea);
@@ -133,7 +134,7 @@ partial class Loot
         var tile=new Bitmap(r.Width,r.Height);
         using var g=Graphics.FromImage(tile);
         float s=DisplayScale(frame.Size);
-        if(s<.5f)tile.Tag=frame.Size;
+        tile.Tag=frame.Size;
         g.DrawImage(frame,new Rectangle(0,0,r.Width,r.Height),r.X*s+origin.X,r.Y*s+origin.Y,r.Width*s,r.Height*s,GraphicsUnit.Pixel);
         return tile;
     }
@@ -246,7 +247,7 @@ partial class Loot
             if(StashWidth(stash)>0)return new(ArrivalKind.Chateau);
         foreach(var p in RaidOrigins(size,ReturnBand)){
             using var back=crop(ReturnBand,p);
-            if(StartTitle(back,returningTitle,4,4,84,9,3,118) || StartTitle(back,tallReturn,4,4,84,9,3,118))
+            if(ReturnTitle(back,4,4))
                 return new(ArrivalKind.Chateau);
         }
         using var bar=crop(HealthBand,RaidOrigin(size,BarArea,2));
@@ -305,7 +306,7 @@ partial class Loot
         if(inventory){ObserveArrival(default,now);return;}
         var signal=ReadArrival(preparedDisplay,(r,p)=>{
             var tile=new Bitmap(r.Width,r.Height);
-            if(scale<.5f)tile.Tag=preparedDisplay;
+            tile.Tag=preparedDisplay;
             using var g=Graphics.FromImage(tile);
             CaptureRegion(g,r.X,r.Y,r.Width,r.Height,true,origin:p);
             return tile;
@@ -417,7 +418,7 @@ partial class Loot
         nextBanner=now+800;
         var scene=SearchLayouts(preparedDisplay,(r,origin)=>{
             var tile=new Bitmap(r.Width,r.Height);
-            if(scale<.5f)tile.Tag=preparedDisplay;
+            tile.Tag=preparedDisplay;
             using var g=Graphics.FromImage(tile);
             CaptureRegion(g,r.X,r.Y,r.Width,r.Height,true,origin:origin);
             return tile;

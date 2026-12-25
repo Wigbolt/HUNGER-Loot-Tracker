@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Drawing;
 using System.Windows.Forms;
@@ -36,18 +36,19 @@ partial class Loot {
     }
 
     // Re-centre the inner artwork without the animated rim, rarity pip and stack count.
-    static double KeyCore(float[] pixels,Product key){
+    static double KeyCore(float[] pixels,Product key,int rows=15){
+        int n=(rows-5)*12;
         double best=0;
         foreach(var template in key.variants){
             double a=0,b=0,aa=0,bb=0,ab=0;
-            for(int y=5;y<15;y++)
+            for(int y=5;y<rows;y++)
             for(int x=4;x<16;x++){
                 int i=y*20+x;
                 double p=pixels[i],q=template[i];
                 a+=p;b+=q;aa+=p*p;bb+=q*q;ab+=p*q;
             }
-            double norm=(aa-a*a/120)*(bb-b*b/120);
-            if(norm>0)best=Math.Max(best,(ab-a*b/120)/Math.Sqrt(norm));
+            double norm=(aa-a*a/n)*(bb-b*b/n);
+            if(norm>0)best=Math.Max(best,(ab-a*b/n)/Math.Sqrt(norm));
         }
         return best;
     }
@@ -74,6 +75,40 @@ partial class Loot {
     }
     static bool HubFilled(Bitmap tile,int x,int y,int width)=>
         Edge(tile,x,y,width)>=(ScaledInput(tile)?11:18) && !EmptyCorners(tile,x,y,width) && Filled(tile,x,y,width);
+    // Single-digit ammunition has a bright horizontal cartridge crossing the
+    // tens cell. Require its continuous body, end cap and a clear separator.
+    static int CartridgeCount(Bitmap b,int x,int y){
+        int Light(int i,int j){
+            int c=Pixel(b,x+i,y+j);
+            return Math.Min(c&255,Math.Min((c>>8)&255,(c>>16)&255));
+        }
+        int rows=0;
+        for(int j=7;j<=12;j++){
+            int i=-11;
+            while(i<=5 && Light(i,j)>130)i++;
+            if(i==6)rows++;
+        }
+        if(rows<3)return -1;
+        for(int j=0;j<23;j++)
+            for(int i=8;i<12;i++)
+                if(Light(i,j)>95)return -1;
+        int value=-1;
+        Span<Point> pts=stackalloc Point[14*23];
+        for(int t=110;t<=130;t+=10){
+            int n=0,top=23,bottom=0;
+            for(int i=12;i<26;i++)
+                for(int j=0;j<23;j++)
+                    if(Light(i,j)>t){
+                        pts[n++]=new Point(i,j);
+                        top=Math.Min(top,j);bottom=Math.Max(bottom,j);
+                    }
+            if(n<20 || bottom-top<11 || top<3 || bottom>20)return -1;
+            int digit=Recognize(pts[..n],false,true,.80);
+            if(digit<1 || digit>9 || (value>0 && digit!=value))return -1;
+            value=digit;
+        }
+        return value;
+    }
     static Entry ReadHubItem(Bitmap tile,int x,int y,Rectangle bounds,int gear,Entry recent,int stashY,RawRegion raw,
         bool wide,float[] features,float[] scores){
         bool highlighted=HighlightRim(tile,x,y);
@@ -90,6 +125,12 @@ partial class Loot {
             item.max>1;
         int n=stackable?HoverAmount(tile,x+74,y+77):1;
         if(stackable && n<1)n=NearbyCount(tile,x+74,y+77,item,raw);
+        if(n<10 && stackable && recent==null && raw.Tile==null && gear<0 && stashY>=0 && tile.Tag is Size {Height:720} &&
+            item.name=="Heavy Ammunition"){
+            int confirmed=CartridgeCount(tile,x+74,y+77);
+            if(n>0 && n!=confirmed)return null;
+            n=confirmed;
+        }
         // Only bridge an unreadable quantity while the same highlighted icon remains.
         if(CheckedCount(item,n)<1){
             if(highlighted && recent?.item==item && recent.bounds==bounds)return recent;

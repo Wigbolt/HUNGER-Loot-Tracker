@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 # Isolated scanner comparison. Use the same tests and unmodified production sources.
 param([ValidateRange(1,30)][int]$Pairs=6,[string[]]$StashFrames=@(),
       [string]$Output="$PSScriptRoot/../outputs/scanner-$(Get-Date -Format yyyyMMdd-HHmmssfff)")

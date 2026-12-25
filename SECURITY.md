@@ -34,3 +34,30 @@ Open `%LOCALAPPDATA%\HungerLootTracker` in File Explorer. The app keeps settings
 Scan results apply only to the exact file hash tested. Independent builds can have different hashes.
 
 Check the archive and EXE against the release checksums. If either differs, do not launch the file. Do not disable Defender or add exclusions to run this app. If you have concerns, review the source and build locally. A hash distributed alongside a file cannot protect against compromise of the release account itself.
+
+
+## Trading Assistant and community prices
+
+By default, Buddy saves visits in `%LOCALAPPDATA%\HungerLootTracker\TraderHistory`. Each local file can include the visit time, trader, reputation rank, restock time, stock and offers for visible inventory, equipment and toolbelt items. These are quotes, not completed sales.
+
+On the first Trading Assistant screen, **Share trader prices** is checked. **Continue** and the **×** in the title bar both save the current choice. If checked, Buddy starts reading community prices and sharing eligible new visits only after the choice is saved. Uncheck it before either action to stay local. No account or key is needed.
+
+Opening the screen alone never enables sharing. If Buddy stops before you choose or cannot save the choice, sharing stays off. A saved **Off** choice skips this screen on later launches.
+
+Change your choice in **Settings → Trading Post → Community prices** and select **Apply**.
+
+If two game accounts use this PC, choose **Main** or **Second** under **Settings → Trading Post → Trader profile** and save before visiting a shop. Each profile has its own local prices and reputation. Second uses the sibling folder `TraderHistory-2`. Switching is manual. Both profiles share the community preference and installation ID.
+
+- **Off** uses only local trader history. Buddy stops community price requests.
+- **Read community prices only** downloads matching quotes without sending an installation ID or visits.
+- **Read and share new trader prices** also submits eligible new visits over HTTPS. Reports include trader, rank, restock time, public shop offers (hashed item codes, quantities and prices), and a price factor calculated locally from bids when available.
+
+When you choose sharing, Buddy creates a random installation ID. The ID stays on your PC. Each report includes a code derived from that ID and the trader name, so repeat reports for that trader can be linked and counted once. This is pseudonymous. Cloudflare processes network information such as your IP address. The reporting database does not store IP addresses. The feature never sends screenshots, searches, inventory lists, individual inventory bids or visits from before you opted in.
+
+Buddy queues one eligible report per trader and reputation rank in `TraderCommunity/pending.json` before sending. If the connection fails, Buddy retries while running, including after a restart. A more complete scan can add missing shop prices or a price factor for the same restock. Buddy sends reports separately and stops retrying 10 seconds before the trader restocks. Reports queued by an older build keep their original 30-minute limit. Switching to read-only or Off cancels retries and clears the queue. If local storage is unavailable, queued reports may be lost when Buddy closes.
+
+Buddy keeps the latest confirmed prices in `TraderCommunity/quotes.json` until each trader restocks. An outage, an empty reply or a restart leaves still-valid prices available. New observations update the matching trader, rank and item. Conflicting reports withdraw the affected estimate. Off clears the cache. Local trader comparisons stay available.
+
+Community estimates require two matching sources. The service checks for matches and removes expired reports every two minutes. It excludes reports older than six hours. Buddy refreshes community prices every five minutes during play and ignores expired restocks. Turning sharing off does not retract reports already sent. The separate Trading Post market data setting is unchanged.
+
+To remove local data, close Buddy and delete the visits you want to clear from `TraderHistory` (Main) or `TraderHistory-2` (Second). Removing the `TraderCommunity` folder resets the choice and local ID. Previous private test keys and preferences in `TraderPilot` are ignored.

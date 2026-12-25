@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 # Build the same deterministic, offscreen price fixture against either tree.
 param([Parameter(Mandatory)][string]$Project,[Parameter(Mandatory)][string]$Stage)
 $ErrorActionPreference='Stop'

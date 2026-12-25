@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -147,7 +147,13 @@ partial class Loot {
         using var line=new Pen(Color.FromArgb(104,83,56));
         g.DrawRectangle(line,bounds.X,bounds.Y,bounds.Width-1,bounds.Height-1);
     }
-    static string Percent(int wins,int total)=>total==0?"—":Math.Round(100.0*wins/total)+"%";
+    static string Percent(int wins,int total,bool precise=false){
+        if(total==0)return "—";
+        double percent=100.0*wins/total;
+        string value=precise?percent.ToString("0.#",System.Globalization.CultureInfo.InvariantCulture):
+            Math.Round(percent).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return wins<total && value=="100"?"<100%":value+"%";
+    }
     static string PlayTime(long seconds)=>seconds>=3600?$"{seconds/3600}h {seconds/60%60}m":$"{seconds/60}m {seconds%60}s";
     string SessionRange(){
         if(session.Count==0)return "No saved expeditions";

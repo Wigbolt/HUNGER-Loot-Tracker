@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -119,9 +119,45 @@ partial class Loot
         Item("Gold Key",1,2560,0,1,13);
         Item("Damp Rag",3,4,0,0,0);
     }
+    static void CheckCounterBackdrop(string path){
+        var style=new HudStyle{counter=24,bold=true,frame=true,mode=0};
+        var rect=new Rectangle(0,0,style.HudWidth,style.HudHeight);
+        using var sample=new Bitmap(rect.Width,rect.Height,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        using var g=Graphics.FromImage(sample);
+        int x=rect.Width/2,y=rect.Height/2;
+        int Shade(int px,int py)=>sample.GetPixel(px,py).A;
+        CounterBackground(g,rect,style);
+        if(Shade(0,0)!=0 || Shade(rect.Right-1,rect.Bottom-1)!=0 || Shade(x,y) is <80 or >90 ||
+            Shade(x/4,y)<=0 || Shade(x/4,y)>=Shade(x,y) || Shade(x,1)>=Shade(x/4,y))
+            throw new Exception("Always counter must fade into transparent edges");
+        if(path!=null){
+            g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            DrawMoney(g,34218,false,rect.Width,rect.Height,style);
+            using var preview=new Bitmap(512,160);
+            using var target=Graphics.FromImage(preview);
+            using var stream=Resource("chateau");
+            using var scene=Image.FromStream(stream);
+            target.DrawImage(scene,0,0,preview.Width,scene.Height*preview.Width/scene.Width);
+            target.DrawImageUnscaled(sample,preview.Width/2-x,preview.Height/2-y);
+            preview.Save(System.IO.Path.Combine(path,"HUD-Always.png"));
+        }
+        g.Clear(Color.Transparent);
+        CounterBackground(g,rect,style,false);
+        if(Shade(x,y)!=0)throw new Exception("Color-key HUD must skip the fill");
+        style.frame=false;
+        CounterBackground(g,rect,style);
+        if(Shade(x,y)!=0)throw new Exception("Background disabled");
+        style.frame=true;
+        for(style.mode=1;style.mode<HudStyle.Modes.Length;style.mode++){
+            g.Clear(Color.Transparent);
+            CounterBackground(g,rect,style);
+            if(Shade(x,y)!=255 || Shade(0,0)!=255)throw new Exception("Panel frame changed");
+        }
+        Console.WriteLine("PASS Always fade, background toggle, color key and panel frames");
+    }
     public static int AtlasPreview(string path,bool panelsOnly=false){
         Init();
-        CheckDashboardStats();
+        CheckDashboardStats(path);
         using Loot v=new PreviewLauncher();
         SampleStash(v);
         var orders=v.marketSnapshot["Jacques Folly Key"];
@@ -159,13 +195,24 @@ partial class Loot
             if(v.raidOffset==0)throw new Exception("Scrollbar page click");
             v.ScrollRaids(int.MaxValue);
             if(((RunButton)v.reports[v.atlasRows-1]).run!=v.journal[^1])throw new Exception("Last expedition unreachable");
+            int offset=v.raidOffset,forms=Application.OpenForms.Count;
+            var selected=((RunButton)v.reports[0]).run;
+            v.reports[0].PerformClick();
+            if(v.atlasDetail?.Run!=selected || Application.OpenForms.Count!=forms ||
+               v.raidScroll.Visible || v.reports[0].Visible || !v.ClientRectangle.Contains(v.atlasDetail.Bounds))
+                throw new Exception("Expedition detail must replace only the list area");
+            AtlasTestMessage(v.Handle,0x20A,(IntPtr)(120<<16),IntPtr.Zero);
+            v.BackToRuns();
+            if(v.atlasDetail!=null || v.raidOffset!=offset || ((RunButton)v.reports[0]).run!=selected)
+                throw new Exception("Expedition detail lost list position");
             v.regions[0].PerformClick();
             if(v.raidOffset!=0 || v.region!=0 || v.atlasRows==0 || ((RunButton)v.reports[0]).run.map!=Farm)throw new Exception("Map filter");
             v.regions[0].PerformClick();
             if(v.region!=-1)throw new Exception("Clear map");
             for(int page=0;page<=4;page++){
                 v.SelectPage(page);
-                if(!v.koFi.Visible || !v.discord.Visible || v.atlasMenu[7].Bottom>v.atlasMenu[3].Top ||
+                if(!v.koFi.Visible || !v.discord.Visible || v.atlasMenu.Length!=8 ||
+                    v.atlasMenu[7].Bottom>v.atlasMenu[3].Top || !v.atlasMenu[7].Visible ||
                     v.shortcuts.Right>=v.helpButton.Left)
                     throw new Exception("Sidebar layout "+width+" page "+page);
                 if(page==0){
@@ -245,8 +292,9 @@ partial class Loot
         Console.WriteLine("PASS Atlas navigation, maps and window sizes");
         return 0;
     }
-    static void CheckDashboardStats()
+    static void CheckDashboardStats(string path=null)
     {
+        CheckCounterBackdrop(path);
         var journal=new List<Expedition>();
         var empty=Summarize(journal);
         if(empty.average!=null || empty.best!=null || empty.fastest!=null ||

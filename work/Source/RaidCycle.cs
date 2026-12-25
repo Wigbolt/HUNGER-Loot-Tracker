@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Drawing;
 using System.IO;
@@ -21,7 +21,7 @@ partial class Loot
 
     T ReadEntry<T>(Rectangle area,Bitmap tile,Func<Bitmap,T> read)
     {
-        tile.Tag=scale<.5f?preparedDisplay:null;
+        tile.Tag=preparedDisplay;
         if(!TallHud(preparedDisplay) || area==LoadingArea)return ReadRaidTile(area,tile,read);
         using(var g=Graphics.FromImage(tile))CaptureRegion(g,area.X,area.Y,area.Width,area.Height,true);
         return read(tile);
@@ -50,6 +50,7 @@ partial class Loot
             // The Château titles are anchored to the bottom left and top center.
             bool Check(Rectangle r,Point origin,Func<Bitmap,bool> match,int index){
                 var b=EntryTile(index,r);
+                b.Tag=preparedDisplay;
                 using(var g=Graphics.FromImage(b))CaptureRegion(g,r.X,r.Y,r.Width,r.Height,true,origin:origin);
                 return match(b);
             }

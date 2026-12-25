@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 // Copyright (C) 2026 Wigbolt
 using System;
 using System.Drawing;
@@ -10,6 +10,8 @@ partial class Loot {
     [STAThread]
     static void Main(string[] args)
     {
+        // Existing shortcuts remain valid. All launches allow recording.
+        if(args is ["--recording"])args=[];
         bootTick=System.Diagnostics.Stopwatch.GetTimestamp();
         bootBytes=PrivateBytes();
         TestPowerMode();

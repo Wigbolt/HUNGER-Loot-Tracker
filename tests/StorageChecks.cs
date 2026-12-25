@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -106,6 +106,54 @@ partial class Loot {
         var result=scan.Current;
         Console.WriteLine($"General={general} accepted={accepted} digits={native} header={result.Used}/{result.Capacity} valued={result.Slots.Count} missing={result.Missing}");
         return result.Capacity>0 && result.Slots.Count>0 && result.Missing>=0?0:1;
+    }
+    static void CheckStashKey(Loot app,string file){
+        using var raw=new Bitmap(file);
+        using var wide=new WideFrame(raw.Size,CaptureMode.Hub);
+        wide.Select(CaptureMode.Hub,new[]{new Rectangle(Point.Empty,raw.Size)});
+        using(var g=Graphics.FromImage(wide.Image))g.DrawImageUnscaled(raw,0,0);
+        var old=(scale,viewLeft,inventorySpan,gridOffset,app.preparedDisplay,app.wideFrame);
+        try{
+            (scale,viewLeft,inventorySpan,gridOffset)=(DisplayScale(raw.Size),0,0,Point.Empty);
+            app.preparedDisplay=raw.Size;
+            app.wideFrame=wide;
+            Bitmap Grab(Rectangle r){
+                var b=new Bitmap(r.Width,r.Height){Tag=raw.Size};
+                using var g=Graphics.FromImage(b);
+                app.CaptureRegion(g,r.X,r.Y,r.Width,r.Height,true,true,extended:true);
+                return b;
+            }
+            var p=new Point(904,552);
+            var crop=StashCrop(p,106);
+            using var tile=Grab(crop);
+            byte[] Title(Rectangle slot){
+                using var line=Grab(TitleRegion(slot));
+                return TitleInk(line);
+            }
+            var first=StashRead(tile,crop,p,null,app,Title);
+            app.titleWork?.GetAwaiter().GetResult();
+            var key=StashRead(tile,crop,p,first,app,Title);
+            if(key is not {slot:-1,count:1,item.name:"The Pit Key"})
+                throw new Exception("Stash key title or uses counted as units: "+key?.item.name);
+            // The tooltip covers the scrollbar. Only the hovered slot may be added.
+            var prior=new Storage{Used=226,Capacity=255,Slots=new(){
+                [14]=new("Gold Key",5,2560),[15]=new("Gold Key",2,2560),
+                [25]=new("Powder Cake",2,500),[26]=new("Steel Armour Plate",1,6557),
+                [33]=new("Ambergris",3,186),[34]=new("Blacksmith's Tongs",3,134)}};
+            var scan=new StorageScan{Current=prior};
+            using var image=Grab(new Rectangle(0,0,1210,276+StorageViewport(raw.Size)));
+            for(int i=0;i<3;i++){
+                var page=scan.Analyze(image,false,key);
+                if(page?.Titled!=28 || scan.Merge(page)!=(i==1))
+                    throw new Exception("Stash key confirmation "+i);
+            }
+            if(scan.Current.Slots[28]!=new Stock("The Pit Key",1,8152) ||
+               scan.Current.Vendor!=prior.Vendor+8152 || scan.Current.Slots.ContainsKey(27))
+                throw new Exception("Stash key duplicate, price or neighbour");
+            Console.WriteLine("PASS 2304x1440 The Pit Key, covered scrollbar, 1 key, 3 uses, no duplicate");
+        }finally{
+            (scale,viewLeft,inventorySpan,gridOffset,app.preparedDisplay,app.wideFrame)=old;
+        }
     }
     static void CheckStorage(){
         CheckScanFeedback(null);
@@ -309,6 +357,7 @@ partial class Loot {
         var now=DateTimeOffset.UtcNow;
         Bid Order(int n,int price,string side="buy")=>new(a.Name,price,n,now.AddHours(1),now,1,"key",side);
         using var owner=new Loot();
+        if(Environment.GetEnvironmentVariable("STASH_PIT_KEY") is string file)CheckStashKey(owner,file);
         owner.storage=new(){Capacity=80,Used=2,Slots=new(){[1]=a,[2]=a}};
         var orders=new List<Bid>{Order(3,3000),Order(1,6000),Order(8,1000),Order(10,9000,"sell")};
         var h=Holdings(owner.storage,orders.ToLookup(v=>v.Name)).Single();

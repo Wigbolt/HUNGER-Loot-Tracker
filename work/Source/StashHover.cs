@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Drawing;
 using System.Windows.Forms;
@@ -9,7 +9,8 @@ partial class Loot {
     long lastStashRead;
     static readonly Rectangle StashGrid=new(67,275,1114,1002);
     static Rectangle StashBag(bool tall)=>new(1356,175,1114,tall?1250:1130);
-    static Rectangle StorageArea(bool tall)=>tall?new Rectangle(67,275,1114,1165):StashGrid;
+    static Rectangle StorageArea(bool tall,int viewport)=>viewport>1016?new Rectangle(67,275,1114,viewport):
+        tall?new Rectangle(67,275,1114,1165):StashGrid;
 
     // Selected storage tab has an ivory rim, the other a muted grey one.
     static int StashWidth(Bitmap tabs,int dx=0,int dy=0)=>Math.Max(0,StashSelection(tabs,dx,dy));
@@ -49,16 +50,16 @@ partial class Loot {
     }
 
     // Find both horizontal rims inside a cursor-centred capture, even between scroll stops.
-    static Rectangle StashCrop(Point p,int width,bool tall=false){
+    static Rectangle StashCrop(Point p,int width,bool tall=false,int viewport=0){
         if(StashBag(tall).Contains(p)){
             // Pairs cover a stowed weapon or two single slots even after scrolling.
             int pair=1356+(p.X-1356)/224*224;
             return new Rectangle(pair-2,Math.Min(1224,p.Y-107),222,216);
         }
-        if(!StorageArea(tall).Contains(p))return Rectangle.Empty;
+        if(!StorageArea(tall,viewport).Contains(p))return Rectangle.Empty;
         int dx=p.X-StashGrid.Left;
         return dx%(width+6)>=width?Rectangle.Empty:
-            new Rectangle(p.X-dx%(width+6)-2,Math.Min(1224,p.Y-107),width+4,216);
+            new Rectangle(p.X-dx%(width+6)-2,Math.Min(Math.Max(1224,viewport+208),p.Y-107),width+4,216);
     }
     // The game can rescale its own UI while capture remains native. Only
     // retry failed hover reads, leaving ledger and coin recognition alone.
@@ -92,7 +93,7 @@ partial class Loot {
         int width=crop.Width-4,best=0,row=-1;
         bool tall=tile.Tag is Size size && TallHud(size);
         bool bag=crop.Left>=1280;
-        var area=bag?StashBag(tall):StorageArea(tall);
+        var area=bag?StashBag(tall):StorageArea(tall,tile.Tag is Size display?StorageViewport(display):0);
         int side=bag && p.X>=crop.Left+114?112:0;
         int first=Math.Max(p.Y-105,area.Top)-crop.Top;
         int last=Math.Min(p.Y,area.Bottom-106)-crop.Top;
@@ -168,7 +169,8 @@ partial class Loot {
         stashVisible=true;
         storageGeneral=width==106;
         if(!pricesEnabled)return true;
-        if(!StorageArea(tall).Contains(p) && !StashBag(tall).Contains(p) && stashItem==null)return true;
+        int viewport=StorageViewport(preparedDisplay);
+        if(!StorageArea(tall,viewport).Contains(p) && !StashBag(tall).Contains(p) && stashItem==null)return true;
         lastHubItem=null;
         var old=stashItem;
         stashItem=null;
@@ -178,13 +180,13 @@ partial class Loot {
         bool same=old!=null && (old.bounds.Left>=1280 || old.bounds.Width==width);
         bool keep=same && panel && hover.OverShortcut && CraftRows(old.item)!=null;
         var source=keep?new Point(old.bounds.Left+53,old.bounds.Top+53):p;
-        var crop=StashCrop(source,width,tall);
+        var crop=StashCrop(source,width,tall,viewport);
         if(crop.IsEmpty)return true;
         stashTile??=new Bitmap(222,216);
-        stashTile.Tag=scale==1?null:(object)preparedDisplay;
+        stashTile.Tag=scale==1 && viewport==1016?null:(object)preparedDisplay;
         RawRegion raw;
         using(var g=Graphics.FromImage(stashTile))
-            raw=CaptureRegion(g,crop.X,crop.Y,crop.Width,crop.Height,true,true);
+            raw=CaptureRegion(g,crop.X,crop.Y,crop.Width,crop.Height,true,true,extended:true);
         var entry=StashRead(stashTile,crop,source,same && now-lastStashRead<=900?old:null,keep?null:this,raw:raw);
         if(entry==null){
             if(!keep)LogHoverMiss(source.X>=1280?"stash-right":"stash-left",source);

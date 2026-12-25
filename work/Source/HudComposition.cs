@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Drawing;
 using System.Windows.Forms;
@@ -82,7 +82,7 @@ partial class Loot
                         return;
                     }
                     if(locked && text.Length==0 && style.frame)
-                        gpu.Layer(0,"frame/"+styleKey,g=>SlotFrame(g,MoneyBounds),alpha);
+                        gpu.Layer(0,"frame/"+styleKey,g=>CounterBackground(g,MoneyBounds,style),alpha);
                     if(!moving){
                         gpu.Layer(1,Key(text),g=>PaintLine(g,text),alpha);
                         return;

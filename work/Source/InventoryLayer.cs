@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -12,9 +12,47 @@ partial class Loot
     InventoryLayer inventoryLayer;
     bool inventoryLayerFailed;
 
+    // The recorder and Buddy both see our own labels. Compare only the exposed
+    // icon pixels, with the same mask on the sample and each catalog variant.
+    // No item or count is copied forward from the previous scan.
+    const int ExposedRows=12;
+    const int VisibleIconPixels=ExposedRows*20;
+    static float CenterAbovePrice(float[] pixels,bool center){
+        float sum=0,squares=0;
+        int n=0;
+        foreach(int i in Batch.Active){
+            if(i>=VisibleIconPixels)break;
+            sum+=pixels[i];squares+=pixels[i]*pixels[i];n++;
+        }
+        float norm=MathF.Sqrt(Math.Max(0,squares-sum*sum/n));
+        if(norm<.0001f)return 0;
+        if(center){
+            foreach(int i in Batch.Active)
+                pixels[i]=i<VisibleIconPixels?(pixels[i]-sum/n)/norm:0;
+        }
+        return 1/norm;
+    }
+    static readonly Lazy<float[]> visibleFactors=new(()=>{
+        var result=new float[iconProducts.Length*3];
+        for(int i=0;i<result.Length;i++)result[i]=CenterAbovePrice(iconProducts[i/3].variants[i%3],false);
+        return result;
+    });
+    [ThreadStatic] static float[] exposedScores;
+    static Product MatchAbovePrice(Bitmap frame,int x,int y){
+        var sample=SampleIcon(frame,x,y,false);
+        if(CenterAbovePrice(sample,true)==0)return null;
+        var scores=Batch.Evaluate(sample);
+        var factors=visibleFactors.Value;
+        exposedScores??=new float[factors.Length];
+        for(int i=0;i<factors.Length;i++)exposedScores[i]=scores[i]*factors[i];
+        return Identify(frame,x,y,sample,scores:exposedScores,coreRows:ExposedRows);
+    }
+
+    UInt128 VisiblePriceSlots(bool full)=>inventoryLayer is {Visible:true} layer && layer.Full==full?layer.PriceSlots:0;
+
     // A tooltip can hide the header or split a row. Recheck only previously
     // accepted cells for display. Never commit this partial view as inventory.
-    static Reading ExposedPrices(Bitmap frame,Reading prior,bool full,Entry hovered,Point pointer)
+    static Reading ExposedPrices(Bitmap frame,Reading prior,bool full,Entry hovered,Point pointer,UInt128 labels=default)
     {
         if(prior==null || !prior.valid || prior.full!=full)return null;
         var view=new Reading{valid=true,full=full,capacity=prior.capacity};
@@ -29,7 +67,8 @@ partial class Loot
                 view.slots.Add(e);
                 continue;
             }
-            if(Edge(frame,x,y,106)<18 || CachedMatch(frame,x,y,(full?1200:1000)+e.slot-1)!=e.item)continue;
+            if(Edge(frame,x,y,106)<18 || CachedMatch(frame,x,y,(full?1200:1000)+e.slot-1,
+                priceStrip:(labels & ((UInt128)1<<(e.slot-1)))!=0)!=e.item)continue;
             if(e.item.max!=1 && CheckedCount(e.item,CachedAmount(frame,x+74,y+77,false))!=e.count)continue;
             view.slots.Add(e);
         }
@@ -39,7 +78,7 @@ partial class Loot
     void RefreshExposedPrices(Bitmap frame,Reading prior,bool full,Entry hovered=null)
     {
         if(!setup.InventoryPrices || inventoryLayerFailed || !hud.Visible || !hud.locked)return;
-        var view=ExposedPrices(frame,prior,full,hovered,GridCursor);
+        var view=ExposedPrices(frame,prior,full,hovered,GridCursor,VisiblePriceSlots(full));
         if(view!=null)ShowBagPrices(frame,view);
         else HideBagPrices();
     }
@@ -75,7 +114,7 @@ partial class Loot
         InventoryLayer playerLayer;
         bool playerLayerFailed;
         public Action<string> PriceWarning;
-        public bool ExcludedLoot=>playerLayer?.VerifiedVisible==true;
+        public bool LootLabelsVisible=>playerLayer?.Visible==true;
 
         void SyncPlayerPrices(bool inline)
         {
@@ -89,7 +128,7 @@ partial class Loot
                 origin.Offset(gridOffset);
                 playerLayer.PresentLoot(labels,origin,scale);
             } catch(Exception ex) {
-                // Leave the original opaque inline fallback available without capture exclusion.
+                // Leave the original opaque inline fallback available.
                 playerLayer?.Hide();
                 playerLayerFailed=true;
                 PriceWarning?.Invoke("PLAYER PRICES fallback: "+ex.Message);
@@ -123,37 +162,23 @@ partial class Loot
             base.OnHandleDestroyed(e);
         }
 
-        const uint Exclude=0x11;
-        [DllImport("user32.dll",SetLastError=true)]
-        static extern bool SetWindowDisplayAffinity(IntPtr window,uint affinity);
-        [DllImport("user32.dll",SetLastError=true)]
-        static extern bool GetWindowDisplayAffinity(IntPtr window,out uint affinity);
 
         public bool Full {get;private set;}
         long updated;
         public bool Expired=>Visible && Environment.TickCount64-updated>200;
-        bool Excluded=>IsHandleCreated && GetWindowDisplayAffinity(Handle,out var flags) && flags==Exclude;
-        public bool VerifiedVisible {
-            get {
-                if(!Visible)return false;
-                if(Excluded)return true;
-                Hide();
-                return false;
-            }
-        }
+        public UInt128 PriceSlots {get;private set;}
 
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            if(!OperatingSystem.IsWindowsVersionAtLeast(10,0,19041) ||
-                !SetLayeredWindowAttributes(Handle,0,255,2) || !SetWindowDisplayAffinity(Handle,Exclude) || !Excluded)
-                throw new InvalidOperationException("Windows could not exclude inventory prices from capture.");
+            if(!SetLayeredWindowAttributes(Handle,0,255,2))
+                throw new InvalidOperationException("Windows could not create the price layer.");
         }
 
         readonly record struct Label(Rectangle Box,long Amount,bool Each,bool Estimate,
             Rectangle Slot=default,Product Item=null,int Count=0,bool Wanted=false);
 
-        public bool Covers(Entry entry)=>VerifiedVisible && shown.Exists(label=>
+        public bool Covers(Entry entry)=>Visible && shown.Exists(label=>
             label.Slot==entry.bounds && label.Item==entry.item && label.Count==entry.count);
         List<Label> shown=new(48),next=new(48);
         int sizeIndex,styleIndex;
@@ -177,6 +202,7 @@ partial class Loot
             var bounds=new Rectangle(origin.X+Px(left),origin.Y+Px(top),Px(columns*112),
                 Px(((bag.capacity+columns-1)/columns)*112));
             next.Clear();
+            PriceSlots=0;
             foreach(var slot in bag.slots) {
                 var cell=slot.bounds;
                 var e=verified!=null && verified.slot==slot.slot && verified.bounds==cell &&
@@ -193,6 +219,7 @@ partial class Loot
                 var screen=box;
                 screen.Offset(bounds.Location);
                 if(!hoverBox.IsEmpty && screen.IntersectsWith(hoverBox))continue;
+                PriceSlots|=(UInt128)1<<(e.slot-1);
                 next.Add(new(box,LabelAmount(amount),each,estimate,cell,e.item,e.count));
             }
             Commit(bounds,bag.full,ratio,size,style,preview);
@@ -233,8 +260,8 @@ partial class Loot
         {
             bool same=styleIndex==style && sizeIndex==size && zoom==ratio && Full==full && Bounds==bounds &&
                 CollectionsMarshal.AsSpan(next).SequenceEqual(CollectionsMarshal.AsSpan(shown));
-            if(same && Visible && Excluded)return;
-            if(Visible && (bounds!=Bounds || next.Count==0 || !Excluded))Hide();
+            if(same && Visible)return;
+            if(Visible && (bounds!=Bounds || next.Count==0))Hide();
             (shown,next)=(next,shown);
             zoom=ratio;
             sizeIndex=size;
@@ -243,7 +270,6 @@ partial class Loot
             Bounds=bounds;
             if(preview || shown.Count==0)return;
             if(!IsHandleCreated)CreateHandle();
-            if(!Excluded)throw new InvalidOperationException("Capture exclusion lost");
             if(renderer?.Size!=ClientSize) {
                 renderer?.Dispose();
                 renderer=new CompositionHud(Handle,ClientSize,slide:true);

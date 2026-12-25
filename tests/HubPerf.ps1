@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 # Replay only. The real click-through HUD appears briefly during Always samples.
 param([Parameter(Mandatory)][string]$Scene,[ValidateRange(60,3000)][int]$Ticks=300,
     [switch]$OverSlot)

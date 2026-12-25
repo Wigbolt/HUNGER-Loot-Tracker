@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -128,7 +128,7 @@ partial class Loot {
             fontButton.Text=(draft.family==Friz?"Hunger":draft.family)+"    ▾";
             note.Text=draft.family==Friz && frizFace==null?"Hunger font unavailable. Using Palatino Linotype.":"";
             if(!overlayEnabled)note.Text="Overlay is off. Choose Overlay in the dashboard or press Ctrl + F9 to show it.";
-            hint.Text=page==1?"Replay to check the display time.":page==2?"In Tab, drag the arrows to move the HUD.":"Click the eye to toggle the frame.";
+            hint.Text=page==1?"Replay to check the display time.":page==2?"In Tab, drag the arrows to move the HUD.":"Click the eye to toggle the background.";
             form.Invalidate(true);
         }
         void Preset(int i){
@@ -172,8 +172,8 @@ partial class Loot {
         Range(0,"Coin size",134,70,140,()=>draft.iconPercent,v=>draft.iconPercent=v,"%");
         Range(0,"Coin spacing",189,4,28,()=>draft.spacing,v=>draft.spacing=v);
         Range(0,"Opacity",244,40,100,()=>draft.opacity,v=>draft.opacity=v,"%");
-        ButtonAt(pages[0],"No frame",0,310,173,()=>{draft.frame=false;RefreshSample();},()=>!draft.frame);
-        ButtonAt(pages[0],"Framed",179,310,173,()=>{draft.frame=true;RefreshSample();},()=>draft.frame);
+        ButtonAt(pages[0],"No background",0,310,173,()=>{draft.frame=false;RefreshSample();},()=>!draft.frame);
+        ButtonAt(pages[0],"Background",179,310,173,()=>{draft.frame=true;RefreshSample();},()=>draft.frame);
         Range(1,"Gain text size",8,10,40,()=>draft.gains,v=>draft.gains=v);
         Range(1,"Display time",85,1000,6000,()=>draft.duration,v=>draft.duration=v,"",100);
         Choices(1,"Position relative to counter",164,["Below","Above"],()=>draft.above?1:0,v=>draft.above=v==1);
@@ -219,7 +219,7 @@ partial class Loot {
             PaintAction(g,new Rectangle(pos.X+184,pos.Y,54,30),"Hide",false);
             using var counter=new Bitmap(h.Width,h.Height);
             using(var target=Graphics.FromImage(counter)){
-                if(draft.frame)SlotFrame(target,new Rectangle(Point.Empty,h.Size));
+                CounterBackground(target,new Rectangle(Point.Empty,h.Size),draft);
                 DrawMoney(target,34218,false,h.Width,h.Height,draft);
             }
             using var alpha=new ImageAttributes();

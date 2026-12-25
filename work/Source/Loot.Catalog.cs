@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 // Copyright (C) 2026 Wigbolt
 using System;
 using System.Drawing;
@@ -11,7 +11,16 @@ partial class Loot
 {
     static Stream Resource(string name)
     {
-        return typeof(Loot).Assembly.GetManifestResourceStream(name);
+        var stream=typeof(Loot).Assembly.GetManifestResourceStream(name);
+        if(name=="catalog"&&stream!=null){
+            using var zip=new System.IO.Compression.BrotliStream(stream,System.IO.Compression.CompressionMode.Decompress);
+            var data=new MemoryStream();
+            zip.CopyTo(data);
+            data.Position=0;
+            return data;
+        }
+        return stream!=null && name is "crafting" or "skins"
+            ?new System.IO.Compression.BrotliStream(stream,System.IO.Compression.CompressionMode.Decompress):stream;
     }
     static float[] Features(byte[] v)
     {

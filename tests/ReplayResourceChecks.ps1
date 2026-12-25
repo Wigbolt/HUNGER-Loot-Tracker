@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/ReplayResources.ps1"
 $stage=New-Item -ItemType Directory -Path (Join-Path $env:TEMP ('loot-metrics-'+[guid]::NewGuid().ToString('N')))

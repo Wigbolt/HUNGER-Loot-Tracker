@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.IO;
 using System.Drawing;
@@ -102,9 +102,27 @@ partial class Loot {
     int hoveredBar=-1;
     static readonly string[] filters={"All results","Extracted","Died"};
     void OpenRun(Expedition run){
-        if(run==null)return;
-        try{OpenReport(Path.Combine(reportFolder,run.id+".png"));}
-        catch(Exception ex){MessageBox.Show(this,ex.Message,"Could not open report");}
+        if(run==null||atlasDetail!=null)return;
+        try{
+            var path=Path.Combine(reportFolder,run.id+".png");
+            var list=LoadLoot(path,run);
+            if(list==null){
+                // Use the report's verified log recovery without rendering its artwork.
+                var old=Expedition.Parse(run.Record());
+                old.protectedLoot=run.protectedLoot;
+                RecoverFinds(old,Path.Combine(Path.GetDirectoryName(reportFolder),"Logs",run.id+".txt"),out var boxed);
+                list=BuildLootList(old,boxed,old.protectedLoot,run.cachedSplit) with {Version=0};
+            }
+            atlasDetail=new AtlasDetail(this,run,list,path);
+            Controls.Add(atlasDetail);
+            LayoutHome();
+            atlasDetail.Focus();
+        }
+        catch(Exception ex){
+            DismissDetail();
+            LayoutHome();
+            MessageBox.Show(this,ex.Message,"Could not open report");
+        }
     }
     DashboardStats CurrentStats=>page==1?sessionStats:allStats;
 
@@ -115,7 +133,7 @@ partial class Loot {
             int n=Math.Min(8,Runs.Count),left=AtlasLeft+AtlasWidth-Sidebar+16;
             int bottom=274+Math.Min(300,ClientSize.Height-345)-69;
             int pitch=n==0?0:(Sidebar-32)/n;
-            int index=page==1 && !developerMode && atlasRows!=0 && pitch>0 &&
+            int index=atlasDetail==null && page==1 && !developerMode && atlasRows!=0 && pitch>0 &&
                 e.X>=left && e.X<left+n*pitch && e.Y>=343 && e.Y<=bottom?n-1-(e.X-left)/pitch:-1;
             if(index!=hoveredBar){hoveredBar=index;Invalidate(new Rectangle(left-16,274,Sidebar,68));}
         };
@@ -216,7 +234,7 @@ partial class Loot {
         g.DrawImage(dashboard,clip,clip,GraphicsUnit.Pixel);
         if(hoveredBar>=0 && hoveredBar<Runs.Count)
             AtlasMoney(g,Runs[hoveredBar].value,new(x+w-Sidebar+140,286,Sidebar-154,30),16,true);
-        if(LastRaidOffset>0)DashText(g,$"{raidOffset+1} – {raidOffset+atlasRows} of {matchingRuns.Count}",
+        if(atlasDetail==null && LastRaidOffset>0)DashText(g,$"{raidOffset+1} – {raidOffset+atlasRows} of {matchingRuns.Count}",
             new(x+TableWidth-248,raidY-48,122,36),13,AtlasSoft,false,false,true);
         string footer=displayWarning.Length>0?displayWarning:shortcutWarning.Length>0?shortcutWarning:
             overlayEnabled?(w<690 && hud.style.mode!=0?"":"Overlay   ·   ")+HudStyle.Modes[hud.style.mode]:"Overlay off";

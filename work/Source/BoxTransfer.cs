@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Collections.Generic;
 
@@ -78,6 +78,11 @@ partial class Loot {
         movingSource=null;
     }
 
+    // A wide stowed weapon cannot be a single-slot document. Keep it unpriced
+    // and require the very same occupied sling position on both readings.
+    static bool UnnamedWeapon(Entry e)=>e.slot is >=101 and <=105 && e.item==null &&
+        e.sharedIcon==null && e.count==1 && e.bounds is {Width:218,Height:106};
+
     static bool SameContents(List<Entry> before,List<Entry> after,Entry source,Entry target){
         // The backpack compacts after a move. Match quantities with multiplicity.
         if(before.Count-(source==null?0:1)!=after.Count-(target==null?0:1))return false;
@@ -85,9 +90,11 @@ partial class Loot {
         if(source!=null)left.Remove(source);
         foreach(var e in after){
             if(e==target)continue;
-            if(e.item==null || e.count<1)return false;
-            int i=left.FindIndex(p=>p.item==e.item && p.count==e.count &&
-                (p.slot==e.slot || (p.slot<100 && e.slot<100)));
+            if(e.count<1 || (e.item==null && !UnnamedWeapon(e)))return false;
+            int i=e.item==null
+                ? left.FindIndex(p=>p.slot==e.slot && p.bounds==e.bounds && UnnamedWeapon(p))
+                : left.FindIndex(p=>p.item==e.item && p.count==e.count &&
+                    (p.slot==e.slot || (p.slot<100 && e.slot<100)));
             if(i<0)return false;
             left.RemoveAt(i);
         }
@@ -95,7 +102,7 @@ partial class Loot {
     }
 
     void FollowBoxMove(Reading current,long now){
-        if(start==null || !current.full || !current.lockboxVisible || current.gearPartial ||
+        if(start==null || !current.valid || !current.full || !current.lockboxVisible || current.gearPartial ||
             current.provisional || current.ambiguous || !current.slingVisible){
             ClearTitleMove();
             return;
@@ -107,9 +114,8 @@ partial class Loot {
             ClearTitleMove();
         Entry target=null;
         foreach(var e in current.slots){
-            if(e.count<1){ClearTitleMove();return;}
-            if(e.item!=null)continue;
-            if(target!=null || e.sharedIcon==null || e.count!=1 || e.slot>100){
+            if((e.item!=null && e.count>0) || UnnamedWeapon(e))continue;
+            if(target!=null || e.item!=null || e.count>1 || e.slot>100){
                 ClearTitleMove();
                 return;
             }
@@ -117,6 +123,20 @@ partial class Loot {
         }
         if(boxOrigin!=null && (target!=null || movingSource!=null)){
             var prior=boxOrigin;
+            if(prior.equipped.Count!=current.equipped.Count ||
+               prior.equipped.Exists(p=>!current.equipped.Exists(e=>e.slot==p.slot && e.item==p.item && e.count==p.count))){
+                ClearTitleMove();
+                return;
+            }
+            if(target!=null && (target.sharedIcon==null || target.count!=1)){
+                // While dragging, the cursor can hide the new box icon or its count.
+                // Keep the original deadline, never name the extra slot from this frame.
+                if(target.slot==100 && target.bounds is {Width:106,Height:106} &&
+                   (target.sharedIcon==null || prior.slots.Exists(e=>e.sharedIcon==target.sharedIcon)) &&
+                   !prior.slots.Exists(e=>e.slot==100) && SameContents(prior.slots,current.slots,null,target))return;
+                ClearTitleMove();
+                return;
+            }
             var source=movingSource;
             if(target!=null && source==null){
                 foreach(var e in prior.slots){
@@ -129,8 +149,7 @@ partial class Loot {
             if(source!=null && source.count==1 && source.item is {max:1} &&
                sharedArt.TryGetValue(source.item,out var family) && (source.sharedIcon==null || family==source.sharedIcon) &&
                !startingIcons.Contains(family) && !EpicKeys.Contains(source.item.name) &&
-               !prior.equipped.Exists(e=>e.item==source.item) && prior.equipped.Count==current.equipped.Count &&
-               !prior.equipped.Exists(p=>!current.equipped.Exists(e=>e.slot==p.slot && e.item==p.item && e.count==p.count)) &&
+               !prior.equipped.Exists(e=>e.item==source.item) &&
                (target==null || (target.sharedIcon==family && (source.slot==100)!=(target.slot==100) &&
                 (movingSource==null || target.slot==movingTarget)))){
                 if(target!=null && SameContents(prior.slots,current.slots,null,target)){

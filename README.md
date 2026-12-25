@@ -6,11 +6,68 @@
 
 *From a raid. The vendor pays 12 copper for all three Damp Rags. A buyer offered 50 silver for one. Press **F7** to check the orders.*
 
-## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.190/LootTracker-1.0.0-rc.190-win-x64.zip)
+## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.191/LootTracker-1.0.0-rc.191-win-x64.zip)
 
-[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.190/SHA256SUMS.txt) · [Installation](#your-first-raid) · [RC190 release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.190)
+[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.191/SHA256SUMS.txt) · [Installation](#your-first-raid) · [RC191 release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.191)
 
 [Join Discord](https://discord.gg/RTkhmy8ZMt) · [☕ Support development on Ko-fi](https://ko-fi.com/wigbolt) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
+
+## RC191 · Trading Assistant
+
+Open two shops with the same item in your bag. **Sell items** shows who pays more, by how much in percent and when Buddy checked the offer.
+
+### Recording and streaming
+
+Start Buddy normally. Desktop capture can include the overlay, inventory prices and loot labels. Game-only capture may leave the overlay out. Existing `--recording` shortcuts still work and use the same settings as a normal launch.
+
+### Why you might need to visit traders at first
+
+**We need to collect prices before Buddy can save you a trip.** Open each trader you want to compare at least once so Buddy can learn your reputation rank on this PC. Visit again after a rank change. Use a separate profile for a second character.
+
+After a restock, you can skip a visit when Buddy has a current community rate for that trader and your rank. It takes matching reports from at least two independent installations in the same restock cycle. Some traders and ranks may take longer to get enough reports, especially at launch. Open the missing shop yourself if you want to compare it right away.
+
+**Your visit** shows when you checked the other trader. **Community estimate** shows when Buddy last downloaded that rate. Cached rates can still help offline until restock. Your own current visit takes priority.
+
+![Sell items shows Louis may pay 38.6% more than Eloise, with a community rate synced three minutes ago](docs/trader-rate-source.png)
+
+*Example using recorded prices and a simulated community sync.*
+
+### Try it in two shops
+
+![Sell items shows a potential gain of 34 silver and 3 copper for Marksman’s Spine](docs/trader-sell.png)
+
+1. Keep one recognizable item in your bag. Open a shop with the overlay on and leave the timer and item price visible until Buddy reads them.
+2. Visit another trader with that item before either shop restocks. Select it in **Sell items** and click **Compare**.
+
+**This item · 2 shops** means Buddy compared the actual bids it read for that item on this profile. Pick a different item to see its own offers. These comparisons work offline.
+
+For a **whole-bag comparison**, let Buddy read three items with different base values at each trader. Three stacks of the same item only give one price. Once Buddy can verify each trader’s rate, it can estimate other offers using your reputation at each shop. Equipment and toolbelt items are optional.
+
+**Buy items** shows how much you’d save or pay extra compared with your last matching price at the same shop and rank. A blue shop icon flags a higher **Trading Post** bid.
+
+**Buy items** and **Sell items** each remember your search, selection, sort order and scroll position while you stay at the same trader. Clearing the search or selecting **Slot order** lets you find an item by its position in the game.
+
+Several missives and recipes share an icon. If Buddy asks you to hover, point at the item in the game’s shop or inventory until its title appears. Buddy can reuse a confirmed shop title for the same offer until restock.
+
+### Reading the seven symbols
+
+The arrows beside trader names show where a bid sits in the modeled payout range, including reputation. Three green arrows mean a very high offer, a yellow diamond marks the middle and three red arrows mean a very low offer. The **percentage** compares each trader with the shop you’re in. The best shop you’ve visited can still be in the middle of the range.
+
+![Example using simulated offers for a Gold Key across all seven levels](docs/trader-compare.png)
+
+With one item, Buddy hides the symbol if rounding could put the bid in two levels. **··· → Trader arrows** turns the symbols off or back on. Buddy saves your choice. The markers on your inventory show selection, inclusion and higher player bids. Symbols on shop stock compare asking prices with your last matching visit.
+
+**Sharing is checked on first launch.** Uncheck it before clicking **Continue** or **×** to stay local. For read-only community prices or a second character profile, open **Settings → Trading Post**.
+
+### Loot and raid history
+
+Buddy can read more of your bag while a loot container is open, including partial ammunition stacks. If an item is still missing, move the pointer off the slot and open your inventory with **Tab** for a fresh scan.
+
+Select a raid in **Recent expeditions** to inspect the loot breakdown inside the launcher. **Copy to share** still gives you the report image. Use **Back** or **Esc** to return to the list.
+
+### License change in RC191
+
+You can read, build and change the code, and share free forks under the [HUNGER Buddy Community License 1.0](https://github.com/Wigbolt/HUNGER-Loot-Tracker/blob/v1.0.0-rc.191/LICENSE). Paid versions and fundraising for shared forks are prohibited, including optional donation buttons and links. You can earn money from gameplay videos and livestreams. RC190 and earlier releases keep their original terms.
 
 ## RC190 · Inventory prices 🎄
 
@@ -127,12 +184,12 @@ Move the quantity slider to see how much buyers offer for the whole stack. Selec
 
 **Market prices are available to everyone.** No account or API key is needed to browse. Data comes from [HUNGER Companion](https://hunger-companion.com/community/trade) and refreshes every five minutes. Disable **Settings → Trading Post → Market data** to stop automatic checks.
 
-> **Already using Loot Tracker?** Finish your raid, then choose **Settings → Updates → Update & Restart**. RC190 keeps your saved reports and preferences. The ZIP and EXE still say `LootTracker` so older versions can install this update. Check the version below **Check for updates** in the sidebar.
+> **Already using Loot Tracker?** Finish your raid, then choose **Settings → Updates → Update & Restart**. RC191 keeps your saved reports and preferences. The ZIP and EXE still say `LootTracker` so older versions can install this update. Check the version below **Check for updates** in the sidebar.
 
 ## Your first raid
 
 1. Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Choose **.NET Desktop Runtime → Windows → x64**.
-2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.190/LootTracker-1.0.0-rc.190-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.190/SHA256SUMS.txt). [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
+2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.191/LootTracker-1.0.0-rc.191-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.191/SHA256SUMS.txt). [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
 3. Set HUNGER to **English**, borderless fullscreen and default UI scale on your primary display. Complete the five setup tabs and click **Save settings**. You can reopen any section directly from **Settings**.
 4. **Set your starting inventory before looting.** Open Tab after spawn and wait for the counter. Opening a loot panel first also works, though hidden gear may be estimated. Items already in your bag at the first scan count as starting gear.
 5. Check Tab again after a bag swap or fast transfers. Before leaving, give Buddy one last look at your inventory and leave the XP screen visible briefly. If detection misses the ending, press **Ctrl + F11**.
@@ -234,10 +291,10 @@ At 2304 × 1440 the Sarlat Farm loading title can be missed. The tracker checks 
 
 ## Check your download
 
-RC190 is unsigned. Run this in PowerShell from your download folder and compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** from the same release.
+RC191 is unsigned. Run this in PowerShell from your download folder and compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** from the same release.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.190-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.191-win-x64.zip
 ```
 
 If they differ, stop. A matching hash checks integrity. It cannot verify the publisher independently. Keep Windows security protections enabled.
@@ -248,7 +305,7 @@ If they differ, stop. A matching hash checks integrity. It cannot verify the pub
 
 - Automatic scans sample the primary display, including full frames with DXGI, when a matching HUNGER window is in front. A manual scan can read the entire primary screen. Overlapping windows can appear in captures.
 - The tracker checks the foreground process name, cursor position, mouse buttons and shortcut keys. It uses standard Windows overlay windows. It does not inject code into the game, read game memory or automate gameplay.
-- Settings, stash history, run logs, reports and optional diagnostic crops are stored in `%LOCALAPPDATA%\HungerLootTracker`. The tracker can also save recent scan panels on repeated failures or Ctrl + F10. Image capture for diagnostics is off by default. Sharing copies a PNG to the clipboard. The app has no built-in telemetry or uploader.
+- Settings, stash history, run logs, reports and optional diagnostic crops are stored in `%LOCALAPPDATA%\HungerLootTracker`. The tracker can also save recent scan panels on repeated failures or Ctrl + F10. Image capture for diagnostics is off by default. Sharing copies a PNG to the clipboard. Buddy never uploads these files. The community setting controls trader price reports.
 - GitHub update checks are optional. Market sync is enabled by default. It fetches listings without sending your inventory. Discord, Ko-fi and Companion links open on request.
 - Review [security, privacy and removal](SECURITY.md) before sharing logs. This is an independent fan project. Game compatibility and anti-cheat approval are unverified. Check the current game rules before using an overlay.
 
@@ -268,4 +325,31 @@ On Windows x64 with the [.NET 10 SDK](https://dotnet.microsoft.com/en-us/downloa
 
 Base item prices come from [MetaForge](https://metaforge.app/hunger/database/all). Crafting and skin data come from [HUNGER Companion](https://hunger-companion.com/).
 
-Copyright © 2026 Wigbolt. The original tracker code is licensed under [GNU GPL version 3 only](LICENSE), without warranty. Game artwork, data, fonts and other external material have separate terms. See [Third-party notices](THIRD_PARTY_NOTICES.md). HUNGER is a game by [GOOD FUN CORPORATION](https://playhunger.com/). This project is independent and unofficial.
+Copyright © 2026 Wigbolt. The original tracker code is licensed under [HUNGER Buddy Community License 1.0](LICENSE), without warranty. Game artwork, data, fonts and other external material have separate terms. See [Third-party notices](THIRD_PARTY_NOTICES.md). HUNGER is a game by [GOOD FUN CORPORATION](https://playhunger.com/). This project is independent and unofficial.
+
+
+## Trading Assistant and community prices
+
+By default, Buddy saves visits in `%LOCALAPPDATA%\HungerLootTracker\TraderHistory`. Each local file can include the visit time, trader, reputation rank, restock time, stock and offers for visible inventory, equipment and toolbelt items. These are quotes, not completed sales.
+
+On the first Trading Assistant screen, **Share trader prices** is checked. **Continue** and the **×** in the title bar both save the current choice. If checked, Buddy starts reading community prices and sharing eligible new visits only after the choice is saved. Uncheck it before either action to stay local. No account or key is needed.
+
+Opening the screen alone never enables sharing. If Buddy stops before you choose or cannot save the choice, sharing stays off. A saved **Off** choice skips this screen on later launches.
+
+Change your choice in **Settings → Trading Post → Community prices** and select **Apply**.
+
+If two game accounts use this PC, choose **Main** or **Second** under **Settings → Trading Post → Trader profile** and save before visiting a shop. Each profile has its own local prices and reputation. Second uses the sibling folder `TraderHistory-2`. Switching is manual. Both profiles share the community preference and installation ID.
+
+- **Off** uses only local trader history. Buddy stops community price requests.
+- **Read community prices only** downloads matching quotes without sending an installation ID or visits.
+- **Read and share new trader prices** also submits eligible new visits over HTTPS. Reports include trader, rank, restock time, public shop offers (hashed item codes, quantities and prices), and a price factor calculated locally from bids when available.
+
+When you choose sharing, Buddy creates a random installation ID. The ID stays on your PC. Each report includes a code derived from that ID and the trader name, so repeat reports for that trader can be linked and counted once. This is pseudonymous. Cloudflare processes network information such as your IP address. The reporting database does not store IP addresses. The feature never sends screenshots, searches, inventory lists, individual inventory bids or visits from before you opted in.
+
+Buddy queues one eligible report per trader and reputation rank in `TraderCommunity/pending.json` before sending. If the connection fails, Buddy retries while running, including after a restart. A more complete scan can add missing shop prices or a price factor for the same restock. Buddy sends reports separately and stops retrying 10 seconds before the trader restocks. Reports queued by an older build keep their original 30-minute limit. Switching to read-only or Off cancels retries and clears the queue. If local storage is unavailable, queued reports may be lost when Buddy closes.
+
+Buddy keeps the latest confirmed prices in `TraderCommunity/quotes.json` until each trader restocks. An outage, an empty reply or a restart leaves still-valid prices available. New observations update the matching trader, rank and item. Conflicting reports withdraw the affected estimate. Off clears the cache. Local trader comparisons stay available.
+
+Community estimates require two matching sources. The service checks for matches and removes expired reports every two minutes. It excludes reports older than six hours. Buddy refreshes community prices every five minutes during play and ignores expired restocks. Turning sharing off does not retract reports already sent. The separate Trading Post market data setting is unchanged.
+
+To remove local data, close Buddy and delete the visits you want to clear from `TraderHistory` (Main) or `TraderHistory-2` (Second). Removing the `TraderCommunity` folder resets the choice and local ID. Previous private test keys and preferences in `TraderPilot` are ignored.

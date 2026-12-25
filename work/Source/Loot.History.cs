@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 // Copyright (C) 2026 Wigbolt
 using System;
 using System.Drawing;
@@ -7,6 +7,22 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 partial class Loot {
+    // Keep an unterminated or interrupted last row separate from the new raid.
+    // Check and append under one writer lock without rewriting earlier history.
+    static void AppendRun(string path,Expedition run)
+    {
+        using var file=new FileStream(path,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.Read);
+        bool separate=false;
+        if(file.Length>0){
+            file.Seek(-1,SeekOrigin.End);
+            int last=file.ReadByte();
+            separate=last!='\n' && last!='\r';
+        }
+        using var writer=new StreamWriter(file);
+        if(separate)writer.WriteLine();
+        writer.WriteLine(run.Record());
+    }
+
     static List<Expedition> ReadHistory(string path)
     {
         var runs=new List<Expedition>();

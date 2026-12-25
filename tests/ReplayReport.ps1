@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 param([Parameter(Mandatory)][string]$Folder,[string]$Reference,
       [ValidateRange(0,100)][double]$MaxCpuPercent=0,[ValidateRange(0,1048576)][double]$MaxRamMiB=0)
 $ErrorActionPreference='Stop'

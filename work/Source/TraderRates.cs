@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+partial class Loot {
+    // Roll is inferred before reputation. Compare the effective rate only once.
+    sealed record TraderRate(string Vendor,int Rank,int Roll,DateTimeOffset End,bool Community=false,
+        DateTimeOffset? Observed=null) {
+        public string SourceLabel(DateTimeOffset now)=>SourceLabel(now,Observed,Community);
+        public static string SourceLabel(DateTimeOffset now,DateTimeOffset? observed,bool community){
+            string source=community?"Community estimate":"Your visit";
+            if(observed is not DateTimeOffset at||at>now)return source;
+            var elapsed=now-at;
+            string age=elapsed.TotalMinutes<1?"just now":elapsed.TotalHours<1?$"{elapsed.Minutes}m ago":
+                elapsed.TotalDays<1?$"{elapsed.Hours}h ago":$"{(int)elapsed.TotalDays}d ago";
+            return source+" · "+(community?"synced ":"")+age;
+        }
+        static int Effective(int rank,int roll)=>roll*(95+5*rank);
+        public int Rate=>Effective(Rank,Roll);
+        // Position within the model's full I–IV range, not a sample percentile.
+        // Using the post-reputation rate keeps symbols and rankings in the same order.
+        public int Band=>BandFor(Rank,Roll);
+        public static int BandFor(int rank,int roll)=>((Effective(rank,roll)-8000)*100/5800) switch {
+            <10=>-3,<25=>-2,<40=>-1,<60=>0,<75=>1,<90=>2,_=>3
+        };
+        public int? Bid(TraderQuote item)=>item==null?null:TraderPrediction(item.Name,Rank,Roll);
+        public double ExtraOver(TraderRate current)=>100.0*(Rate-current.Rate)/current.Rate;
+        public string DifferenceLabel(TraderRate current,bool signed)=>FormatDifference(ExtraOver(current),signed);
+        public static string FormatDifference(double change,bool signed){
+            if(change==0)return "0%";
+            if(Math.Abs(change)<.1)return !signed?"<0.1%":change>0?"<0.1% more":"<0.1% less";
+            return signed?$"{change:+0.0;-0.0;0}%":$"{change:0.0}%";
+        }
+    }
+
+    // A seen price for one item is never a trader-wide multiplier.
+    sealed record SeenBid(string Vendor,int Copper,DateTimeOffset Seen,int? Band){
+        public string Difference(int here,bool signed)=>TraderRate.FormatDifference(100.0*(Copper-here)/here,signed);
+    }
+
+    sealed class TraderRates {
+        readonly Dictionary<string,TraderSnapshot> latest=new();
+        readonly Dictionary<string,TraderRate> rates=new();
+        readonly Dictionary<(string,int,string,int?),List<(DateTimeOffset End,int Price)>> asks=new();
+        TraderSnapshot handled;
+
+        // Snapshot files are also our durable rank history. Older imports can
+        // supply historical asks but are never current visits for this player.
+        public void Add(TraderSnapshot s){
+            if(ReferenceEquals(handled,s)||s.Rank is <1 or >4)return;
+            handled=s;
+            if(s.Restock is DateTimeOffset end){
+                foreach(var q in s.Stock){
+                    if(q.Name==null||q.Copper is not int p)continue;
+                    var key=(s.Vendor,s.Rank,q.Name,q.Badge);
+                    if(!asks.TryGetValue(key,out var rows))asks[key]=rows=new();
+                    if(rows.Any(a=>Math.Abs((a.End-end).TotalSeconds)<=5))continue;
+                    rows.Add((end,p));
+                    rows.Sort((a,b)=>b.End.CompareTo(a.End));
+                    if(rows.Count>2)rows.RemoveAt(2);
+                }
+            }
+            if(s.Source!="Live"||latest.TryGetValue(s.Vendor,out var old)&&old.Seen>s.Seen)return;
+            latest[s.Vendor]=s;
+            if(s.Restock is DateTimeOffset until&&TraderRoll(s) is int roll)
+                rates[s.Vendor]=new(s.Vendor,s.Rank,roll,until,Observed:s.Seen);
+            else if(!rates.TryGetValue(s.Vendor,out var known)||known.Rank!=s.Rank||
+                s.Restock==null||Math.Abs((known.End-s.Restock.Value).TotalSeconds)>5||
+                s.Inventory.Any(q=>q.Copper!=null&&known.Bid(q) is int price&&price!=q.Copper))
+                rates.Remove(s.Vendor);
+        }
+        public int? Rank(string vendor)=>latest.GetValueOrDefault(vendor)?.Rank;
+        public SeenBid[] CompareItem(TraderSnapshot here,TraderQuote item,DateTimeOffset now){
+            if(here is not {Source:"Live",InventorySeen:true} || item is not {Copper:>0,TooltipOnly:false} ||
+               TraderBaseCopper(item.Name) is not int price || !here.Inventory.Contains(item))return [];
+            var cutoff=now.AddSeconds(5);
+            SeenBid Read(TraderSnapshot s){
+                if(!s.InventorySeen || s.Rank is <1 or >4 || s.Restock is not DateTimeOffset end ||
+                   end<=cutoff || end>s.Seen.AddDays(7) || s.Seen>now || s.Seen<now.AddHours(-6))return null;
+                int? bid=null;
+                foreach(var q in s.Inventory){
+                    if(q.Name!=item.Name || q.TooltipOnly || q.Section is not ("Items" or "Equipment" or "Toolbelt") ||
+                       q.Slot<1 || q.Copper is not >0)continue;
+                    if(bid!=null && bid!=q.Copper)return null;
+                    bid=q.Copper;
+                }
+                if(bid is not int value)return null;
+                // Rounding can put several possible rolls behind one price. Keep the
+                // exact bid, but show an item icon only when all those rolls agree.
+                int? band=null;
+                for(int roll=80;roll<=120;roll++){
+                    if(TraderRoundedBid(price,s.Rank,roll)!=value)continue;
+                    int next=TraderRate.BandFor(s.Rank,roll);
+                    if(band.HasValue&&band!=next)return new(s.Vendor,value,s.Seen,null);
+                    band=next;
+                }
+                return band.HasValue?new(s.Vendor,value,s.Seen,band):null;
+            }
+            if(Read(here) is not SeenBid local || local.Copper!=item.Copper)return [];
+            var rows=new List<SeenBid>{local};
+            foreach(var s in latest.Values)
+                if(s.Vendor!=here.Vendor && Read(s) is SeenBid other)rows.Add(other);
+            return rows.OrderByDescending(r=>r.Copper).ThenByDescending(r=>r.Vendor==here.Vendor)
+                .ThenBy(r=>r.Vendor).ToArray();
+        }
+        public int? Previous(TraderSnapshot s,TraderQuote row){
+            if(s==null||row?.Name==null||!asks.TryGetValue((s.Vendor,s.Rank,row.Name,row.Badge),out var rows))return null;
+            foreach(var a in rows)if(a.End<s.Seen.AddSeconds(-5))return a.Price;
+            return null;
+        }
+        public TraderRate[] Compare(TraderSnapshot here,DateTimeOffset now,PilotResult[] remote=null,bool visibleReset=false){
+            if(here==null||here.Source!="Live"||!here.InventorySeen||here.Restock==null)return [];
+            var cutoff=now.AddSeconds(5);
+            var active=rates.Values.Where(r=>r.End>cutoff&&latest[r.Vendor].Seen<=now&&
+                latest[r.Vendor].Seen>=now.AddHours(-6)).ToDictionary(r=>r.Vendor);
+            // Only the open shop may use the confirmed on-screen roll during a reset.
+            // Do not extend the expired rate or add the temporary rate to the index.
+            if(AtReset(here)){
+                if(!visibleReset||TraderRoll(here) is not int roll)return [];
+                active[here.Vendor]=new(here.Vendor,here.Rank,roll,here.Seen,Observed:here.Seen);
+            }else if(!active.TryGetValue(here.Vendor,out var current)||current.Rank!=here.Rank||
+                Math.Abs((current.End-here.Restock.Value).TotalSeconds)>5)return [];
+            if(remote!=null){
+                foreach(var p in remote){
+                    if(active.ContainsKey(p.Vendor)||p.Votes<2||p.Roll is not (>=80 and <=120)||
+                        p.Rank!=Rank(p.Vendor)||p.Until<=cutoff.ToUnixTimeSeconds()||
+                        p.Until>now.AddDays(7).ToUnixTimeSeconds())continue;
+                    active[p.Vendor]=new(p.Vendor,p.Rank,p.Roll.Value,DateTimeOffset.FromUnixTimeSeconds(p.Until),true,p.RollReceived);
+                }
+            }
+            return active.Values.OrderByDescending(r=>r.Rate).ThenByDescending(r=>r.Vendor==here.Vendor)
+                .ThenBy(r=>r.Community).ThenBy(r=>r.Vendor).ToArray();
+        }
+    }
+}

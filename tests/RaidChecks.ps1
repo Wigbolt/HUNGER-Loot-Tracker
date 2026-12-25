@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 param([switch]$Stress, [string]$Screens, [ValidateRange(0,2000000000)][int]$Seed=1, [ValidateRange(1,10000)][int]$Raids=40)
 $ErrorActionPreference = 'Stop'
 if($Stress){& "$PSScriptRoot/../tests/Require-IdleGame.ps1"}

@@ -1,8 +1,8 @@
 @echo off
 setlocal
 cd /d "%~dp0" || exit /b 1
-if not exist "LootTracker-1.0.0-rc.190.exe" (
-  echo Extract the full 1.0.0-rc.190 test zip first.
+if not exist "LootTracker-1.0.0-rc.191.exe" (
+  echo Extract the full 1.0.0-rc.191 test zip first.
   pause
   exit /b 1
 )
@@ -42,6 +42,6 @@ if "%LOOT_BENCH%"=="B" set "LOOT_COMPOSITION=0"
 if "%LOOT_BENCH%"=="D" set "LOOT_COMPOSITION=0"
 echo Test %LOOT_BENCH% writes Overlay-test-%LOOT_BENCH%.txt. Nothing is uploaded.
 if "%LOOT_BENCH%"=="G" echo Focus HUNGER within 120 seconds. HUD closes after 90 seconds.
-"LootTracker-1.0.0-rc.190.exe"
+"LootTracker-1.0.0-rc.191.exe"
 if errorlevel 1 echo Test did not complete. Check Buddy is closed and HUNGER is running.
 goto menu

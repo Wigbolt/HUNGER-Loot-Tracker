@@ -1,6 +1,40 @@
-# HUNGER Buddy 1.0.0-rc.190
+# HUNGER Buddy 1.0.0-rc.191
 
-Windows x64 · Unsigned pre-release · LootTracker-1.0.0-rc.190.exe
+Windows x64 · Unsigned pre-release · LootTracker-1.0.0-rc.191.exe
+
+**Who pays more for what’s in your bag?** Bring the same item to two shops before restock. Select it in **Sell items** and open **Compare** to see both offers. Even a single ampoule is enough when Buddy can verify both prices.
+
+## At the trader
+
+- **This item** compares bids Buddy actually read for the selected item. The percentage shows how much more another trader pays and **Your visit** tells you when you checked.
+- **Whole-bag estimates** become available when Buddy can verify a rate from three different item values at each shop. Three stacks of the same item count once. You can include equipment and toolbelt slots separately.
+- **Buy items** compares matching stock at the same shop, reputation rank and stack size. Set a minimum discount to find deals.
+- **Trader arrows** show seven levels from low to high beside trader names. The yellow diamond marks the middle of the payout range. The percentage compares offers with the current shop. Use **··· → Trader arrows** to hide them. Thanks to Zovc for the idea.
+- **Blue shop icons** flag higher player bids on the Trading Post.
+- **Buy** and **Sell** keep separate searches, selections and scroll positions during a visit. Hover a recipe or missive in the game if Buddy needs its title.
+
+## Fewer trips as players share prices
+
+Visit each trader once so Buddy learns your reputation. Use **Main** and **Second** for different characters. After two independent installations agree on a rate for the same trader, rank and restock, **Community estimate** can save you another trip. Coverage will take time to build. Check the shop yourself if your rank changes or a rate is missing.
+
+**Share trader prices is checked on the welcome screen.** Both **Continue** and **×** save the current choice. Uncheck it to stay local. You can also receive prices without sharing under **Settings → Trading Post → Community prices**.
+
+Shared reports include the trader, reputation rank, restock, available shop prices, a per-trader code and a verified rate when available. Screenshots, inventory lists and individual bids on your items stay on your PC. Buddy keeps valid estimates through outages and retries pending reports after a restart until just before restock. Turning sharing off clears pending uploads.
+
+## In raids and back at the Château
+
+- Improved bag scans while looting, including partial Heavy Ammunition stacks. If a tooltip covers a slot, move the pointer away. **Tab** still gives you a fresh scan.
+- Improved key and recipe recognition in the stash and lockbox, plus trader and raid detection on smaller and ultrawide layouts.
+- Open a recent expedition inside the launcher, inspect its breakdown and use **Copy to share** for the illustrated report.
+- The always-visible overlay has a softer background. Recording and streaming work with a normal launch. Desktop recordings may include the overlay.
+
+## License change in RC191
+
+You can read, build and change the code, and share free forks under the [HUNGER Buddy Community License 1.0](https://github.com/Wigbolt/HUNGER-Loot-Tracker/blob/v1.0.0-rc.191/LICENSE). Paid versions and fundraising for shared forks are prohibited, including optional donation buttons and links. You can earn money from gameplay videos and livestreams. RC190 and earlier releases keep their original terms.
+
+## Previous releases
+
+## RC190 · Inventory prices
 
 **Merry Christmas!** 🎁
 
@@ -37,8 +71,6 @@ For items worth at least one gold, the small labels leave out copper to save spa
 Happy holidays and good luck getting that loot home!
 
 — Wigbolt
-
-## Previous releases
 
 # HUNGER Buddy 1.0.0-rc.189
 

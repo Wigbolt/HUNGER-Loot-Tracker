@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -31,8 +31,8 @@ partial class Loot {
         }
     }
 
-    static Product[] SharedCandidates(float[] pixels){
-        var scores=Batch.Evaluate(pixels);
+    static Product[] SharedCandidates(float[] pixels)=>SharedFromScores(Batch.Evaluate(pixels));
+    static Product[] SharedFromScores(float[] scores){
         int k=-1;
         float best=.64f;
         for(int i=0;i<iconProducts.Length*3;i++)if(scores[i]>best){best=scores[i];k=i/3;}
@@ -105,6 +105,14 @@ partial class Loot {
     static async Task<string> RecognizeTitle(byte[] ink,Product[] family,bool scaledRetry=false){
         string title=await ReadTitle(ink);
         if(KnownTitle(family,title))return title;
+        // Scaled key titles can lose the crossbar of an 'e' ("Thc"). Try
+        // thicker and thinner strokes, still requiring a full catalogue match.
+        if(family.Length>1 && family.All(p=>p.name.EndsWith(" Key",StringComparison.Ordinal))){
+            title=await ReadTitle(ink,threshold:70);
+            if(KnownTitle(family,title))return title;
+            title=await ReadTitle(ink,threshold:170);
+            if(KnownTitle(family,title))return title;
+        }
         if(family[0].skin || family.Any(p=>p.name.Contains(" Recipe - "))){
             title=await ReadTitle(ink,threshold:122);
             if(KnownTitle(family,title))return title;
@@ -186,25 +194,29 @@ partial class Loot {
             if(scores.Max()>.42f && EpicKeys.Contains(iconProducts[best].name) &&
                 sharedArt.TryGetValue(iconProducts[best],out var keys))return keys;
         }
-        float cutoff=Math.Max(.50f,scores.Max()-.06f);
-        float Score(int i)=>Math.Max(scores[3*i],Math.Max(scores[3*i+1],scores[3*i+2]));
-        var candidates=Enumerable.Range(0,iconProducts.Length).Where(i=>Score(i)>=cutoff)
-            .OrderByDescending(Score).Take(3).Select(i=>iconProducts[i]).ToArray();
+        var candidates=CloseIconCandidates(scores);
         if(candidates.Length==0)return null;
         if(stashCandidates==null || !stashCandidates.SequenceEqual(candidates))stashCandidates=candidates;
         return stashCandidates;
     }
 
+    static Product[] CloseIconCandidates(float[] scores){
+        float cutoff=Math.Max(.50f,scores.Max()-.06f);
+        float Score(int i)=>Math.Max(scores[3*i],Math.Max(scores[3*i+1],scores[3*i+2]));
+        return Enumerable.Range(0,iconProducts.Length).Where(i=>Score(i)>=cutoff)
+            .OrderByDescending(Score).Take(3).Select(i=>iconProducts[i]).ToArray();
+    }
+
     byte[] ReadHoverTitle(Rectangle slot){
         var region=TitleRegion(slot);
-        if(region.Right>2560 || region.Bottom>1440)return null;
+        if(region.Right>2560 || region.Bottom>1440 && region.Bottom*scale>preparedDisplay.Height)return null;
         if(!slot.Contains(GridCursor) || Control.MouseButtons!=MouseButtons.None ||
             GetForegroundWindow()!=gameWindow)return null;
         PlanHover(region); // Preserve immediate title recognition. Rechecks use DXGI.
         using var tile=new Bitmap(TitleWidth,TitleHeight);
         try {
             using var g=Graphics.FromImage(tile);
-            CaptureRegion(g,region.Left,region.Top,region.Width,region.Height,true,true);
+            CaptureRegion(g,region.Left,region.Top,region.Width,region.Height,true,true,extended:region.Bottom>1440);
         }catch(System.ComponentModel.Win32Exception){ForgetTitle();return null;}
         if(!slot.Contains(GridCursor) || GetForegroundWindow()!=gameWindow){ForgetTitle();return null;}
         return TitleInk(tile);

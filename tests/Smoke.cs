@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.IO;
 using System.Drawing;
@@ -21,7 +21,7 @@ class Smoke
             throw new Exception("Expected x64 launcher containing the exact managed build");
         var asm = Assembly.Load(assembly);
         Console.WriteLine("BUILD mvid="+asm.ManifestModule.ModuleVersionId.ToString("N"));
-        var resources = new[]{"guide.dat","currency.dat","maps.dat","wordmark.dat","chateau.jpg","catalog.dat","finds.dat","eyes.dat","digits.dat","notification.wav"};
+        var resources = new[]{"guide.dat","currency.dat","maps.dat","wordmark.dat","chateau.jpg","catalog.dat","finds.dat","eyes.dat","digits.dat","notification.wav","trader.dat","trader90.dat"};
         if(File.Exists(Path.Combine(args[2],"crafting.json")))resources=[..resources,"crafting.json"];
         if(File.Exists(Path.Combine(args[2],"skins.json")))resources=[..resources,"skins.json"];
         if (asm.GetManifestResourceNames().Length != resources.Length) throw new Exception("Resource count");
@@ -29,7 +29,10 @@ class Smoke
         {
             using var stream = asm.GetManifestResourceStream(Path.GetFileNameWithoutExtension(file));
             using var bytes = new MemoryStream();
-            stream.CopyTo(bytes);
+            if(file is "crafting.json" or "skins.json" or "catalog.dat"){
+                using var unpack=new System.IO.Compression.BrotliStream(stream,System.IO.Compression.CompressionMode.Decompress);
+                unpack.CopyTo(bytes);
+            }else stream.CopyTo(bytes);
             if (bytes.Length == 0 || !bytes.ToArray().AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(args[2],file))))
                 throw new Exception("Embedded resource mismatch " + file);
         }

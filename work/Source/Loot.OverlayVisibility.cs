@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 // Copyright (C) 2026 Wigbolt
 using System;
 using System.Drawing;
@@ -9,6 +9,7 @@ using System.Collections.Generic;
 partial class Loot {
     void SyncOverlay(bool focused,bool inventory=false,bool container=false)
     {
+        if(!focused || !overlayEnabled || !hud.locked)ClearTrader();
         if(!focused || !overlayEnabled)CloseBuddyTools();
         if(!focused || !overlayEnabled || !hud.locked || HubOnly || (!inventory && !container))
             HideBagPrices();

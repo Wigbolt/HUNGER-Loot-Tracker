@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 // Copyright (C) 2026 Wigbolt
 using System;
 using System.Drawing;
@@ -28,7 +28,22 @@ partial class Loot {
         }
         g.Restore(state);
     }
-    static void DrawMoney(Graphics g, long value, bool popup, int width, int height, HudStyle style = null)
+    static void OverlayShadow(Graphics g,string text,Font font,Rectangle bounds,bool bold,bool alpha)
+    {
+        using var shadow=new SolidBrush(Color.FromArgb(alpha?180:255,0,0,0));
+        for(int i=0;i<4;i++){
+            var edge=bounds;
+            edge.Offset(i==0?-1:i==1?1:0,i==2?-1:i==3?2:0);
+            OverlayText(g,text,font,edge,bold,shadow);
+        }
+    }
+    static void CounterBackground(Graphics g,Rectangle bounds,HudStyle style,bool alpha=true)
+    {
+        if(!style.frame)return;
+        if(style.mode==0)Hud.StatusShade(g,bounds,alpha);
+        else SlotFrame(g,bounds);
+    }
+    static void DrawMoney(Graphics g, long value, bool popup, int width, int height, HudStyle style = null,bool alpha=true)
     {
         style = style ?? standard;
         int px = popup ? style.gains : style.counter;
@@ -72,7 +87,9 @@ partial class Loot {
                 if (popup && parts[i] == 0) continue;
                 string digits = parts[i].ToString();
                 int number = popup ? digit*digits.Length : widths[i];
-                OverlayText(g, digits, font, new Rectangle(x, 0, number, height),style.Embolden,ink);
+                var box=new Rectangle(x,0,number,height);
+                if(!popup && style.mode==0)OverlayShadow(g,digits,font,box,style.Embolden,alpha);
+                OverlayText(g,digits,font,box,style.Embolden,ink);
                 Coin(g, i, x+number+3, (height - icon + 1) / 2, icon);
                 x += icon + number + (popup ? 9 : gap+3);
             }

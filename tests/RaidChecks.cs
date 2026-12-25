@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 // Compiled only by RaidChecks.ps1. Do not start the live scan loop or contact GitHub.
 using System;
 using System.Drawing;
@@ -10,6 +10,10 @@ class RaidChecks
     [STAThread]
     static int Main(string[] args)
     {
+        if(args.Length==2 && args[0]=="--community")return Loot.CheckCommunityClient(args[1]);
+        if(args.Length==1 && args[0]=="--trader-buy")return Loot.CheckTraderBuy();
+        if(args.Length==4 && args[0]=="--trader-history")return Loot.CheckTraderHistory(args[1],args[2],args[3]);
+        if(args.Length is 3 or 4 && args[0]=="--traders")return Loot.CheckTraders(args[1],args[2],args.Length==4?args[3]:null);
         if(args.Length==1 && args[0]=="--stash-clicks"){Loot.CheckClicks();return 0;}
         if(args.Length==2 && args[0]=="--hover-cost")return Loot.HoverCost(args[1]);
         if(args.Length is 1 or 2 && args[0]=="--storage-tabs")return Loot.StorageTabChecks(args.Length==2?args[1]:null);
@@ -864,6 +868,135 @@ partial class Loot
         Console.WriteLine("PASS 32:9 edge inventory, equipment, cursor and centered loot");
     }
 
+    static void CheckPickupTiming(){
+        using var app=new Loot();
+        app.inContainer=true;
+        app.timingMode=10;
+        void Check(long now,int interval,bool press=false,string held="",string prior=""){
+            app.pulse.Interval=65;
+            app.resumeInterval=0;
+            app.AdvancePickup(press,false,held,prior,now);
+            if(app.pulse.Interval!=interval || app.resumeInterval!=(interval==25?65:0))
+                throw new Exception("Pickup scan interval at "+now);
+        }
+        Check(0,65,true);
+        app.CheckReading("empty",true,0,0,[]);
+        app.scanning=true;
+        app.pickupPress=123;
+        app.ScanTick();
+        if(app.pickupPress!=123)throw new Exception("Busy tick discarded pickup");
+        app.scanning=false;
+        Check(100,25,true);
+        app.suspect="unknown";
+        Check(125,25);
+        Check(160,65,true);
+        Check(450,65,held:"unknown");
+        app.suspect="";
+        app.lostFrames=1;
+        Check(500,65,true);
+        app.lostFrames=0;
+        app.previous="lever";
+        app.CheckReading("gain",false,0,194,[TestItem("Lever Arm",1,1)]);
+        app.awaitingGain=true;
+        Check(600,25);
+        Check(620,65,prior:"lever");
+        if(app.confirmedLoot!=0 || !app.awaitingGain)throw new Exception("Press credited loot");
+        Console.WriteLine("PASS bounded pickup rescan without an early receipt");
+    }
+
+    static void CheckRaidCartridges(){
+        string path=Environment.GetEnvironmentVariable("STASH_PIT_KEY");
+        if(string.IsNullOrEmpty(path))return;
+        using var raw=new Bitmap(path);
+        var saved=scale;
+        try{
+            scale=DisplayScale(raw.Size);
+            using var shot=NormalizeShot(raw);
+            using var bag=new Bitmap(2560,1440){Tag=raw.Size};
+            static Rectangle Cell(int n)=>new(67+(n-1)%10*112,275+(n-1)/10*112,106,106);
+            int tests=0;
+            foreach(int cols in new[]{10,12})
+            foreach(int n in new[]{18,24,26,36,53,54}){
+                // Replay the real 7 and 20 stacks. For 1 use four actual single
+                // digits over the cartridge from slot 53, not a guessed quantity.
+                using var ammo=shot.Clone(Cell(n==54?54:53),shot.PixelFormat);
+                var cell=Cell(n);
+                using var single=shot.Clone(new Rectangle(cell.X+85,cell.Y+77,16,23),shot.PixelFormat);
+                int x=cols==10?1116:107,y=cols==10?731:224;
+                for(int dy=-1;dy<=1;dy++)for(int dx=0;dx<=3;dx++){
+                    using(var g=Graphics.FromImage(bag)){
+                        g.FillRectangle(Brushes.Black,x+328,y-8,122,122);
+                        g.DrawImageUnscaled(ammo,x+336+dx,y+dy);
+                        if(n<53)g.DrawImageUnscaled(single,x+336+85+dx,y+77+dy);
+                    }
+                    CachePixels(bag);
+                    var reading=new Reading();
+                    ReadItems(bag,x,y,cols,4,reading,[false,false,false,true],0);
+                    var result=reading.slots.Single();
+                    if(result.item?.name!="Heavy Ammunition" || result.count!=(n==53?7:n==54?20:1))
+                        throw new Exception($"Cartridge {n} in grid {cols} at {dx},{dy}");
+                    tests++;
+                }
+            }
+            Console.WriteLine($"PASS {tests} shifted heavy ammunition reads in both inventories");
+        }finally{scale=saved;cachedFrame=null;scanPixels=null;}
+    }
+
+    static void CheckCoveredInventory(){
+        Reading Bag(params Entry[] cells){
+            var r=new Reading{valid=true,capacity=19};
+            r.slots.AddRange(cells);
+            return r;
+        }
+        var ammo=TestItem("Heavy Ammunition",1,7);
+        var prior=Bag(ammo,TestItem("Heavy Ammunition",2,7));
+        if(!ContinuesBag(prior,Bag(TestItem("Pitch",1,3),TestItem("Heavy Ammunition",2,7),TestItem("Heavy Ammunition",3,8))) ||
+           ContinuesBag(prior,Bag(ammo)) || ContinuesBag(prior,Bag(ammo,TestItem("Heavy Ammunition",2,6))) ||
+           ContinuesBag(prior,Bag(ammo,TestItem("Heavy Ammunition",2,-1))) ||
+           ContinuesBag(prior,Bag(ammo,TestItem("Tail Hair",2,1))))
+            throw new Exception("Unsafe pickup behind a covered inventory heading");
+        Console.WriteLine("PASS shifted and duplicate stacks, loss, unreadable and replaced slots");
+        string root=Environment.GetEnvironmentVariable("LOOT_COVERED_BAG");
+        if(string.IsNullOrEmpty(root))return;
+        using var worker=new Scanner();
+        foreach(int id in new[]{20,24,26,71,80,97}){
+            using var frame=new Bitmap(Path.Combine(root,$"frame{id}.png"));
+            var read=worker.Read(frame,false,0,0,26).GetAwaiter().GetResult();
+            if(id is 20 or 26 && (PouchAnchor(frame,1314,139) || !PouchAnchor(frame,1314,139,true) ||
+               read is not {FromPouch:true} || worker.Read(frame,false,0).GetAwaiter().GetResult()!=null))
+                throw new Exception("Dim pouch should only continue a known inventory "+id);
+            if(read?.Reading.slots.Find(e=>e.item?.name=="Grape Must")?.count!=12 ||
+               read.Reading.slots.Find(e=>e.item?.name=="Heavy Ammunition")?.count!=9)
+                throw new Exception("Unstable ultrawide stack "+id);
+        }
+        Console.WriteLine("PASS 32:9 coin anchor, Grape Must x12 and Heavy Ammunition x9");
+        foreach(var (file,cap) in new[]{("pitch",0),("pitch",18),("V09-162",26),("V14-220",5),("Short-71",21)}){
+            using var frame=new Bitmap(Path.Combine(root,file+".png"));
+            if(worker.Read(frame,false,0,0,cap).GetAwaiter().GetResult()!=null)
+                throw new Exception("Accepted a covered slot or unverified capacity "+file);
+        }
+        foreach(var (before,after,repeat,item,count) in new[]{
+            ("before","pitch","pitch","Pitch",3),("Short-69","Short-72","Short-73","Delicate Tongs",1)}){
+            using var app=new Loot();
+            data=null;
+            long value=(long)TestItem(item,1,count).item.price*count;
+            int index=0;
+            foreach(string file in new[]{before,before,after,repeat,repeat,repeat}){
+                using var frame=new Bitmap(Path.Combine(root,file+".png"));
+                var read=worker.Read(frame,false,0,0,app.KnownBagCapacity).GetAwaiter().GetResult();
+                if(read==null || (index==2 && !read.FromPouch) || (read.FromPouch && !ContinuesBag(data,read.Reading)))
+                    throw new Exception("Missed bag "+file);
+                app.Live(frame,read);
+                // The tongs tooltip hides equipment on the first scan. Allow another clear frame.
+                if(app.loot!=(index<2?0:value) || (index<3 && app.confirmedLoot!=0) ||
+                   (index>=4 && app.confirmedLoot!=value))
+                    throw new Exception($"Pickup {file} {index} expected {value}, got {app.loot}/{app.confirmedLoot}");
+                index++;
+            }
+            Console.WriteLine($"PASS {item} x{count} confirmed once without Tab");
+        }
+    }
+
     public static void CheckRaid()
     {
         Init();
@@ -877,6 +1010,7 @@ partial class Loot
         CheckReportReference();
         CheckContainerCraft();
         CheckTradeContext();
+        CheckSmallBagOffers();
         CheckStorage();
         CheckRecoveryCases();
         CheckRevealProgress();
@@ -1075,5 +1209,8 @@ partial class Loot
             app.CheckReading("new unit",true,0,plates.item.price,new[]{plates,TestItem(plates.item.name,2,3)});
         }
         Console.WriteLine("PASS gear, swaps, consumption, split stacks, rollovers and partial starts");
+        CheckPickupTiming();
+        CheckRaidCartridges();
+        CheckCoveredInventory();
     }
 }

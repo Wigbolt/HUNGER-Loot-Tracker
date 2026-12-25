@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 # Run in a Git checkout. Keep Check-Engineering.ps1 for the frozen RC163 audit.
 param([switch]$MetadataOnly)
 $ErrorActionPreference='Stop'

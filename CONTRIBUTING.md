@@ -20,7 +20,7 @@ Use Windows x64, Git, PowerShell and the .NET 10 SDK. From the repository root r
 
 The smoke check validates the compiled assembly, references and embedded data. It does not open HUNGER. For UI changes, test the affected flow on 1440p and report which other resolutions were simulated or tested on hardware. Check that a pickup followed by opening Tab never counts twice. Include an empty or uncertain reading as well as a successful one.
 
-Keep pull requests scoped. Describe the original symptom and how to reproduce the fix. Contribute only material you can share under the applicable license. Original code is GPL-3.0-only. Leave binaries, personal diagnostics and unrelated assets out of patches.
+Keep pull requests scoped. Describe the original symptom and how to reproduce the fix. Contribute only material you can share under the applicable license. Original code is licensed under the [HUNGER Buddy Community License 1.0](LICENSE). Leave binaries, personal diagnostics and unrelated assets out of patches.
 
 ## Simulate inventory changes
 

@@ -273,6 +273,28 @@ partial class Loot {
             brush.DrawLine(Pens.White,0,108,109,108);
             Expect(StorageScan.StorageRims(tile,2,3),"last row lost");
         }
+        // Replacing a stack in a different slot keeps the capacity badge unchanged.
+        // Partial scrolls and disagreeing pages must not evict the other identical key.
+        var relocation=new StorageScan();
+        var beforeMove=new Shelf(3,80,new(){[1]=a,[2]=a,[3]=b});
+        relocation.Merge(beforeMove);relocation.Merge(beforeMove);
+        var original=relocation.Current;
+        var fragment=new Shelf(3,80,new(){[4]=c});
+        var afterMove=new Shelf(3,80,new(){[1]=a,[3]=b,[4]=c});
+        var obscured=new Shelf(3,80,new(afterMove.Read));
+        obscured.Unread[2]=new(179,275);
+        var partialMove=afterMove with {Partial=true,Titled=4};
+        Expect(!relocation.Merge(fragment) && !relocation.Merge(fragment) &&
+            !relocation.Merge(partialMove) && !relocation.Merge(partialMove) &&
+            !relocation.Merge(obscured) && !relocation.Merge(obscured) &&
+            !relocation.Merge(afterMove with {Read=new(){[2]=a,[3]=b,[4]=c}}) &&
+            !relocation.Merge(afterMove) && relocation.Current==original && relocation.Verifying,
+            "single displaced slot accepted without two matching full pages");
+        Expect(relocation.Merge(afterMove) && !relocation.Verifying && relocation.Current.Complete &&
+            relocation.Current.Vendor==8680 && relocation.Current.Slots[1]==a && relocation.Current.Slots[4]==c &&
+            !relocation.Current.Slots.ContainsKey(2) && original.Slots[2]==a && original.Vendor==11500,
+            "single displaced slot left the old stack or stalled verification");
+
         // Same art in adjacent key slots requires an unambiguous row.
         var layout=new Storage{Capacity=80,Used=10,Slots=new(){[1]=a,[2]=b,[11]=c,[12]=b}};
         var neighbours=new Dictionary<int,Stock>{{-10,a},{-9,b},{0,c},{1,b}};

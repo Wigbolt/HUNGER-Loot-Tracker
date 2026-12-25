@@ -2,6 +2,7 @@
 using System;
 using System.Drawing;
 using System.Diagnostics;
+using System.Runtime.Intrinsics.X86;
 using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
@@ -30,7 +31,10 @@ partial class Loot {
     [ThreadStatic] static Dictionary<(int,int,bool),Counter> counters;
     sealed record Counter(uint[] Columns,int Amount);
     static int CachedAmount(Bitmap b,int x,int y,bool coin) {
-        if(counters==null || ScaledInput(b)) return Amount(b,x,y,coin);
+        // On native scan buffers Amount already checks the complete 26x23 mask
+        // in PackedRead. Avoid rebuilding the same mask one pixel at a time.
+        if(counters==null || ScaledInput(b) || (!coin && Avx2.IsSupported && ReferenceEquals(b,cachedFrame)))
+            return Amount(b,x,y,coin);
         Span<uint> ink=stackalloc uint[coin?47:26];
         for(int i=0;i<ink.Length;i++) {
             uint column=0;

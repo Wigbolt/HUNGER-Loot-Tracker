@@ -18,14 +18,33 @@ partial class Loot {
     LootList recentList;
 
     readonly Dictionary<string,int> freeFinds=new();
-    // A drag can show the bag item alongside an unreadable box, then neither.
+    // A drag can show the source alongside an unreadable destination, then neither.
     // Only reconcile the pickup counter once the destination is actually read.
-    Reading pickupOverlap, pickupGap;
+    Reading pickupBefore, pickupOverlap, pickupGap;
     Entry pickupSource;
     long pickupUntil;
 
-    int MovedToBox(bool partial,int issues,out string name){
+    static bool SamePickupLayout(Reading a,Reading b)=>a.capacity==b.capacity &&
+        a.equipped.Count==b.equipped.Count &&
+        a.equipped.TrueForAll(p=>b.equipped.Exists(e=>e.slot==p.slot && e.item==p.item && e.count==p.count));
+
+    // A withdrawal must expose one previously empty bag slot next to the
+    // same unique boxed stack. Repeated overlaps must agree on that slot.
+    bool WithdrawalOverlap(Reading before,Entry target){
+        if(before==null || target.slot<1 || target.slot>data.capacity || target.sharedIcon!=null ||
+           !SamePickupLayout(before,data) ||
+           (pickupOverlap!=null && !pickupOverlap.slots.Exists(e=>e.item==null && e.slot==target.slot)))return false;
+        var source=before.slots.Find(e=>e.slot==100);
+        return source?.item!=null && source.count>0 && (target.count<1 || target.count==source.count) &&
+            !before.slots.Exists(e=>e.slot==target.slot || e!=source && e.item==source.item) &&
+            !before.equipped.Exists(e=>e.item==source.item) &&
+            SameContents(before.slots,data.slots,null,target);
+    }
+
+    int MovedAcrossBox(bool partial,int issues,out string name){
         name=null;
+        var before=pickupBefore;
+        pickupBefore=null;
         if(origin!="AUTO" || !data.full || !data.lockboxVisible || !data.slingVisible ||
            data.cachedBox || data.cachedSling || data.gearPartial || data.provisional || data.ambiguous){
             pickupOverlap=null;
@@ -33,28 +52,32 @@ partial class Loot {
         }
         long now=Environment.TickCount64;
         if(partial){
-            if(issues==1 && data.slots.Exists(e=>e.slot==100 && e.item==null) &&
-               data.slots.TrueForAll(e=>e.slot==100 || (e.item!=null && e.count>0))){
+            var target=issues==1?data.slots.Find(e=>e.item==null):null;
+            if(target!=null && (target.slot==100 || WithdrawalOverlap(before,target)) &&
+               data.slots.TrueForAll(e=>e==target || (e.item!=null && e.count>0))){
                 if(pickupOverlap==null || pickupGap!=null)pickupUntil=now+BoxMoveWindowMs;
+                if(target.slot!=100)pickupBefore=before;
                 pickupOverlap=data;
                 pickupGap=null;
             }else pickupOverlap=null;
             return 0;
         }
+        pickupBefore=data;
         var prior=pickupOverlap;
         if(prior==null)return 0;
         pickupOverlap=null;
-        if(now>pickupUntil || data.capacity!=prior.capacity ||
-           prior.equipped.Count!=data.equipped.Count ||
-           prior.equipped.Exists(p=>!data.equipped.Exists(e=>e.slot==p.slot && e.item==p.item && e.count==p.count)))return 0;
-        var box=data.slots.Find(e=>e.slot==100);
-        if(box==null){
+        if(now>pickupUntil || !SamePickupLayout(prior,data))return 0;
+        var unread=prior.slots.Find(e=>e.item==null);
+        if(unread==null)return 0;
+        var destination=data.slots.Find(e=>e.slot==unread.slot);
+        if(destination==null){
             if(pickupGap==null){
                 if(prior.slots.Count!=data.slots.Count+2)return 0;
-                var bag=prior.slots.FindAll(e=>e.slot!=100);
+                var known=prior.slots.FindAll(e=>e!=unread);
                 Entry missing=null;
-                foreach(var e in bag){
-                    if(e.slot>=100 || !SameContents(bag,data.slots,e,null))continue;
+                foreach(var e in known){
+                    if(unread.slot==100 ? e.slot>=100 : e.slot!=100)continue;
+                    if(!SameContents(known,data.slots,e,null))continue;
                     if(missing!=null)return 0;
                     missing=e;
                 }
@@ -66,16 +89,16 @@ partial class Loot {
             pickupOverlap=prior;
             return 0;
         }
-        if(pickupGap==null || box.item!=pickupSource.item || box.count!=pickupSource.count ||
-           !SameContents(pickupGap.slots,data.slots,null,box))return 0;
-        name=box.item.name;
-        return box.count;
+        if(pickupGap==null || destination.item!=pickupSource.item || destination.count!=pickupSource.count ||
+           !SameContents(pickupGap.slots,data.slots,null,destination))return 0;
+        name=destination.item.name;
+        return destination.count;
     }
 
     void ObserveLoot(int issues){
-        if(start==null || origin=="FILE" || movingSource!=null){pickupOverlap=null;return;}
+        if(start==null || origin=="FILE" || movingSource!=null){pickupBefore=pickupOverlap=null;return;}
         bool partial=issues!=0 || data.provisional || data.ambiguous || data.gearPartial;
-        int moved=MovedToBox(partial,issues,out string movedName);
+        int moved=MovedAcrossBox(partial,issues,out string movedName);
         if(partial && origin!="AUTO")return;
         void Observe(string name,int quantity,long value){
             pickupCounts.TryGetValue(name,out var tally);

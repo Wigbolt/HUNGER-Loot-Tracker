@@ -86,6 +86,28 @@ partial class Loot {
             Verify(run.results==1 && run.detectedOutcome==DialogResult.No,"1680 no duplicate report");
             Verify(run.ReadDetail(PartyArea,ReadParty)==1,"1680 solo");
             Verify(run.ReadDetail(FooterArea,b=>FooterMap(b,true))==Farm,"1680 fallback map");
+            // Preserve the top-right XP row when fitting a 16:10 HUD to a 4:3 display.
+            using(var resized=new Bitmap(1600,1200)){
+                using(var g=Graphics.FromImage(resized)){
+                    g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode=PixelOffsetMode.Half;
+                    g.DrawImage(xp,new Rectangle(0,0,1600,300),new Rectangle(0,0,1680,315),GraphicsUnit.Pixel);
+                    g.DrawImage(xp,new Rectangle(0,300,1600,900),new Rectangle(0,105,1680,945),GraphicsUnit.Pixel);
+                }
+                Frame(resized);
+                using var projected=Session();
+                projected.start=new();
+                for(int i=0;i<16 && !projected.reported;i++){
+                    sceneTime=sceneTime.AddMilliseconds(200);
+                    projected.ProbeResult();
+                }
+                Verify(projected.results==1 && projected.detectedOutcome==DialogResult.No,"Failed raid after 4:3 resize");
+                Verify(projected.party==1,$"Solo after 16:10 to 4:3 resize, read {projected.party}");
+                using(var g=Graphics.FromImage(resized))
+                    g.FillRectangle(Brushes.Black,PhysicalBounds(new Rectangle(PartyArea.X+298,PartyArea.Y,20,24),scale,Point.Empty));
+                Verify(projected.ReadDetail(PartyArea,ReadParty)==0,"Obscured group size stays unknown");
+                Frame(xp);
+            }
             using var fallback=Session();
             fallback.start=new();
             for(int j=0;j<14;j++){sceneTime=sceneTime.AddMilliseconds(180);fallback.ProbeResult();}

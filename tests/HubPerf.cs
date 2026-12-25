@@ -7,7 +7,12 @@ using System.Windows.Forms;
 using System.Collections.Generic;
 
 class HubPerf {
-    [STAThread] static void Main(string[] args){FixtureInput.GuardBenchmark();Loot.CompareHub(args[0],int.Parse(args[1]),bool.Parse(args[2]));}
+    [STAThread] static void Main(string[] args){
+        FixtureInput.GuardBenchmark();
+        // Select the simulated GDI path before Loot initializes its capture settings.
+        Environment.SetEnvironmentVariable("LOOT_DXGI","0");
+        Loot.CompareHub(args[0],int.Parse(args[1]),bool.Parse(args[2]));
+    }
 }
 partial class Loot {
     static Loot(){positionFile=Path.Combine(AppContext.BaseDirectory,"position.txt");}
@@ -25,6 +30,7 @@ partial class Loot {
         g.DrawImage(simImage,new Rectangle(tx,ty,w,h),x+pan,y,w,h,GraphicsUnit.Pixel);
     }
     public static void CompareHub(string file,int ticks,bool overSlot){
+        if(useDxgi)throw new InvalidOperationException("Hub replay requires simulated capture");
         Init();LoadDigits();Application.EnableVisualStyles();
         using var source=new Bitmap(file);
         using var app=new Loot{autoStart=true};
@@ -78,7 +84,7 @@ partial class Loot {
                     double ms=Stopwatch.GetElapsedTime(begin).TotalMilliseconds;
                     if(app.scanning || app.AwaitingSpawn!=(DisplayScale(simBounds.Size)>0) || app.inventoryOpen || app.cycle.Status!="Waiting for spawn" ||
                        app.hud.Visible!=(mode==0) || app.frameProblem!=null || app.pulse.Interval!=145)
-                        throw new Exception($"Invalid idle scene {width}x{height} {i} {mode} {app.cycle.Status} {app.frameProblem}");
+                        throw new Exception($"Invalid idle scene {width}x{height} {i} {mode} {app.cycle.Status} {app.frameProblem} scanning={app.scanning} awaiting={app.AwaitingSpawn} inventory={app.inventoryOpen} hud={app.hud.Visible} pulse={app.pulse.Interval} prepared={app.preparedDisplay}");
                     if(i>=0)costs[mode].Add(ms);
                 }
                 if(app.hud.Renderer!="dcomp" || app.hud.Commits!=commits)

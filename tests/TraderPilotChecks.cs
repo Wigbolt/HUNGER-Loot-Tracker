@@ -489,6 +489,38 @@ partial class Loot {
             reopen.Offer(Fresh()).GetAwaiter().GetResult();
             Check(reopen.Configured&&reopen.Mode==0&&stopped.Reads+stopped.Writes==0,"persistent opt out");
         }
+        var clock=new SyncClock();
+        var now=clock.GetUtcNow();
+        var small=new TraderSnapshot(now,"Live","Eloise",1,now.AddMinutes(15),[new("Items",1,"Gold Key",1,2048)],[]);
+        var other=small with {Vendor="Louis",Inventory=[new("Items",1,"Gold Key",1,2560)]};
+        var high=new PilotResult("Eloise",1,now.AddMinutes(30).ToUnixTimeSeconds(),120,2,[]);
+        var wire=new PilotFixture();
+        TraderPilot OpenHints()=>new(Path.Combine(tmp,"hints"),new HttpClient(wire,false),clock);
+        using(var hints=OpenHints()){
+            hints.Configure(1);
+            hints.Remember(small);
+            void Update(params PilotResult[] rows){
+                wire.Response=JsonSerializer.Serialize(rows,JsonSerializerOptions.Web);
+                hints.Refresh().GetAwaiter().GetResult();
+            }
+            Update(high);
+            Check(hints.Hint("Gold Key")==null,"contradictory hint");
+            clock.Advance(301);
+            Update(high with {Roll=80});
+            Check(hints.Hint("Gold Key")?.Contains("20s 48c")==true,"corrected hint after refresh");
+            hints.Remember(other);
+            clock.Advance(301);
+            Update(high,high with {Vendor="Louis",Roll=100});
+            Check(hints.Hint("Silver Key")?.Contains("Louis R1")==true,"best compatible hint after refresh");
+        }
+        using(var hints=OpenHints()){
+            hints.Remember(small);
+            hints.Remember(other);
+            Check(hints.Hint("Gold Key")?.Contains("Louis R1")==true,"conflicting hint after reload");
+            clock.Advance(301);
+            Check(hints.Hint("Gold Key")?.Contains("Eloise R1")==true,"expired bid still blocks hint");
+            Check(wire.Reads==3 && wire.Writes==0,"unexpected hint traffic");
+        }
         Directory.Delete(tmp,true);
         Console.WriteLine("PASS pilot consent, deduplication, historical isolation, expiry, rank, directions and offline fallback");
     }

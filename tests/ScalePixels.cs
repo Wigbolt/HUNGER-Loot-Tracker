@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Drawing;
+using System.Linq;
 
 partial class Loot
 {
@@ -8,8 +9,83 @@ partial class Loot
     {
         Init();
         LoadDigits();
+        CheckWorkerCounters();
+        CheckStackCover();
+        CheckCoveredDigits();
         Console.WriteLine($"PASS stack checks {CheckScalePixels()}");
         return 0;
+    }
+
+    // Hide the artwork, leaving only the slot rim and a legible counter.
+    static void CheckCoveredDigits()
+    {
+        using var frame=new Bitmap(2560,1440);
+        int kept=0,stale=0,missed=0;
+        foreach(int cols in new[]{10,12}){
+            int x=(cols==10?1116:107)+112*(cols-1),y=cols==10?731:224;
+            using(var g=Graphics.FromImage(frame)){
+                g.Clear(Color.Black);
+                for(int i=0;i<cols;i++)g.DrawRectangle(Pens.White,x-112*i,y,105,105);
+            }
+            var old=TestItem("Heavy Ammunition",cols,1);
+            old.bounds=new Rectangle(x,y,106,106);
+            var prior=new Reading{valid=true,full=cols==12,capacity=cols,slots={old}};
+            void Draw(int n,int dx,int dy){
+                using(var g=Graphics.FromImage(frame))g.FillRectangle(Brushes.Black,x+74,y+77,26,23);
+                void Digit(int d,int right){
+                    var points=glyphs[d];
+                    int left=x+74+right+dx-points.Max(p=>p.X),top=y+80+dy-points.Min(p=>p.Y);
+                    foreach(var p in points)frame.SetPixel(left+p.X,top+p.Y,Color.White);
+                }
+                Digit(n%10,24);
+                if(n>=10)Digit(n/10,11);
+                if(RaidAmount(frame,old.item,x+74,y+77)!=n)throw new Exception($"Fixture {n} at {dx},{dy}");
+            }
+            foreach(int n in new[]{4,7,14,15}){
+                Draw(n,0,0);
+                old.count=n;
+                old.counter=StackFoot(frame,old.bounds);
+                foreach(int m in new[]{4,7,14,15})
+                for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){
+                    Draw(m,dx,dy);
+                    ReadPanel(frame,cols,out var current);
+                    if(!current.valid || current.capacity!=cols || current.slots.Count!=0)
+                        throw new Exception("Expected covered slot in intact grid");
+                    RestoreCoveredStacks(frame,prior,current);
+                    if(n!=m)stale+=current.slots.Count;
+                    else if(current.slots.SingleOrDefault() is Entry e && e.slot==cols && e.item==old.item && e.count==n)kept++;
+                    else missed++;
+                }
+            }
+        }
+        Console.WriteLine($"Covered counters: kept={kept} missed={missed} stale={stale}");
+        if(missed!=0 || stale!=0)throw new Exception("Covered stack regression");
+    }
+
+    static void CheckWorkerCounters()
+    {
+        using var frame=new Bitmap(2560,1440);
+        counters=new();
+        try {
+            CachePixels(frame);
+            const int x=2560-26, y=1440-23;
+            // Last legal crop. Change one digit, erase the ink, then restore it.
+            foreach(int n in new[]{14,15,15,1,14}){
+                for(int j=0;j<23;j++)Array.Clear(scanPixels,(y+j)*2560+x,26);
+                if(n!=1)foreach(var p in glyphs[n])
+                    scanPixels[(y+4+p.Y)*2560+x+4+p.X]=0x9f9f9f;
+                if(CachedAmount(frame,x,y,false)!=n || ReadAmount(frame,x,y,false,158,default)!=n)
+                    throw new Exception("Worker counter "+n);
+            }
+            if(System.Runtime.Intrinsics.X86.Avx2.IsSupported && counters.Count!=0)
+                throw new Exception("Duplicate native stack cache");
+            if(CachedAmount(frame,100,100,true)!=-1 || !counters.ContainsKey((100,100,true)))
+                throw new Exception("Coin cache changed");
+        } finally {
+            cachedFrame=null;
+            scanPixels=null;
+            counters=null;
+        }
     }
 
     static int CheckScalePixels()

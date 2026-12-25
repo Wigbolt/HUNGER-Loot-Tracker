@@ -153,6 +153,8 @@ partial class Loot {
         }
         (int id,Stock item) isolated;
         static bool SameHeader(Shelf a,Shelf b)=>a.Used==b.Used && a.Capacity==b.Capacity;
+        static bool FullPage(Shelf page)=>!page.Partial && page.Read.Count==page.Used &&
+            page.Unread.Keys.All(page.Read.ContainsKey);
         public string ResetReason {get;private set;}
         // Require independent evidence for a new layout. No overlap is normal
         // after a fast scroll. A lone contradictory icon isn't a reorder.
@@ -181,6 +183,10 @@ partial class Loot {
             if(reset){
                 bool displaced=excess && newIds>=2 && repeated && frame.Read.Count(p=>
                     !Current.Slots.ContainsKey(p.Key) && pending.Read.TryGetValue(p.Key,out var v) && v==p.Value)>=2;
+                // A single displaced stack needs two matching views of every occupied slot.
+                if(excess && newIds==1 && repeated && FullPage(frame) && FullPage(pending) &&
+                    frame.Read.All(p=>pending.Read.TryGetValue(p.Key,out var prior) && prior==p.Value))
+                    displaced=true;
                 if(!repeated || !(header || confirmed>=2 || displaced)){
                     pending=frame;
                     return false;

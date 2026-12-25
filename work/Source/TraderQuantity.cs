@@ -3,6 +3,21 @@ using System.Drawing;
 
 partial class Loot
 {
+    static int? ScaledTraderBadge(Bitmap frame,int left,int top,Product item)
+    {
+        // A reduced capture may still have the regular trader font. Only retry
+        // an unread counter, never use a capacity or a key charge as a stack.
+        if(item?.max>1)
+            return TinyStack(frame,left,top,item.max,SmallBadge(frame,left,top));
+        // A bag does not stack. Its capacity has the inventory grid immediately
+        // before the digit. A two-digit badge places the grid farther left.
+        for(int x=left-10;x<=left-5;x++)
+            for(int y=top+3;y<=top+5;y++)
+                if(BagGlyph(frame,x,y))
+                    return SmallBadge(frame,left,top) is int n && n is >=2 and <=9 ? n : null;
+        return null;
+    }
+
     static int? TraderQuantity(Bitmap frame, int x, int y, bool wide)
     {
         int width = wide ? 218 : 106;

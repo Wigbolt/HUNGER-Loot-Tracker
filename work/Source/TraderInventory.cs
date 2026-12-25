@@ -104,12 +104,15 @@ partial class Loot
                 for (int dy = -1; dy <= 1; dy++)
                     for (int dx = -1; dx <= 1; dx++)
                     {
+                        if(dx==0 && dy==0)continue;
                         if (TraderQuantity(frame, x + dx, top + dy, wide) is not int candidate) continue;
                         if (badge.HasValue && badge != candidate) { votes = -100; continue; }
                         badge = candidate;
                         votes++;
                     }
-                if (votes < 2) badge = votes == 0 ? TraderSingleBadge(frame, x + width - 32, top + 77) : null;
+                if (votes < 2) badge = votes == 0 ?
+                    TraderSingleBadge(frame, x + width - 32, top + 77) ??
+                    ScaledTraderBadge(frame, x + width - 32, top + 77, product) : null;
             }
             bids.Add(new TraderBid(section, slot, product.name, badge, price));
         }

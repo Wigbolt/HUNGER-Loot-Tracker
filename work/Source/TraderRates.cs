@@ -40,7 +40,7 @@ partial class Loot {
     }
 
     sealed class TraderRates {
-        readonly Dictionary<string,TraderSnapshot> latest=new();
+        readonly Dictionary<string,LocalVisit> latest=new();
         readonly Dictionary<string,TraderRate> rates=new();
         readonly Dictionary<(string,int,string,int?),List<(DateTimeOffset End,int Price)>> asks=new();
         TraderSnapshot handled;
@@ -62,7 +62,7 @@ partial class Loot {
                 }
             }
             if(s.Source!="Live"||latest.TryGetValue(s.Vendor,out var old)&&old.Seen>s.Seen)return;
-            latest[s.Vendor]=s;
+            latest[s.Vendor]=new(s);
             if(s.Restock is DateTimeOffset until&&TraderRoll(s) is int roll)
                 rates[s.Vendor]=new(s.Vendor,s.Rank,roll,until,Observed:s.Seen);
             else if(!rates.TryGetValue(s.Vendor,out var known)||known.Rank!=s.Rank||
@@ -70,18 +70,39 @@ partial class Loot {
                 s.Inventory.Any(q=>q.Copper!=null&&known.Bid(q) is int price&&price!=q.Copper))
                 rates.Remove(s.Vendor);
         }
-        public int? Rank(string vendor)=>latest.GetValueOrDefault(vendor)?.Rank;
+        public int? Rank(string vendor)=>latest.GetValueOrDefault(vendor)?.Snapshot.Rank;
+        static bool CurrentBids(TraderSnapshot s,DateTimeOffset now)=>
+            s.InventorySeen && s.Rank is >=1 and <=4 && s.Restock is DateTimeOffset end &&
+            end>now.AddSeconds(5) && end-s.Seen<=TimeSpan.FromDays(7) && s.Seen<=now && s.Seen>=now.AddHours(-6);
+        static bool EligibleBid(TraderQuote q)=>q is {TooltipOnly:false,Slot:>0,Copper:>0,
+            Section:"Items" or "Equipment" or "Toolbelt"};
+        // A single bid can contradict a roll. Recheck expiry on every hover,
+        // but compare the inventory only when the visit or roll changes.
+        public sealed class LocalVisit(TraderSnapshot snapshot){
+            public TraderSnapshot Snapshot {get;}=snapshot;
+            public DateTimeOffset Seen=>Snapshot.Seen;
+            int checkedRoll;
+            bool compatible;
+            public bool Allows(PilotResult p,DateTimeOffset now){
+                if(p.Rank!=Snapshot.Rank || p.Votes<2 || p.Roll is not (>=80 and <=120) ||
+                    p.Until<=now.ToUnixTimeSeconds()+5 || p.Until>now.AddDays(7).ToUnixTimeSeconds())return false;
+                if(!CurrentBids(Snapshot,now))return true;
+                if(checkedRoll!=p.Roll.Value){
+                    compatible=!Snapshot.Inventory.Any(q=>EligibleBid(q) &&
+                        TraderPrediction(q.Name,p.Rank,p.Roll.Value) is int bid && bid!=q.Copper);
+                    checkedRoll=p.Roll.Value;
+                }
+                return compatible;
+            }
+        }
         public SeenBid[] CompareItem(TraderSnapshot here,TraderQuote item,DateTimeOffset now){
             if(here is not {Source:"Live",InventorySeen:true} || item is not {Copper:>0,TooltipOnly:false} ||
                TraderBaseCopper(item.Name) is not int price || !here.Inventory.Contains(item))return [];
-            var cutoff=now.AddSeconds(5);
             SeenBid Read(TraderSnapshot s){
-                if(!s.InventorySeen || s.Rank is <1 or >4 || s.Restock is not DateTimeOffset end ||
-                   end<=cutoff || end>s.Seen.AddDays(7) || s.Seen>now || s.Seen<now.AddHours(-6))return null;
+                if(!CurrentBids(s,now))return null;
                 int? bid=null;
                 foreach(var q in s.Inventory){
-                    if(q.Name!=item.Name || q.TooltipOnly || q.Section is not ("Items" or "Equipment" or "Toolbelt") ||
-                       q.Slot<1 || q.Copper is not >0)continue;
+                    if(q.Name!=item.Name || !EligibleBid(q))continue;
                     if(bid!=null && bid!=q.Copper)return null;
                     bid=q.Copper;
                 }
@@ -99,8 +120,8 @@ partial class Loot {
             }
             if(Read(here) is not SeenBid local || local.Copper!=item.Copper)return [];
             var rows=new List<SeenBid>{local};
-            foreach(var s in latest.Values)
-                if(s.Vendor!=here.Vendor && Read(s) is SeenBid other)rows.Add(other);
+            foreach(var visit in latest.Values)
+                if(visit.Snapshot.Vendor!=here.Vendor && Read(visit.Snapshot) is SeenBid other)rows.Add(other);
             return rows.OrderByDescending(r=>r.Copper).ThenByDescending(r=>r.Vendor==here.Vendor)
                 .ThenBy(r=>r.Vendor).ToArray();
         }
@@ -123,9 +144,8 @@ partial class Loot {
                 Math.Abs((current.End-here.Restock.Value).TotalSeconds)>5)return [];
             if(remote!=null){
                 foreach(var p in remote){
-                    if(active.ContainsKey(p.Vendor)||p.Votes<2||p.Roll is not (>=80 and <=120)||
-                        p.Rank!=Rank(p.Vendor)||p.Until<=cutoff.ToUnixTimeSeconds()||
-                        p.Until>now.AddDays(7).ToUnixTimeSeconds())continue;
+                    if(active.ContainsKey(p.Vendor)||!latest.TryGetValue(p.Vendor,out var visit)||
+                        !visit.Allows(p,now))continue;
                     active[p.Vendor]=new(p.Vendor,p.Rank,p.Roll.Value,DateTimeOffset.FromUnixTimeSeconds(p.Until),true,p.RollReceived);
                 }
             }

@@ -54,14 +54,16 @@ partial class Loot
     static readonly byte[] duoMask=Convert.FromBase64String("AAAAAAAAAAAAAAAAAAAeAAD8AACQAwAADgAAOAAAcAAA4AAAwAAAgDkAAH8AAPwBAAAAAAAAAAAAAAA=");
     static int ReadParty(Bitmap b)
     {
-        bool tall=MatchesEndText(b,tallPartyIcon,268,0,15,12,2,false) &&
-            (MatchesEndText(b,tallParty,0,0,106,7,2,false) ||
-             (Native1050(b) && MatchesEndText(b,party1050,0,0,106,7,2,false)));
+        // A rescaled result can retain its original kerning. Match the label and
+        // icon on this tile before using the corresponding Solo glyph.
+        bool icon=MatchesEndText(b,tallPartyIcon,268,0,15,12,2,false);
+        bool compact=icon && MatchesEndText(b,party1050,0,0,106,7,2,false);
+        bool tall=compact || (icon && MatchesEndText(b,tallParty,0,0,106,7,2,false));
         if(!tall && (!MatchesEndText(b,partyIcon,260,0,15,12,2,false) ||
            (!MatchesEndText(b,partyMask,0,0,106,7,2,false) &&
             TextCorrelation(b,partyMask,0,0,106,7,2)<.78)))return 0;
         if(tall && (MatchesEndText(b,tallSolo,292,0,26,18,1,false) ||
-            (Native1050(b) && MatchesEndText(b,solo1050,292,0,26,18,1,false))))return 1;
+            (compact && MatchesEndText(b,solo1050,292,0,26,18,1,false))))return 1;
         var points=new List<Point>();
         for(int y=0;y<18;y++) for(int x=292;x<318;x++)
             if(Ink(b,x,y)) points.Add(new Point(x,y));

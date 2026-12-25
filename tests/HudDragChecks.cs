@@ -9,6 +9,39 @@ partial class Loot {
         Init();
         CheckHudDrag();
     }
+    static void CheckShiftedHud(){
+        // A visible End raid button must not change the next capture, including
+        // split and centred inventories when switching to ultrawide and back.
+        var style=new HudStyle{side="Left",counter=30};
+        var icon=PanelRecognition.Inventory;
+        foreach(var (width,left) in new[]{(1280,0),(2560,0),(2560,640),(1280,0)}){
+            var area=new Rectangle(0,0,width,720);
+            using var frame=new WideFrame(area.Size,CaptureMode.Raid);
+            var box=new Rectangle(left+266,49,style.HudWidth,style.HudHeight);
+            var pos=style.Buttons(box,area);
+            foreach(var (dx,dy) in new[]{(6,-7),(0,-8)}){
+                using(var g=Graphics.FromImage(frame.Image)){
+                    g.Clear(Color.Black);
+                    foreach(var (x,y) in new[]{(5,5),(17,5),(29,5),(17,17),(5,29)})
+                        g.FillRectangle(Brushes.White,left+(icon.X+x-4)*.5f+dx,(icon.Y+y-4)*.5f+dy,4.5f,4.5f);
+                }
+                frame.Select(CaptureMode.Raid);
+                if(frame.PanelRegions()?.Length!=5 || frame.ShiftedHeader!=icon || frame.ShiftedOrigin!=left)
+                    throw new Exception("Invalid shifted inventory fixture");
+                var shift=frame.Shift;
+                using(var g=Graphics.FromImage(frame.Image)){
+                    g.TranslateTransform(pos.X,pos.Y);
+                    var button=new Rectangle(0,0,94,30);
+                    g.SetClip(button);
+                    PaintAction(g,button,"End raid",false);
+                }
+                frame.Select(CaptureMode.Raid);
+                if(frame.PanelRegions()?.Length!=5 || frame.Shift!=shift || frame.ShiftedHeader!=icon || frame.ShiftedOrigin!=left)
+                    throw new Exception($"Toolbar changed inventory detection {width} {left} {dx},{dy} at {pos}");
+            }
+        }
+        Console.WriteLine("PASS shifted inventory with raid controls on 16:9 and 32:9");
+    }
     static void CheckHudDrag(){
         var desktop=new Rectangle(0,0,2560,1440);
         var tracker=new Rectangle(307,159,332,60);
@@ -40,6 +73,7 @@ partial class Loot {
             }
         }
         Console.WriteLine("PASS 307,159 and safe HUD + toolbar placement across six displays and three button layouts");
+        CheckShiftedHud();
         var before=File.Exists(positionFile)?File.ReadAllBytes(positionFile):null;
         try{
             File.Delete(positionFile);

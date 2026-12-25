@@ -28,8 +28,8 @@ partial class Loot {
         if(ratio<=0)return box.Location;
         int left=ViewLeft(screen.Size,ratio);
         void Avoid(Rectangle header,int origin){
-            var probe=PhysicalBounds(header,ratio,new Point(screen.Left+origin,screen.Top));
-            probe.Inflate(4,4);
+            // Protect the same shifted samples as both capture paths, including their dark border.
+            var probe=PhysicalBounds(PanelRecognition.Search(header,ratio),ratio,new Point(screen.Left+origin,screen.Top));
             if(!box.IntersectsWith(probe))return;
             int up=probe.Top-box.Height,down=probe.Bottom;
             if(!tracker.IsEmpty && box.Left<tracker.Right && box.Right>tracker.Left){

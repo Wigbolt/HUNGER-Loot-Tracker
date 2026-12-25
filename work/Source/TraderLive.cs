@@ -78,8 +78,9 @@ partial class Loot {
         var frame=traderFrame;
         frame.Tag=scale==1?null:(object)preparedDisplay;
         // Capture the grid and the space to its right for tooltip titles, in one frame.
+        RawRegion raw;
         using(var g=Graphics.FromImage(frame))
-            CaptureRegion(g,0,0,inventory?2560:1820,inventory?1440:720,true,origin:new Point(origin,0));
+            raw=CaptureRegion(g,0,0,inventory?2560:1820,inventory?1440:720,true,origin:new Point(origin,0));
         var pointer=replayCursor??Cursor.Position-new Size(origin,0);
         var cursor=GridPoint(pointer,scale);
         var previous=cachedFrame;
@@ -101,11 +102,44 @@ partial class Loot {
             }
             int rows=traderPanel is {Visible:true,TopY:<640}?1:2;
             var view=ReadTraderView(frame,cursor,ref traderTitle,rows);
+            // A narrow apparent gutter may instead be a horizontally stretched shop.
+            // Retry only the header of a recognized shop. Keep its stock untouched.
+            int extra=preparedDisplay.Width-ViewWidth(scale);
+            if(view?.Shop.Remaining==null && origin==0 && raw.Tile!=null && extra>0 && extra<TraderProbe.Width*scale &&
+                (view?.Shop??AlignedShop(frame,0)) is TraderShop priorShop){
+                using var g=Graphics.FromImage(frame);
+                g.SetClip(new Rectangle(0,0,1240,view==null?720:320));
+                var dest=raw.Destination;
+                dest.Width=raw.Tile.Width*2560f/preparedDisplay.Width;
+                Resample(g,raw.Tile,dest);
+                // Require a direct timer read and agreement on the same captured header.
+                var corrected=TraderText.Instance.Read(frame,0);
+                if(corrected?.Remaining==null || corrected.Vendor!=priorShop.Vendor || corrected.Rank!=priorShop.Rank ||
+                    priorShop.Remaining!=null && priorShop.Remaining!=corrected.Remaining)
+                    Resample(g,raw.Tile,raw.Destination);
+                else {
+                    if(view!=null)view=view with {Shop=priorShop with {Remaining=corrected.Remaining}};
+                    else view=ReadTraderView(frame,cursor,ref traderTitle,rows);
+                    if(view==null)return null;
+                    // Accept the horizontal scale only if the independent Items glyph agrees.
+                    g.SetClip(new Rectangle(1240,0,1320,inventory?1440:720));
+                    Resample(g,raw.Tile,dest);
+                    if(TraderScroll(frame) is int row && ItemsCentered(frame,row)){
+                        int dx=(int)Math.Round(1302*(preparedDisplay.Width/2560f-scale));
+                        var aligned=LocateInventory(view,inventory,dx);
+                        if(inventory){
+                            CompleteAlignedBids(g,raw.Tile,aligned,row,dx);
+                            Resample(g,raw.Tile,dest);
+                        }
+                        return aligned;
+                    }
+                    Resample(g,raw.Tile,raw.Destination);
+                }
+            }
             if(view==null)return null;
             return LocateInventory(view,inventory);
 
-            TraderView LocateInventory(TraderView next,bool read){
-                int offset=0;
+            TraderView LocateInventory(TraderView next,bool read,int offset=0){
                 int? shift=TraderScroll(frame);
                 int span=preparedDisplay.Width-ViewWidth(scale)-origin;
                 if(span>0 && (shift==null || !ItemsCentered(frame,shift.Value)))
@@ -120,6 +154,30 @@ partial class Loot {
         }finally{
             cachedFrame=previous;
             scanPixels=pixels;
+        }
+    }
+
+    // A translated crop can preserve fine strokes lost in horizontal resampling.
+    // Use the same raw frame, never another capture or a previous trader's values.
+    void CompleteAlignedBids(Graphics g,Bitmap source,TraderView view,int row,int dx){
+        var region=PhysicalBounds(new Rectangle(1240,0,1320,1440),scale,Point.Empty);
+        if(!captureTiles.TryGetValue(region.Size,out var tile))
+            captureTiles[region.Size]=tile=new Bitmap(region.Width,region.Height,PixelFormat.Format32bppRgb);
+        using(var crop=Graphics.FromImage(tile)){
+            crop.Clear(Color.Black);
+            crop.DrawImageUnscaled(source,-region.X-dx,0);
+        }
+        Resample(g,tile,new RectangleF(region.X/scale,0,region.Width/scale,region.Height/scale));
+        if(TraderScroll(traderFrame)!=row || !ItemsCentered(traderFrame,row))return;
+        var other=ReadTraderInventory(traderFrame,row,view.Shop.Font);
+        // Only fill missing fields on an independently identified item in the same slot.
+        for(int i=0;i<view.Bids.Length;i++){
+            var bid=view.Bids[i];
+            if(bid.Name==null || bid.Copper!=null && bid.Badge!=null)continue;
+            var match=Array.Find(other,q=>q.Section==bid.Section && q.Slot==bid.Slot && q.Name==bid.Name);
+            if(match==null || bid.Copper!=null && match.Copper!=bid.Copper ||
+                bid.Badge!=null && match.Badge!=null && match.Badge!=bid.Badge)continue;
+            view.Bids[i]=bid with {Copper=bid.Copper??match.Copper,Badge=bid.Badge??match.Badge};
         }
     }
 
@@ -401,6 +459,8 @@ partial class Loot {
                 }else title=null;
             }
             if(shop.Font==TraderFont.Tiny && item?.max>1)count=TinyStack(frame,slot.Right-32,y+77,item.max,count);
+            else if(count==null && scale<1 && !hovered)
+                count=ScaledTraderBadge(frame,slot.Right-32,y+77,item);
             rows[i]=new(offer.Position,item?.name,count,offer.Copper,hovered,kind);
         }
         if(!over)title=null;

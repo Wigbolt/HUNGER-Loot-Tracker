@@ -7,7 +7,7 @@ $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../work/Source").Path
 $stage=New-Item -ItemType Directory -Path (Join-Path $env:TEMP ('hub-perf-'+[guid]::NewGuid().ToString('N')))
 try {
-    Copy-Item "$PSScriptRoot/Stage-Input.ps1","$PSScriptRoot/FixtureInput.cs" $stage.FullName
+    Copy-Item "$PSScriptRoot/Stage-Input.ps1","$PSScriptRoot/FixtureInput.cs","$root/PackCatalogs.ps1" $stage.FullName
     Copy-Item "$root/*.cs","$root/*.png","$root/chateau.jpg","$root/*.dat","$root/notification.wav","$root/Tracker.csproj","$root/*.json","$PSScriptRoot/HubPerf.cs" $stage.FullName
     function Replace-HubProbe($file,$from,$to){
         $path=Join-Path $stage.FullName $file
@@ -22,11 +22,13 @@ try {
     Replace-HubProbe Loot.cs 'bool physical=PhysicalDisplayMatches(area.Size);' 'bool physical=true;'
     Replace-HubProbe Loot.cs 'bool focused=HungerFocused(gameWindow);' 'bool focused=true;'
     Replace-HubProbe Loot.cs 'PanelCursor(Cursor.Position)' 'PanelCursor(simMouse)'
-    Replace-HubProbe Loot.cs 'useDxgi && !ending' 'false && useDxgi && !ending'
     Replace-HubProbe Loot.cs 'g.CopyFromScreen(offset.X+sx+delta.X,offset.Y+sy+delta.Y,0,0,visible);' 'SimCopy(g,offset.X+sx+delta.X,offset.Y+sy+delta.Y,0,0,visible.Width,visible.Height);'
     Replace-HubProbe HubHover.cs 'Control.MouseButtons' 'simButtons'
-    Replace-HubProbe RaidCycle.cs 'GetForegroundWindow()!=gameWindow' 'gameWindow!=simFocus'
-    Replace-HubProbe Loot.cs 'gameWindow=GetForegroundWindow();' 'gameWindow=simFocus;'
+    # All focus rechecks, including the trader and hover probes, need the same simulated window.
+    $lootSource=[IO.File]::ReadAllText((Join-Path $stage.FullName 'Loot.cs'))
+    $focusImport=[regex]::Match($lootSource,'\[DllImport\("user32\.dll"\)\]\s+static extern IntPtr GetForegroundWindow\(\);')
+    if(!$focusImport.Success){throw 'Missing focus import in Loot.cs'}
+    Replace-HubProbe Loot.cs $focusImport.Value 'static IntPtr GetForegroundWindow()=>simFocus;'
     Replace-HubProbe RaidCycle.cs 'DateTime.UtcNow' 'simTime'
     Replace-HubProbe Loot.cs 'target.CopyFromScreen(x+offset.X,y+offset.Y,local?0:x,local?0:y,new Size(width,height));' 'SimCopy(target,x+offset.X,y+offset.Y,local?0:x,local?0:y,width,height);'
     Replace-HubProbe Loot.cs 'if(modern){PresentHud(text);return;}' 'simPaints++; if(modern){PresentHud(text);return;}'

@@ -67,7 +67,7 @@ partial class Loot {
     }
 
     void ForgetBoxMove(){
-        pickupOverlap=pickupGap=null;
+        pickupBefore=pickupOverlap=pickupGap=null;
         pickupSource=null;
         ClearTitleMove();
     }

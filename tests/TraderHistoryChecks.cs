@@ -68,6 +68,24 @@ partial class Loot {
         var cheap=new TraderQuote("Items",1,"Burlap",1,4);
         var single=other with {Inventory=[cheap]};
         Check(pair.CompareItem(single,cheap,now) is [{Band:null,Copper:4}],"ambiguous rounded price gets no arrow");
+        // One confirmed bid can disprove a community roll without proving a new one.
+        var gold=new TraderQuote("Items",3,"Gold Key",1,2560);
+        var louis=new TraderSnapshot(now,"Live","Louis",1,now.AddHours(1),
+            [new("Items",1,"Bronze Key",1,460),new("Items",2,"Silver Key",1,1260),gold],[]);
+        var small=louis with {Vendor="Eloise",Seen=now.AddSeconds(-10),Restock=now.AddMinutes(10),
+            Inventory=[gold with {Copper=2048}]};
+        var estimate=new PilotResult("Eloise",1,small.Restock.Value.ToUnixTimeSeconds(),120,2,[]);
+        var mixed=new TraderRates();
+        mixed.Add(small);
+        mixed.Add(louis);
+        Check(mixed.Compare(louis,now,[estimate]) is [{Vendor:"Louis"}] &&
+            mixed.CompareItem(louis,gold,now) is [{Copper:2560},{Copper:2048}] &&
+            PilotReport(small,now)==null,"contradictory estimate after switching shops");
+        Check(mixed.Compare(louis,now,[estimate with {Roll=80}]) is [_,{Community:true}] &&
+            mixed.Compare(louis,now.AddMinutes(11),[estimate with {Until=now.AddMinutes(20).ToUnixTimeSeconds()}])
+                is [{Vendor:"Eloise",Community:true},_],"agreeing estimate or new restock");
+        mixed.Add(small with {Seen=now,Inventory=[gold with {TooltipOnly=true}]});
+        Check(mixed.Compare(louis,now,[estimate]) is [{Community:true},_],"unconfirmed tooltip blocked estimate");
         var file=Path.Combine(Path.GetTempPath(),Path.GetRandomFileName());
         try{
             using var setting=new TraderPanel(file);

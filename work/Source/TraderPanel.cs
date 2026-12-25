@@ -15,14 +15,15 @@ partial class Loot {
         public const int LeftX=34;
         public const float Unit=1.77f;
         sealed class TabState {
-            public int Offset,Sort,Page;
+            public int Offset,Sort,Page,Selected;
             public string Search="";
             public (string Section,int Slot) Choice;
             public bool Matches(TraderQuote q)=>Choice==(q.Section,q.Slot);
         }
         TabState sellTab=new(),buyTab=new();
         TabState ActiveTab=>buying?buyTab:sellTab;
-        int anchor,rankOffset,menu,grip,selected;
+        int selected{get=>ActiveTab.Selected;set=>ActiveTab.Selected=value;}
+        int anchor,rankOffset,menu,grip;
         bool awaitingRestock;
         bool Restocking=>awaitingRestock||AtReset(bag);
         Rectangle shopCard;
@@ -238,13 +239,13 @@ partial class Loot {
                 3=>rows.OrderByDescending(Saving),4=>rows.OrderByDescending(q=>q.Badge),
                 5=>rows.OrderByDescending(LastAsk),_=>rows}).ToArray();
             var tab=ActiveTab;
-            int page=Math.Max(1,(HeightNeeded-Footer-First)/Line);
+            int page=folded?Math.Max(1,tab.Page):Math.Max(1,(HeightNeeded-Footer-First)/Line);
             int match=Array.FindIndex(visibleRows,tab.Matches);
-            // Keep a visible choice in view on resize, without undoing a deliberate scroll.
-            if(!folded){
-                if(match>=tab.Offset&&match<tab.Offset+tab.Page)tab.Offset=Math.Max(tab.Offset,match-page+1);
-                tab.Page=page;
-            }
+            // A late tooltip title can move the selected slot in a sorted list.
+            // Test visibility before the reorder so a deliberate scroll stays put.
+            if(match>=0&&tab.Selected>=tab.Offset&&tab.Selected<tab.Offset+tab.Page)
+                tab.Offset=Math.Clamp(tab.Offset,match-page+1,match);
+            tab.Page=page;
             tab.Offset=reset?0:Math.Clamp(tab.Offset,0,Math.Max(0,visibleRows.Length-page));
             if(reset||match<0)SelectRow(tab.Offset);
             else SelectRow(match);

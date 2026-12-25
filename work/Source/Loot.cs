@@ -1661,15 +1661,13 @@ partial class Loot : Form
         int n=Amount(frame,x+74,y+77,false);
         if(n<2 || n>20)return -1;
         // The small inventory emblem shifts left depending on the width of the digits.
-        for(int u=52;u<=71;u++) {
-            int bright=0;
-            for(int j=0;j<3;j++)
-                if(Ink(frame,x+u+6*j,y+81))bright++;
-            if(bright==3 && Ink(frame,x+u+6,y+87) && Ink(frame,x+u,y+93) &&
-               !Ink(frame,x+u+12,y+93))return n;
-        }
+        for(int u=52;u<=71;u++)
+            if(BagGlyph(frame,x+u,y+81))return n;
         return -1;
     }
+    static bool BagGlyph(Bitmap frame,int x,int y)=>
+        Ink(frame,x,y) && Ink(frame,x+6,y) && Ink(frame,x+12,y) &&
+        Ink(frame,x+6,y+6) && Ink(frame,x,y+12) && !Ink(frame,x+12,y+12);
     static string BagExpansion(Reading before,Reading after,Bitmap frame)
     {
         if(before==null || after.capacity<=before.capacity || after.capacity<=5 ||
@@ -3525,8 +3523,24 @@ partial class Loot : Form
             var box=old.bounds;
             ulong ink=StackFoot(frame,box);
             int shared=System.Numerics.BitOperations.PopCount(ink & old.counter);
-            if(shared<4 || shared*3<2*System.Numerics.BitOperations.PopCount(ink|old.counter) ||
-               EmptyCorners(frame,box.X,box.Y,106))continue;
+            if(ink==0 || EmptyCorners(frame,box.X,box.Y,106))continue;
+            // Similar lower strokes can hide a changed count (e.g. 4 vs 14).
+            // A readable counter must agree before the old stack can return.
+            // Two exposed lower strokes alone can be misread as 11.
+            bool top=false;
+            for(int y=81;y<=85 && !top;y+=2)
+                for(int x=85;x<100 && !top;x++)top=Ink(frame,box.X+x,box.Y+y);
+            int count=top?RaidAmount(frame,old.item,box.X+74,box.Y+77):-1;
+            if(count>0 && count!=old.count)continue;
+            if(shared<4 || shared*3<2*System.Numerics.BitOperations.PopCount(ink|old.counter)){
+                // Allow one pixel of grid drift only with matching OCR and an exact footprint.
+                if(count!=old.count)continue;
+                bool aligned=false;
+                for(int dy=-1;dy<=1 && !aligned;dy++)
+                    for(int dx=-1;dx<=1 && !aligned;dx++)
+                        aligned=StackFoot(frame,new Rectangle(box.X+dx,box.Y+dy,106,106))==old.counter;
+                if(!aligned)continue;
+            }
             // Do not infer a duplicate when the same stack has moved or merged.
             if(after.slots.Exists(e=>e.item==old.item && !before.slots.Exists(p=>
                 p.slot==e.slot && p.item==e.item && p.count>=e.count)))continue;

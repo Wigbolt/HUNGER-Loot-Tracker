@@ -212,6 +212,21 @@ partial class Loot {
                     throw new Exception($"Scaled trader or price mismatch {height}p {fields[0]}");
                 matched+=seen.Shop.Offers.Length;
                 expected+=reference.Offers.Length;
+                if(height is 720 or 768 && second is 24 or 63 or 190){
+                    int? Stock(int pos)=>seen.Rows.Single(q=>q.Position==pos).Quantity;
+                    if(second==24 && (Stock(0)!=null || Stock(2)!=2) ||
+                       second==63 && Stock(2)!=5 ||
+                       second==190 && (Stock(0)!=6 || Stock(2)!=7 || Stock(4)!=10))
+                        throw new Exception($"Scaled stock badge mismatch {height}p {fields[0]}");
+                }
+                if(second==6 && height is 720 or 768 or 900){
+                    // This bag has a grid beside the digit. The ammo has a
+                    // two-digit stack and the cuirass has no counter at all.
+                    int? Badge(string section,int slot)=>seen.Bids.Single(b=>b.Section==section && b.Slot==slot).Badge;
+                    if(Badge("Equipment",2)!=7 || Badge("Items",28)!=8 ||
+                       Badge("Items",12)!=3 || Badge("Items",15)!=20 || Badge("Items",26)!=null)
+                        throw new Exception($"Scaled badge mismatch {height}p, purse {Badge("Equipment",2)}, box {Badge("Items",28)}, tongs {Badge("Items",12)}");
+                }
                 available+=bag.Count(q=>q.Copper.HasValue);
                 foreach(var q in seen.Bids){
                     var originalBid=bag.Single(o=>o.Section==q.Section && o.Slot==q.Slot);
@@ -239,6 +254,12 @@ partial class Loot {
             app.preparedDisplay=size;
             app.wideFrame=display;
             int timed=0,centeredPrices=0;
+            // Seconds transcribed from the original screenshots, keyed by capture time.
+            var timers=new Dictionary<int,int>{
+                [6]=1467,[18]=974,[24]=2350,[41]=2092,[51]=2323,[63]=2369,[74]=918,
+                [84]=489,[108]=439844,[127]=2665,[137]=3495,[150]=1983,[164]=648,
+                [176]=936,[190]=2722,[201]=2351,[213]=239,[223]=1729,[105]=1922
+            };
             foreach(var (second,fields) in samples){
                 using var original=new Bitmap(Path.Combine(root,$"test-{second}.bmp"));
                 using(var g=Graphics.FromImage(display.Image))
@@ -253,7 +274,25 @@ partial class Loot {
                     throw new Exception($"Centered shop price mismatch {fields[0]}");
                 centeredPrices+=seen.Shop.Offers.Length;
                 if(seen.Shop.Remaining!=null)timed++;
+
+                // Same screen dimensions, but now the content fills the entire width.
+                using(var g=Graphics.FromImage(display.Image))g.DrawImage(original,new Rectangle(Point.Empty,size));
+                origin=app.TraderAt(0)?0:viewLeft;
+                var full=app.TraderAt(origin)?app.CaptureAlignedTrader(ref origin,false,Point.Empty)?.Shop:null;
+                if(full?.Vendor!=fields[0] || full.Rank!=int.Parse(fields[1]) ||
+                    full.Remaining!=TimeSpan.FromSeconds(timers[second]) || full.Offers.Length!=wanted.Count ||
+                    full.Offers.Any(q=>!wanted.TryGetValue(q.Position,out var price)||price!=q.Copper))
+                    throw new Exception($"Stretched shop, timer or price mismatch {fields[0]}");
+                using(var g=Graphics.FromImage(display.Image))g.Clear(Color.Black);
             }
+            foreach(var file in Directory.GetFiles(root,"negative-*.bmp")){
+                using var original=new Bitmap(file);
+                using(var g=Graphics.FromImage(display.Image))g.DrawImage(original,new Rectangle(Point.Empty,size));
+                int origin=app.TraderAt(0)?0:viewLeft;
+                if(app.TraderAt(origin) && app.CaptureAlignedTrader(ref origin,false,Point.Empty)!=null)
+                    throw new Exception($"Stretched false positive {file}");
+            }
+            Console.WriteLine($"PASS stretched grid, {samples.Count} shops, exact timers and prices, negatives rejected");
             app.wideFrame=null;
             if(timed<18 || centeredPrices<99)throw new Exception($"Centered coverage {timed} timers, {centeredPrices} prices");
             Console.WriteLine($"PASS centered grid, {samples.Count} shops, {timed} timers, {centeredPrices} prices");

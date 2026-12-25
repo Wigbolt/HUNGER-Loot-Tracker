@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 // Build Tracker.csproj with -p:Harness=RaidChecks -p:StartupObject=PickupMoveChecks.
 using System;
+using System.Drawing;
+using System.IO;
+using System.Linq;
 
 class PickupMoveChecks {
     [STAThread] static int Main(){
@@ -38,5 +41,69 @@ partial class Loot {
             if(actual!=expected)throw new Exception($"{variant} picked {actual}, expected {expected}");
             Console.WriteLine("PASS "+variant);
         }
+        CheckBoxWithdrawal();
+    }
+
+    // Synthetic scanner results through Live, including its HOLD and repeat frames.
+    static void CheckBoxWithdrawal(){
+        using var frame=new Bitmap(2560,1440);
+        foreach(var (x,y) in new[]{(5,5),(17,5),(29,5),(17,17),(5,29)})
+            frame.SetPixel(88+x,168+y,Color.White);
+        int failures=0;
+        foreach(string variant in new[]{"return","stack","no overlap","different slot","different count",
+                                        "expired","focus reset","extra unknown","gear changed","hidden box",
+                                        "duplicate","no prior box","count conflict","changed target","re-pick"}){
+            using var app=new Loot();
+            app.showGain.Checked=false;
+            const string item="Chipped Flint";
+            int count=variant=="stack"?2:1;
+            var anchor=TestItem(variant=="duplicate"?item:"Crisp Carrot",1,1);
+            var sling=TestItem("Snub",101,1);
+            var box=TestItem(item,100,count);
+            var unknown=new Entry{slot=2,count=variant=="count conflict"?2:-1,bounds=new Rectangle(219,224,106,106)};
+            app.CheckReading("start",true,0,0,[anchor,sling]);
+            void Scan(int expected,params Entry[] cells){
+                for(int i=0;i<3;i++){
+                    var r=new Reading{valid=true,full=true,capacity=21,coins=[0,0,0],
+                        lockboxVisible=true,slingVisible=true};
+                    r.slots.Add(anchor);
+                    r.slots.AddRange(cells);
+                    r.slots.Add(sling);
+                    app.Live(frame,new PanelResult(true,"Inventory",r,new GearScan([],0,0)));
+                }
+                if(app.loot!=expected)throw new Exception($"{variant} expected {expected}c, got {app.loot}c");
+            }
+            Scan(20*count,TestItem(item,2,count));
+            if(variant!="no prior box")Scan(20*count,box);
+            if(variant=="changed target")Scan(20*count,new Entry{slot=3,count=-1,bounds=new Rectangle(331,224,106,106)},box);
+            if(variant=="extra unknown")Scan(20*count,unknown,new Entry{slot=3,count=-1},box);
+            else if(variant!="no overlap")Scan(20*count,unknown,box);
+            if(variant=="hidden box")app.CheckReading("container",false,0,20*count,[anchor]);
+            if(variant=="gear changed"){
+                var plate=TestItem("Cloth Armour Plate",3,1);
+                app.CheckReading("gear",true,0,plate.item.price,[anchor,sling],plate);
+            }
+            Scan(0);
+            if(variant=="expired")app.pickupUntil=Environment.TickCount64-1;
+            if(variant=="focus reset")app.ForgetBoxMove();
+            int received=variant=="different count"?2:count;
+            Scan(20*received,TestItem(item,variant=="different slot"?3:2,received));
+            if(variant=="re-pick"){
+                Scan(0);
+                Scan(20,TestItem(item,2,1));
+            }
+            var run=new Expedition{id=Guid.NewGuid().ToString("N"),result="Extracted",value=app.loot};
+            run.finds.AddRange(app.netFinds.Values);
+            var path=Path.Combine(AppContext.BaseDirectory,variant+".png");
+            app.ArchiveLoot(run,path);
+            app.FlushPng();
+            app.recentList=null;
+            var row=app.LoadLoot(path,run).Items.Single(e=>e.Name==item);
+            int expected=variant is "return" or "stack"?count:count+received;
+            bool ok=row.Picked==expected && row.Final==received && row.Box==0 && row.Value==20*received;
+            Console.WriteLine($"{(ok?"PASS":"FAIL")} withdrawal {variant} picked={row.Picked} expected={expected} final={row.Final} value={row.Value}c");
+            if(!ok)failures++;
+        }
+        if(failures!=0)throw new Exception($"{failures} withdrawal failures");
     }
 }

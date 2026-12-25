@@ -12,6 +12,7 @@ class RaidChecks
     {
         if(args.Length==2 && args[0]=="--community")return Loot.CheckCommunityClient(args[1]);
         if(args.Length==1 && args[0]=="--trader-buy")return Loot.CheckTraderBuy();
+        if(args.Length==1 && args[0]=="--trader-selection")return Loot.CheckTraderSelection();
         if(args.Length==4 && args[0]=="--trader-history")return Loot.CheckTraderHistory(args[1],args[2],args[3]);
         if(args.Length is 3 or 4 && args[0]=="--traders")return Loot.CheckTraders(args[1],args[2],args.Length==4?args[3]:null);
         if(args.Length==1 && args[0]=="--stash-clicks"){Loot.CheckClicks();return 0;}
@@ -32,6 +33,7 @@ class RaidChecks
         if(args.Length==1 && args[0]=="--connector")return Loot.ConnectorChecks();
         if(args.Length==1 && args[0]=="--paint-check")return Loot.CheckPaintTiming();
         if(args.Length==1 && args[0]=="--box-move"){Loot.BoxMoveChecks();return 0;}
+        if(args.Length==1 && args[0]=="--pickup-move"){Loot.CheckPickupMove();return 0;}
         if(args.Length==1 && args[0]=="--empty-slot")return Loot.CheckEmptySlot();
         if(args.Length==1 && args[0]=="--slide")return Loot.MotionBench(true);
         if(args.Length==1 && args[0]=="--motion-bench")return Loot.MotionBench();

@@ -56,6 +56,16 @@ partial class Loot
             paint(partyMask,0,106,2);
             paint(partyIcon,260,15,2);
             if(ReadParty(panel)!=2) throw new Exception("Duo reference not recognized");
+            // A resized 4:3 result retains the compact lettering of the 16:10 source.
+            panel.Tag=new Size(1600,1200);
+            using(var g=Graphics.FromImage(panel))g.Clear(Color.Black);
+            paint(party1050,0,106,2);
+            paint(tallPartyIcon,268,15,2);
+            if(ReadParty(panel)!=0) throw new Exception("Party without a visible number");
+            paint(solo1050,292,26,1);
+            if(ReadParty(panel)!=1) throw new Exception("Resized Solo reference missed");
+            using(var g=Graphics.FromImage(panel))g.FillRectangle(Brushes.Black,0,0,212,24);
+            if(ReadParty(panel)!=0) throw new Exception("Solo without its label");
         }
         using(var tile=new Bitmap(240,64))
             if(ReadDeathCause(tile)!=null) throw new Exception("Invented cause");

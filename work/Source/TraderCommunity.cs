@@ -51,15 +51,15 @@ partial class Loot {
         string CacheFile=>Path.Combine(folder,"quotes.json");
         string PendingFile=>Path.Combine(folder,"pending.json");
         readonly Dictionary<(string Vendor,int Rank),Pending> sent=new();
-        readonly Dictionary<string,(int Rank,DateTimeOffset Seen)> ranks=new();
+        readonly Dictionary<string,TraderRates.LocalVisit> visits=new();
         public void Remember(TraderSnapshot s){
-            if(s.Source=="Live" && s.Rank is >=1 and <=4 && s.Seen>=ranks.GetValueOrDefault(s.Vendor).Seen)
-                ranks[s.Vendor]=(s.Rank,s.Seen);
+            if(s.Source=="Live" && s.Rank is >=1 and <=4 &&
+                (!visits.TryGetValue(s.Vendor,out var old) || s.Seen>=old.Seen))visits[s.Vendor]=new(s);
         }
         public string Hint(string name){
-            if(Mode==0 || Prices.Length==0 || string.IsNullOrEmpty(name))return null;
-            long now=Now.ToUnixTimeSeconds()+5;
-            var best=Prices.Where(v=>v.Until>now && v.Roll.HasValue && ranks.GetValueOrDefault(v.Vendor).Rank==v.Rank)
+            if(Mode==0 || string.IsNullOrEmpty(name) || Prices is not {Length:>0} candidates)return null;
+            var now=Now;
+            var best=candidates.Where(v=>visits.TryGetValue(v.Vendor,out var visit) && visit.Allows(v,now))
                 .MaxBy(v=>v.Roll.Value*(95+5*v.Rank));
             if(best==null || TraderPrediction(name,best.Rank,best.Roll.Value) is not int bid)return null;
             return $"Est. {TraderPanel.Ask(bid)}  ·  {best.Vendor} R{best.Rank}";
@@ -181,7 +181,7 @@ partial class Loot {
         }
         public void ResetProfile(){
             // Consent, installation identity and submission cooldowns belong to the PC.
-            ranks.Clear();
+            visits.Clear();
             ResetSession();
         }
         void ResetSession(){

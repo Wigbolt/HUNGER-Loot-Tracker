@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -46,6 +46,7 @@ partial class Loot {
         raidScroll.scroll=ScrollRaids;
         Controls.Add(raidScroll);
         MouseWheel+=(_,e)=>{
+            if(atlasDetail!=null){atlasDetail.Wheel(e.Delta);return;}
             if(developerMode || page>1 || LastRaidOffset==0)return;
             raidWheel+=e.Delta;
             int steps=raidWheel/SystemInformation.MouseWheelScrollDelta;

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Drawing;
 
@@ -26,7 +26,10 @@ partial class Loot
 
     static readonly byte[] tallSolo=Convert.FromBase64String("AAAAAAAAAAAAAAAAAAAAAAAAeAAA8AEAwAcAAA4EADgwAPDAAMABAwAHDAAeMAD4wADgAwGABwQAAAA=");
     static bool EnteringTitle(Bitmap b)=>StartTitle(b,enteringTitle,17,10,66,5,3,90) ||
-        StartTitle(b,tallEntering,17,8,66,5,3,90);
-    static bool LoadingChateau(Bitmap b)=>StartTitle(b,chateauLoad,17,44,110,8,4,125);
-    static bool ArrivingChateau(Bitmap b)=>StartTitle(b,chateauSpawn,4,13,144,9,5,190);
+        StartTitle(b,tallEntering,17,8,66,5,3,90) ||
+        (Native1050(b) && StartTitle(b,enter1050,17,8,66,5,3,90));
+    static bool LoadingChateau(Bitmap b)=>StartTitle(b,chateauLoad,17,44,110,8,4,125) ||
+        (Native1050(b) && StartTitle(b,hub1050,17,44,110,8,4,125));
+    static bool ArrivingChateau(Bitmap b)=>StartTitle(b,chateauSpawn,4,13,144,9,5,190) ||
+        (Native1050(b) && StartTitle(b,home1050,4,13,144,9,5,190));
 }

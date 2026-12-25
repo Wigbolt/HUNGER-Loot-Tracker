@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 
 // Detected panels can outlive a hidden price window, including an empty container.
 internal readonly record struct PanelState(bool Inventory,bool Container){

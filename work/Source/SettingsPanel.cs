@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.IO;
 using System.Drawing;
@@ -64,7 +64,7 @@ partial class Loot
             float scale=Math.Min(1f,270f/style.HudWidth);
             g.TranslateTransform(Width-163-style.HudWidth*scale/2,(Height-style.HudHeight*scale)/2);
             g.ScaleTransform(scale,scale);
-            if(style.frame)SlotFrame(g,new Rectangle(0,0,style.HudWidth,style.HudHeight));
+            CounterBackground(g,new Rectangle(0,0,style.HudWidth,style.HudHeight),style);
             DrawMoney(g,12477,false,style.HudWidth,style.HudHeight,style);
             g.Restore(state);
             if(hot)g.DrawRectangle(Pens.Wheat,0,0,Width-1,Height-1);

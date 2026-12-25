@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.IO;
 using System.Drawing;
@@ -46,13 +46,65 @@ partial class Loot {
                 autoReport=true,overlayEnabled=true};
             return app;
         }
+        // Native 1680x1050 footage, two frames per second from the start of the recording.
+        if(Environment.GetEnvironmentVariable("LOOT_1680_FRAMES") is string folder){
+            Bitmap Load(int index){
+                var b=new Bitmap(Path.Combine(folder,$"{index:000}.png"));
+                if(b.Size!=new Size(1680,1050))throw new Exception("Wrong 1680x1050 fixture");
+                Frame(b);
+                return b;
+            }
+            using var queue=Load(27);
+            using var run=Session();
+            run.matchAlerts=false;
+            void Tick(int count,bool result=false){
+                for(int j=0;j<count;j++){
+                    sceneTime=sceneTime.AddMilliseconds(170);
+                    if(result)run.ProbeResult();else run.ProbeEntry();
+                }
+            }
+            Tick(5);
+            Verify(run.cycle.Searching && BackgroundScene(queue)==QueueView.Searching,"1680 queue");
+            using(var launch=Load(59))Verify(BackgroundScene(launch)==QueueView.Launch,"1680 launch");
+            using var loading=Load(83);
+            Tick(10);
+            Verify(run.cycle.LoadingMap==Farm && WindowArrival(loading)==new Arrival(ArrivalKind.Loading,Farm),"1680 loading");
+            using var spawn=Load(99);
+            for(int j=0;j<14 && run.sceneStarts==0;j++)Tick(1);
+            Verify(run.sceneStarts==1 && run.raidLocation==Farm && WindowArrival(spawn)==new Arrival(ArrivalKind.Spawn,Farm),"1680 spawn");
+            run.start=new();
+            using var gameplay1680=Load(382);
+            Tick(9,true);
+            Verify(run.results==0 && !run.hubPaused,"1680 gameplay");
+            using var death=Load(399);
+            Tick(12,true);
+            Verify(run.results==1 && run.detectedOutcome==DialogResult.No,"1680 death");
+            using var card=Load(406);
+            Verify(run.ReadDetail(CauseArea,ReadDeathCause)=="Dreg","1680 cause");
+            using var xp=Load(411);
+            Tick(12,true);
+            Verify(run.results==1 && run.detectedOutcome==DialogResult.No,"1680 no duplicate report");
+            Verify(run.ReadDetail(PartyArea,ReadParty)==1,"1680 solo");
+            Verify(run.ReadDetail(FooterArea,b=>FooterMap(b,true))==Farm,"1680 fallback map");
+            using var fallback=Session();
+            fallback.start=new();
+            for(int j=0;j<14;j++){sceneTime=sceneTime.AddMilliseconds(180);fallback.ProbeResult();}
+            Verify(fallback.results==1 && fallback.detectedOutcome==DialogResult.No,"1680 failed XP without death banner");
+            foreach(int index in new[]{417,431,441}){
+                using var hub=Load(index);
+                Verify(WindowArrival(hub).Kind==ArrivalKind.Chateau,"1680 return "+index);
+            }
+            using var stash=Load(470);
+            Tick(9);
+            Verify(run.sceneStarts==1 && run.results==1,"1680 no restart at stash");
+        }
         using(var gameplay=Open("gameplay"))
         using(var chateau=Open("queue"))
         using(var reference=Open("farmSpawn"))
         using(var load=Open("farmLoad"))
         foreach(var (w,h) in new[]{(640,480),(1280,720),(1366,768),(1600,900),(1920,1080),(2560,1440),(3840,2160),
             (1280,1024),(1440,1080),(1600,1200),(1920,1440),(1680,1050),(1728,1080),(1920,1200),(2304,1440),(2560,1600),
-            (2560,1080),(3440,1440),(3840,1600),(3840,1080),(5120,1440)}){
+            (2560,1080),(3440,1440),(3840,1600),(2560,720),(3840,1080),(5120,1440)}){
             using var scaled=new Bitmap(w,h);
             var s=DisplayScale(scaled.Size);
             var regions=WatchRegions(scaled.Size,true);
@@ -131,6 +183,54 @@ partial class Loot {
             for(int j=0;j<20&&!app.reported;j++){sceneTime=sceneTime.AddMilliseconds(200);app.ProbeResult();}
             Verify(app.results==1 && app.detectedOutcome==DialogResult.No,"Simulated 32:9 centered death");
         }
+        // Project independent recorded XP screens onto the wide HUD. The
+        // party row is top-right, while both footer edges are bottom-aligned.
+        int serial=0;
+        void CheckWideXp(Bitmap src,string map,int minutes,bool death){
+            foreach(int h in new[]{1440,1080,720}){
+                int w=h*16/9;
+                using var sim=new Bitmap(2*w,h);
+                using(var g=Graphics.FromImage(sim)){
+                    g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode=PixelOffsetMode.Half;
+                    if(src.Width==5120)g.DrawImage(src,new Rectangle(0,0,2*w,h));
+                    else{
+                        g.DrawImage(src,new Rectangle(w,0,w,h),new Rectangle(0,0,2304,1296),GraphicsUnit.Pixel);
+                        foreach(int x in new[]{0,w})
+                            g.DrawImage(src,new Rectangle(x,h-h/4,w,h/4),new Rectangle(0,1116,2304,324),GraphicsUnit.Pixel);
+                    }
+                }
+                Frame(sim);
+                foreach(bool hidden in new[]{false,true}){
+                    if(hidden)using(var g=Graphics.FromImage(sim))g.FillRectangle(Brushes.Black,w,0,w,h/4);
+                    using var run=Session();
+                    run.start=new();
+                    for(int i=0;i<20&&!run.reported;i++){sceneTime=sceneTime.AddMilliseconds(200);run.ProbeResult();}
+                    string label=$"simulated {2*w}x{h} {map}, party hidden={hidden}";
+                    Verify(run.results==1 && run.detectedOutcome==(death?DialogResult.No:DialogResult.Yes) &&
+                        run.party==(hidden?0:1) && run.raidLocation==map && run.confirmedMinutes==minutes,
+                        $"{label} -> {run.detectedOutcome} {run.raidLocation} {run.party} {run.confirmedMinutes}m");
+                    if(!run.reported)continue;
+                    if(!Path.GetFullPath(run.reportFolder).StartsWith(AppContext.BaseDirectory,StringComparison.OrdinalIgnoreCase))
+                        throw new Exception("Scene storage must be isolated");
+                    string id=$"Run-20261225-122000-000-{++serial:x4}";
+                    run.logFile=Path.Combine(AppContext.BaseDirectory,"Logs",id+".txt");
+                    run.runStarted=DateTime.UtcNow.AddMinutes(-minutes);
+                    run.FinishRun(run.detectedOutcome,DateTime.UtcNow);
+                    run.FlushPng();
+                    using var fresh=Session();
+                    fresh.RefreshJournal();
+                    var row=fresh.journal.Find(e=>e.id==id);
+                    Verify(row?.map==map && row.party==(hidden?0:1) && row.minutes==minutes &&
+                        row.result==(death?"Died":"Extracted"),"reloaded "+label);
+                }
+            }
+        }
+        using(var xp=Open("xp1"))CheckWideXp(xp,Farm,8,false);
+        if(File.Exists(Path.Combine(root,"failed2-2304x1440.png"))){
+            using var xp=Open("failed2-2304x1440");
+            CheckWideXp(xp,Forest,1,true);
+        }
         if(Environment.GetEnvironmentVariable("LOOT_WIDE_RESULTS") is string wideFolder){
             int verified=0;
             foreach(string path in Directory.GetFiles(wideFolder,"x??.jpg")){
@@ -140,12 +240,59 @@ partial class Loot {
                 using var app=Session();
                 app.start=new();
                 for(int j=0;j<20&&!app.reported;j++){sceneTime=sceneTime.AddMilliseconds(200);app.ProbeResult();}
-                if(app.results==1 && app.detectedOutcome==DialogResult.Yes){
+                if(app.results==1 && app.detectedOutcome==DialogResult.Yes && app.party==1 &&
+                   app.raidLocation==Bridge && app.confirmedMinutes==22){
                     verified++;
                     Console.WriteLine("Detected extraction "+Path.GetFileName(path));
                 }
+                if(Path.GetFileName(path)=="x08.jpg")CheckWideXp(wide,Bridge,22,false);
             }
-            Verify(verified==15,"Native 32:9 extraction (15 frames)");
+            Verify(verified==15,"Native 32:9 extraction, Jacques Bridge, solo, 22m (15 frames)");
+        }
+        if(Environment.GetEnvironmentVariable("LOOT_WIDE_SEQUENCE") is string clips){
+            int complete=0;
+            for(int i=148;i<=163;i++){
+                using var xp=new Bitmap(Path.Combine(clips,"series",$"E-{i}.bmp"));
+                Frame(xp);
+                using var app=Session();
+                app.start=new();
+                for(int j=0;j<20&&!app.reported;j++){sceneTime=sceneTime.AddMilliseconds(200);app.ProbeResult();}
+                if(app.results==1 && app.detectedOutcome==DialogResult.Yes && app.raidLocation==Bridge &&
+                   app.party==1 && app.confirmedMinutes==22)complete++;
+            }
+            Verify(complete==16,$"native decoded extraction, Jacques Bridge solo 22m ({complete}/16)");
+            // A death is saved before the XP screen is visible. The same row
+            // must gain its metadata later, even when the party row is covered.
+            foreach(bool hidden in new[]{false,true}){
+                using var death=new Bitmap(Path.Combine(clips,"death","D22.bmp"));
+                Frame(death);
+                using var run=Session();
+                run.start=new();
+                for(int j=0;j<20&&!run.reported;j++){sceneTime=sceneTime.AddMilliseconds(200);run.ProbeResult();}
+                Verify(run.results==1 && run.detectedOutcome==DialogResult.No,"native death before XP");
+                if(!run.reported)continue;
+                string id=$"Run-20261225-122000-000-{++serial:x4}";
+                run.logFile=Path.Combine(AppContext.BaseDirectory,"Logs",id+".txt");
+                run.runStarted=DateTime.UtcNow.AddMinutes(-20);
+                run.FinishRun(run.detectedOutcome,DateTime.UtcNow);
+                run.detailsUntil=sceneTime.AddMinutes(2);
+                foreach(int i in new[]{31,34,37,40,49}){
+                    using var xp=new Bitmap(Path.Combine(clips,"death",$"D{i}.bmp"));
+                    if(hidden)using(var g=Graphics.FromImage(xp))g.FillRectangle(Brushes.Black,2560,0,2560,360);
+                    Frame(xp);
+                    sceneTime=sceneTime.AddSeconds(1);
+                    run.ProbeResult();
+                    run.ProbeDetails();
+                    if(run.timedRun!=null && run.ReadDetail(ExtractionArea,FailedBanner))run.ReadClock(true);
+                }
+                run.FlushPng();
+                Frame(death);
+                using var fresh=Session();
+                fresh.RefreshJournal();
+                var row=fresh.journal.Find(e=>e.id==id);
+                Verify(run.results==1 && row?.map==Bridge && row.party==(hidden?0:1) && row.minutes==20 &&
+                    row.result=="Died","native death reloaded after late XP, Jacques Bridge 20m, party hidden="+hidden);
+            }
         }
         using(var q=Open("queue")){
             if(q.Size!=new Size(2304,1440))throw new Exception("Wrong queue fixture dimensions");

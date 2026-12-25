@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.IO;
 using System.Drawing;
@@ -79,6 +79,16 @@ partial class Loot
             } else {
                 if((index==1 && Math.Abs(first-glass-31)>4) || index>2 || (index==2 && minutes==0)) return -1;
                 int digit=MinuteDigit(ink,first,top,width,height);
+                // A faint ninth column can turn the short 2 into a 1. Check
+                // the original stroke contrast, including the surrounding paper.
+                if(digit is -1 or 1 && width is >=6 and <=9 && height is 9 or 10){
+                    ReadOnlySpan<byte> two=[60,126,98,96,48,48,8,140,255];
+                    double score=0;
+                    for(int dx=-1;dx<=0;dx++)
+                        score=Math.Max(score,(death?1:-1)*TextCorrelation(tile,two,first+dx,top,8,9,pad:1));
+                    if(score>=.69)digit=2;
+                    else if(score>=.50)return -1;
+                }
                 if(digit<0) return -1;
                 minutes=minutes*10+digit;
             }
@@ -105,7 +115,8 @@ partial class Loot
             if(c.R>=68 && c.R>c.G+35 && c.R>c.B+35) hits++;
         }
         return hits>=10 && (MatchesEndText(tile,failedLetters,21,37,125,5,3,false) ||
-            MatchesEndText(tile,tallFailed,21,37,132,5,3,false));
+            MatchesEndText(tile,tallFailed,21,37,132,5,3,false) ||
+            (Native1050(tile) && MatchesEndText(tile,xp1050,21,37,132,5,3,false)));
     }
 
     // Preserve the original tracker record for older versions and log recovery.
@@ -129,8 +140,10 @@ partial class Loot
 
     void ReadClock(bool death)
     {
-        // Smaller experimental layouts can turn 24 into 14. Keep the local timer there.
-        if(preparedDisplay.Width*9!=preparedDisplay.Height*16 && DisplayScale(preparedDisplay)<.9f)return;
+        // Keep the local clock on smaller layouts without a tested XP footer.
+        int aspect=preparedDisplay.Width*9;
+        if(aspect!=preparedDisplay.Height*16 && aspect!=preparedDisplay.Height*32 &&
+           DisplayScale(preparedDisplay)<.9f)return;
         var a=TimeArea;
         using(var tile=new Bitmap(a.Width,a.Height)) {
             int minutes=ReadRaidTile(a,tile,b=>ReadMinutes(b,death),-1);
@@ -176,15 +189,35 @@ partial class Loot
     {
         var run=timedRun;
         timedRun=null;
+        clockAttempts=4;
+        WriteGameTime(run,minutes);
+    }
+
+    void WriteGameTime(Expedition run,int minutes)
+    {
+        clockAttempts--;
+        retryClock=null;
         if(run==null || !reported || run.id!=Path.GetFileNameWithoutExtension(lastReport) ||
            !journal.Exists(r=>r.Record()==run.Record())) return;
         string sidecar=TimeFile(reportFolder,run.id);
+        string temp=sidecar+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try {
+            File.WriteAllText(temp,minutes.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            File.Move(temp,sidecar); // Publish complete minutes without replacing an earlier result.
+        } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){
+            if(clockAttempts>0 && !File.Exists(sidecar)){
+                retryClock=run;
+                retryMinutes=minutes;
+            }
+            WriteLog("GAME TIME ERROR  "+ex.Message);
+            return;
+        } finally {
+            try{File.Delete(temp);}catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){}
+        }
         try {
             run.minutes=minutes;
             var prior=journal.FindAll(r=>r.id!=run.id);
             prior.Reverse();
-            using(var file=new FileStream(sidecar,FileMode.CreateNew,FileAccess.Write))
-            using(var writer=new StreamWriter(file)) writer.Write(minutes);
             QueuePng(lastReport,run,prior);
             RefreshJournal();
             WriteLog("GAME TIME  "+run.id+" "+minutes+"m");

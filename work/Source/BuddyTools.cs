@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using static MarketRules;
 using System.Collections.Generic;
@@ -229,8 +229,9 @@ partial class Loot {
     }
     // The right inventory remains usable after the last left-hand price disappears.
     PanelState ActivePanels=>new(inventoryOpen,inContainer && lostFrames==0 && panelMode!="");
-    bool TradeContext=>ActivePanels.SupportsTrade(HubOnly);
+    bool TradeContext=>ActivePanels.SupportsTrade(HubOnly)||traderPanel?.Visible==true;
     string TradeSelection(){
+        if(traderPanel?.Visible==true)return traderPanel.SelectedName;
         var p=GridCursor;
         if(stashVisible && stashItem!=null && stashItem.bounds.Contains(p))return stashItem.item.name;
         if(hover.Active && hover.ActiveSlot.Contains(p))return hover.ActiveItem?.name;

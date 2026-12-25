@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Drawing;
 using System.IO;
@@ -19,18 +19,31 @@ partial class Loot
         int matches,absent;
         public DialogResult prompted;
         DateTime last;
-        public void Clear() { matches=0; candidate=DialogResult.None; }
+        int previousParty;
+        string previousMap;
+        public int Party { get; private set; }
+        public string Map { get; private set; }
+        public void Clear() {
+            matches=0;
+            candidate=DialogResult.None;
+            previousParty=Party=0;
+            previousMap=Map=null;
+        }
         public void Miss(DialogResult type)
         {
             Clear();
             if(prompted==type && ++absent>=3) prompted=DialogResult.None;
         }
-        public bool Observe(DialogResult result,DateTime now)
+        public bool Observe(DialogResult result,DateTime now,int size=0,string map=null)
         {
             if(result==DialogResult.None) { Clear(); return false; }
             if(result==prompted) { absent=0; return false; }
-            if(result!=candidate || now<last || (now-last).TotalMilliseconds>900) matches=0;
+            if(result!=candidate || now<last || (now-last).TotalMilliseconds>900) Clear();
             else if((now-last).TotalMilliseconds<100) return false;
+            if(size>0 && size==previousParty)Party=size;
+            if(map!=null && map==previousMap)Map=map;
+            previousParty=size;
+            previousMap=map;
             candidate=result;
             last=now;
             if(++matches!=3) return false;
@@ -66,11 +79,22 @@ partial class Loot
         }
         if(!autoReport || !overlayEnabled) { checkDeath=true; return; }
         if(!match) { if(!checkDeath) pendingMinutes=confirmedMinutes=-1; resultSequence.Miss(outcome); checkDeath=!checkDeath; return; }
-        if(!checkDeath) ReadClock(failedXp);
-        if(!resultSequence.Observe(outcome,now)) {
+        // Read both fields during banner confirmation, before the player can
+        // dismiss the XP page. The earlier death splash has no XP details.
+        int size=0;
+        string map=null;
+        if(!checkDeath) {
+            ReadClock(failedXp);
+            size=ReadDetail(PartyArea,ReadParty);
+            if(raidLocation==null)map=ReadDetail(FooterArea,b=>FooterMap(b,failedXp));
+            if(GetForegroundWindow()!=gameWindow){resultSequence.Clear();return;}
+        }
+        if(!resultSequence.Observe(outcome,now,size,map)) {
             if(resultSequence.prompted==outcome) checkDeath=!checkDeath;
             return;
         }
+        if(party==0)party=resultSequence.Party;
+        raidLocation??=resultSequence.Map;
         resultSequence.Clear();
         WriteLog("AUTO RESULT  "+(failedXp?"failed XP":checkDeath?"death":"extraction"));
         ShowRaidOverlay(gameWindow,outcome);

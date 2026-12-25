@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 # Use files from the same machine and boot. An overlap is not proof of causation.
 param(
     [Parameter(Mandatory)][string]$Csv,

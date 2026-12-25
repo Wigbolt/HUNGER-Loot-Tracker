@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 param([string]$Output,[string[]]$Builds,[object[]]$Cases)
 $ErrorActionPreference='Stop'
 function Percentile($sorted,$p){

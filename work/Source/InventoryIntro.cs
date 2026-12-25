@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Drawing;
 using System.IO;
@@ -80,7 +80,7 @@ partial class Loot {
             g.DrawImageUnscaled(tiles,33,119);
             if(toggle.Checked)for(int i=0;i<items.Length;i++)
                 if(items[i]?.UnitPrice>0)InventoryLayer.Example(g,size,style,new(33+i*112,119,106,106),items[i].UnitPrice,true);
-            DashText(g,"Raid preview   ·   Prices may be hidden in recordings.",new(32,228,555,25),14,AtlasSoft);
+            DashText(g,"Raid preview   ·   Desktop recordings can include prices.",new(32,228,555,25),14,AtlasSoft);
             DashText(g,"STYLE",new(32,266,240,26),13,BookAccent,true);
             DashText(g,InventoryLayer.Styles[style],new(76,297,160,38),16,AtlasPaper,true,true);
             DashText(g,"SIZE",new(312,266,240,26),13,BookAccent,true);

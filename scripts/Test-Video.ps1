@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 param([ValidateSet('Quick','Full')]$Mode='Quick',
     [string]$Library="$HOME/Videos/NVIDIA/Hunger-Win64-Shipping.exe",
     [string]$Decoder=$env:HB_FFMPEG,[string]$Prepared,[string]$Output)

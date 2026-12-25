@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 // Test assembly only. Never starts the launcher, hotkeys or network check.
 using System;
 using System.IO;

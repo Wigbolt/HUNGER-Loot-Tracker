@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 # Compile only the domain files, without WinForms, capture or test input adapters.
 $ErrorActionPreference='Stop'
 $stage=New-Item -ItemType Directory (Join-Path $env:TEMP ('hb-domain-'+[guid]::NewGuid().ToString('N')))

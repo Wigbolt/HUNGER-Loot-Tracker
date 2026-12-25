@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -42,10 +42,15 @@ partial class Loot {
         if(IsDisposed || Disposing)return false;
         var kind=WelcomeFor(setup.Seen,File.Exists(GuideFile),journal.Count,
             File.Exists(StylePath) || File.Exists(positionFile) || File.Exists(SetupPath));
-        if(kind!=WelcomeKind.None)return ShowWelcome(this,kind==WelcomeKind.Returning);
-        if(!setup.InventoryPricesIntroduced){
+        if(kind!=WelcomeKind.None){
+            if(!ShowWelcome(this,kind==WelcomeKind.Returning))return false;
+        }else if(!setup.InventoryPricesIntroduced){
             using var intro=InventoryIntro(SetupPath);
             intro.ShowDialog(this);
+        }
+        if(!Pilot.Configured){
+            using var trading=TraderIntroduction(Pilot);
+            trading.ShowDialog(this);
         }
         return true;
     }
@@ -200,7 +205,7 @@ partial class Loot {
         visibility.Click+=delegate{menu.Show(visibility,0,visibility.Height);};
         var containers=Option(0,1,"Container prices","Show values on items while looting.",showPrices.Checked);
         var hovering=Option(0,2,"Hover prices","Show the vendor value as you point at an item.",hoverEnabled.Checked);
-        var bag=Option(0,0,"Inventory prices","In raids. May be hidden in recordings.",setup.InventoryPrices);
+        var bag=Option(0,0,"Inventory prices","Raid prices can appear in recordings.",setup.InventoryPrices);
         bag.Bounds=new Rectangle(550,380,344,64);
         string[] sizes={"Small","Medium","Large"};
         int sizeIndex=Math.Clamp(setup.InventoryPriceSize,0,2);
@@ -250,6 +255,26 @@ partial class Loot {
         var trade=Option(3,1,"Trading Post   ·   F7","Open all orders or hover an item to see its offers.",setup.TradeKey);
         var bids=Option(3,2,"Bid hints","Show higher bids beneath the item tooltip.",setup.BidHints);
         var storage=Option(3,3,"My Stash   ·   F8","Scan items and weapons and save totals locally.",setup.MyStash);
+        string selectedProfile=editing && preferencesPath==null?ActiveTraderProfile:"Main";
+        if(editing){
+            string ProfileLabel()=>"Trader profile   ·   "+selectedProfile+"    ▾";
+            var profile=ReportButton(form,ProfileLabel(),548,399,348);
+            pages.Add((profile,3));
+            var profiles=profile.ContextMenuStrip=QuickMenu();
+            form.Disposed+=delegate{profiles.Dispose();};
+            foreach(string choice in new[]{"Main","Second"})
+                profiles.Items.Add(choice,null,delegate{selectedProfile=choice;profile.Text=ProfileLabel();});
+            profile.Click+=delegate{profiles.Show(profile,0,profile.Height);};
+            var community=ReportButton(form,"Community prices",608,454,228);
+            pages.Add((community,3));
+            community.Click+=delegate{
+                PilotOptions(form,Pilot);
+                if(Pilot.Mode!=0){
+                    _=Pilot.Refresh();
+                    _=LoadPilotRanks();
+                }
+            };
+        }
         var startRaid=Option(4,0,"Auto raid start","Detect your spawn and track the expedition.",autoStart);
         var endRaid=Option(4,1,"Auto raid end","Recognize the results screen and finish the run.",autoReport);
         var alerts=Option(4,2,"Match alerts","Notify me after Alt+Tab while queued.",matchAlerts);
@@ -293,7 +318,10 @@ partial class Loot {
                     style.mode=mode;SaveStyle(style);ApplyStyle(style);
                 }
                 SetupStore.Save(preferencesPath??SetupPath,options);
-                if(preferencesPath==null)ApplyPreferences(options,mode,editing);
+                if(preferencesPath==null){
+                    if(editing && selectedProfile!=ActiveTraderProfile)SwitchTraderProfile(selectedProfile);
+                    ApplyPreferences(options,mode,editing);
+                }
                 form.DialogResult=DialogResult.OK;
             }catch(Exception ex)when(ex is IOException or UnauthorizedAccessException){
                 MessageBox.Show(form,ex.Message,"Could not save preferences");
@@ -363,8 +391,11 @@ partial class Loot {
                     AtlasMoney(g,8212,new(674,263,150,34),21);
                     if(marketData.Checked && bids.Checked)g.DrawImage(example,new Rectangle(548,321,348,38));
                     else Line(marketData.Checked?"Bid hints off":"Market data off",321);
-                    Line(trade.Checked && marketData.Checked?"F7   ·   View offers in game":"F7 shortcut off",393,true);
-                    Line("Companion opens in your browser.",431);
+                    if(editing)Line("Separate history and ranks per profile.",365);
+                    else{
+                        Line(trade.Checked && marketData.Checked?"F7   ·   View offers in game":"F7 shortcut off",393,true);
+                        Line("Companion opens in your browser.",421);
+                    }
                     if(!marketData.Checked)status="Market data is off. F7 and bid hints are paused.";
                     else if(!hovering.Checked && bids.Checked)status="Enable Hover prices in Overlay to see bid hints.";
                 }else{

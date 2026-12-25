@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -132,6 +132,16 @@ partial class Loot {
         foreach(var group in current.slots.Where(e=>e.sharedIcon!=null).GroupBy(e=>e.sharedIcon)){
             var prior=old.slots.FindAll(e=>e.sharedIcon==group.Key);
             var slots=group.ToList();
+            // A hidden box carries a value, but no visible icon to match. Rejoin
+            // only its own verified title when the same single box slot returns.
+            if(old.cachedBox && old.valid && !old.provisional && !old.ambiguous &&
+               current.valid && current.full && current.lockboxVisible && !current.provisional && !current.ambiguous &&
+               prior.Count==0 && slots.Count==1 && slots[0] is {slot:100,item:null,count:1} box &&
+               savedBox is {item:{max:1} title,count:1} && savedBox.bounds==box.bounds &&
+               savedBox.sharedIcon==group.Key && sharedArt.TryGetValue(title,out var family) && family==group.Key &&
+               !startingIcons.Contains(family) && !EpicKeys.Contains(title.name) &&
+               old.slots.Exists(e=>e.slot==100 && e.item==title && e.count==1))
+                prior.Add(savedBox);
             if(prior.Count>0 && Math.Abs(prior.Count-slots.Count)==1 &&
                !startingIcons.Contains(group.Key) && prior.TrueForAll(e=>e.slot<100) &&
                slots.TrueForAll(e=>e.slot<100)){

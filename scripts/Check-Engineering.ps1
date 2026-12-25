@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 # Local gates for the two non-product milestones. Use a clean engineering checkout.
 param([string]$Reference='v1.0.0-rc.163')
 $ErrorActionPreference='Stop'

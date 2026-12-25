@@ -28,9 +28,10 @@
     <Compile Include="*.cs"/>
     <Compile Include="../../tests/BagVideo.cs" Condition="'$(Harness)'=='BagVideo'"/>
     <Compile Include="../../tests/InventoryLayerProbe.cs" Condition="'$(Harness)'=='InventoryLayerChecks'"/>
-    <EmbeddedResource Include="crafting.json" Condition="Exists('crafting.json')" LogicalName="crafting"/>
-    <EmbeddedResource Include="skins.json" Condition="Exists('skins.json')" LogicalName="skins"/>
-    <EmbeddedResource Include="guide.dat;eyes.dat;catalog.dat;digits.dat;currency.dat;finds.dat;chateau.jpg;maps.dat;wordmark.dat;notification.wav">
+    <EmbeddedResource Include="$(IntermediateOutputPath)crafting.br" Condition="Exists('crafting.json')" LogicalName="crafting"/>
+    <EmbeddedResource Include="$(IntermediateOutputPath)skins.br" Condition="Exists('skins.json')" LogicalName="skins"/>
+    <EmbeddedResource Include="$(IntermediateOutputPath)catalog.br" LogicalName="catalog"/>
+    <EmbeddedResource Include="guide.dat;eyes.dat;digits.dat;currency.dat;finds.dat;chateau.jpg;maps.dat;wordmark.dat;notification.wav;trader.dat;trader90.dat">
       <LogicalName>%(Filename)</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
@@ -39,6 +40,10 @@
     <Compile Include="../../tests/Replay.cs;../../tests/ReplayPerformance.cs;../../tests/PriceReplay.cs" Condition="'$(Harness)'=='Replay'"/>
     <Compile Include="../../tests/Smoke.cs" Condition="'$(Harness)'=='Smoke'"/>
   </ItemGroup>
+  <!-- Leave room for trader templates within the original 32 MiB launcher limit. -->
+  <Target Name="PackCatalogs" BeforeTargets="PrepareResourceNames" Condition="'$(Harness)'!='Smoke'">
+    <Exec Command="pwsh -NoProfile -NonInteractive -File PackCatalogs.ps1 &quot;$(IntermediateOutputPath).&quot;" />
+  </Target>
   <Target Name="FixtureInputs" BeforeTargets="CoreCompile" Condition="'$(Harness)'=='RaidChecks' Or '$(Harness)'=='Replay' Or '$(Harness)'=='Scenes' Or '$(Harness)'=='HubPerf'">
     <PropertyGroup>
       <FixtureDir>$(IntermediateOutputPath)sim-$(Harness)</FixtureDir>

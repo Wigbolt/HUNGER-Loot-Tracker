@@ -1,6 +1,6 @@
 # Code and resource notices
 
-The GPL-3.0-only grant covers Wigbolt's original program code and build scripts. The following resources are tracked separately for provenance. Inclusion in this repository does not establish a right to redistribute third-party content.
+The HUNGER Buddy Community License 1.0 grant covers Wigbolt's original program code and build scripts. The following resources are tracked separately for provenance. Inclusion in this repository does not establish a right to redistribute third-party content.
 
 | Input | Origin and use |
 | --- | --- |

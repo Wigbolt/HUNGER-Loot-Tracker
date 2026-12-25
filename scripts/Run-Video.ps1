@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 param($Build,$Output,$Id,$InputFile,$Decoder,$Size,[int]$Samples,[int]$StartMs=0,[int]$DurationMs=0,[string]$Hints='')
 $ErrorActionPreference='Stop'
 & "$PSScriptRoot/../tests/Require-IdleGame.ps1"

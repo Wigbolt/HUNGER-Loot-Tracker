@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -363,11 +363,97 @@ partial class Loot {
             }
             return result;
         }
+        // At small scales the default threshold can erase the lower half of a digit.
+        // Require an empty tens cell and a consistent nontrivial digit across four levels.
+        static int ThinStack(Bitmap b,int x,int y){
+            Span<byte> ink=stackalloc byte[26*23];
+            for(int i=0;i<26;i++)
+                for(int j=0;j<23;j++){
+                    int c=Pixel(b,x+i,y+j);
+                    int v=Math.Min(c&255,Math.Min(c>>8&255,c>>16&255));
+                    if(i<11 && v>90)return -1;
+                    ink[i*23+j]=(byte)v;
+                }
+            int n=ReadAmount(b,x,y,false,100,ink);
+            if(n is <2 or >9)return -1;
+            for(int threshold=110;threshold<=130;threshold+=10)
+                if(ReadAmount(b,x,y,false,threshold,ink)!=n)return -1;
+            return n;
+        }
+
+        // Small scroll and zoom changes affect the bright cartridge more than the digit.
+        // Never infer a stack from the trailing digit alone, or from the bag's capacity.
+        static Entry RecoverStashItem(Bitmap b,int x,int y,float[] features,float[] scores){
+            var bounds=new Rectangle(x,y,106,106);
+            if(b.Tag is Size size && DisplayScale(size)<=.67f){
+                var item=Identify(b,x,y,features,highlighted:HighlightRim(b,x,y),scores:scores);
+                if(item?.name=="Heavy Ammunition"){
+                    int n=HoverAmount(b,x+74,y+77);
+                    if(n is >0 and <10 && CartridgeCount(b,x+73,y+77)==n && CartridgeCount(b,x+72,y+77)==n)
+                        return new Entry{item=item,count=n,bounds=bounds};
+                    return null;
+                }
+                if(item is {max:>1,price:>0} && HoverAmount(b,x+74,y+77)<1){
+                    int n=ThinStack(b,x+74,y+77);
+                    if(n>1 && n<=item.max)return new Entry{item=item,count=n,bounds=bounds};
+                }
+            }
+            // The capacity emblem provides evidence independent of the icon. Compare
+            // the central artwork without the bright emblem, pips and quantity.
+            if(!RarityPips(b,x,y,true) || VisibleBagSize(b,bounds)<=0)return null;
+            Product winner=null;
+            double best=0,next=0;
+            foreach(var p in iconProducts){
+                double score=KeyCore(features,p);
+                if(score>best){next=best;best=score;winner=p;}
+                else if(score>next)next=score;
+            }
+            return winner is {max:1,skin:false,price:>0} && best>.90 && best-next>.08
+                ?new Entry{item=winner,count=1,bounds=bounds}:null;
+        }
+
+        // Infer the centre from both ends of a continuous thumb. The median of
+        // all bright pixels moves by half an occlusion, enough to skip a row.
+        static bool TryStorageScroll(Bitmap b,int edge,int height,int rows,out int scroll){
+            scroll=0;
+            int travel=rows*112-height;
+            if(travel<=0)return true;
+            double length=(height-6d)*(height+32)/(rows*112);
+            double track=height-6-length;
+            if(track<=0)return false;
+            // Keep the uncertainty well below half a slot before lattice fitting.
+            double tolerance=Math.Clamp(24*track/travel,6,16);
+            for(int probe=0;probe<=10;probe++){
+                int x=1199+((probe&1)==0?probe/2:-(probe+1)/2);
+                if(x+5>=b.Width)continue;
+                int first=-1,last=-1,lit=0;
+                // The pointer can cover a short stretch between two visible ends.
+                int gap=Math.Min(32,(int)(length*.07));
+                for(int y=275;y<=edge;y++){
+                    if(y<edge && G(b,x,y)>Math.Max(G(b,x-5,y),G(b,x+5,y))+30){
+                        if(first<0)first=y;
+                        last=y;
+                        lit++;
+                    }else if(first>=0 && (y==edge || y-last>gap || (lit<6 && y-last>3))){
+                        int span=last-first+1;
+                        if(Math.Abs(span-length)<=tolerance && lit>=span*.92){
+                            double fraction=((first+last+1-length)*.5-278)/track;
+                            scroll=(int)Math.Round(travel*Math.Clamp(fraction,0,1));
+                            return true;
+                        }
+                        first=-1;
+                        lit=0;
+                    }
+                }
+            }
+            return false;
+        }
+
         // Never number rows from the cursor. Anchor to the scrollbar, then refine
         // each projected row against the visible pair of horizontal slot edges.
         int Columns=>Weapons?5:10;
         readonly float[][] features=new float[10][], rankings=new float[10][];
-        Shelf Read(Bitmap b,bool tall,Entry verified){
+        Shelf Read(Bitmap b,int height,Entry verified){
             Blocked="Check storage tab";
             int width=Weapons?218:106,columns=Columns;
             if(StashWidth(b,50,201)!=width)return null;
@@ -376,29 +462,16 @@ partial class Loot {
             if(capacity==0)return null;
             Blocked="Uncover scrollbar";
             if(used==0)return new(0,capacity,new());
-            int height=tall?1176:1016,rows=(capacity+columns-1)/columns;
-            int travel=Math.Max(0,rows*112-height),scroll=0;
+            int rows=(capacity+columns-1)/columns;
             int edge=Math.Min(b.Height,275+height);
-            if(travel>0){
-                var lit=new List<int>();
-                // Tall layouts extend eleven pixels past the normalized capture. Keep full thumb geometry.
-                for(int y=275;y<edge;y++)if(G(b,1199,y)>Math.Max(G(b,1194,y),G(b,1204,y))+30)lit.Add(y);
-                double thumb=(height-6d)*height/(rows*112);
-                if(lit.Count==0 || Math.Abs(lit.Count-thumb)>Math.Max(24,thumb*.12))
-                    return Weapons?null:ResolveCovered(b,used,capacity,height,verified);
-                int middle=lit[lit.Count/2];
-                if(lit.Count(y=>Math.Abs(y-middle)<thumb*.53)<thumb*.84)
-                    return Weapons?null:ResolveCovered(b,used,capacity,height,verified);
-                // The game includes the end padding in the thumb length.
-                double half=(height-6d)*(height+32)/(rows*112)/2;
-                scroll=(int)Math.Round(travel*Math.Clamp((middle-278-half)/(height-6-2*half),0,1));
-            }
+            if(!TryStorageScroll(b,edge,height,rows,out int scroll))
+                return Weapons?null:ResolveCovered(b,used,capacity,height,verified);
             // Estimate a common lattice from interior rows before reading edge slots.
             // A clipped bag can otherwise resemble a different item one row up.
             int shift=0,strongest=0;
             for(int d=-44;d<=44;d++){
                 int score=0;
-                for(int y=275+112-scroll%112+d;y+105<275+height-40;y+=224){
+                for(int y=275+112-scroll%112+d;y+105<edge-40;y+=224){
                     if(y<275)continue;
                     for(int x=85;x<1160;x+=56)
                         score+=Math.Clamp(G(b,x,y)-G(b,x,y+5),-30,65)+Math.Clamp(G(b,x,y+105)-G(b,x,y+100),-30,65);
@@ -455,6 +528,7 @@ partial class Loot {
                         frame.Unread[id]=new Point(x,row);
                         continue;
                     }
+                    if(entry==null && index>=0)entry=RecoverStashItem(b,x,row,features[index],rankings[index]);
                     if(entry==null || entry.item.name==KeyLabel || sharedArt.ContainsKey(entry.item) ||
                         entry.item.skin || entry.item.name.Contains(" Recipe - ")){
                         if(Edge(b,x,row,106)>=(ScaledInput(b)?11:18) && !EmptyCorners(b,x,row,106) &&
@@ -487,16 +561,18 @@ partial class Loot {
             var bits=b.LockBits(new Rectangle(0,0,b.Width,b.Height),System.Drawing.Imaging.ImageLockMode.ReadOnly,
                 System.Drawing.Imaging.PixelFormat.Format32bppArgb);
             try{
-                scanPixels=buffer??=new int[2560*1440];
+                int length=checked(2560*Math.Max(1440,bits.Height));
+                if(buffer==null || buffer.Length<length)buffer=new int[length];
+                scanPixels=buffer;
                 for(int y=200;y<bits.Height;y++)
                     System.Runtime.InteropServices.Marshal.Copy(bits.Scan0+y*bits.Stride,scanPixels,2560*y,bits.Width);
             }finally{b.UnlockBits(bits);}
-            return AnalyzeBuffer(b,tall,verified);
+            return AnalyzeBuffer(b,b.Tag is Size size?StorageViewport(size):tall?1176:1016,verified);
         }
-        public Shelf AnalyzeBuffer(Bitmap b,bool tall,Entry verified=null){
+        public Shelf AnalyzeBuffer(Bitmap b,int height,Entry verified=null){
             scanPixels=buffer;
             cachedFrame=b;
-            try{return Read(b,tall,verified);}
+            try{return Read(b,height,verified);}
             finally{cachedFrame=null;scanPixels=null;}
         }
     }

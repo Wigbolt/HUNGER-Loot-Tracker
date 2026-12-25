@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 function Read-Candidate([string]$Root) {
     $source=Get-Content -LiteralPath "$Root/work/Source/Loot.cs" -Raw
     function Read-Attribute([string]$name) {

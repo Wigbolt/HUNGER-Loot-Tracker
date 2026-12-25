@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Drawing;
 using System.Linq;
@@ -143,5 +143,134 @@ partial class Loot {
         Read(Slot(100,recipe));
         Unknown();
         Console.WriteLine("PASS recipe, Missive, schematic, reverse, drop, duplicates, unknown, expiry and reset");
+        app.reported=true;
+        app.ResetRun();
+        app.CheckLongboyMove();
+    }
+
+    // Reproduce the accepted bag, lockbox and sling readings around a drag and
+    // two trips through a container. No hover hints after the initial title.
+    void CheckLongboyMove(){
+        var title=products.Single(p=>p.name=="Gunsmith Recipe - Longboy");
+        var gear=new[]{TestItem("Brown Betty",0,1),TestItem("Pricker",1,1),
+            TestItem("Sealed Bloodbag",2,1),TestItem("Silver Pocket",9,1)};
+        CheckReading("before pickup",true,29,0,new[]{TestItem("Linseed Oil",1,3),
+            TestItem("Crude Ammunition",2,8),TestItem("Crude Ampoule",3,2)},gear);
+        Entry Recipe(int slot,bool named=false)=>new(){slot=slot,count=1,item=named?title:null,
+            sharedIcon=sharedArt[title],bounds=slot==100?new(107,672,106,106):new(219,224,106,106)};
+        Reading Scan(Entry bag=null,Entry box=null,bool full=true){
+            var r=new Reading{valid=true,full=full,capacity=5,lockboxVisible=full,slingVisible=full,coins=new[]{0,0,29}};
+            r.equipped.AddRange(gear);
+            r.slots.Add(TestItem("Blacksmith's Tongs",1,1));
+            if(bag!=null)r.slots.Add(bag);
+            int i=r.slots.Count;
+            r.slots.Add(TestItem("Linseed Oil",++i,3));
+            r.slots.Add(TestItem("Crude Ammunition",++i,22));
+            r.slots.Add(TestItem("Crude Ampoule",++i,2));
+            if(box!=null)r.slots.Add(box);
+            if(full)r.slots.Add(new Entry{slot=101,count=1,bounds=new(107,448,218,106)});
+            return r;
+        }
+        long AcceptScan(Reading next){
+            var prior=data;
+            data=next;
+            ResolveSlotNames(prior,next,null,null);
+            Sections(next);
+            origin="AUTO";
+            Display("Longboy");
+            return loot;
+        }
+        bool Named(int slot)=>data.slots.Single(e=>e.slot==slot).item==title &&
+            data.slots.Count(e=>e.item==title)==1;
+        if(AcceptScan(Scan(Recipe(2,true)))!=1686)throw new Exception("Invalid Longboy fixture");
+        Reading Overlap()=>Scan(Recipe(2,true),new Entry{slot=100,count=-1,bounds=new(107,672,106,106)});
+        for(int i=0;i<3;i++){
+            if(AcceptScan(Overlap())!=1686 || !Named(2))throw new Exception("Drag double counted");
+        }
+        long moved=AcceptScan(Scan(box:Recipe(100)));
+        bool deposit=Named(100);
+        AcceptScan(Scan(box:Recipe(100,true))); // independent confirmed lockbox title
+        for(int i=0;i<3;i++)
+            if(AcceptScan(Scan(full:false))!=1686 || !data.cachedBox || !Named(100))
+                throw new Exception("Hidden box lost value");
+        long reopened=AcceptScan(Scan(box:Recipe(100)));
+        Console.WriteLine($"Longboy: drag={moved}c, reopened={reopened}c, expected 1686c each");
+        if(!deposit || moved!=1686 || reopened!=1686 || !Named(100) || missing!=1)
+            throw new Exception("Lost Longboy or priced unknown sling");
+        AcceptScan(Scan(full:false));
+        if(AcceptScan(Scan(box:Recipe(100)))!=1686 || !Named(100) ||
+           AcceptScan(Scan(Recipe(2)))!=1686 || !Named(2))throw new Exception("Reopen or withdrawal lost title");
+        Console.WriteLine("PASS Longboy through unreadable overlap, bag compaction, repeated containers and withdrawal");
+
+        // Check the actual timing independently of test-machine speed. The
+        // blank count during overlap must not extend the transfer window.
+        bool Transfer(int elapsed,Action<Reading> change=null){
+            ForgetBoxMove();
+            FollowBoxMove(Scan(Recipe(2,true)),0);
+            foreach(int delay in new[]{639,779,909})FollowBoxMove(Overlap(),delay);
+            var dest=Scan(box:Recipe(100));
+            change?.Invoke(dest);
+            FollowBoxMove(dest,elapsed);
+            return dest.slots.Single(e=>e.slot==100).item!=null;
+        }
+        if(!Transfer(1031) || Transfer(BoxMoveWindowMs+1) ||
+           Transfer(1031,r=>r.slots.Last().slot=102) || Transfer(1031,r=>r.slots.Last().bounds=Rectangle.Empty) ||
+           Transfer(1031,r=>r.slots[2].count--) || Transfer(1031,r=>r.equipped.RemoveAt(0)) ||
+           Transfer(1031,r=>r.slots[1].item=null))
+            throw new Exception("Unsafe transfer timing, weapon, stack, gear or unknown bag slot");
+
+        void Hide(){
+            AcceptScan(Scan(box:Recipe(100,true)));
+            AcceptScan(Scan(full:false));
+        }
+        void Reject(Reading next){
+            AcceptScan(next);
+            if(data.slots.Single(e=>e.slot==100).item!=null || loot!=176)
+                throw new Exception("Reused a stale or ambiguous lockbox title");
+        }
+        Hide();
+        if(AcceptScan(Scan())!=176)throw new Exception("Kept dropped recipe");
+        Reject(Scan(box:Recipe(100)));
+        Hide();
+        Reject(Scan(Recipe(2),Recipe(100)));
+        Hide();
+        var different=Recipe(100);
+        different.sharedIcon=sharedArt[products.Single(p=>p.name=="Grotesquerie - Cherub")];
+        Reject(Scan(box:different));
+        Hide();
+        data.ambiguous=true;
+        Reject(Scan(box:Recipe(100)));
+        Hide();
+        var otherRecipe=Recipe(100);
+        var confirmed=products.Single(p=>p.name=="Metallurgist Recipe - Longsword");
+        otherRecipe.item=confirmed;
+        if(AcceptScan(Scan(box:otherRecipe))!=176+confirmed.price || !data.slots.Any(e=>e.item==confirmed))
+            throw new Exception("Overwrote a different confirmed recipe");
+        Console.WriteLine("PASS recorded drag timing, expiry, weapon, gear, stack, drop, duplicate, different and ambiguous titles");
+
+        // The last container and Tab views of the run had a different bag,
+        // a moved weapon and an unreadable toolbelt slot. Only the plate is new.
+        Reading LastView(bool full){
+            var r=Scan(TestItem("Indigo Flakes",2,4),full?Recipe(100):null,full);
+            r.slots[3].count=21;
+            r.slots[4].count=4;
+            r.coins=new[]{0,3,58};
+            r.equipped.RemoveAt(1);
+            r.unreadGear=1<<1;
+            if(full){
+                r.slots.Last().item=gear[1].item;
+                r.equipped.Add(TestItem("Steel Armour Plate",3,1));
+            }
+            return r;
+        }
+        var known=Scan(box:Recipe(100,true));
+        known.slots.Last().item=gear[1].item;
+        known.equipped.RemoveAt(1);
+        AcceptScan(known);
+        long hidden=AcceptScan(LastView(false));
+        long final=AcceptScan(LastView(true));
+        if(hidden!=2312 || final!=8869 || !Named(100))
+            throw new Exception($"Final partial inventory lost title: {hidden} -> {final}");
+        Console.WriteLine("PASS partial toolbelt, changed loot and plate pickup 2312 + 6557 = 8869c");
     }
 }

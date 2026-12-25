@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 // Copied into temporary source trees only. No desktop reads, launcher or live inputs.
 using System;
 using System.Diagnostics;

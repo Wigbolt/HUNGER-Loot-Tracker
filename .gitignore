@@ -47,3 +47,5 @@
 *.dmp
 *.pfx
 *.key
+
+!/work/Source/PackCatalogs.ps1

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -171,8 +171,8 @@ partial class Loot {
                 AtlasText(g,atlasMenu[i].Text,new(left,0,r.Width-left,r.Height),r.Width<172?12:i==5 || i==2?14:15,ink);
             });
         }
-        Link(0,"\uE80A","Overview",()=>{region=-1;SelectPage(0);});
-        Link(1,"\uE916","Session",()=>SelectPage(1));
+        Link(0,"\uE80A","Overview",()=>NavigateAtlas(0));
+        Link(1,"\uE916","Session",()=>NavigateAtlas(1));
         Link(2,"\uE8F1","Crafting Assistant",()=>{SelectPage(2);atlasBook.OpenAssistant();});
         Link(7,"\uE7B8","My Stash",()=>SelectPage(4));
         Link(6,"\uE719","Trading Post",()=>SelectPage(3));
@@ -217,7 +217,7 @@ partial class Loot {
         foreach(var b in regions)b.Visible=visible && page==0;
         discord.Visible=visible;
         koFi.Visible=visible;
-        if(!visible){atlasStorage?.Hide();atlasTrade?.Hide();raidScroll.Hide();LayoutAtlasBook(Rectangle.Empty,-1);}
+        if(!visible){DismissDetail();atlasStorage?.Hide();atlasTrade?.Hide();raidScroll.Hide();LayoutAtlasBook(Rectangle.Empty,-1);}
     }
     void AtlasUpdate(){
         if(atlasMenu[5]!=null)atlasMenu[5].Text=available!=null?"Update available":checking?"Checking…":"Check for updates";
@@ -277,6 +277,7 @@ partial class Loot {
         return i<2?top+i*LinkStep:i==2?top+39+2*LinkStep:ClientSize.Height-86-(6-i)*LinkStep;
     }
     void LayoutAtlas(){
+        if(atlasDetail!=null && page!=atlasDetail.SourcePage)DismissDetail();
         AtlasVisible(true);
         AtlasUpdate();
         int right=AtlasLeft+AtlasWidth,h=ClientSize.Height;
@@ -316,7 +317,16 @@ partial class Loot {
         bestLink.Bounds=AtlasMetric(3);
         bestLink.Invalidate();
         if(CurrentStats.best!=null)dashTips.SetToolTip(bestLink,FormatMoney(CurrentStats.best.value)+" • Open report");
-        LayoutRaidList(tableTop+60);
+        if(atlasDetail==null)LayoutRaidList(tableTop+60);
+        else {
+            foreach(var b in reports)b.Hide();
+            foreach(var b in regions)b.Hide();
+            bestLink.Visible=filterButton.Visible=raidScroll.Visible=shareRecap.Visible=older.Visible=newer.Visible=false;
+            if(page==0)discord.Hide();
+            endRaid.Hide();
+            atlasDetail.SetBounds(AtlasLeft,0,AtlasWidth,h-46);
+            atlasDetail.BringToFront();
+        }
     }
     int atlasRows;
     void AtlasStat(Graphics g,Rectangle r,int i){
@@ -328,11 +338,10 @@ partial class Loot {
         if(i>0)g.DrawLine(rule,r.Left,r.Top+12,r.Left,r.Bottom-12);
         AtlasLabel(g,label.ToUpperInvariant(),new(x,r.Y+13,w,22),w<162?11:12,Color.FromArgb(218,189,145),1.55f);
         if(i==0){
-            string rate=stats.count==0?"—":(100.0*stats.wins/stats.count).ToString("0.#",System.Globalization.CultureInfo.InvariantCulture)+"%";
+            string rate=Percent(stats.wins,stats.count,precise:true);
             AtlasText(g,rate,new(x,r.Y+34,w,41),30,AtlasPaper);
             string count=$"{stats.wins} of {stats.count} raids";
-            bool inline=w>=200 && count.Length<=14 && rate.Length<=5;
-            DashText(g,count,inline?new(x+95,r.Y+47,w-95,24):new(x,r.Y+68,w,18),13,AtlasSoft);
+            DashText(g,count,new(x,r.Y+68,w,18),13,AtlasSoft);
             return;
         }
         long? amount=i switch{
@@ -360,7 +369,7 @@ partial class Loot {
         }
         g.DrawLine(line,x,h-46,x+w,h-46);
         DashText(g,"v"+Application.ProductVersion,new(RailWidth<190?46:60,h-86,RailWidth-67,19),12,Color.FromArgb(153,153,148));
-        if(page>=2)return;
+        if(page>=2||atlasDetail!=null)return;
         if(page!=0){DrawStatistics(g,x,w,h);return;}
         if(winterAtlas)WinterHeader(g,x,w);
         AtlasTitle(g,"Expedition atlas",new(x,15,w-174,60),w<725?30:37);

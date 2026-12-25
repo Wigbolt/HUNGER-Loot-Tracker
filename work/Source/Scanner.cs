@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Drawing;
 using System.Diagnostics;
@@ -25,7 +25,7 @@ partial class Loot {
     bool scanning;
     int generation;
     Scanner scanner;
-    sealed record PanelResult(bool Full,string Label,Reading Reading,GearScan Gear=null);
+    sealed record PanelResult(bool Full,string Label,Reading Reading,GearScan Gear=null,bool FromPouch=false);
     [ThreadStatic] static Dictionary<int,Tuple<ulong,Product>> localMatches;
     [ThreadStatic] static Dictionary<(int,int,bool),Counter> counters;
     sealed record Counter(uint[] Columns,int Amount);
@@ -103,7 +103,7 @@ partial class Loot {
             finally { CloseWide(); wide?.Dispose(); }
         }
         public double CacheMs,PanelCpu;
-        public Task<PanelResult> Read(Bitmap frame,bool full,int version){
+        public Task<PanelResult> Read(Bitmap frame,bool full,int version,UInt128 labels=default,int knownCapacity=0){
             var done=new TaskCompletionSource<PanelResult>(TaskCreationOptions.RunContinuationsAsynchronously);
             var timing=Queued();
             work.Add(()=>{
@@ -117,18 +117,21 @@ partial class Loot {
                     long readStart=Stopwatch.GetTimestamp();
                     CachePixels(frame);
                     CacheMs=Stopwatch.GetElapsedTime(readStart).TotalMilliseconds;
-                    if(Header(frame,full?88:1098,full?168:674)){
+                    bool header=Header(frame,full?88:1098,full?168:674);
+                    if(header || (!full && ExposedBag(frame,knownCapacity))){
                         string label;
                         Reading reading;
                         long request=Stopwatch.GetTimestamp();
                         lock(glyphs){
                             long entered=Stopwatch.GetTimestamp();
                             glyphWait=Stopwatch.GetElapsedTime(request,entered).TotalMilliseconds;
-                            label=ReadPanel(frame,full?12:10,out reading);
+                            label=ReadPanel(frame,full?12:10,out reading,labels);
                             long gear=Stopwatch.GetTimestamp();
                             panelRead=Stopwatch.GetElapsedTime(entered,gear).TotalMilliseconds;
                             // Ownership of the result passes to the UI exactly once via done.
-                            result=new(full,label,reading,full && reading.valid?InspectGear(frame,true):null);
+                            if(header || (reading.capacity==knownCapacity && ContainerStartGrid(frame,reading) &&
+                                          !GearCoversBag(frame,knownCapacity)))
+                                result=new(full,label,reading,full && reading.valid?InspectGear(frame,true):null,!header);
                             gearRead=Stopwatch.GetElapsedTime(gear).TotalMilliseconds;
                         }
                     }

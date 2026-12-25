@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Drawing;
 using System.Collections.Generic;
@@ -6,9 +6,10 @@ using System.Collections.Generic;
 partial class Loot
 {
     static bool RaidDisplay(Size s) => DisplayScale(s)>0 && (s.Width*9==s.Height*16 ||
+        (s.Width*9==s.Height*32 && s.Height>=720) ||
         (s.Width,s.Height) is (1680,1050) or (1728,1080) or (1920,1200) or (2304,1440) or (2560,1600)
         or (1440,1080) or (1600,1200) or (1920,1440) or (2560,1080) or (3440,1440)
-        or (3840,1600) or (3840,1080) or (5120,1440));
+        or (3840,1600));
 
     static readonly Rectangle PartyArea=new(2058,220,318,24),FooterArea=new(1680,1378,200,20);
     static readonly Rectangle CauseArea=new(1152,700,240,64),LocationArea=new(1152,870,200,24);
@@ -39,6 +40,7 @@ partial class Loot
 
     T ReadRaidTile<T>(Rectangle area,Bitmap tile,Func<Bitmap,T> read,T empty=default)
     {
+        tile.Tag=preparedDisplay;
         T result=empty;
         var cmp=EqualityComparer<T>.Default;
         using var g=Graphics.FromImage(tile);

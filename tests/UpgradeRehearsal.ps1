@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 # Supply only the trusted local rehearsal package. The real runtime probe executes.
 param([Parameter(Mandatory)][string]$Package,[Parameter(Mandatory)][string]$Sha256,
       [int[]]$Clients=@(61,66,70,76,84,100,101,139,140,163,177),

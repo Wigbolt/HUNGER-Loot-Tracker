@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 internal static class ResolutionChecks
 {
     // Keep the historical workload and order for timing comparisons.

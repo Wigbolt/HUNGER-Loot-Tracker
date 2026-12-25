@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 param([string]$Destination)
 $ErrorActionPreference='Stop'
 # Invoked from the project directory for fixture builds only.

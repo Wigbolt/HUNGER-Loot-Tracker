@@ -1,0 +1,495 @@
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
+using System;
+using System.IO;
+using System.Drawing;
+using System.Windows.Forms;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+partial class Loot {
+    sealed class PilotFixture:HttpMessageHandler {
+        public int Reads,Writes;
+        public string Last,Alias;
+        public bool Offline;
+        public HttpStatusCode? Failure;
+        public string Response;
+        public TaskCompletionSource<HttpResponseMessage> Hold;
+        public int Attempts;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req,CancellationToken cancel){
+            if(req.Headers.Authorization!=null||req.RequestUri.AbsolutePath!="/v2/quotes")
+                throw new Exception("Expected public v2 client without credentials");
+            bool identified=req.Headers.Contains("X-Buddy-Source");
+            if(identified!=(req.Method==HttpMethod.Post))throw new Exception("Only posts may include a source");
+            if(identified)Alias=req.Headers.GetValues("X-Buddy-Source").Single();
+            if(identified)Attempts++;
+            if(Hold!=null)return Hold.Task;
+            if(Offline)throw new HttpRequestException();
+            if(Failure is HttpStatusCode code){
+                var response=new HttpResponseMessage(code);
+                if(code==HttpStatusCode.TooManyRequests)
+                    response.Headers.RetryAfter=new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromMinutes(4));
+                return Task.FromResult(response);
+            }
+            if(req.Method==HttpMethod.Post){
+                Writes++;
+                Last=req.Content.ReadAsStringAsync(cancel).GetAwaiter().GetResult();
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Created));
+            }
+            Reads++;
+            var json=JsonSerializer.Serialize(new[]{new PilotResult("Louis",4,DateTimeOffset.UtcNow.AddMinutes(12).ToUnixTimeSeconds(),
+                110,2,[new(PilotItem("Gold Key"),5,8887,2)])},JsonSerializerOptions.Web);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(Response??json)});
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SendMessageW")]
+    static extern IntPtr SendIntroCommand(IntPtr window,int message,IntPtr command,IntPtr data);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="WindowFromPoint")]
+    static extern IntPtr CommunityHit(Point point);
+
+    static void CheckCommunitySettings(){
+        string folder=Directory.CreateTempSubdirectory("buddy-settings-").FullName;
+        using var app=new Loot();
+        using var client=app.pilot=new TraderPilot(folder,new HttpClient(new PilotFixture()));
+        using var settings=app.SettingsWindow();
+        using var timer=new System.Windows.Forms.Timer{Interval=80};
+        int step=0;
+        string error=null;
+        timer.Tick+=delegate{
+            timer.Stop();
+            try{
+                var editor=settings.OwnedForms.Single();
+                if(editor.OwnedForms.Length==0){
+                    var link=editor.Controls.OfType<Button>().Single(b=>b.Text=="Community prices");
+                    if(!link.CanSelect)throw new Exception("Community prices button blocked");
+                    timer.Start();
+                    link.PerformClick();
+                    return;
+                }
+                var options=editor.OwnedForms.Single();
+                var apply=options.Controls.OfType<Button>().Single(b=>b.Text=="Apply");
+                var radio=options.Controls.OfType<RadioButton>().OrderBy(b=>b.Top).ElementAt(new[]{2,1,0,2}[step]);
+                foreach(Control c in new Control[]{radio,apply})
+                    if(CommunityHit(c.PointToScreen(new Point(12,c.Height/2)))!=c.Handle)
+                        throw new Exception("Community prices covered at "+c.Text);
+                radio.PerformClick();
+                if(step==3)options.Close();else apply.PerformClick();
+                if(client.Mode!=new[]{2,1,0,0}[step])throw new Exception("Apply or cancel lost choice");
+                if(++step<4){timer.Start();return;}
+            }catch(Exception e){error=e.Message;}
+            foreach(var editor in settings.OwnedForms){
+                foreach(var child in editor.OwnedForms)child.Close();
+                editor.Close();
+            }
+            settings.Close();
+        };
+        settings.Shown+=delegate{
+            timer.Start();
+            settings.Controls.OfType<Button>().Single(b=>b.Text=="Trading Post").PerformClick();
+        };
+        settings.ShowDialog();
+        Directory.Delete(folder,true);
+        if(error!=null || step!=4)throw new Exception(error??"Skipped community settings");
+        Console.WriteLine("PASS Settings > Trading Post > Community prices hit testing, Apply and cancel");
+    }
+
+    public static int CheckCommunityClient(string output){
+        Init();LoadDigits();
+        Directory.CreateDirectory(output);
+        var visit=new TraderSnapshot(DateTimeOffset.Now,"Recording","Louis",4,null,
+            [new("Items",1,"Bronze Key",5,582),new("Items",2,"Silver Key",5,1594),new("Items",3,"Gold Key",5,3238)],
+            [new("Stock",1,"Gold Key",5,10957)]);
+        CheckTraderPilot([visit]);
+        CheckSyncRecovery(visit);
+        CheckPendingUpgrades(visit);
+        CheckCommunitySettings();
+        using var app=new Loot();
+        foreach(var choice in new[]{"close-share","close-local","local","share","existing-off"}){
+            string folder=Directory.CreateTempSubdirectory("buddy-dialog-").FullName;
+            var fixture=new PilotFixture();
+            using var client=new TraderPilot(folder,new HttpClient(fixture));
+            if(choice=="existing-off")client.Configure(0);
+            using var intro=app.TraderIntroduction(client);
+            intro.Opacity=0;
+            intro.ShowInTaskbar=false;
+            intro.Shown+=delegate{
+                var box=intro.Controls.OfType<CheckBox>().Single();
+                if(!box.Checked)throw new Exception("Missing sharing default");
+                if(client.Mode!=0 || client.Configured!=(choice=="existing-off") || File.Exists(Path.Combine(folder,"installation.id")))
+                    throw new Exception("Introduction activated sharing before a choice");
+                if(choice.EndsWith("local"))box.Checked=false;
+                if(choice.StartsWith("close") || choice=="existing-off"){
+                    SendIntroCommand(intro.Handle,0x0112,0xf060,0); // WM_SYSCOMMAND / SC_CLOSE
+                    return;
+                }
+                using var image=new Bitmap(intro.Width,intro.Height);
+                intro.DrawToBitmap(image,new Rectangle(Point.Empty,image.Size));
+                image.Save(Path.Combine(output,choice+".png"),System.Drawing.Imaging.ImageFormat.Png);
+                intro.Controls.OfType<Button>().Single().PerformClick();
+            };
+            intro.ShowDialog();
+            bool sharing=choice.EndsWith("share");
+            using var reopened=new TraderPilot(folder,new HttpClient(fixture));
+            if(!client.Configured||client.Mode!=(sharing?2:0)||reopened.Mode!=client.Mode||fixture.Writes+fixture.Reads!=0||
+               File.Exists(Path.Combine(folder,"installation.id"))!=sharing)
+                throw new Exception("Unexpected introduction result: "+choice);
+            Directory.Delete(folder,true);
+        }
+        string temp=Directory.CreateTempSubdirectory("buddy-interrupted-").FullName;
+        using(var client=new TraderPilot(temp,new HttpClient(new PilotFixture()))){
+            using(var intro=app.TraderIntroduction(client)){
+                var closing=typeof(Form).GetMethod("OnFormClosing",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+                foreach(var reason in new[]{CloseReason.None,CloseReason.WindowsShutDown,CloseReason.ApplicationExitCall,
+                    CloseReason.FormOwnerClosing,CloseReason.TaskManagerClosing})
+                    closing.Invoke(intro,[new FormClosingEventArgs(reason,false)]);
+            }
+            if(client.Configured||Directory.EnumerateFileSystemEntries(temp).Any())throw new Exception("Interrupted intro persisted");
+            Directory.CreateDirectory(Path.Combine(temp,"participation.txt"));
+            try{client.Configure(2);throw new Exception("Expected a failed preference write");}
+            catch(Exception e)when(e is IOException or UnauthorizedAccessException){}
+            using var reopened=new TraderPilot(temp,new HttpClient(new PilotFixture()));
+            if(client.Mode!=0||reopened.Mode!=0||reopened.Configured)throw new Exception("Failed save activated sharing");
+        }
+        Directory.Delete(temp,true);
+        Console.WriteLine("PASS checked and unchecked Continue and X, restart, existing Off, interrupted intro and failed save");
+        return 0;
+    }
+
+    static void CheckPendingUpgrades(TraderSnapshot sample){
+        static void Check(bool ok,string message){if(!ok)throw new Exception("Queue: "+message);}
+        var tmp=Directory.CreateTempSubdirectory("buddy-queue-").FullName;
+        var wire=new PilotFixture();
+        var clock=new SyncClock();
+        var end=clock.GetUtcNow().AddHours(1);
+        string pending=Path.Combine(tmp,"pending.json");
+        TraderPilot Open()=>new(tmp,new HttpClient(wire,false),clock);
+        TraderSnapshot Visit()=>sample with {Seen=clock.GetUtcNow(),Source="Live",Restock=end};
+        TraderQuote extra=new("Stock",2,"Silver Key",1,412);
+        using(var client=Open()){
+            client.Configure(2);
+            wire.Hold=new();
+            var first=client.Offer(Visit());
+            clock.Advance(1);
+            client.Offer(Visit() with {Inventory=[],Stock=[..sample.Stock,extra]}).GetAwaiter().GetResult();
+            wire.Hold.SetResult(new HttpResponseMessage(HttpStatusCode.Created));
+            first.GetAwaiter().GetResult();
+            wire.Hold=null;
+            Check(File.Exists(pending),"first acknowledgement discarded the richer second scan");
+        }
+        using(var client=Open()){
+            clock.Advance(5);
+            client.Retry().GetAwaiter().GetResult();
+            Check(wire.Attempts==1,"pending upgrade bypassed cooldown on restart");
+            client.Offer(Visit() with {Vendor="Piro"}).GetAwaiter().GetResult();
+            Check(wire.Writes==1 && wire.Last.Contains("Piro"),"deferred upgrade blocked another trader");
+            clock.Advance(295);
+            client.Retry().GetAwaiter().GetResult();
+            var final=JsonSerializer.Deserialize<PublicReport>(wire.Last,JsonSerializerOptions.Web);
+            Check(wire.Writes==2 && final.Vendor=="Louis" && final.Stock.Length==2 && final.Roll!=null &&
+                !File.Exists(pending),"upgrade lost stock or multiplier");
+            client.Offer(Visit() with {Vendor="Piro",Stock=[..sample.Stock,extra]}).GetAwaiter().GetResult();
+            Check(File.Exists(pending),"better scan during cooldown dropped");
+            client.Configure(1);
+            Check(!File.Exists(pending),"revoked deferred upgrade");
+            client.Configure(2);
+            client.Offer(Visit() with {Vendor="Savant",Inventory=[],Stock=sample.Inventory}).GetAwaiter().GetResult();
+            Check(wire.Writes==2,"an inventory row escaped through the stock channel");
+            client.Offer(Visit() with {Vendor="arbitrary local text"}).GetAwaiter().GetResult();
+            Check(wire.Writes==2,"free-form vendor name transmitted");
+            wire.Offline=true;
+            client.Offer(Visit() with {Vendor="Henriette"}).GetAwaiter().GetResult();
+            Check(File.Exists(pending),"no offline sample");
+            using(var locked=File.Open(Path.Combine(tmp,"participation.txt"),FileMode.Open,FileAccess.Read,FileShare.Read)){
+                try{client.Configure(0);throw new Exception("expected write failure");}
+                catch(Exception e)when(e is IOException or UnauthorizedAccessException){}
+            }
+            wire.Offline=false;
+            clock.Advance(301);
+            client.Retry().GetAwaiter().GetResult();
+            Check(client.Mode==0 && !File.Exists(pending) && wire.Writes==2,"failed opt-out continued sharing");
+            using(var restart=Open())Check(restart.Mode==0,"locked preference re-enabled sharing on restart");
+            client.Configure(0);
+            client.Configure(2);
+            wire.Failure=HttpStatusCode.OK;
+            client.Offer(Visit() with {Vendor="Henriette"}).GetAwaiter().GetResult();
+            Check(File.Exists(pending),"unexpected 200 treated as upload acknowledgement");
+            clock.Advance(21);
+            wire.Failure=HttpStatusCode.NotFound;
+            client.Retry().GetAwaiter().GetResult();
+            Check(File.Exists(pending),"unavailable route discarded report");
+            clock.Advance(41);
+            wire.Failure=null;
+            client.Retry().GetAwaiter().GetResult();
+            Check(!File.Exists(pending) && wire.Writes==3,"failed to resume valid session");
+        }
+        Directory.Delete(tmp,true);
+        Console.WriteLine("PASS pending upgrades, independent cooldowns, inventory isolation and failed opt-out");
+    }
+
+    sealed class SyncClock:TimeProvider{
+        DateTimeOffset now=DateTimeOffset.UtcNow;
+        public override DateTimeOffset GetUtcNow()=>now;
+        public void Advance(int seconds)=>now=now.AddSeconds(seconds);
+    }
+    static void CheckSyncRecovery(TraderSnapshot visit){
+        void Check(bool success,string detail){if(!success)throw new Exception("Recovery: "+detail);}
+        string tmp=Directory.CreateTempSubdirectory("buddy-offline-").FullName;
+        var wire=new PilotFixture();
+        var clock=new SyncClock();
+        TraderPilot Open()=>new(tmp,new HttpClient(wire,false),clock);
+        TraderSnapshot Live(string vendor,int seconds=2400)=>visit with {Seen=clock.GetUtcNow(),Vendor=vendor,
+            Source="Live",Restock=clock.GetUtcNow().AddSeconds(seconds)};
+        var pending=Path.Combine(tmp,"pending.json");
+        var cache=Path.Combine(tmp,"quotes.json");
+        using(var client=Open()){
+            client.Configure(2);
+            client.Refresh().GetAwaiter().GetResult();
+            Check(client.Prices.Length==1,"fetch");
+            wire.Offline=true;
+            client.Offer(Live("Louis")).GetAwaiter().GetResult();
+            client.Offer(Live("Louis")).GetAwaiter().GetResult();
+            client.Offer(Live("Eloise",18)).GetAwaiter().GetResult();
+            var stored=File.ReadAllText(pending);
+            Check(wire.Attempts==1 && !stored.Contains("Inventory") && !stored.Contains("Gold Key") &&
+                !stored.Contains(File.ReadAllText(Path.Combine(tmp,"installation.id"))),"private or duplicate report");
+        }
+        using(var reopened=Open()){
+            reopened.Refresh().GetAwaiter().GetResult();
+            Check(reopened.Prices.Length==1,"offline restart lost valid prices");
+            wire.Offline=false;
+            reopened.Retry().GetAwaiter().GetResult();
+            Check(wire.Attempts==1,"restart bypassed backoff");
+            clock.Advance(21);
+            reopened.Retry().GetAwaiter().GetResult();
+            Check(wire.Writes==1 && wire.Last.Contains("Louis") && !File.Exists(pending),"recovery or expired offer");
+            wire.Failure=HttpStatusCode.TooManyRequests;
+            reopened.Offer(Live("Piro")).GetAwaiter().GetResult();
+            var tries=wire.Attempts;
+            reopened.Offer(Live("Henriette")).GetAwaiter().GetResult();
+            clock.Advance(239);
+            reopened.Retry().GetAwaiter().GetResult();
+            Check(wire.Attempts==tries,"ignored Retry-After");
+            clock.Advance(1);
+            wire.Failure=HttpStatusCode.ServiceUnavailable;
+            reopened.Retry().GetAwaiter().GetResult();
+            Check(wire.Attempts==tries+1 && File.Exists(pending),"503 lost report");
+            clock.Advance(45);
+            wire.Failure=null;
+            reopened.Retry().GetAwaiter().GetResult();
+            clock.Advance(3);
+            reopened.Retry().GetAwaiter().GetResult();
+            Check(wire.Writes==3 && !File.Exists(pending),"lost trader while service busy");
+            wire.Response="{";
+            reopened.Refresh().GetAwaiter().GetResult();
+            Check(reopened.Prices.Length==1,"bad JSON evicted valid price");
+            wire.Response="[]";
+            clock.Advance(301);
+            reopened.Refresh().GetAwaiter().GetResult();
+            Check(reopened.Prices.Length==1 && File.Exists(cache),"empty response lost valid price");
+            wire.Failure=HttpStatusCode.BadRequest;
+            reopened.Offer(Live("Reynauld")).GetAwaiter().GetResult();
+            Check(!File.Exists(pending),"permanent error retried");
+            wire.Failure=null;
+            wire.Offline=true;
+            reopened.Offer(Live("Hector",1200)).GetAwaiter().GetResult();
+            clock.Advance(1201);
+            reopened.Retry().GetAwaiter().GetResult();
+            Check(!File.Exists(pending),"stale queued data");
+            reopened.Offer(Live("Savant")).GetAwaiter().GetResult();
+            Check(File.Exists(pending),"expected pending upload");
+            reopened.Configure(1);
+            Check(!File.Exists(pending),"read-only kept queue");
+            reopened.Configure(2);
+            wire.Offline=false;
+            clock.Advance(301);
+            reopened.Retry().GetAwaiter().GetResult();
+            Check(wire.Writes==3,"opt-out resurrected reports");
+        }
+        File.WriteAllText(pending,"{");
+        File.WriteAllText(cache,"null");
+        using(var fresh=Open()){
+            Check(fresh.Mode==2 && fresh.Prices.Length==0,"corrupt storage broke startup");
+            wire.Response=JsonSerializer.Serialize(new[]{new PilotResult("Louis",4,clock.GetUtcNow().AddHours(1).ToUnixTimeSeconds(),
+                110,2,[])},JsonSerializerOptions.Web);
+            fresh.Refresh().GetAwaiter().GetResult();
+            Check(fresh.Prices.Length==1,"could not recover cache");
+            var synced=clock.GetUtcNow();
+            Check(fresh.Prices.Single().RollReceived==synced,"Missing price sync time");
+            clock.Advance(901);
+            Check(fresh.Prices.Length==1,"15 minutes is not a restock");
+            using(var restart=Open())Check(restart.Prices.Length==1,"price lost on restart after 15 minutes");
+            var until=fresh.Prices.Single().Until;
+            void Update(string json){
+                wire.Response=json;
+                clock.Advance(301);
+                fresh.Refresh().GetAwaiter().GetResult();
+            }
+            void Replace(params PilotResult[] rows)=>Update(JsonSerializer.Serialize(rows,JsonSerializerOptions.Web));
+            var ask=new PilotAsk(PilotItem("Gold Key"),5,321,2);
+            var add=new PilotResult("Louis",4,until,null,0,[ask]);
+            var other=new PilotResult("Louis",1,until,89,2,[]);
+            Replace(add,other);
+            Check(fresh.Prices.Length==2 && fresh.Prices.Single(x=>x.Rank==4).Roll==110,"lost roll during stock update");
+            Replace(add with {Stock=[ask with {Copper=412}]});
+            Check(fresh.Prices.Single(x=>x.Rank==4).Stock.Single().Copper==412 &&
+                fresh.Prices.Any(x=>x.Rank==1 && x.Roll==89),"partial rank update");
+            Update("[]");
+            using(var restart=Open())Check(restart.Prices.Length==2 &&
+                restart.Prices.Single(x=>x.Rank==4).RollReceived==synced&&
+                restart.Prices.Single(x=>x.Rank==1).RollReceived>synced,"Partial update or restart reset price age");
+            Update("[{\"vendor\":\"Louis\",\"rank\":4,\"until\":"+until+",\"stock\":[],\"withdrawn\":[\"roll\"]}]");
+            var corrected=fresh.Prices.Single(x=>x.Rank==4);
+            Check(corrected.Roll==null && corrected.Stock.Single().Copper==412,"conflict removed wrong field");
+            Replace(add with {Until=until+3600,Roll=91,Votes=2,Stock=[]});
+            Check(fresh.Prices.Single(x=>x.Rank==4).Stock.Length==0,"stock crossed restock");
+            Replace(add with {Roll=93,Votes=2});
+            Check(fresh.Prices.Single(x=>x.Rank==4).Roll==91,"old cycle overwrote recent data");
+            wire.Hold=new();
+            var sending=fresh.Offer(Live("Louis"));
+            Check(!sending.IsCompleted && File.Exists(pending),"persist before request");
+            fresh.Configure(0);
+            wire.Hold.SetResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+            sending.GetAwaiter().GetResult();
+            wire.Hold=null;
+            Check(!File.Exists(pending) && fresh.Status=="Off","late completion reactivated upload");
+            Check(!File.Exists(cache),"off kept cache");
+            fresh.Configure(2);
+            wire.Response=JsonSerializer.Serialize(new[]{new PilotResult("Louis",4,clock.GetUtcNow().AddMinutes(6).ToUnixTimeSeconds(),
+                110,2,[])},JsonSerializerOptions.Web);
+            fresh.Refresh().GetAwaiter().GetResult();
+            clock.Advance(301);
+            wire.Failure=HttpStatusCode.ServiceUnavailable;
+            fresh.Refresh().GetAwaiter().GetResult();
+            Check(fresh.Prices.Length==1,"503 lost current offer");
+            clock.Advance(60);
+            Check(fresh.Prices.Length==0,"cached prices outlived restock");
+            wire.Failure=null;
+            Directory.CreateDirectory(pending);
+            fresh.Offer(Live("Piro")).GetAwaiter().GetResult();
+            Check(wire.Writes==4,"disk error stopped network");
+            Directory.Delete(pending);
+            wire.Hold=new();
+            var inflight=fresh.Offer(Live("Henriette"));
+            fresh.Offer(Live("Eloise")).GetAwaiter().GetResult();
+            wire.Hold.SetResult(new HttpResponseMessage(HttpStatusCode.Created));
+            inflight.GetAwaiter().GetResult();
+            wire.Hold=null;
+            clock.Advance(3);
+            fresh.Retry().GetAwaiter().GetResult();
+            Check(wire.Writes==5 && wire.Last.Contains("Eloise"),"lost scan during pending upload");
+        }
+        Directory.Delete(tmp,true);
+        using(var client=Open()){
+            client.Configure(2);
+            wire.Offline=true;
+            client.Offer(Live("Louis")).GetAwaiter().GetResult();
+            client.ResetProfile();
+            var other=Live("Louis") with {Rank=1};
+            Check(CreateReport(other,clock.GetUtcNow())==null,"rank IV bids accepted as rank I");
+            other=other with {Inventory=other.Inventory.Select(q=>q with {Copper=TraderPrediction(q.Name,1,100)}).ToArray()};
+            Check(TraderRoll(other)==100,"second profile needs consistent bids");
+            client.Offer(other).GetAwaiter().GetResult();
+            client.Offer(Live("Piro")).GetAwaiter().GetResult();
+        }
+        clock.Advance(1860);
+        wire.Offline=false;
+        using(var client=Open()){
+            var before=wire.Writes;
+            var recovered=new System.Collections.Generic.HashSet<string>();
+            for(int i=0;i<3;i++){
+                client.Retry().GetAwaiter().GetResult();
+                client.Retry().GetAwaiter().GetResult();
+                Check(wire.Writes==before+i+1,"backlog pacing");
+                using var message=JsonDocument.Parse(wire.Last);
+                var root=message.RootElement;
+                recovered.Add(root.GetProperty("vendor").GetString()+root.GetProperty("rank").GetInt32());
+                clock.Advance(3);
+            }
+            Check(recovered.SetEquals(["Louis4","Louis1","Piro4"]) && !File.Exists(pending),"offline rankings");
+            wire.Failure=HttpStatusCode.TooManyRequests;
+            client.Offer(Live("Eloise",45)).GetAwaiter().GetResult();
+            clock.Advance(50);
+            client.Retry().GetAwaiter().GetResult();
+            Check(!File.Exists(pending),"expired while rate limited");
+        }
+        Directory.Delete(tmp,true);
+        Console.WriteLine("PASS offline restart, throttling, retry, expiry, corrupt data and withdrawal");
+    }
+
+    static void CheckTraderPilot(TraderSnapshot[] recordings){
+        void Check(bool good,string reason){if(!good)throw new Exception("Pilot "+reason);}
+        var tmp=Directory.CreateTempSubdirectory("buddy-sync-").FullName;
+        var transport=new PilotFixture();
+        using var pilot=new TraderPilot(tmp,new HttpClient(transport));
+        var visit=recordings.First(s=>s.Vendor=="Louis" && s.InventorySeen);
+        TraderSnapshot Fresh()=>visit with {Seen=DateTimeOffset.UtcNow,Source="Live",Restock=DateTimeOffset.UtcNow.AddMinutes(12)};
+        string idPath=Path.Combine(tmp,"installation.id");
+        Check(!pilot.Configured&&!File.Exists(idPath),"fresh installation");
+        pilot.Refresh().GetAwaiter().GetResult();
+        pilot.Offer(Fresh()).GetAwaiter().GetResult();
+        Check(transport.Reads+transport.Writes==0,"default off");
+        pilot.Configure(1);
+        pilot.Refresh().GetAwaiter().GetResult();
+        pilot.Refresh().GetAwaiter().GetResult();
+        pilot.Offer(Fresh()).GetAwaiter().GetResult();
+        Check(pilot.Configured&&!File.Exists(idPath),"read without an ID");
+        Check(transport.Reads==1 && transport.Writes==0,"read-only and throttling");
+        Check(pilot.Hint("Gold Key")==null,"unknown rank");
+        pilot.Remember(visit);
+        Check(pilot.Hint("Gold Key")==null,"recording is not a personal rank");
+        var local=Fresh();
+        Check(!CommunityPrices([local with {Source="Recording"}],[],true,"Gold Key",local.Seen).Any(),"Recording as live estimate");
+        Check(CommunityPrices([local],[],true,"Gold Key",local.Seen).Single().Inventory.Single().Copper==3238,"Local estimate");
+        pilot.Remember(local);
+        Check(pilot.Hint("Gold Key")?.Contains("32s 38c")==true,"loot estimate");
+        pilot.Remember(local with {Rank=1,Seen=local.Seen.AddSeconds(1)});
+        pilot.Remember(local);
+        Check(pilot.Hint("Gold Key")==null,"other reputation");
+        var display=CommunityPrices(recordings,pilot.Prices,false,"Gold Key",DateTimeOffset.UtcNow).Single();
+        Check(display.Inventory.Single(x=>x.Name=="Gold Key").Copper==3238 &&
+            display.Stock.Single().Name=="Gold Key" && display.Stock.Single().Copper==8887,"direction");
+        Check(!CommunityPrices(recordings,pilot.Prices,false,"",DateTimeOffset.UtcNow.AddHours(1)).Any(),"past restock");
+        var old=Fresh() with {Seen=DateTimeOffset.UtcNow.AddSeconds(-1)};
+        pilot.Configure(2);
+        pilot.Offer(old).GetAwaiter().GetResult();
+        pilot.Offer(Fresh() with {Source="Recording"}).GetAwaiter().GetResult();
+        pilot.Offer(Fresh() with {Restock=null}).GetAwaiter().GetResult();
+        Check(transport.Writes==0,"backfill blocked");
+        pilot.Offer(Fresh()).GetAwaiter().GetResult();
+        pilot.Offer(Fresh()).GetAwaiter().GetResult();
+        Check(transport.Writes==1 && !transport.Last.Contains("Key") && !transport.Last.Contains("Inventory"),"minimal payload");
+        using var json=JsonDocument.Parse(transport.Last);
+        Check(json.RootElement.EnumerateObject().Select(x=>x.Name).Order().SequenceEqual(new[]{"rank","roll","stock","until","vendor"}) &&
+            json.RootElement.GetProperty("stock").GetArrayLength()>0,"report allowlist");
+        string id=File.ReadAllText(idPath);
+        Check(Guid.TryParseExact(id,"N",out _) && transport.Alias?.Length==32 &&
+            transport.Alias!=id&&!transport.Last.Contains(id),"pseudonymous report");
+        var second=new PilotFixture();
+        using(var reopen=new TraderPilot(tmp,new HttpClient(second))){
+            Check(reopen.Mode==2,"preference survives restart");
+            reopen.Offer(Fresh()).GetAwaiter().GetResult();
+            Check(second.Alias==transport.Alias,"stable source after restart");
+            reopen.Offer(Fresh() with {Vendor="Piro"}).GetAwaiter().GetResult();
+            Check(second.Writes==2&&second.Alias!=transport.Alias,"separate sources for each trader");
+        }
+        transport.Offline=true;
+        pilot.Refresh().GetAwaiter().GetResult();
+        Check(pilot.Status=="Using saved prices" && pilot.Prices.Length==1,"offline fallback");
+        pilot.Configure(0);
+        Check(pilot.Prices.Length==0,"opt out");
+        var stopped=new PilotFixture();
+        using(var reopen=new TraderPilot(tmp,new HttpClient(stopped))){
+            reopen.Refresh().GetAwaiter().GetResult();
+            reopen.Offer(Fresh()).GetAwaiter().GetResult();
+            Check(reopen.Configured&&reopen.Mode==0&&stopped.Reads+stopped.Writes==0,"persistent opt out");
+        }
+        Directory.Delete(tmp,true);
+        Console.WriteLine("PASS pilot consent, deduplication, historical isolation, expiry, rank, directions and offline fallback");
+    }
+}

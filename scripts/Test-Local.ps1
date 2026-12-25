@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 [CmdletBinding()]
 param([ValidateRange(5,50)][int]$Rounds=5,[switch]$FailOnReview,[string]$HoverImage)
 $ErrorActionPreference='Stop'

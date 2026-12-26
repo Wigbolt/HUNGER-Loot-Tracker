@@ -18,7 +18,13 @@ class RaidChecks
             else Loot.CheckGridHud(scenery,loot);
             return 0;
         }
-        if(args.Length==1 && args[0]=="--raid-fixtures"){Loot.CheckRaidFixtures();Loot.CheckGridFallback();return 0;}
+        if(args.Length==1 && args[0]=="--raid-fixtures"){
+            Loot.CheckRaidFixtures();
+            Loot.CheckGridFallback();
+            Loot.CheckRaidTransitions();
+            Console.WriteLine("PASS panel interruptions, named arrivals and repeated result signals");
+            return 0;
+        }
         if(args.Length==1 && args[0]=="--storage-atomic")return Loot.CheckStorageAtomicity();
         if(args.Length==1 && args[0]=="--market-cache")return Loot.CheckCachedOrders();
         if(args.Length is 1 or 2 && args[0]=="--spawn-fades")return Loot.CheckSpawnFades(args.ElementAtOrDefault(1));

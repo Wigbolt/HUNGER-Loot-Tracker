@@ -21,8 +21,21 @@ internal static class MarketRules {
         return (best,n);
     }
 
+    static readonly TimeSpan Lifetime=TimeSpan.FromMinutes(15);
     internal static bool Fresh(Bid b,DateTimeOffset now)=>ValidOrder(b) && b.Expires>now && b.Captured<=now &&
-        now-b.Captured<TimeSpan.FromMinutes(15);
+        now-b.Captured<Lifetime;
+
+    // A snapshot can arrive before its timestamp according to the local clock.
+    internal static bool TrackFresh(Bid b,DateTimeOffset now,ref DateTimeOffset next){
+        if(!Fresh(b,now)){
+            if(b!=null && b.Captured>now && b.Captured<next && b.Expires>b.Captured && ValidOrder(b))
+                next=b.Captured;
+            return false;
+        }
+        var end=b.Expires-b.Captured>Lifetime?b.Captured+Lifetime:b.Expires;
+        if(end<next)next=end;
+        return true;
+    }
 
     internal static (long units,long total) QuoteOrders(IEnumerable<Bid> source,string side,long requested=1){
         long units=0,total=0;

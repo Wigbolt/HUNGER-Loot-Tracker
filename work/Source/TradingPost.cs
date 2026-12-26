@@ -43,7 +43,7 @@ partial class Loot {
         readonly bool overlay;
         readonly TextBox query=new(){BorderStyle=BorderStyle.None,ForeColor=AtlasPaper,BackColor=Color.FromArgb(21,21,20),
             PlaceholderText="Search items",AccessibleName="Search Trading Post"};
-        readonly Timer clock=new(){Interval=15000};
+        readonly Timer clock=new();
         readonly List<(Rectangle rect,Action click)> hits=new();
         readonly Dictionary<(string,int),Bitmap> art=new();
         readonly Font searchFont;
@@ -175,9 +175,12 @@ partial class Loot {
             offset=Math.Clamp(offset,0,Math.Max(0,names.Length-Capacity));
             levelOffset=Math.Clamp(levelOffset,0,Math.Max(0,levels.Length-LevelCount));
         }
-        public void Reload(){
-            var now=DateTimeOffset.UtcNow;
-            data=setup.Market?(owner.marketSnapshot??owner.localBids.Value).Values.SelectMany(v=>v).Where(b=>Fresh(b,now)).ToArray():Array.Empty<Bid>();
+        public void Reload()=>Reload(DateTimeOffset.UtcNow);
+        void Reload(DateTimeOffset now){
+            var next=DateTimeOffset.MaxValue;
+            data=setup.Market?(owner.marketSnapshot??owner.localBids.Value).Values.SelectMany(v=>v)
+                .Where(b=>TrackFresh(b,now,ref next)).ToArray():Array.Empty<Bid>();
+            clock.Interval=(int)Math.Clamp(Math.Ceiling((next-now).TotalMilliseconds),1,15000);
             byName=data.ToLookup(b=>b.Name);
             if(StorageMode && focusedItem==null){RefreshStorage();return;}
             if(focusedItem!=null){

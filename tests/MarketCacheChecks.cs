@@ -16,6 +16,56 @@ partial class Loot {
     }
     sealed partial class TradePanel {
         public Bid CacheChoice=>chosen;
+        public int CacheTick=>clock.Interval;
+        public Bid CacheTop=>levels.FirstOrDefault();
+        public void CacheReload(DateTimeOffset now)=>Reload(now);
+    }
+    static void CheckOrderClock(Action<string,bool> check){
+        const string item="Heavy Ammunition";
+        var start=DateTimeOffset.UnixEpoch.AddDays(20000);
+        var current=new Bid(item,700,1,start.AddHours(1),start,ItemId:"round");
+        var future=current with {Price=900,Captured=start.AddSeconds(1),Expires=start.AddSeconds(2)};
+        using var owner=new PreviewLauncher{storage=new(){Capacity=80}};
+        foreach(bool mixed in new[]{true,false}){
+            owner.marketSnapshot=new();
+            using var post=new TradePanel(owner,item,true);
+            int updates=0;
+            using var craft=new CraftAssistant(owner,()=>updates++);
+            craft.Toggle();
+            var rows=mixed?new[]{current,future}:new[]{future};
+            using var http=new HttpClient(new OrderReply(JsonSerializer.Serialize(rows)));
+            owner.marketSnapshot=MarketClient.Download(http,default).GetAwaiter().GetResult();
+            craft.Sync(start);
+            post.CacheReload(start);
+            var before=craft.Quote(item,1);
+            var first=mixed?current:null;
+            string label=mixed?"mixed":"future only";
+            craft.Sync(future.Captured.AddTicks(-1));
+            check($"{label} before capture",updates==1 && craft.Quote(item,1)==before &&
+                before.Output==(mixed?current.Price:ValueOf(item)) && post.CacheTop==first);
+            check($"{label} F7 next tick {post.CacheTick} ms",post.CacheTick==1000);
+            post.CacheReload(future.Captured.AddTicks(-1));
+            check($"{label} F7 just before capture",post.CacheTop==first && post.CacheTick==1);
+            craft.Sync(future.Captured);
+            post.CacheReload(future.Captured);
+            var price=craft.Quote(item,1).Output;
+            check($"{label} Crafting at capture {price}",price==900 && updates==2);
+            check($"{label} F7 at capture {post.CacheTop?.Price}",post.CacheTop==future &&
+                post.CacheChoice==(first??future) && post.CacheTick==1000);
+            craft.Sync(future.Expires);
+            post.CacheReload(future.Expires);
+            check($"{label} expiry",craft.Quote(item,1).Output==before.Output && updates==3 &&
+                post.CacheTop==first && post.CacheTick==15000);
+            craft.Sync(start.AddMinutes(15));
+            post.CacheReload(start.AddMinutes(15));
+            check($"{label} age limit",craft.Quote(item,1).Output==ValueOf(item) && post.CacheTop==null);
+        }
+        var next=DateTimeOffset.MaxValue;
+        check("no wake for invalid or empty interval",
+            !TrackFresh(future with {Count=0},start,ref next) &&
+            !TrackFresh(future with {Expires=future.Captured},start,ref next) && next==DateTimeOffset.MaxValue);
+        check("fresh window near date limit",TrackFresh(current with {Captured=next.AddMinutes(-1),Expires=next},
+            next.AddSeconds(-1),ref next) && next==DateTimeOffset.MaxValue);
     }
     public static int CheckCachedOrders(){
         string file=Path.Combine(AppContext.BaseDirectory,"buddy-bids.local.json");
@@ -82,6 +132,7 @@ partial class Loot {
         Check("decoder rejects entire invalid snapshot",rejected);
         using var valid=new HttpClient(new OrderReply(JsonSerializer.Serialize(new[]{open})));
         Check("decoder accepts open listing",MarketClient.Download(valid,default).GetAwaiter().GetResult()[open.Name].Single()==open);
+        CheckOrderClock(Check);
         return failed==0?0:1;
     }
 }

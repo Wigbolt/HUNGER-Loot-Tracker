@@ -115,7 +115,7 @@ partial class Loot {
             int checkedRoll;
             bool compatible;
             public bool Allows(PilotResult p,DateTimeOffset now){
-                if(p.Rank!=Snapshot.Rank || p.Votes<2 || p.Roll is not (>=80 and <=120) ||
+                if(Seen>now || p.Rank!=Snapshot.Rank || p.Votes<2 || p.Roll is not (>=80 and <=120) ||
                     p.Until<=now.ToUnixTimeSeconds()+5 || p.Until>now.AddDays(7).ToUnixTimeSeconds())return false;
                 // A slightly later community timer must not revive offers in the local reset window.
                 if(Snapshot.Restock is DateTimeOffset end && end>now && end<=now.AddSeconds(5))return false;

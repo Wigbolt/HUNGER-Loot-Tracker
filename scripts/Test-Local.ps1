@@ -84,6 +84,7 @@ try{
             New-Item -ItemType Directory $src | Out-Null
             Get-ChildItem work/Source -File | Where-Object Extension -In '.cs','.csproj','.dat','.json','.ico','.jpg','.wav' |
                 Copy-Item -Destination $src
+            Copy-Item work/Source/PackCatalogs.ps1 -Destination $src
         }
         Copy-Item tests/LocalPerf.cs,tests/FixtureInput.cs -Destination $src
         Get-ChildItem $src -File | Get-FileHash | Select-Object @{n='File';e={Split-Path $_.Path -Leaf}},Hash |

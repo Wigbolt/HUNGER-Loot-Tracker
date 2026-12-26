@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
+using System.Drawing;
 using System.Linq;
 
 partial class Loot {
@@ -89,6 +90,68 @@ partial class Loot {
             Console.WriteLine("PASS timerless Sell across duplicate titles, hover, tabs, replacement and sale");
         }
 
+        public static void CheckSelectionPixels(){
+            var now=DateTimeOffset.UnixEpoch.AddDays(1);
+            var view=new TraderView(new TraderShop("Eloise",3,null,[]),[new(2,"Recipe",1,100,false)]);
+            TraderBid first=new("Items",1,"Recipe",1,100),item=first with {Slot=3},gear=item with {Section="Equipment"};
+            foreach(var size in new[]{new Size(2560,1440),new Size(1680,1050)}){
+                float zoom=DisplayScale(size);
+                using var p=new TraderPanel();
+                using var pixels=new Bitmap(size.Width,size.Height);
+                using var g=Graphics.FromImage(pixels);
+                void Read(int dy,TraderBid bid){
+                    var frame=view with {ScrollY=dy,Bids=dy<=306?[first,bid,gear]:[first,bid]};
+                    p.Prepare(frame,0,zoom,null,null,null,null,now);
+                }
+                void Pick(int index)=>p.HandleClick(120,First+index*Line+9);
+                void Check(string section,int row){
+                    g.Clear(Color.Transparent);
+                    g.ResetTransform();
+                    g.ScaleTransform(zoom,zoom);
+                    p.DrawMarkers(g);
+                    int dy=p.CurrentScroll.Value;
+                    bool Pixel(float x,float y,Color color)=>pixels.GetPixel((int)(x*zoom),(int)(y*zoom)).ToArgb()==color.ToArgb();
+                    bool Rim(int x,int y)=>Pixel(x-2,y,Color.FromArgb(255,230,165));
+                    // Independent screen positions, including slot 3 in all three sections.
+                    if(Rim(1526,480-dy+44)!=(section=="Equipment")||Rim(1526,723-dy+44)!=(section=="Items")||
+                       Rim(1302,723-dy+44)||Rim(192,348)!=(section=="Stock")||
+                       p.Selection?.Section!=section||p.Selection?.Slot!=(section==null?(int?)null:3))
+                        throw new Exception($"Expected {section??"no selection"} at {size}, scroll {dy}, got {p.Selection}, Item 1 rim={Rim(1302,723-dy+44)}");
+                    g.Clear(Color.Transparent);
+                    p.PaintVizier(g);
+                    if(p.comparing)return;
+                    for(int i=0;i<p.visibleRows.Length;i++)
+                        if(Pixel(7*Unit,(First+i*Line+12)*Unit,active)!=(i==row))
+                            throw new Exception($"Wrong highlighted row {i} for {section} at {size}");
+                }
+                Read(0,item);Read(0,item);
+                p.HandleClick(60,p.FooterY);
+                Pick(0);
+                Check("Equipment",0);
+                p.HandleClick(550,40);
+                if(!p.comparing)throw new Exception("Compare did not open");
+                Read(306,item);Read(306,item);
+                Check("Equipment",0);
+                Read(478,item);Read(478,item);
+                Check(null,-1);
+                p.HandleClick(550,40);
+                Pick(1);
+                Check("Items",1);
+                Read(0,item);Read(0,item);
+                Check("Items",2);
+                p.HandleClick(200,12);
+                Check("Stock",0);
+                p.HandleClick(80,12);
+                Check("Items",2);
+                var closed=item with {Name=null};
+                Read(0,closed);
+                Check(null,-1);
+                Read(0,closed);
+                Check("Items",2);
+                Console.WriteLine($"PASS painted Sell, Compare, Buy and returning Sell at {size}");
+            }
+        }
+
         public static void CheckBuyTimerGap(){
             var now=DateTimeOffset.UtcNow;
             var empty=new TraderSnapshot(now,"Live","Example",2,now.AddMinutes(2),[],[]);
@@ -135,6 +198,7 @@ partial class Loot {
         TraderPanel.CheckBuyTimerGap();
         TraderPanel.CheckScrolledSelection();
         TraderPanel.CheckPendingSellSlot();
+        TraderPanel.CheckSelectionPixels();
         var now=DateTimeOffset.UnixEpoch.AddDays(1);
         var view=new TraderView(new TraderShop("Eloise",3,TimeSpan.FromMinutes(8),[]),[]);
         foreach(bool buy in new[]{false,true}){

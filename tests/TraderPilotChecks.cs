@@ -99,15 +99,21 @@ partial class Loot {
         Console.WriteLine("PASS Settings > Trading Post > Community prices hit testing, Apply and cancel");
     }
 
-    public static int CheckCommunityClient(string output){
-        Init();LoadDigits();
-        Directory.CreateDirectory(output);
+    // Synthetic snapshots and in-process HTTP handlers only. No user overrides or dialogs.
+    internal static void CheckCommunityOffline(){
+        Init();
         var visit=new TraderSnapshot(DateTimeOffset.Now,"Recording","Louis",4,null,
             [new("Items",1,"Bronze Key",5,582),new("Items",2,"Silver Key",5,1594),new("Items",3,"Gold Key",5,3238)],
             [new("Stock",1,"Gold Key",5,10957)]);
         CheckTraderPilot([visit]);
         CheckSyncRecovery(visit);
         CheckPendingUpgrades(visit);
+    }
+
+    public static int CheckCommunityClient(string output){
+        CheckCommunityOffline();
+        LoadDigits();
+        Directory.CreateDirectory(output);
         CheckCommunitySettings();
         using var app=new Loot();
         foreach(var choice in new[]{"close-share","close-local","local","share","existing-off"}){
@@ -305,6 +311,12 @@ partial class Loot {
             Check(File.Exists(pending),"expected pending upload");
             reopened.Configure(1);
             Check(!File.Exists(pending),"read-only kept queue");
+            using(var readOnly=Open()){
+                int attempts=wire.Attempts;
+                readOnly.Retry().GetAwaiter().GetResult();
+                readOnly.Offer(Live("Louis")).GetAwaiter().GetResult();
+                Check(readOnly.Mode==1 && wire.Attempts==attempts && !File.Exists(pending),"restart resumed sharing");
+            }
             reopened.Configure(2);
             wire.Offline=false;
             clock.Advance(301);
@@ -339,7 +351,12 @@ partial class Loot {
             Replace(add with {Stock=[ask with {Copper=412}]});
             Check(fresh.Prices.Single(x=>x.Rank==4).Stock.Single().Copper==412 &&
                 fresh.Prices.Any(x=>x.Rank==1 && x.Roll==89),"partial rank update");
+            int reads=wire.Reads;
+            string saved=File.ReadAllText(cache);
+            Update("");
             Update("[]");
+            Check(wire.Reads==reads+2 && fresh.Prices.Length==2 && File.ReadAllText(cache)==saved,
+                "empty response replaced cache or test never fetched");
             using(var restart=Open())Check(restart.Prices.Length==2 &&
                 restart.Prices.Single(x=>x.Rank==4).RollReceived==synced&&
                 restart.Prices.Single(x=>x.Rank==1).RollReceived>synced,"Partial update or restart reset price age");

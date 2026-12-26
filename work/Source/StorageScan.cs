@@ -197,14 +197,12 @@ partial class Loot {
                 if(!Current.Slots.TryGetValue(id,out var old)){newIds++;continue;}
                 if(old.Name==value.Name){
                     if(old==value)anchors++;
-                    // A 3 and a 15 can swap without either item changing name.
-                    // Repeating the same obscured view cannot confirm both stacks.
-                    else if(!header && old.Units!=value.Units){
-                        if(HiddenCopy(frame,value,cachedQuantity:Current.Cached.Contains(id)))hiddenQuantitySwap=true;
-                        // One side of a visible swap can have an earlier matching read.
-                        // Confirm the changed stacks of this item together.
-                        if(previous.GetValueOrDefault(id)!=value)(unsettledQuantities??=new()).Add(value.Name);
-                    }
+                    else if(!header && old.Units!=value.Units &&
+                        HiddenCopy(frame,value,cachedQuantity:Current.Cached.Contains(id)))hiddenQuantitySwap=true;
+                    // Confirm both ends of a swap together. A 15 reverting to its
+                    // saved 3 is still unstable if the preceding scan read 15.
+                    if(!header && previous.GetValueOrDefault(id)!=value)
+                        (unsettledQuantities??=new()).Add(value.Name);
                     continue;
                 }
                 mismatch=(id,value);

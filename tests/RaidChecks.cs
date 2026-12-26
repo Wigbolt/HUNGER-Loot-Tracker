@@ -19,6 +19,8 @@ class RaidChecks
             return 0;
         }
         if(args.Length==1 && args[0]=="--raid-fixtures"){Loot.CheckRaidFixtures();return 0;}
+        if(args.Length==1 && args[0]=="--storage-atomic")return Loot.CheckStorageAtomicity();
+        if(args.Length==1 && args[0]=="--community-offline"){Loot.CheckCommunityOffline();return 0;}
         if(args.Length==1 && args[0]=="--trader-offline"){Loot.CheckTraderOffline();return 0;}
         if(args.Length==3 && args[0]=="--trader-tall")return Loot.CheckTallTraders(args[1],args[2]);
         if(args.Length==2 && args[0]=="--community")return Loot.CheckCommunityClient(args[1]);
@@ -88,7 +90,8 @@ partial class Loot
 {
     static Loot()
     {
-        positionFile=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"position.txt");
+        string subdir=Environment.GetCommandLineArgs().Contains("--storage-atomic")?"atomic":"";
+        positionFile=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,subdir,"position.txt");
     }
 
     static Entry TestItem(string name,int slot,int count)

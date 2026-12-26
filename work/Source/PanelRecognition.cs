@@ -21,6 +21,8 @@ partial class Loot {
         // reject isolated bright specks and multiple distinct matches.
         internal static Point? Locate(Bitmap tile,int pad,float ratio){
             using var pixels=new HoverPixels(tile);
+            System.Span<int> matches=stackalloc int[17];
+            matches.Clear();
             int minX=9,maxX=-9,minY=9,maxY=-9;
             for(int dy=-8;dy<=8;dy++)for(int dx=-8;dx<=8;dx++){
                 int x=pad+(int)System.Math.Round(dx/ratio),y=pad+(int)System.Math.Round(dy/ratio);
@@ -35,13 +37,33 @@ partial class Loot {
                 // space immediately outside the upper row and the left column too.
                 if(G(tile,x+5,y-3)>125 || G(tile,x+17,y-3)>125 || G(tile,x+29,y-3)>125 ||
                    G(tile,x-3,y+5)>125 || G(tile,x-3,y+17)>125 || G(tile,x-3,y+29)>125)continue;
+                matches[dy+8]|=1<<(dx+8);
                 minX=System.Math.Min(dx,minX);maxX=System.Math.Max(dx,maxX);
                 minY=System.Math.Min(dy,minY);maxY=System.Math.Max(dy,maxY);
             }
             if(minX>maxX || maxX-minX>11*ratio || maxY-minY>11*ratio)return null;
             int Mid(int a,int b)=>a==-8 && b<0?-8:b==8 && a>0?8:(a+b)/2;
             var shift=new Point(Mid(minX,maxX),Mid(minY,maxY));
-            return Header(tile,pad+(int)System.Math.Round(shift.X/ratio),pad+(int)System.Math.Round(shift.Y/ratio))?shift:null;
+            bool valid=Header(tile,pad+(int)System.Math.Round(shift.X/ratio),pad+(int)System.Math.Round(shift.Y/ratio));
+            // Snapping axes independently can land outside the matching cluster.
+            // Only recover from a solid 3x3 group that passed every gate above.
+            int cx=(minX+maxX)/2,cy=(minY+maxY)/2;
+            if((cx==shift.X && cy==shift.Y) || System.Math.Abs(cx)>=8 || System.Math.Abs(cy)>=8)return valid?shift:null;
+            int mask=7<<(cx+7);
+            if((matches[cy+7]&matches[cy+8]&matches[cy+9]&mask)!=mask)return valid?shift:null;
+            if(!valid)return new Point(cx,cy);
+
+            // Never move a valid corner or a narrow edge. For a single clipped
+            // axis compare the outer halves of the five bright cells.
+            if(!(cx==shift.X && maxY-minY>=4 || cy==shift.Y && maxX-minX>=4))return shift;
+            int Support(int dx,int dy){
+                int x=pad+(int)System.Math.Round(dx/ratio)+3*(shift.X/8);
+                int y=pad+(int)System.Math.Round(dy/ratio)+3*(shift.Y/8);
+                int n=0;
+                foreach(var p in Lit)if(G(tile,x+p.X,y+p.Y)>150)n++;
+                return n;
+            }
+            return Support(shift.X,shift.Y)<3 && Support(cx,cy)==5?new Point(cx,cy):shift;
         }
         static bool HasHeader(IPanelSamples source,Rectangle area,int origin){
             var (image,x,y)=source.Sample(area,origin);

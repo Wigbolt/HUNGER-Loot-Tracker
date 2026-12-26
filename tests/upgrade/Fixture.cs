@@ -13,6 +13,7 @@ partial class Loot {
     static string target;
     static byte[] payload;
     static bool failStart,started;
+    static int startAttempts;
     static string Digest(byte[] bytes)=>"sha256:"+Convert.ToHexStringLower(SHA256.HashData(bytes));
     static void Check(bool ok,string message){
         if(!ok)throw new Exception(message);
@@ -26,8 +27,16 @@ partial class Loot {
         CopyBounded(new MemoryStream(payload),output,payload.Length,progress);
     }
     static void LocalStart(string path){
+        startAttempts++;
         if(failStart)throw new TimeoutException("Simulated launch failure");
         started=true;
+    }
+    static void ExpectLocked(string file,Action write){
+        using var held=File.Open(file,FileMode.Open,FileAccess.Read,FileShare.Read);
+        try{write();}
+        catch(IOException e)when((e.HResult&0xffff)==32){return;} // Windows sharing violation
+        catch(UnauthorizedAccessException){return;}
+        throw new Exception("Replaced locked file "+file);
     }
     static MemoryStream FixtureFeed(string digest){
         object ReleaseRow(string tag,bool draft=false){
@@ -63,6 +72,7 @@ partial class Loot {
         Check(current==args[1],"Installed metadata "+current);
         var original=File.ReadAllBytes(args[0]);
         var hash=Digest(original);
+        Check(hash=="sha256:"+args[3].ToLowerInvariant(),"Package changed after verification");
         using var feed=FixtureFeed(hash);
 #if MODERN
         var tag=SelectUpdate(feed,current,out var digest,out var uri,out _);
@@ -79,31 +89,47 @@ partial class Loot {
         File.WriteAllText("quick-setup.json","{\"Market\":false,\"Hidden\":[\"Cook\"]}");
         File.WriteAllText("wishlist.json","{\"Sharp Screws\":{\"Crafts\":2}}");
         File.WriteAllText(positionFile,"48\r\n60\r\n");
-        var data=new[]{"Reports/history.txt","quick-setup.json","wishlist.json",positionFile};
+        File.WriteAllText("general-storage.json","{\"Items\":["); // Preserve even a previously interrupted save.
+        var data=new[]{"Reports/history.txt","quick-setup.json","wishlist.json",positionFile,"general-storage.json"};
         var expected=data.Select(File.ReadAllBytes).ToArray();
         void Unchanged(){
             for(int i=0;i<data.Length;i++)Check(File.ReadAllBytes(data[i]).SequenceEqual(expected[i]),data[i]);
         }
+        void Previous(int attempts){
+            Check(!started && startAttempts==attempts && File.ReadAllText(path)=="previous","Launcher or start count changed");
+            Check(!Directory.EnumerateFiles(".","LootTracker-*.exe").Any(),"Staged launcher left behind");
+            Unchanged();
+        }
+        void RejectUpdate(string version,string sha){
+            Reject(()=>Install(version,sha));
+            Previous(0);
+        }
+#if RC191
+        // Use the client's real atomic writer with an explicit, synthetic profile path.
+        ExpectLocked(positionFile,()=>UserData.Write(positionFile,"changed"));
+        Check(!Directory.EnumerateFiles(".","*.tmp").Any(),"Settings temp file leaked");
+        Previous(0);
+#endif
         payload=original;
-        Reject(()=>Install("v"+current,digest));
-        Reject(()=>Install("v1.0.0-rc.1",digest));
-        Reject(()=>Install(tag,"sha256:"+new string('0',64)));
+        RejectUpdate("v"+current,digest);
+        RejectUpdate("v1.0.0-rc.1",digest);
+        RejectUpdate(tag,"sha256:"+new string('0',64));
         payload=(byte[])original.Clone();
         payload[100]^=1;
-        Reject(()=>Install(tag,digest));
-        Check(!started && File.ReadAllText(path)=="previous","Rejected package replaced the launcher");
+        RejectUpdate(tag,digest);
         payload=original;
+        ExpectLocked(path,()=>Install(tag,digest));
+        Previous(0);
         failStart=true;
         try{Install(tag,digest);throw new Exception("Missing rollback");}catch(TimeoutException){}
-        Check(File.ReadAllText(path)=="previous","Rollback");
-        Unchanged();
+        Previous(1);
         failStart=false;
         Install(tag,digest);
         using var archive=ZipFile.OpenRead(args[0]);
         using var exe=archive.GetEntry("LootTracker-"+target+".exe").Open();
-        Check(started && SHA256.HashData(exe).SequenceEqual(SHA256.HashData(File.ReadAllBytes(path))),"Swap");
+        Check(started && startAttempts==2 && SHA256.HashData(exe).SequenceEqual(SHA256.HashData(File.ReadAllBytes(path))),"Swap");
         Unchanged();
-        Console.WriteLine($"PASS {current} to {tag} limit={PackageLimit} equal/older, corrupt, digest, rollback, swap, four file hashes");
+        Console.WriteLine($"PASS {current} to {tag} limit={PackageLimit} equal/older, corrupt, digest, locked launcher, rollback, swap, {data.Length} profile files");
         Bounds();
     }
     static readonly string path=Path.Combine(Environment.CurrentDirectory,"test-launcher.exe");

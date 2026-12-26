@@ -19,6 +19,8 @@ try {
     Replace-HubProbe Loot.cs 'hud.AlignDefault(area);' 'hud.AlignDefault(Screen.PrimaryScreen.Bounds);'
     Replace-HubProbe Loot.cs 'var area=Screen.PrimaryScreen.Bounds;' 'var area=simBounds;'
     Replace-HubProbe Loot.cs '!GameFits(gameWindow,area.Size)' 'area.Size!=simBounds.Size'
+    Replace-HubProbe ScanWindow.cs 'Screen.PrimaryScreen?.Bounds.Size??Size.Empty' 'simBounds.Size'
+    Replace-HubProbe ScanWindow.cs 'GameFits(gameWindow,desktop)' '(gameWindow==simFocus && desktop==simBounds.Size)'
     Replace-HubProbe Loot.cs 'bool physical=PhysicalDisplayMatches(area.Size);' 'bool physical=true;'
     Replace-HubProbe Loot.cs 'bool focused=HungerFocused(gameWindow);' 'bool focused=true;'
     Replace-HubProbe Loot.cs 'PanelCursor(Cursor.Position)' 'PanelCursor(simMouse)'

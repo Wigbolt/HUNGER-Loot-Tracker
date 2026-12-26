@@ -7,7 +7,7 @@ using System.Windows.Forms;
 // Build with -p:Harness=RaidChecks -p:StartupObject=SlideStartup.
 // One process per observation. An invisible borderless window supplies only geometry.
 static class SlideStartup {
-    [STAThread] static void Main(string[] args){
+    [STAThread] internal static void Main(string[] args){
         FixtureInput.GuardBenchmark();
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         Environment.SetEnvironmentVariable("LOOT_BENCH","A");
@@ -118,6 +118,25 @@ partial class Loot {
             window.Bounds=full;
         }else app.displayDirty=true;
         if(!app.PrepareDisplay() || app.prices.Prepared)throw new Exception("Display change did not invalidate slide");
+        if(scenario=="repeat"){
+            // Same HWND and desktop throughout. Only the game client changes mid-read.
+            foreach(var shifted in new[]{new Rectangle(full.X+1,full.Y,full.Width,full.Height),
+                                        new Rectangle(full.X,full.Y,full.Width-1,full.Height)}){
+                app.candidate="pending";
+                app.prices.shown.Add(new TagPrice{qty=1});
+                app.RecheckScanWindow();
+                if(app.displayDirty || app.prices.shown.Count!=1 || app.candidate!="pending")
+                    throw new Exception("Unchanged client lost its scan");
+                window.Bounds=shifted;
+                app.RecheckScanWindow();
+                if(!app.displayDirty || app.prices.shown.Count!=0 || app.candidate!="")
+                    throw new Exception("Changed client kept its scan");
+                window.Bounds=full;
+                app.RecheckScanWindow();
+                if(!app.displayDirty || !app.PrepareDisplay() || app.displayDirty)
+                    throw new Exception("Client recovery skipped recalibration");
+            }
+        }
         app.prices.Dispose();
     }
 }

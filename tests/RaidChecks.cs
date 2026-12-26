@@ -10,6 +10,8 @@ class RaidChecks
     [STAThread]
     static int Main(string[] args)
     {
+        if(args.Length==1 && args[0]=="--scan-window"){SlideStartup.Main(["repeat","--expect-warm"]);return 0;}
+        if(args.Length==2 && args[0]=="--native-anchors"){Loot.CheckNativeAnchors(args[1]);return 0;}
         if(args.Length==1 && args[0]=="--trader-offline"){Loot.CheckTraderOffline();return 0;}
         if(args.Length==3 && args[0]=="--trader-tall")return Loot.CheckTallTraders(args[1],args[2]);
         if(args.Length==2 && args[0]=="--community")return Loot.CheckCommunityClient(args[1]);

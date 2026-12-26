@@ -31,6 +31,8 @@ jobs:
         run: .\tests\Replay.ps1 -BuildOnly
       - name: Verify process counter calculations
         run: .\tests\ReplayResourceChecks.ps1
+      - name: Verify native fixture labels and negative controls
+        run: .\tests\FixtureManifest.ps1 -SelfTest
       - name: Check raids, missed transitions and connector pixels
         run: .\tests\RaidChecks.ps1
       - name: Simulate inventory changes

@@ -2,7 +2,7 @@
 
 Previously HUNGER Loot Tracker. The download and executable still use the LootTracker name so existing clients can update. Settings, raid history and your wishlist stay in the same folder.
 
-**1.0.0-rc.191** · Windows x64 pre-release by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.192** · Windows x64 local candidate by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. Loot tracking runs locally and works offline.
 
@@ -55,7 +55,7 @@ Select a raid in **Recent expeditions** to inspect the loot breakdown inside the
 
 ### License change in RC191
 
-You can read, build and change the code, and share free forks under the [HUNGER Buddy Community License 1.0](https://github.com/Wigbolt/HUNGER-Loot-Tracker/blob/v1.0.0-rc.191/LICENSE). Paid versions and fundraising for shared forks are prohibited, including optional donation buttons and links. You can earn money from gameplay videos and livestreams. RC190 and earlier releases keep their original terms.
+You can read, build and change the code, and share free forks under the HUNGER Buddy Community License 1.0 included in the download. Paid versions and fundraising for shared forks are prohibited, including optional donation buttons and links. You can earn money from gameplay videos and livestreams. RC190 and earlier releases keep their original terms.
 
 ## Updates
 
@@ -72,10 +72,10 @@ GitHub receives a standard request with the app name and your IP address. No gam
 Download the Windows ZIP and SHA256SUMS.txt from the same GitHub release. Verify the archive before extraction.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.191-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.192-win-x64.zip
 ```
 
-Compare the full hash with the matching ZIP entry. Stop if the values differ. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.191.exe as a standard user.
+Compare the full hash with the matching ZIP entry. Stop if the values differ. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.192.exe as a standard user.
 
 ## Setup and preferences
 

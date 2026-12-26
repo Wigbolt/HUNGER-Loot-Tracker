@@ -9,13 +9,13 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.191")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.192")]
 [assembly: System.Reflection.AssemblyTitle(Loot.Brand)]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 // Existing clients verify ProductName before installing an update.
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.191")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.192")]
 partial class Loot : Form
 {
     internal const string Brand="HUNGER Buddy";
@@ -3118,6 +3118,7 @@ partial class Loot : Form
             var capture=await scanner.ReadWide(epoch,display,mode,Cursor.Position,inContainer);
             wideEnd=System.Diagnostics.Stopwatch.GetTimestamp();
             if(IsDisposed || Disposing)return;
+            RecheckScanWindow();
             if(displayDirty || generation!=epoch || busy || ending || !automatic.Checked || !Enabled ||
                !hud.locked || recipeBook!=null || GetForegroundWindow()!=target || preparedDisplay!=display ||
                Screen.PrimaryScreen.Bounds.Size!=display){
@@ -3324,6 +3325,7 @@ partial class Loot : Form
                 sample.Read=scanner.ReadMs;
                 sample.Path=wideFrame!=null?(full?"inventory":"container"):captureIssues.Checked?"diagnostic":scale!=1?"scaled":"gdi";
                 if(IsDisposed || Disposing)return;
+                RecheckScanWindow();
                 if(displayDirty || generation!=version || before!=data || busy || ending || reported || !automatic.Checked ||
                     modeAtRead!=hud.style.mode || diagnostics!=captureIssues.Checked || overlayAtRead!=overlayEnabled ||
                     recipeBook!=null || inventoryOpen!=full || (full && ready==null) ||

@@ -1,3 +1,21 @@
+# HUNGER Buddy 1.0.0-rc.192
+
+Windows x64 · Unsigned local candidate · LootTracker-1.0.0-rc.192.exe
+
+## Scanning and prices
+
+- Buddy clears old price labels if the game window moves or changes size during a scan. Return to borderless fullscreen on the primary display to resume scanning.
+- A second check helps locate inventory and loot panels when their icons sit near the edge of the search area.
+- Loot notifications use the confirmed rarity for items that share a name and icon. An ambiguous variant can leave the individual amount blank.
+- When a tooltip hides part of a stash swap, Buddy waits for a clearer view before counting a possible duplicate. Move the pointer away to finish the scan.
+- Conflicting prices in the same restock no longer give opposite buy advice after a restart.
+
+## Settings
+
+If a settings file is locked, Buddy tries to restore the previous files before you retry. The overlay changes only after saving succeeds. Existing settings and history keep their file formats.
+
+## Previous releases
+
 # HUNGER Buddy 1.0.0-rc.191
 
 Windows x64 · Unsigned pre-release · LootTracker-1.0.0-rc.191.exe

@@ -2,6 +2,7 @@
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/ReplayResources.ps1"
 $stage=New-Item -ItemType Directory -Path (Join-Path $env:TEMP ('loot-metrics-'+[guid]::NewGuid().ToString('N')))
+$root=$stage.FullName
 $file=Join-Path $stage.FullName 'performance.csv'
 try {
     # Two logical CPUs. Unequal intervals and a short final interval test weighting.
@@ -35,7 +36,54 @@ try {
         if(([regex]::Matches($chart,'<polyline')).Count -ne 2){throw "Missing $name series"}
     }
     Write-Output 'PASS replay CPU normalization, memory weighting, process separation and charts'
+    # Equal totals hide two missing timestamps. An invalid final panel never recovers.
+    foreach($side in 'A','B'){
+        $dir=(New-Item -ItemType Directory -Path "$root/$side").FullName
+        Copy-Item -LiteralPath $file -Destination $dir
+        '{"Fps":8,"Profile":"Exploratory","Version":"test"}' | Set-Content "$dir/run.json"
+        @('ms';0..24 | ForEach-Object {62+125*$_}) | Set-Content "$dir/results.tsv"
+        $index=if($side -eq 'A'){0..11}else{0..2+5..11+13..14}
+        $index | ForEach-Object {
+            $i=$_
+            [pscustomobject]@{ms=62+125*$i;panel='inventory';loot=1+[int]($side -eq 'B' -and $i -eq 1);micros=1000*($i+1)
+                valid=[int]($side -eq 'A' -or $i -ne 11);unknown=0;loading=0;stacks=0}
+        } | Export-Csv "$dir/frames.tsv" -Delimiter "`t"
+    }
+    & "$PSScriptRoot/ReplayReport.ps1" -Folder "$root/A"
+    $m=(Get-Content "$root/A/summary.json" -Raw | ConvertFrom-Json).Metrics
+    if($m.'Offered frames' -ne 25 -or $m.'Frames without panel' -ne 13 -or
+       $m.'Median scan (ms)' -ne 6 -or $m.'P99 scan (ms)' -ne 12){
+        throw 'Incorrect replay coverage or p99'
+    }
+    $pairScript="$PSScriptRoot/PairedReliability.ps1"
+    $p=& $pairScript -BeforeFolder "$root/A" -AfterFolder "$root/B"
+    if($p.Offered -ne 25 -or $p.AfterValid -ne 11 -or $p.AfterNoFreshSnapshot -ne 1 -or
+       $p.MatchedPanels -ne 10 -or $p.ChangedPanelData -ne 1 -or $p.BeforePanelP99ms -ne 12 -or
+       $p.MissingVsBefore -ne 2 -or $p.AddedVsBefore -ne 2 -or $p.LostValid -ne 3 -or
+       $p.Recovered -ne 1 -or $p.Unrecovered -ne 1 -or $p.MaxRecoveryMs -ne 375 -or
+       $p.Matched -ne 9 -or $p.ChangedReading -ne 1 -or $p.BeforeP50ms -ne 7 -or
+       $p.BeforeP95ms -ne 11 -or $p.BeforeP99ms -ne 11 -or $p.AfterCpuMsPerFrame -ne 26 -or $p.AfterPeakMiB -ne 4){
+        throw 'Paired reliability mismatch'
+    }
+    (Get-Content "$root/B/results.tsv") -replace '^3062$','3063' | Set-Content "$root/B/results.tsv"
+    try { & $pairScript -BeforeFolder "$root/A" -AfterFolder "$root/B"; throw 'Accepted different timestamps' }
+    catch { if($_.Exception.Message -notlike '*timeline mismatch*'){throw} }
+    Copy-Item "$root/A/results.tsv" "$root/B/results.tsv" -Force
+    (Get-Content "$root/B/frames.tsv" -First 1) | Set-Content "$root/B/frames.tsv"
+    try { & $pairScript -BeforeFolder "$root/A" -AfterFolder "$root/B"; throw 'Accepted truncated panel log' }
+    catch { if($_.Exception.Message -ne 'Incomplete panel stream'){throw} }
+    (Get-Content $file) -replace '^(\d+,\d+),\d+,','${1},0,' | Set-Content "$root/B/performance.csv"
+    $empty=& $pairScript -BeforeFolder "$root/A" -AfterFolder "$root/B"
+    if($empty.MissingVsBefore -ne 12 -or $empty.AfterNoPanel -ne 25 -or $empty.Matched -or
+       $null -ne $empty.AfterP99ms){throw 'Silent total panel loss'}
+    Write-Output 'PASS paired coverage, p99, recovery, resource counters, timestamp mismatch and total panel loss'
 } finally {
+    foreach($side in 'A','B'){
+        if(Test-Path "$root/$side"){
+            Get-ChildItem -LiteralPath "$root/$side" -File | Remove-Item
+            Remove-Item -LiteralPath "$root/$side"
+        }
+    }
     if(Test-Path -LiteralPath $file){Remove-Item -LiteralPath $file}
     Remove-Item -LiteralPath $stage.FullName
 }

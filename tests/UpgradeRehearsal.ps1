@@ -4,19 +4,41 @@ param([Parameter(Mandatory)][string]$Package,[Parameter(Mandatory)][string]$Sha2
       [int[]]$Clients=@(61,66,70,76,84,100,101,139,140,163,177),
       [ValidatePattern('^1\.0\.0(-rc\.[1-9][0-9]*)?$')][string]$Target='1.0.0')
 $ErrorActionPreference='Stop'
+# Local source snapshots, including the RC177 checkpoint in this history.
+# Pin the client code that will run, even in a checkout with no release tags.
+$sources=@{
+    61 ='a2d8ed9829ee9265aaa92045cdf6300a3cade22e'
+    66 ='d0a416d824b55b58dc20a6ea7fc58e7168d454c3'
+    70 ='2cc8ff10a4293d246ba02dcb61fa95e0aacec33d'
+    76 ='2d6705865aacb6616bdf229b031b1952e5324852'
+    84 ='666f33e41477522a0e2cef97ad7e8bb62920c2df'
+    100='de8a1df7ef6594dd03dc3f2c504c09db46696bf3'
+    101='a89c285cd8103b09540bccb414fdcf734a5c308e'
+    139='a1e360b76e467f0b5202f6bc59a8111b317a40cc'
+    140='4431aabd426460d643b6a834e2cf7e7d19c97300'
+    163='619fd88e0ea5255b217a217fd9b29811655121b4'
+    177='1efa9fdc5cbc9077d0503a8bb918ea626e7a7966'
+    191='590646f9c9761ad306d51eea37c7b94b33fea560'
+}
+# Keep the documented RC181 rehearsal and explicit -Clients selections intact.
+if(!$PSBoundParameters.ContainsKey('Clients') -and ($Target -eq '1.0.0' -or [int]$Target.Split('.')[-1] -gt 191)){
+    $Clients+=191
+}
+if(!$Clients){throw 'No upgrade clients selected'}
 $zip=(Resolve-Path -LiteralPath $Package).Path
 if((Get-FileHash $zip).Hash -ne $Sha256){throw 'Rehearsal package hash mismatch'}
 Push-Location "$PSScriptRoot/.."
 try{
     foreach($n in $Clients){
         & ./tests/Require-IdleGame.ps1
-        $ref=if($n -eq 177){'b344f411868f7937a5fde0ea033977d0d1b87200'}else{"v1.0.0-rc.$n"}
-        $commit=git rev-parse --verify "$ref^{commit}"
-        if($LASTEXITCODE){throw "Missing $ref"}
+        $ref=$sources[$n]
+        if(!$ref){throw "No pinned client for RC$n"}
+        $commit=git --no-replace-objects rev-parse --verify "$ref^{commit}"
+        if($LASTEXITCODE -or $commit -cne $ref){throw "Missing RC$n source $ref"}
         $stage=New-Item -ItemType Directory (Join-Path $env:TEMP ('hb-upgrade-'+[guid]::NewGuid().ToString('N')))
         try{
             function Read-ClientSource($name){
-                $lines=git show "$($commit):work/Source/$name.cs"
+                $lines=git --no-replace-objects show "$($commit):work/Source/$name.cs"
                 if($LASTEXITCODE){throw "Missing $name in $commit"}
                 $lines -join [Environment]::NewLine
             }
@@ -25,6 +47,10 @@ try{
             $version="1.0.0-rc.$n"
             if(!(Read-ClientSource Loot).Contains('AssemblyInformationalVersion("'+$version+'")')){throw "Wrong source for $version"}
             $modern=if($installer.Contains('string digest,Uri uri')){'MODERN'}else{'LEGACY'}
+            if($n -eq 191){
+                Set-Content "$stage/UserData.cs" (Read-ClientSource UserData)
+                $modern+=';RC191'
+            }
             $cut=$updates.IndexOf('    static string FetchUpdate(')
             if($cut -lt 0){throw 'Selector boundary changed'}
             Set-Content "$stage/Updates.cs" ($updates.Substring(0,$cut)+'}')
@@ -44,7 +70,7 @@ try{
 <InformationalVersion>$version</InformationalVersion><DefineConstants>$modern</DefineConstants>
 </PropertyGroup></Project>
 "@
-            dotnet build "$stage/Client.csproj" -c Release -o "$stage/out" -v:q
+            dotnet build "$stage/Client.csproj" -c Release -o "$stage/out" -v:q "-p:RestoreSources=$stage" -p:NuGetAudit=false
             if($LASTEXITCODE){throw "Client build failed $ref"}
             $profile=New-Item -ItemType Directory "$stage/isolated-profile"
             Write-Output "Client $commit runtime probe=$($installer.Contains('CheckRuntime(staged)'))"
@@ -58,6 +84,8 @@ try{
             $process.ArgumentList.Add($zip)
             $process.ArgumentList.Add($version)
             $process.ArgumentList.Add($Target)
+            $process.ArgumentList.Add($Sha256)
+            & ./tests/Require-IdleGame.ps1
             $child=[Diagnostics.Process]::Start($process)
             try{
                 $output=$child.StandardOutput.ReadToEndAsync()

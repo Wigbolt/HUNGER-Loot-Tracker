@@ -17,8 +17,9 @@ function Get-ReplayMetrics($rows) {
         'Loading slots'=[int]($rows|Measure-Object loading -Sum).Sum
         'Unreadable stack quantities'=[int]($rows|Measure-Object stacks -Sum).Sum
         'One-sample dips recovered within 500 ms'=$dips
-        'Median scan (ms)'=[math]::Round($cost[[int][math]::Floor($cost.Count/2)]/1000,2)
+        'Median scan (ms)'=[math]::Round($cost[[int][math]::Ceiling($cost.Count*.50)-1]/1000,2)
         'P95 scan (ms)'=[math]::Round($cost[[int][math]::Ceiling($cost.Count*.95)-1]/1000,2)
+        'P99 scan (ms)'=[math]::Round($cost[[int][math]::Ceiling($cost.Count*.99)-1]/1000,2)
     }
 }
 function Test-Recording($rows) {
@@ -143,6 +144,9 @@ function Read-Replay([string]$path) {
     $meta=Get-Content -LiteralPath "$path/run.json" -Raw|ConvertFrom-Json
     $rows=@(Import-Csv -LiteralPath "$path/frames.tsv" -Delimiter ([char]9))
     if(!$rows.Count){throw 'Empty replay'}
+    # Resource counters span the entire input, including gameplay and the hub.
+    $detected=$rows.Count
+    $performance=Measure-ReplayResources $path $meta.Fps
     # The bag clip continues into the hub. Its verified death is at ~57 s.
     # The replay scanner has no interactive end-raid confirmation.
     if($meta.Profile -eq 'Bag transfer') {
@@ -150,6 +154,13 @@ function Read-Replay([string]$path) {
     }
     $checks=[ordered]@{}
     $metrics=Get-ReplayMetrics $rows
+    if($performance){
+        $offered=$performance['Frames processed']
+        if($offered -lt $detected){throw 'More detected panels than input frames'}
+        $metrics['Offered frames']=$offered
+        $metrics['Detected panels (full input)']=$detected
+        $metrics['Frames without panel']=$offered-$detected
+    }
     if($meta.VideoHash -eq '2110D08D187A6390CD3623A45D4715E981851DA8A08FFA1AAED7AFD58DF97B11' -and $meta.Fps -eq 4) {
         $meta.Profile='Player loot and bag swap'
         $checks['01:57   Scrolled prices stay visible']=@($rows|Where-Object {
@@ -223,7 +234,7 @@ function Read-Replay([string]$path) {
         $checks['02:47   Correct quantities throughout the hover sweep']=($correct.Count -eq 30)
         $checks['02:46   All six hover names identified']=($hover.Count -eq 30 -and $metrics['Hover samples with wrong or missing name'] -eq 0)
     }
-    [pscustomobject]@{Meta=$meta;Metrics=$metrics;Checks=$checks;Final=[int]$rows[-1].loot;Coins=[int]$rows[-1].coins;Performance=(Measure-ReplayResources $path $meta.Fps)}
+    [pscustomobject]@{Meta=$meta;Metrics=$metrics;Checks=$checks;Final=[int]$rows[-1].loot;Coins=[int]$rows[-1].coins;Performance=$performance}
 }
 $current=Read-Replay $Folder
 $baseline=$null

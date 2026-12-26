@@ -3,11 +3,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 
 partial class Loot {
     public static int CheckStorageAtomicity(){
         FixtureInput.GuardBenchmark();
-        if(Storage.FileName!=Path.Combine(AppContext.BaseDirectory,"atomic","general-storage.json") || File.Exists(Storage.FileName))
+        if(Storage.FileName!=Path.Combine(AppContext.BaseDirectory,"atomic","general-storage.json") ||
+           File.Exists(Storage.FileName) || File.Exists(Storage.WeaponFile))
             throw new InvalidOperationException("Expected a fresh storage test directory.");
         Init();
         using var app=new PreviewLauncher{marketSnapshot=new()};
@@ -211,6 +213,69 @@ partial class Loot {
             if(!Settled(target))throw new Exception("Unsettled stash after one pass "+Detail());
         }
         Console.WriteLine("PASS 216 three-page stash permutations");
+        // A weak layout must leave verification and accept new reads without erasing a complete save.
+        foreach(bool weapons in new[]{false,true}){
+            int used=weapons?26:3,capacity=weapons?30:80;
+            Storage Disk()=>weapons?Storage.LoadWeapons():Storage.Load();
+            Storage Live()=>weapons?app.weaponStorage:app.storage;
+            var full=new Shelf(used,capacity,Enumerable.Range(1,used).ToDictionary(id=>id,
+                id=>new Stock(weapons?"Longsword":id==2?"Flour":"Saffron Flower",1,price)));
+            var weak=new Shelf(used,capacity,new(full.Read));
+            weak.Read.Remove(used);
+            weak.Unread[used]=new(67,275);
+            foreach(string change in weapons?new[]{"item","capacity","complete"}:new[]{"units","slot","used","complete"}){
+                cases++;
+                app.RecordStorage(new(){Seen=DateTime.Now.AddHours(-1),Capacity=capacity,Used=used,Slots=new(full.Read)},weapons);
+                app.hubPerf.Drain();
+                var saved=Disk();
+                app.RestartStorage();
+                app.storageGeneral=!weapons;
+                var scan=app.storageScan=new StorageScan(saved:saved,weapons:weapons);
+                void Feed(Shelf page,int count){
+                    for(int i=0;i<count;i++)if(scan.Merge(page))app.RecordStorage(scan.Current,weapons);
+                    app.hubPerf.Drain();
+                    if(app.hubPerf.Failed)throw new IOException("Storage write failed");
+                }
+                // A second matching subset must still be compared with the full save.
+                var first=new Shelf(used,capacity,new(weak.Read));
+                first.Read.Remove(used-1);
+                if(change=="complete")Feed(first,6);
+                Feed(change=="slot"?first:weak,6);
+                var held=Disk();
+                bool ok=!scan.Verifying && Live()==scan.Current && Live().Missing==(change=="slot"?2:1) && Live().Cached.Count==0 &&
+                    !Live().Slots.ContainsKey(used) && held.Complete && held.Seen==saved.Seen &&
+                    full.Read.All(p=>held.Slots.GetValueOrDefault(p.Key)==p.Value);
+                var next=new Shelf(used,capacity,new(weak.Read));
+                switch(change){
+                    case "item": next.Read[1]=new("Sabre",1,91);break;
+                    case "units": next.Read[1]=next.Read[1] with {Units=4};break;
+                    case "slot": next.Read.Remove(used-1);next.Read[used+1]=full.Read[used];break;
+                    case "used": next=next with {Used=used-1};break;
+                    case "capacity": next=next with {Capacity=capacity-1};break;
+                    case "complete": next=full;break;
+                }
+                Feed(next,2);
+                var final=Disk();
+                ok&=new[]{Live(),final}.All(s=>s.Seen!=saved.Seen && s.Capacity==next.Capacity && s.Used==next.Used &&
+                    s.Slots.Count==next.Read.Count && s.Cached.Count==0 &&
+                    next.Read.All(p=>s.Slots.GetValueOrDefault(p.Key)==p.Value)) &&
+                    final.History.Last().Vendor==(final.Complete?final.Vendor:saved.Vendor);
+                if(!ok)failed++;
+                Console.WriteLine($"{(ok?"PASS":"FAIL")} reopen weapons={weapons} change={change} held={held.Slots.Count}/{used} final={final.Slots.Count}/{final.Used} capacity={final.Capacity}");
+            }
+            // A capture finishing after a tab switch must not even seed the new tab's pending layout.
+            var late=new TaskCompletionSource<Shelf>();
+            app.storageWork=late.Task;
+            app.workEpoch=app.storageEpoch;
+            app.RestartStorage();
+            app.storageGeneral=weapons;
+            app.storageScan=new StorageScan(weapons:!weapons);
+            late.SetResult(full);
+            app.ConsumeStorage(1000);
+            if(app.storageWork!=null || app.storageScan.Verifying || app.storageScan.Current.Capacity!=0)
+                throw new Exception("Stale capture reached the opposite tab");
+            Console.WriteLine($"PASS late capture dropped weapons={weapons}");
+        }
         Console.WriteLine($"StorageAtomic passed={cases-failed}/{cases} failed={failed}");
         return failed==0?0:1;
     }

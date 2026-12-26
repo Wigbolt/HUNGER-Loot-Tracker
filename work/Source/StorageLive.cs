@@ -10,6 +10,7 @@ partial class Loot {
     const int StorageKeyId=7;
     bool storageKey,storageAttempt,storageGeneral;
     Storage storage=Storage.Load(),weaponStorage=Storage.LoadWeapons();
+    Storage retainedGeneral,retainedWeapons;
     bool storagePaused;
     string storageHint,storageSource;
     long storageRequestedAt;
@@ -105,7 +106,13 @@ partial class Loot {
         .OrderByDescending(x=>x.Profit.extra).ThenByDescending(x=>x.Demand).ThenBy(x=>x.Name).ToArray();
 
     void RecordStorage(Storage current,bool weapons=false){
-        var prior=weapons?weaponStorage:storage;
+        // Keep showing live progress, but compare every partial page with the last
+        // complete save until a confirmed slot or the occupancy badge contradicts it.
+        ref var retained=ref (weapons?ref retainedWeapons:ref retainedGeneral);
+        var prior=retained??(weapons?weaponStorage:storage);
+        retained=prior.Complete && current.Missing>0 && prior.Used==current.Used &&
+            prior.Capacity==current.Capacity && current.Slots.All(p=>prior.Slots.TryGetValue(p.Key,out var old) && old==p.Value)
+            ?prior:null;
         current.History=new(prior.History);
         if(weapons)weaponStorage=current;else storage=current;
         if(current.Complete && current.Cached.Count==0){
@@ -119,7 +126,7 @@ partial class Loot {
         }
         // Published scans are immutable. Reuse the ordered writer drained on exit.
         string file=weapons?Storage.WeaponFile:Storage.FileName;
-        hubPerf.Enqueue(()=>UserData.SaveJson(file,current));
+        if(retained==null)hubPerf.Enqueue(()=>UserData.SaveJson(file,current));
         WriteLog($"STASH slots={current.Slots.Count}/{current.Used} capacity={current.Capacity} subtotal={current.Vendor} cached={current.Cached.Count} tab={(weapons?"weapons":"general")}");
         if(atlasStorage?.Visible==true)atlasStorage.Reload();
         if(atlasBook?.Visible==true)atlasBook.Sync();

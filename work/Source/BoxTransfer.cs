@@ -25,8 +25,9 @@ partial class Loot {
         draggedStack=null;
         if(prior is {valid:true,full:true,lockboxVisible:true,slingVisible:true,gearPartial:false,
                      ambiguous:false,provisional:false} && !hovered.IsEmpty && item is {max:>1} &&
-           !prior.slots.Exists(e=>e.slot==100 || e.item==null || e.count<1 || e.item==item && e.bounds!=hovered) &&
+           !prior.slots.Exists(e=>e.slot==100 || e.item==null || e.count<1 || e.item==item && e.slot>100) &&
            !prior.equipped.Exists(e=>e.item==item)){
+            // The hover selects one split stack. ExtraStorageIcon checks that every bag slot stayed put.
             draggedStack=prior.slots.Find(e=>e.slot is >0 and <100 && e.bounds==hovered && e.item==item && e.count>1);
             stackDragUntil=now+BoxMoveWindowMs;
         }

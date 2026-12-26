@@ -43,6 +43,63 @@ partial class Loot {
         }
         CheckBoxWithdrawal();
         CheckStackDrag();
+        CheckSplitStackDrag();
+    }
+
+    // A single drag can show the selected part in both the bag and the lockbox.
+    // Feed Live each scan so the temporary HUD and the cumulative report are both checked.
+    static void CheckSplitStackDrag(){
+        const string item="Heavy Ammunition";
+        int unit=TestItem(item,1,1).item.price,failures=0;
+        using var bag=new Bitmap(2560,1440);
+        using var container=new Bitmap(2560,1440);
+        using(var g=Graphics.FromImage(bag))DrawPanelAnchor(g,88,168,2);
+        using(var g=Graphics.FromImage(container))DrawPanelAnchor(g,1098,674,2);
+        foreach(string variant in new[]{"deposit","cancel","gap","persistent","other stack","no press"}){
+            using var app=new Loot();
+            app.showGain.Checked=false;
+            app.CheckReading("start",true,0,0,[]);
+            void Read(int first,int second,int box,int repeat=1,bool full=true){
+                for(int n=0;n<repeat;n++){
+                    var r=new Reading{valid=true,full=full,capacity=21,coins=[0,0,0],lockboxVisible=full,slingVisible=full};
+                    void Stack(int slot,int qty){
+                        if(qty==0)return;
+                        var e=TestItem(item,slot,qty);
+                        e.bounds=slot==100?new Rectangle(107,784,106,106):
+                            new Rectangle((full?107:1116)+112*(slot-1),full?224:731,106,106);
+                        r.slots.Add(e);
+                    }
+                    Stack(1,first);Stack(2,second);Stack(100,box);
+                    app.Live(full?bag:container,new PanelResult(full,full?"Full":"Container",r,new GearScan([],0,0)));
+                }
+            }
+            Read(10,0,0,2,false);
+            Read(10,0,0,2);
+            Read(7,3,0,2);
+            if(app.confirmedLoot!=10*unit || app.pickupCounts[item].Added!=10)throw new Exception("Split stack baseline");
+            var source=data.slots[variant=="other stack"?0:1];
+            if(variant!="no press")app.BeginBoxDrag(data,source.bounds,source.item,Environment.TickCount64);
+            if(variant=="gap")Read(7,0,0);
+            else Read(7,3,3);
+            long firstHud=app.hud.value;
+            bool extra=variant is "persistent" or "other stack" or "no press";
+            if(extra)Read(7,3,3,2);
+            else{
+                if(variant!="cancel")Read(7,0,3,2);
+                Read(7,3,0,2);
+                Read(10,0,0,3);
+            }
+            var run=new Expedition{result="Extracted",value=app.loot};
+            run.finds.AddRange(app.netFinds.Values);
+            var row=BuildLootList(run,item,LockboxValue(data,app.start,run),false,app.pickupCounts).Items.Single(e=>e.Name==item);
+            int expected=extra?13:10;
+            bool ok=firstHud==(variant is "other stack" or "no press"?13:10)*unit &&
+                app.confirmedLoot==expected*unit && app.hud.value==expected*unit &&
+                row.Picked==expected && row.Final==expected && row.Box==(extra?3:0) && row.Value==expected*unit;
+            Console.WriteLine($"{(ok?"PASS":"FAIL")} split {variant} HUD={firstHud}/{app.hud.value} picked={row.Picked} final={row.Final} box={row.Box}");
+            if(!ok)failures++;
+        }
+        if(failures!=0)throw new Exception($"{failures} split stack failures");
     }
 
     // Accepted slot sequences from Dec 24 at 12:22:41 and 21:13:30.

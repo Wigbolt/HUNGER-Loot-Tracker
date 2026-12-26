@@ -43,6 +43,8 @@ jobs:
         run: .\tests\ScanWindowRaceChecks.ps1
       - name: Check raids, missed transitions and connector pixels
         run: .\tests\RaidChecks.ps1
+      - name: Check pickup confirmation across transient inventory headers
+        run: .\tests\Test-PouchCommit.ps1
       - name: Simulate inventory changes
         run: .\tests\RaidChecks.ps1 -Stress
       - name: Build and verify the tracked source after regression checks

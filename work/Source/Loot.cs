@@ -3381,7 +3381,8 @@ partial class Loot : Form
                     cost.Prices=GC.GetAllocatedBytesForCurrentThread()-priceBytes;
                     sample.Prices=System.Diagnostics.Stopwatch.GetElapsedTime(pricesStart).TotalMilliseconds;
                 }
-                if (full || grid || (ready is {FromPouch:true} && ContinuesBag(data,ready.Reading)))
+                if (full || grid || (ready!=null && (ready.FromPouch
+                    ? ContinuesBag(data,ready.Reading) : RecoveredBag(frame,ready.Reading))))
                 {
                     var prev=previous;
                     long liveBytes=GC.GetAllocatedBytesForCurrentThread();
@@ -3716,6 +3717,17 @@ partial class Loot : Form
         for(int i=0;i<capacity;i++)
             if(!StorageScan.StorageRims(frame,1116+i%10*112,731+i/10*112))return false;
         return true;
+    }
+    // A tooltip can leave between a pouch-only probe and the actual capture.
+    // The worker saw the header. Require the same exposed, continuing bag
+    // as for a hidden header; Live still owns cover checks and confirmation.
+    bool RecoveredBag(Bitmap frame,Reading next){
+        int capacity=KnownBagCapacity;
+        return capacity>=5 && next is {valid:true,full:false} && next.capacity==capacity &&
+            data is {full:false,ambiguous:false,provisional:false} && pendingTitleLoot==null &&
+            Array.IndexOf(next.coins,-1)<0 && ContinuesBag(data,next) &&
+            !next.slots.Exists(e=>sharedArt.ContainsKey(e.item)) &&
+            Header(frame,1098,674) && ExposedBag(frame,capacity) && ContainerStartGrid(frame,next);
     }
     static bool ContinuesBag(Reading prior,Reading next){
         if(prior==null || !prior.valid || prior.capacity!=next.capacity ||

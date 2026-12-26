@@ -132,6 +132,7 @@ partial class Loot {
         CheckTraderCurrencies();
         CheckTraderPricePrefix();
         CheckTraderTransitions();
+        CheckSmallBagCutoff();
         CheckPanelOffsets();
     }
 

@@ -36,6 +36,7 @@ jobs:
       - name: Reject mismatched trader results and missing video labels
         run: |
           .\tests\TraderEvidenceChecks.ps1
+          .\tests\TraderPairChecks.ps1 -SelfTest
           .\tests\CheckpointScore.ps1 -SelfTest
           .\tests\TransferStreamChecks.ps1
       - name: Replay focus changes during asynchronous scans

@@ -117,6 +117,8 @@ partial class Loot {
             public bool Allows(PilotResult p,DateTimeOffset now){
                 if(p.Rank!=Snapshot.Rank || p.Votes<2 || p.Roll is not (>=80 and <=120) ||
                     p.Until<=now.ToUnixTimeSeconds()+5 || p.Until>now.AddDays(7).ToUnixTimeSeconds())return false;
+                // A slightly later community timer must not revive offers in the local reset window.
+                if(Snapshot.Restock is DateTimeOffset end && end>now && end<=now.AddSeconds(5))return false;
                 if(!CurrentBids(Snapshot,now))return true;
                 if(checkedRoll!=p.Roll.Value){
                     compatible=!Snapshot.Inventory.Any(q=>EligibleBid(q) &&
@@ -173,14 +175,15 @@ partial class Loot {
         public TraderRate[] Compare(TraderSnapshot here,DateTimeOffset now,PilotResult[] remote=null,bool visibleReset=false){
             if(here==null||here.Source!="Live"||!here.InventorySeen||here.Restock==null)return [];
             var cutoff=now.AddSeconds(5);
-            var active=rates.Values.Where(r=>r.End>cutoff&&latest[r.Vendor].Seen<=now&&
+            // A smaller bag may retain an earlier roll, but its latest timer still applies.
+            var active=rates.Values.Where(r=>r.End>cutoff&&latest[r.Vendor].Snapshot.Restock>cutoff&&latest[r.Vendor].Seen<=now&&
                 latest[r.Vendor].Seen>=now.AddHours(-6)).ToDictionary(r=>r.Vendor);
             // Only the open shop may use the confirmed on-screen roll during a reset.
             // Do not extend the expired rate or add the temporary rate to the index.
             if(AtReset(here)){
                 if(!visibleReset||TraderRoll(here) is not int roll)return [];
                 active[here.Vendor]=new(here.Vendor,here.Rank,roll,here.Seen,Observed:here.Seen);
-            }else if(!active.TryGetValue(here.Vendor,out var current)||current.Rank!=here.Rank||
+            }else if(here.Restock<=cutoff||!active.TryGetValue(here.Vendor,out var current)||current.Rank!=here.Rank||
                 Math.Abs((current.End-here.Restock.Value).TotalSeconds)>5)return [];
             if(remote!=null){
                 foreach(var p in remote){

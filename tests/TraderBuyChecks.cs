@@ -30,6 +30,7 @@ partial class Loot {
         BuyChange? Advice(params TraderSnapshot[] visits){
             var index=new BestQuotes();
             foreach(var snapshot in visits)index.Add(snapshot);
+            index.Rates.FinishHistory();
             return BuyChange.Compare(index.Rates,visit,item);
         }
         var repeat=past with {Seen=past.Seen.AddMinutes(1),Restock=past.Restock?.AddSeconds(5)};
@@ -50,6 +51,22 @@ partial class Loot {
         }finally{File.Delete(file);folder.Delete();}
         Require(Advice(past,repeat,visit)?.Previous==1000&&Advice(visit,repeat,past)?.Previous==1000,"Identical repeats");
         Require(Advice(past,conflict,past,visit)==null,"Repeat cannot resolve a conflict");
+        foreach(int step in new[]{3,4,5}){
+            var bridge=repeat with {Restock=past.Restock?.AddSeconds(step)};
+            var late=conflict with {Restock=past.Restock?.AddSeconds(2*step)};
+            var observations=new[]{past,bridge,late,visit};
+            for(int a=0;a<4;a++)for(int b=0;b<4;b++)for(int c=0;c<4;c++){
+                if(a==b || b==c || a==c)continue;
+                int d=6-a-b-c;
+                Require(Advice(observations[a],observations[b],observations[c],observations[d])==null,
+                    $"Overlapping timer readings at {step}s in order {a}{b}{c}{d}");
+            }
+            var liveIndex=new BestQuotes();
+            liveIndex.Rates.FinishHistory();
+            foreach(var snapshot in observations)liveIndex.Add(snapshot);
+            Require(BuyChange.Compare(liveIndex.Rates,visit,item)==null,"Live timer chain");
+            Require(Advice(past,late,visit)?.Previous==600,"Separated restocks");
+        }
         Require(Advice(past,visit,visit with {Stock=[item with {Copper=600}]})==null,"Conflicting current stock");
         var fresh=past with {Seen=now.AddMinutes(-30),Restock=now.AddMinutes(-10),Stock=[item with {Copper=900}]};
         Require(Advice(past,fresh,fresh with {Stock=[item]})==null,"No fallback past a conflicting restock");

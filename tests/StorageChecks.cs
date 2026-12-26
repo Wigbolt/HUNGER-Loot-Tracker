@@ -327,6 +327,29 @@ partial class Loot {
                 prior.Slots[2]==b,"lost a legitimate identical stack after uncovering the source");
         }
 
+        // A tooltip can hide both the scrollbar and the old source slot.
+        // ResolveCovered can identify slot 9 without returning any marker for slot 10.
+        foreach(bool swap in new[]{true,false}){
+            var scan=new StorageScan();
+            Stock high=new("A",1,1000),low=new("B",1,100),left=new("C",1,50),right=new("D",1,60);
+            var initial=new Shelf(6,80,new(){[1]=left,[2]=right,[9]=low,[10]=high,[11]=left,[12]=right});
+            scan.Merge(initial);scan.Merge(initial);
+            var prior=scan.Current;
+            int id=StorageScan.AnchorSlot(prior,new(){[0]=left,[1]=right,[10]=left,[11]=right},8);
+            Expect(id==9 && prior.Vendor==1320,"title anchor and original value");
+            var tip=new Shelf(6,80,new(){[id]=high}){Partial=true,Titled=id};
+            tip.Unread[id]=new(963,275);
+            Expect(!scan.Merge(tip) && !scan.Merge(tip) && scan.Verifying && scan.Current==prior &&
+                scan.Current.Vendor==1320,"partial title duplicated an unmarked stack");
+            var clear=new Shelf(6,80,new(initial.Read){[9]=high,[10]=swap?low:high});
+            Expect(!scan.Merge(clear) && scan.Merge(clear) && !scan.Verifying && scan.Current.Complete &&
+                scan.Current.Vendor==(swap?1320:2220) && scan.Current.Slots[9]==high &&
+                scan.Current.Slots[10]==(swap?low:high),"clear readings did not resolve a partial title");
+            var clean=tip with {Read=new(){[id]=new("E",1,500)}};
+            Expect(!scan.Merge(clean) && scan.Merge(clean) && scan.Current.Slots[id].Name=="E",
+                "unambiguous partial title stopped updating a confirmed slot");
+        }
+
         // Same art in adjacent key slots requires an unambiguous row.
         var layout=new Storage{Capacity=80,Used=10,Slots=new(){[1]=a,[2]=b,[11]=c,[12]=b}};
         var neighbours=new Dictionary<int,Stock>{{-10,a},{-9,b},{0,c},{1,b}};

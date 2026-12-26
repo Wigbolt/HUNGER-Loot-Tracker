@@ -1,13 +1,14 @@
 #Requires -Version 7.2
 # SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
-param([ValidateSet('Quick','Full')]$Mode='Quick',
+param([ValidateSet('Quick','Full','Checkpoints')]$Mode='Quick',
     [string]$Library="$HOME/Videos/NVIDIA/Hunger-Win64-Shipping.exe",
-    [string]$Decoder=$env:HB_FFMPEG,[string]$Prepared,[string]$Output)
+    [string]$Decoder=$env:HB_FFMPEG,[string]$Prepared,[string]$Output,
+    [ValidatePattern('^[0-9a-f]{40}$')][string]$Reference)
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/Candidate.ps1"
 $root=(Resolve-Path "$PSScriptRoot/..").Path
 $build='RC'+((Read-Candidate $root).Version -split '\.')[-1]
-$builds=if($Mode -eq 'Full'){'RC181','RC182',$build}else{$build}
+$builds=if($Reference){'Reference',$build}elseif($Mode -eq 'Full'){'RC181','RC182',$build}else{$build}
 $builds=@($builds)
 if(!$Output){$Output="$root/outputs/video-$Mode-$(Get-Date -Format yyyyMMdd-HHmmssfff)"}
 $dest=(New-Item -ItemType Directory $Output).FullName
@@ -18,7 +19,7 @@ if(!$Decoder){
 }
 $Decoder=(Resolve-Path -LiteralPath $Decoder).Path
 $shell=New-Object -ComObject WScript.Shell
-$cases=@(Get-Content "$root/tests/Recordings.json" -Raw|ConvertFrom-Json|Where-Object {$Mode -eq 'Full' -or $_.quick})
+$cases=@(Get-Content "$root/tests/Recordings.json" -Raw|ConvertFrom-Json|Where-Object {$Mode -ne 'Quick' -or $_.quick})
 $paths=@{}
 foreach($case in $cases){
     if($case.id -notmatch '^[A-Za-z0-9_-]+$' -or $paths.ContainsKey($case.id) -or !$case.manual){throw "Invalid manifest $($case.id)"}
@@ -32,7 +33,28 @@ function Confirm-Idle {
     if(Get-Process 'LootTracker*',PresentMon*,LocalPerf -ErrorAction Ignore){throw 'Close Buddy and performance tools first.'}
 }
 Confirm-Idle
-foreach($version in $builds){& "$PSScriptRoot/Build-Video.ps1" $version $dest}
+if($Mode -eq 'Checkpoints'){
+    # Keep quick clips, scripted transfers and all original checks. Sample short
+    # windows around other manual labels. These do not replace full raid replays.
+    $cases=@(foreach($c in $cases){
+        if($c.quick -or $c.samples -or ($c.manual | Where-Object transferFrom)){$c;continue}
+        foreach($point in $c.manual){
+            $part=$c.PSObject.Copy()
+            $part.id="$($c.id)-$($point.ms)"
+            $part.manual=@($point)
+            $paths.Add($part.id,$paths[$c.id])
+            $part | Add-Member -NotePropertyName startMs -NotePropertyValue ([math]::Max(0,[int]$point.ms-3500)) -Force
+            $part | Add-Member -NotePropertyName quickMs -NotePropertyValue ([int]$point.ms+500-$part.startMs) -Force
+            $part
+        }
+    })
+}
+foreach($version in $builds){
+    if($version -eq 'Reference'){
+        $Reference | Set-Content "$dest/reference.txt"
+        & "$PSScriptRoot/Build-Video.ps1" $version $dest -Reference $Reference
+    }else{& "$PSScriptRoot/Build-Video.ps1" $version $dest}
+}
 $cases|ConvertTo-Json -Depth 6|Set-Content "$dest/cases.json"
 $number=0
 foreach($case in $cases){
@@ -42,7 +64,7 @@ foreach($case in $cases){
     $fps=if($case.samples){$case.samples}else{1}
     $hints=''
     if($case.hints){$hints="$dest/$id.csv";$case.hints|Set-Content $hints}
-    if($Mode -eq 'Quick' -and $case.quickMs){$start=$case.startMs;$length=$case.quickMs}
+    if($Mode -ne 'Full' -and $case.quickMs){$start=$case.startMs;$length=$case.quickMs}
     if($Prepared -and $fps -eq 1 -and $Mode -eq 'Full'){
         $source=Join-Path $Prepared "$id.mkv"
         if((Get-Content -LiteralPath "$source.ok" -First 1) -ne $file -or

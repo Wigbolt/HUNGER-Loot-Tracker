@@ -156,11 +156,13 @@ partial class Loot {
         static bool FullPage(Shelf page)=>!page.Partial && page.Read.Count==page.Used &&
             page.Unread.Keys.All(page.Read.ContainsKey);
         // A hidden slot may be the source of a swap. Check only the observed rows:
-        // identical stacks on other pages are independent. A title alone has no row coverage.
+        // identical stacks on other pages are independent.
         bool HiddenCopy(Shelf frame,Stock incoming){
             bool Match(int id)=>!frame.Read.ContainsKey(id) && Current.Slots.GetValueOrDefault(id)==incoming;
             if(frame.Unread.Keys.Any(Match))return true;
-            if(frame.Partial)return false;
+            // An anchored title can replace a confirmed slot while its neighbour is
+            // hidden and unmarked. A cached title correction is not a confirmed swap.
+            if(frame.Partial && !Current.Confirmed(frame.Titled))return false;
             int first=(frame.Read.Keys.Min()-1)/Columns,last=(frame.Read.Keys.Max()-1)/Columns;
             for(int id=first*Columns+1;id<=(last+1)*Columns;id++)
                 if(Match(id))return true;

@@ -415,6 +415,23 @@ partial class Loot {
             clock.Advance(60);
             Check(fresh.Prices.Length==0,"cached prices outlived restock");
             wire.Failure=null;
+            // Replace and Update each advance the simulated clock by 301 seconds.
+            long refreshedAt=clock.GetUtcNow().ToUnixTimeSeconds()+2*301;
+            Replace(other with {Until=refreshedAt+10}, add with {Until=refreshedAt+11});
+            Update("[]");
+            Check(fresh.Prices is [{Rank:4}] && fresh.Status=="Using saved prices",
+                "Empty success retained an uncertain deadline or dropped a valid neighbor");
+            using(var restart=Open())Check(restart.Prices is [{Rank:4}],"Reopened uncertain price after restart");
+            refreshedAt+=2*301;
+            Replace(other with {Until=refreshedAt+10},add with {Until=refreshedAt+10});
+            Replace(add with {Until=refreshedAt+10});
+            Check(fresh.Prices is [{Rank:4}],"Partial refresh hid a confirmed price or kept an uncertain one");
+            refreshedAt+=2*301;
+            Replace(other with {Until=refreshedAt+10});
+            wire.Failure=HttpStatusCode.ServiceUnavailable;
+            Update("[]");
+            Check(fresh.Prices is [{Rank:1}],"Outage shortened the local timer");
+            wire.Failure=null;
             Directory.CreateDirectory(pending);
             fresh.Offer(Live("Piro")).GetAwaiter().GetResult();
             Check(wire.Writes==4,"disk error stopped network");

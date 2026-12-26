@@ -46,7 +46,7 @@ partial class Loot {
         for(int y=0;y<region.Height;y++)
             for(int x=width-10;x<width;x++)if(ink[y*region.Width+x]>=117)return;
         if(proof!=null && proof.Source==slot && proof.Family==family && SameTitle(ink,proof.Ink)){
-            if(!proof.Repeated)scrolledRecipe=proof with {Repeated=true};
+            scrolledRecipe=proof with {Seen=now,Repeated=true};
             return;
         }
         scrolledRecipe=null;
@@ -76,11 +76,19 @@ partial class Loot {
         var src=proof.Source;
         if(!proof.Repeated || gap<1 || dest is not {item:null,count:1} ||
            (old!=proof.Before && DocumentGap(old,proof.Before,proof.Family)!=gap) ||
-           TitleFamily(frame,src.X,src.Y)!=null || Match(frame,src.X,src.Y,container:true)==null){
+           !RecipeLeftSource(frame,src,proof.Family)){
             scrolledRecipe=null;
             return;
         }
         if(proof.Work.IsCompletedSuccessfully && ResolveTitle(proof.Family,proof.Work.Result) is {max:1} item)
             NameSlot(dest,item);
+    }
+
+    static bool RecipeLeftSource(Bitmap frame,Rectangle src,Product[] original){
+        if(EmptyCorners(frame,src.X,src.Y,src.Width))return true;
+        // A different shared icon is positive evidence even without its title.
+        // An unreadable or still identical roll cannot confirm a transfer.
+        if(TitleFamily(frame,src.X,src.Y) is {} family)return family!=original;
+        return Match(frame,src.X,src.Y,container:true)!=null;
     }
 }

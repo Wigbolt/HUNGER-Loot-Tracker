@@ -44,6 +44,13 @@ partial class Loot {
             var proof=app.scrolledRecipe;
             if(proof is not {Repeated:true} || ResolveTitle(family,proof.Work.Result)!=recipe)
                 throw new Exception("Scrolled recipe title not verified");
+            // Advance the observation age without sleeping or re-running title OCR.
+            long resumed=Environment.TickCount64;
+            app.scrolledRecipe=proof with {Seen=resumed-700};
+            Frame(142016);
+            bool renewed=app.scrolledRecipe is {Repeated:true} latest && latest.Seen>=resumed && latest.Work==proof.Work;
+            Console.WriteLine($"V12 repeated hover renewed={renewed}");
+            proof=proof with {Seen=Environment.TickCount64};
             using(var moved=new Bitmap(Path.Combine(root,"v12-142250.png"))){
                 CachePixels(moved);
                 void Reject(RecipeProof test,string label,bool duplicate=false){
@@ -70,6 +77,26 @@ partial class Loot {
                     if(inserted.slots.Single(e=>e.slot==11).item!=null)
                         throw new Exception("Source roll still visible");
                 }
+                // Simulate the last item leaving its slot, using an actual empty cell
+                // from this frame. A covered cell in the same position is not evidence.
+                foreach(bool empty in new[]{false,true}){
+                    using var copy=new Bitmap(moved);
+                    using(var g=Graphics.FromImage(copy)){
+                        if(empty)g.DrawImage(moved,proof.Source,new Rectangle(1116,955,106,106),GraphicsUnit.Pixel);
+                        else g.FillRectangle(Brushes.Black,proof.Source);
+                    }
+                    CachePixels(copy);
+                    app.visibleSlots.Clear();
+                    Inspect(copy,null,app.ObserveContainer,FixtureInput.Position);
+                    app.scrolledRecipe=proof;
+                    app.ObserveScrolledRecipe(copy,FixtureInput.Position);
+                    ReadPanel(copy,10,out var inserted);
+                    app.ResolveTitleLoot(copy,before,inserted);
+                    app.CheckScrolledRecipe(copy,before,inserted);
+                    var item=inserted.slots.Single(e=>e.slot==11).item;
+                    if(item!=(empty?recipe:null))throw new Exception(empty?"Empty source lost recipe":"Covered source credited recipe");
+                }
+                if(!renewed)throw new Exception("Repeated hover lost freshness or restarted recognition");
                 app.scrolledRecipe=proof;
             }
             Frame(142250,2);

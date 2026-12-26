@@ -170,8 +170,8 @@ partial class Loot {
             // As before, only the latest two cycles are eligible for advice.
             for(int i=0;i<rows.Count && i<2;i++){
                 var a=rows[i];
-                if(a.Price==null && s.Restock is DateTimeOffset end &&
-                    (a.First-end).TotalSeconds<=5 && (end-a.End).TotalSeconds<=5)return null;
+                if(a.Price==null && (s.Restock is not DateTimeOffset end ||
+                    (a.First-end).TotalSeconds<=5 && (end-a.End).TotalSeconds<=5))return null;
                 if(a.End<s.Seen.AddSeconds(-5))return a.Price;
             }
             return null;

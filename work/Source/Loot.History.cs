@@ -59,7 +59,7 @@ partial class Loot {
                 if(run.id==Path.GetFileNameWithoutExtension(logFile)){
                     resultSequence.Clear();
                     if(resultSequence.prompted==choice)resultSequence.prompted=DialogResult.None;
-                    if(attempt==0)nextResultProbe=DateTime.UtcNow.AddSeconds(1);
+                    nextResultProbe=DateTime.UtcNow.AddSeconds(1);
                 }
                 throw;
             }

@@ -3126,7 +3126,9 @@ partial class Loot : Form
         } finally {
             savingRun=false;
             ending=wasEnding && panel==raidReport;
-            if(closeAfterSave && IsHandleCreated && !IsDisposed && !Disposing)
+            // A failed append leaves this run available for another confirmation.
+            if(!reported)closeAfterSave=false;
+            else if(closeAfterSave && IsHandleCreated && !IsDisposed && !Disposing)
                 BeginInvoke((Action)Close);
         }
     }

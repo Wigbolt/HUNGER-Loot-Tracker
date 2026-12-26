@@ -71,9 +71,16 @@ partial class Loot
             Require(File.Exists(first) && File.Exists(LootPath(first)) && app.pendingPreview==app.detailRun,"Missing report");
 
             app.ResetRun(); Begin("ab13");
+            _=app.Handle;
             using(var held=File.Open(file,FileMode.Open,FileAccess.Read,FileShare.Read)){
                 Banner(2000); Banner(2150); Banner(2300);
+                app.Close();
+                Require(app.savingRun && app.closeAfterSave && !app.IsDisposed,"Close did not wait for the pending append");
                 await Settled(app);
+                await Task.Yield();
+                Console.WriteLine($"Exhausted lock: closed={app.IsDisposed}, deferred={app.closeAfterSave}, probe delayed={app.nextResultProbe>DateTime.UtcNow}");
+                Require(!app.IsDisposed && !app.closeAfterSave,"Failed append honored or retained a deferred close");
+                Require(app.nextResultProbe>DateTime.UtcNow,"No probe delay after exhausting lock retries");
                 Require(!app.reported && app.resultSequence.prompted==DialogResult.None &&
                     File.ReadAllLines(file).Length==1,"Exhaustion marked the outcome as saved");
             }

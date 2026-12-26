@@ -35,6 +35,14 @@ partial class Loot {
            priceOf(null)!=null||priceOf("The Pit Key")!=null||priceOf(KeyLabel)!=null)
             throw new Exception("Price identity, rank, legacy or badge regression");
 
+        var clockless=next with {Restock=null};
+        index.Rates.Add(next);
+        if(index.Rates.Previous(clockless,ask)!=8887)throw new Exception("Lost uncontested previous price");
+        index.Rates.Add(next with {Stock=[ask with {Copper=9001}]});
+        if(index.Rates.Previous(clockless,ask)!=null || index.Rates.Previous(next,ask)!=null ||
+           index.Rates.Previous(clockless,ask with {Badge=5})!=10000)
+            throw new Exception("Current price conflict leaked an older price or crossed badges");
+
         // A later catalog can contain a second same-name variant. Neither result may outlive its load.
         var variant=new Product{name="Gold Key",price=5000,max=5};
         products.Add(variant);

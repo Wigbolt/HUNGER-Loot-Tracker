@@ -104,10 +104,17 @@ partial class Loot {
         // Missing observations are not withdrawals. Never carry stock across a rank or restock.
         void Merge(PilotResult[] updates,DateTimeOffset now){
             var live=Prices.ToDictionary(p=>(p.Vendor,p.Rank));
+            // A successful feed may omit a shop five seconds before our own
+            // display guard if another reporter shortened its timer. Outages
+            // never reach this path. Keep every other unexpired observation.
+            long cutoff=now.ToUnixTimeSeconds()+5;
+            foreach(var p in prices)
+                if(p.Until<=cutoff+5 && !updates.Any(u=>u.Vendor==p.Vendor && u.Rank==p.Rank && u.Until>cutoff))
+                    live.Remove((p.Vendor,p.Rank));
             foreach(var row in updates){
                 var key=(row.Vendor,row.Rank);
                 live.TryGetValue(key,out var old);
-                if(row.Until<=now.ToUnixTimeSeconds()+5 || old!=null && row.Until<old.Until-5)continue;
+                if(row.Until<=cutoff || old!=null && row.Until<old.Until-5)continue;
                 bool same=old!=null && Math.Abs(old.Until-row.Until)<=5;
                 var removed=row.Withdrawn??[];
                 var stock=row.Stock.AsEnumerable();
@@ -123,7 +130,7 @@ partial class Loot {
                     Until=same?Math.Min(old.Until,row.Until):row.Until};
             }
             if(live.Count>76)throw new JsonException();
-            SetPrices(live.Values.ToArray(),now);
+            SetPrices(live.Values.ToArray(),updates.Length==0?received:now);
         }
         string InstallationFile=>Path.Combine(folder,"installation.id");
         public bool Configured=>File.Exists(Preference);
@@ -288,10 +295,14 @@ partial class Loot {
                 var data=JsonSerializer.Deserialize<PilotResult[]>(await response.Content.ReadAsByteArrayAsync(cancel),
                     JsonSerializerOptions.Web);
                 cancel.ThrowIfCancellationRequested();
-                if(!ValidPrices(data,Now))throw new JsonException();
-                if(data.Length==0 && Prices.Length>0){Status="Using saved prices";return;}
-                Merge(data,Now);
-                Status=prices.Length==0?"Waiting for matches":$"{prices.Length} matches";
+                var fetched=Now;
+                if(!ValidPrices(data,fetched))throw new JsonException();
+                if(data.Length==0 && Prices.Length>0 && nextExpiry>fetched.ToUnixTimeSeconds()+10){
+                    Status="Using saved prices";
+                    return;
+                }
+                Merge(data,fetched);
+                Status=prices.Length==0?"Waiting for matches":data.Length==0?"Using saved prices":$"{prices.Length} matches";
                 Store(CacheFile,prices.Length==0?null:new Snapshot(received,prices));
             }catch(Exception e)when(NetworkError(e)){
                 if(!cancel.IsCancellationRequested)Status=Prices.Length>0?"Using saved prices":"Could not sync";

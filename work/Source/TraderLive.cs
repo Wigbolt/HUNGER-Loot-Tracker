@@ -108,33 +108,37 @@ partial class Loot {
             if(view?.Shop.Remaining==null && origin==0 && raw.Tile!=null && extra>0 && extra<TraderProbe.Width*scale &&
                 (view?.Shop??AlignedShop(frame,0)) is TraderShop priorShop){
                 using var g=Graphics.FromImage(frame);
-                g.SetClip(new Rectangle(0,0,1240,view==null?720:320));
+                g.SetClip(new Rectangle(0,0,1240,320));
                 var dest=raw.Destination;
                 dest.Width=raw.Tile.Width*2560f/preparedDisplay.Width;
                 Resample(g,raw.Tile,dest);
                 // Require a direct timer read and agreement on the same captured header.
                 var corrected=TraderText.Instance.Read(frame,0);
-                if(corrected?.Remaining==null || corrected.Vendor!=priorShop.Vendor || corrected.Rank!=priorShop.Rank ||
-                    priorShop.Remaining!=null && priorShop.Remaining!=corrected.Remaining)
-                    Resample(g,raw.Tile,raw.Destination);
-                else {
-                    if(view!=null)view=view with {Shop=priorShop with {Remaining=corrected.Remaining}};
-                    else view=ReadTraderView(frame,cursor,ref traderTitle,rows);
-                    if(view==null)return null;
-                    // Accept the horizontal scale only if the independent Items glyph agrees.
-                    g.SetClip(new Rectangle(1240,0,1320,inventory?1440:720));
+                if(corrected?.Remaining!=null && corrected.Vendor==priorShop.Vendor && corrected.Rank==priorShop.Rank &&
+                    (priorShop.Remaining==null || priorShop.Remaining==corrected.Remaining)){
+                    // Preserve recognized stock. Otherwise render the whole capture in
+                    // one pass so tooltip text cannot cross a resampling seam.
+                    if(view==null)g.ResetClip();
+                    else g.SetClip(new Rectangle(1240,0,1320,inventory?1440:720));
                     Resample(g,raw.Tile,dest);
                     if(TraderScroll(frame) is int row && ItemsCentered(frame,row)){
-                        int dx=(int)Math.Round(1302*(preparedDisplay.Width/2560f-scale));
-                        var aligned=LocateInventory(view,inventory,dx);
-                        if(inventory){
-                            CompleteAlignedBids(g,raw.Tile,aligned,row,dx);
-                            Resample(g,raw.Tile,dest);
+                        var candidate=view==null?ReadTraderView(frame,cursor,ref traderTitle,rows):
+                            view with {Shop=priorShop with {Remaining=corrected.Remaining}};
+                        if(candidate!=null){
+                            int dx=(int)Math.Round(1302*(preparedDisplay.Width/2560f-scale));
+                            var aligned=LocateInventory(candidate,inventory,dx);
+                            if(inventory){
+                                CompleteAlignedBids(g,raw.Tile,aligned,row,dx);
+                                Resample(g,raw.Tile,dest);
+                            }
+                            return aligned;
                         }
-                        return aligned;
                     }
-                    Resample(g,raw.Tile,raw.Destination);
+                    // A rejected alignment touched both panes. Restore the original
+                    // capture before the ordinary inventory search uses it.
+                    g.ResetClip();
                 }
+                Resample(g,raw.Tile,raw.Destination);
             }
             if(view==null)return null;
             return LocateInventory(view,inventory);

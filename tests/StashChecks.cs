@@ -53,8 +53,12 @@ partial class Loot {
             Expect(!Tick() && !Tick() && !Tick(delay:500) && !app.HubTools,"plain bright rims");
             Draw(false,true);
             Expect(!Tick(delay:500) && !Tick(reuse:true),"single or reused frame");
+            Expect(!Tick(reuse:true,delay:900) && !Tick(),"reuse extended unconfirmed evidence");
             Expect(Tick() && !app.storageGeneral && app.StorageAvailable && app.TradeContext &&
                 !app.autoStart && !app.readyForBag && app.start==null,"auto start off, weapons");
+            for(int i=0;i<30;i++)
+                Expect(Tick(reuse:true) && app.StorageAvailable && app.TradeContext,"idle weapon stash lost");
+            Expect(Tick() && app.StorageAvailable,"first fresh weapon frame after idle");
             app.scanning=app.storageKey=true;
             app.OpenShortcut(StorageKeyId);
             app.scanning=app.storageKey=false;
@@ -66,15 +70,18 @@ partial class Loot {
             else using(var g=Graphics.FromImage(wide.Image))g.DrawImageUnscaled(native,0,0);
             Expect(!Tick() && !Tick() && !Tick(delay:900) && Tick() && app.storageGeneral &&
                 app.readyForBag && app.start==null && !app.HubOnly && app.StorageAvailable,"manual New run");
+            Expect(Tick(reuse:true,delay:5000) && Tick() && app.StorageAvailable && app.readyForBag,
+                "idle general stash lost after manual start");
             app.CloseBuddyTools();
             Expect(!app.StorageAvailable && !app.HubTools && app.pendingShortcut==null,"lost focus");
+            Expect(!Tick(reuse:true) && !app.StorageAvailable,"reused frame reopened stash after focus loss");
             Expect(RecipeBook.FocusAllowed(1,1,2,3) && RecipeBook.FocusAllowed(2,1,2,3) &&
                 RecipeBook.FocusAllowed(3,1,2,3) && !RecipeBook.FocusAllowed(4,1,2,3) &&
                 !RecipeBook.FocusAllowed(0,1,2,0),"F8 foreground ownership");
             app.CheckReading("empty",true,0,0,Array.Empty<Entry>());
             app.CheckReading("loot",true,0,40,new[]{TestItem("Woodchips",1,20)});
             var before=(app.start,app.previous,app.loot,data,app.journal.Count,app.readyForBag);
-            Expect(!Tick() && Tick() && app.StorageAvailable && !app.HubOnly,"live baseline");
+            Expect(!Tick() && Tick() && Tick(reuse:true,delay:3000) && app.StorageAvailable && !app.HubOnly,"live baseline");
             Draw(false,true);
             Expect(!Tick() && Tick() && !app.storageGeneral,"tab change must reconfirm");
             setup.MyStash=false;

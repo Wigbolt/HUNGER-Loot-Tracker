@@ -18,6 +18,7 @@ partial class Loot {
             if(RecoveryTab(tabs)!=106 || Header(image,88,168) || Header(image,1098,674) || PouchAnchor(image,1314,139))
                 throw new Exception("Expected a distinct stash, no inventory, loot grid or pouch");
         CheckStashRecovery(page);
+        CheckCoveredReorder();
         var scan=new StorageScan();
         for(int pass=0;pass<2;pass++){
             var frame=scan.Analyze(page,false)??throw new Exception(scan.Blocked);
@@ -208,7 +209,43 @@ partial class Loot {
             (scale,viewLeft,inventorySpan,gridOffset,app.preparedDisplay,app.wideFrame)=old;
         }
     }
+    static void CheckCoveredReorder(){
+        const int price=74;
+        // A covered stack can explain an isolated quantity change, but cannot
+        // explain two other confirmed replacements or two newly occupied slots.
+        foreach(bool displaced in new[]{false,true}){
+            var scan=new StorageScan();
+            var ten=new Stock("Bandage",10,price);
+            var five=ten with {Units=5};
+            var initial=new Shelf(5,80,new(){[1]=ten,[2]=five,[3]=new("A",1,10),[4]=new("B",1,20),[5]=new("C",1,30)});
+            scan.Merge(initial);scan.Merge(initial);
+            var saved=scan.Current;
+            var hidden=new Shelf(5,80,new(){[1]=five,[3]=initial.Read[3],[4]=initial.Read[4],[5]=initial.Read[5]});
+            hidden.Unread[2]=new(179,275);
+            if(scan.Merge(hidden) || scan.Merge(hidden) || !scan.Verifying || scan.Current!=saved)
+                throw new Exception("Isolated hidden swap must wait");
+            var moved=new Shelf(5,80,new(){[1]=five,[displaced?6:3]=initial.Read[4],
+                [displaced?7:4]=initial.Read[3],[5]=initial.Read[5]});
+            moved.Unread[2]=hidden.Unread[2];
+            bool first=scan.Merge(moved);
+            var early=scan.Markers(moved);
+            bool held=!first && scan.Verifying && scan.Current==saved && early.Length==0;
+            bool accepted=scan.Merge(moved);
+            var markers=scan.Markers(moved);
+            bool ok=held && accepted && !scan.Verifying && scan.ReviewReady && markers.SequenceEqual([hidden.Unread[2]]) &&
+                scan.ResetReason==(displaced?"displaced slots":"multiple replacements") &&
+                scan.Current.Missing==1 && !scan.Current.Slots.ContainsKey(2) &&
+                scan.Current.Vendor==5*price+60 && moved.Read.All(p=>scan.Current.Slots.GetValueOrDefault(p.Key)==p.Value);
+            var clear=new Shelf(5,80,new(moved.Read){[2]=ten});
+            ok&=!scan.Merge(clear) && scan.Merge(clear) && scan.Current.Complete &&
+                scan.Current.Vendor==15*price+60 && scan.Current.Slots[2]==ten && saved.Slots[1]==ten;
+            if(!ok)throw new Exception($"Covered reorder displaced={displaced}, held={held}, reset={accepted}, markers={markers.Length}");
+        }
+        Console.WriteLine("PASS hidden swaps held, confirmed replacements and displacements release markers");
+    }
+
     static void CheckStorage(){
+        CheckCoveredReorder();
         CheckScanFeedback(null);
         static void Expect(bool ok,string message){
             if(!ok)throw new Exception("Stash: "+message);

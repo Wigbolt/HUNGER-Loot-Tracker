@@ -226,16 +226,18 @@ partial class Loot {
                 if(repeated && pending.Read.TryGetValue(id,out var seen) && seen==value)confirmed++;
             }
             bool excess=newIds>Current.Missing;
+            bool reset=header || changes>=2 || excess;
             // An isolated replacement needs a stable neighbour or a one-slot stash.
-            bool local=changes==1 && !header && !excess && (anchors>0 || frame.Used==1 || frame.Titled==mismatch.id);
-            if(hiddenQuantitySwap || local && HiddenCopy(frame,mismatch.item)){
+            bool local=changes==1 && !reset && (anchors>0 || frame.Used==1 || frame.Titled==mismatch.id);
+            // A confirmed reset drops the hidden source along with the old layout.
+            // Only in-place edits risk counting it twice.
+            if(!reset && (hiddenQuantitySwap || local && HiddenCopy(frame,mismatch.item))){
                 isolated=default;
                 pending=frame;
                 return false;
             }
             bool replace=local && mismatch==isolated;
             isolated=local?mismatch:default;
-            bool reset=header || changes>=2 || excess;
             if(reset){
                 bool displaced=excess && newIds>=2 && repeated && frame.Read.Count(p=>
                     !Current.Slots.ContainsKey(p.Key) && pending.Read.TryGetValue(p.Key,out var v) && v==p.Value)>=2;

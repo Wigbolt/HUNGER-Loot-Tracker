@@ -137,8 +137,83 @@ partial class Loot {
         CheckPanelOffsets();
     }
 
+    // Same captured header, but the Items glyph either disagrees with the
+    // horizontal correction or is missing. Compare against the original pixels.
+    static void CheckTraderStretch(string root){
+        var saved=(scale,viewLeft,cachedFrame,scanPixels);
+        try{
+            var size=new Size(1312,736);
+            scale=DisplayScale(size);
+            viewLeft=ViewLeft(size,scale);
+            using var display=new WideFrame(size,CaptureMode.Hub);
+            display.Select(CaptureMode.Hub,[new Rectangle(Point.Empty,size)]);
+            using var app=new Loot{preparedDisplay=size,wideFrame=display};
+            using var original=new Bitmap(2560,1440){Tag=size};
+            scanPixels=null;
+            int failed=0;
+            foreach(int second in new[]{18,6})
+            foreach(bool inventory in new[]{false,true})
+            foreach(string glyph in new[]{"offset","missing","centered"}){
+                using var source=new Bitmap(Path.Combine(root,$"test-{second}.bmp"));
+                using(var g=Graphics.FromImage(display.Image)){
+                    g.DrawImage(source,new Rectangle(Point.Empty,size));
+                    var area=new Rectangle(630,80,96,288);
+                    if(glyph=="missing")g.FillRectangle(Brushes.Black,area);
+                    if(glyph=="offset"){
+                        g.SetClip(area);
+                        g.DrawImage(source,new Rectangle(0,0,ViewWidth(scale),size.Height));
+                    }
+                }
+                RawRegion raw;
+                using(var g=Graphics.FromImage(original))
+                    raw=app.CaptureRegion(g,0,0,inventory?2560:1820,inventory?1440:720,true,origin:Point.Empty);
+                CachePixels(original);
+                TraderTitle title=null;
+                var prior=ReadTraderView(original,Point.Empty,ref title);
+                var header=prior?.Shop??AlignedShop(original,0);
+                if(header==null || header.Remaining!=null || (prior==null)!=(second==6))
+                    throw new Exception($"Missing stretch precondition {second} {inventory} {glyph}");
+                cachedFrame=null;
+                var result=app.CaptureTrader(0,inventory,Point.Empty);
+                bool Same(Rectangle area){
+                    for(int y=area.Top;y<area.Bottom;y++){
+                        int i=y*2560+area.Left;
+                        if(!scanPixels.AsSpan(i,area.Width).SequenceEqual(app.traderPixels.AsSpan(i,area.Width)))return false;
+                    }
+                    return true;
+                }
+                // A valid original shop can still run its own right-hand inventory search.
+                bool intact=Same(new(0,0,prior!=null?1240:inventory?2560:1820,inventory?1440:720));
+                var dest=raw.Destination;
+                dest.Width=raw.Tile.Width*2560f/size.Width;
+                using(var g=Graphics.FromImage(original))Resample(g,raw.Tile,dest);
+                CachePixels(original);
+                var corrected=TraderText.Instance.Read(original,0);
+                var shift=TraderScroll(original);
+                if(corrected?.Remaining==null || corrected.Vendor!=header.Vendor || corrected.Rank!=header.Rank ||
+                    shift.HasValue!=(glyph!="missing") || shift.HasValue && ItemsCentered(original,shift.Value)!=(glyph=="centered"))
+                    throw new Exception($"Unexpected Items glyph {second} {inventory} {glyph} {shift}");
+                if(glyph=="centered"){
+                    if(result?.Shop.Remaining!=TimeSpan.FromSeconds(second==6?1467:974) ||
+                        prior==null && !Same(TitleRegion(TraderSlot(12))) ||
+                        prior!=null && !prior.Rows.SequenceEqual(result.Rows))
+                        throw new Exception($"Stretched shop {second}, inventory={inventory}, timer={result?.Shop.Remaining}, title={Same(TitleRegion(TraderSlot(12)))}, stock={prior?.Rows.SequenceEqual(result?.Rows??[])}");
+                    continue;
+                }
+                if(!intact || (prior==null?result!=null:result==null || result.Shop.Remaining!=null ||
+                    !result.Rows.SequenceEqual(prior.Rows))){
+                    failed++;
+                    Console.WriteLine($"FAIL stretch {second} inventory={inventory} glyph={glyph} intact={intact} timer={result?.Shop.Remaining}");
+                }
+            }
+            if(failed!=0)throw new Exception($"Accepted rejected stretch in {failed}/8 cases");
+            Console.WriteLine("PASS 8 rejected stretches preserve stock, timer and original pixels, 4 accepted with coherent title crops");
+        }finally{(scale,viewLeft,cachedFrame,scanPixels)=saved;}
+    }
+
     public static int CheckTraders(string root,string preview,string titles){
         CheckTraderOffline();
+        CheckTraderStretch(root);
         var counts=new Dictionary<int,string>{
             [6]="5 5 10 10 20 5 10",[18]="25 0 30",[24]="0 2 8 4 20 0",[41]="0 10 0 0 0 10 0 0",
             [51]="10 0 0 0",[63]="0 5 0 0",[74]="5 5 0 5 5 10 20 5",[84]="30 5 25 0 0 0",

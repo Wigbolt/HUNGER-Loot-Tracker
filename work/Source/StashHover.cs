@@ -31,6 +31,9 @@ partial class Loot {
         long seen;
         public bool Confirmed {get;private set;}
         public bool Observe(int width,long now,bool reused){
+            // Only the two opening samples must be fresh and close together.
+            // DXGI can reuse the same confirmed tab indefinitely on a static screen.
+            if(Confirmed && width==tab)return true;
             bool same=width>0 && width==tab && now-seen<750;
             if(!same)this=default;
             if(!reused && width>0){

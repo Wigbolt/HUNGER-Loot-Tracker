@@ -45,11 +45,12 @@ partial class Loot {
         readonly record struct AskCycle(DateTimeOffset First,DateTimeOffset End,int? Price);
         readonly Dictionary<(string,int,string,int?),List<AskCycle>> asks=new();
         TraderSnapshot handled;
-        bool liveAsks;
 
         // A later observation may bridge two estimates (e.g. 0, 8, then 4 seconds).
         // Coalesce the entire interval, keeping a conflict even after identical repeats.
-        void RecordAsk(List<AskCycle> rows,DateTimeOffset end,int price){
+        // Keep one summary per distinct cycle. Even a third cycle can still be
+        // linked by delayed observations. Live and journal order must agree.
+        static void RecordAsk(List<AskCycle> rows,DateTimeOffset end,int price){
             var next=new AskCycle(end,end,price);
             int i=rows.Count;
             while(i>0 && (end-rows[i-1].End).TotalSeconds>5)i--;
@@ -60,13 +61,6 @@ partial class Loot {
                     prior.End>next.End?prior.End:next.End,prior.Price==next.Price?next.Price:null);
             }
             rows.Insert(i,next);
-            if(liveAsks && rows.Count>2)rows.RemoveAt(2);
-        }
-
-        // The journal can arrive in any order. Compact it only after all bridges are known.
-        public void FinishHistory(){
-            foreach(var rows in asks.Values)if(rows.Count>2)rows.RemoveRange(2,rows.Count-2);
-            liveAsks=true;
         }
 
         // Snapshot files are also our durable rank history. Older imports can
@@ -167,7 +161,9 @@ partial class Loot {
         }
         public int? Previous(TraderSnapshot s,TraderQuote row){
             if(s==null||row?.Name==null||!asks.TryGetValue((s.Vendor,s.Rank,row.Name,row.Badge),out var rows))return null;
-            foreach(var a in rows){
+            // As before, only the latest two cycles are eligible for advice.
+            for(int i=0;i<rows.Count && i<2;i++){
+                var a=rows[i];
                 if(a.Price==null && s.Restock is DateTimeOffset end &&
                     (a.First-end).TotalSeconds<=5 && (end-a.End).TotalSeconds<=5)return null;
                 if(a.End<s.Seen.AddSeconds(-5))return a.Price;

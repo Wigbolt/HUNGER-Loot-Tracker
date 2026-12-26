@@ -447,7 +447,6 @@ partial class Loot {
             try{
                 foreach(var snapshot in TraderJournal.Load(directory,out _))index.Add(snapshot);
             }catch(Exception e)when(e is IOException or UnauthorizedAccessException){WarnOnce("Trader comparison",e);}
-            index.Rates.FinishHistory();
             return index;
         });
         // A missing clock can last for the entire visit. Only the on-screen

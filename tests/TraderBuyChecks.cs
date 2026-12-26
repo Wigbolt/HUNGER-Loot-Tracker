@@ -30,7 +30,6 @@ partial class Loot {
         BuyChange? Advice(params TraderSnapshot[] visits){
             var index=new BestQuotes();
             foreach(var snapshot in visits)index.Add(snapshot);
-            index.Rates.FinishHistory();
             return BuyChange.Compare(index.Rates,visit,item);
         }
         var repeat=past with {Seen=past.Seen.AddMinutes(1),Restock=past.Restock?.AddSeconds(5)};
@@ -68,12 +67,30 @@ partial class Loot {
                     $"Overlapping timer readings at {step}s in order {a}{b}{c}{d}");
             }
             var liveIndex=new BestQuotes();
-            liveIndex.Rates.FinishHistory();
             foreach(var snapshot in observations)liveIndex.Add(snapshot);
             Require(BuyChange.Compare(liveIndex.Rates,visit,item)==null,"Live timer chain");
             Require(Advice(past,late,visit)?.Previous==600,"Separated restocks");
         }
         Require(Advice(past,visit,visit with {Stock=[item with {Copper=600}]})==null,"Conflicting current stock");
+        // More than two separate groups may still be connected by delayed readings.
+        // Verify both sides of the history/live boundary, including the current visit.
+        foreach(int step in new[]{3,4,5})
+        foreach(bool disagree in new[]{true,false}){
+            var chain=new System.Collections.Generic.List<TraderSnapshot>();
+            foreach(int offset in new[]{0,2,4,1,3}){
+                var sample=offset==0 && disagree?conflict:past;
+                chain.Add(sample with {Restock=past.Restock?.AddSeconds(step*offset)});
+            }
+            chain.Add(visit);
+            for(int split=0;split<=chain.Count;split++){
+                var index=new BestQuotes();
+                // Journal entries arrive most recent first, live entries in arrival order.
+                for(int i=split-1;i>=0;i--)index.Add(chain[i]);
+                for(int i=split;i<chain.Count;i++)index.Add(chain[i]);
+                Require(BuyChange.Compare(index.Rates,visit,item)?.Previous==(disagree?(int?)null:1000),
+                    $"Delayed restock chain at {step}s with split {split}, conflict {disagree}");
+            }
+        }
         var fresh=past with {Seen=now.AddMinutes(-30),Restock=now.AddMinutes(-10),Stock=[item with {Copper=900}]};
         Require(Advice(past,fresh,fresh with {Stock=[item]})==null,"No fallback past a conflicting restock");
         Require(Advice(past,conflict with {Rank=1},conflict with {Stock=[item with {Badge=1}]},visit)?.Previous==1000,

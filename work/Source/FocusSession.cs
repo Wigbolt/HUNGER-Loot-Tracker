@@ -83,6 +83,7 @@ partial class Loot {
             if(replaced)queueWindow=gameWindow;
             queueDisplay=queueSize=size;
             foregroundEvidence=new();
+            arrival?.InterruptHud();
             InterruptLocation();
             FocusEvent(replaced?"WINDOW RECREATED":"DISPLAY CHANGED");
         }

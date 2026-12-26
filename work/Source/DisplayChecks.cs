@@ -70,6 +70,7 @@ partial class Loot {
     }
     void ResetDisplayReads(){
         generation++;
+        arrival?.InterruptHud();
         scanner?.Invalidate(true);
         matches.Clear();
         gridOffset=Point.Empty;

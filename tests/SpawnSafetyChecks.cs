@@ -4,6 +4,43 @@ using System.Drawing;
 using System.Drawing.Imaging;
 
 partial class Loot {
+    // Hidden windows from this process only. No desktop or background capture.
+    static int CheckHudContinuity(){
+        using var app=new Loot{autoStart=true,matchAlerts=false};
+        using var replacement=new System.Windows.Forms.Form();
+        app.automatic.Checked=true;
+        app.preparedDisplay=System.Windows.Forms.Screen.PrimaryScreen.Bounds.Size;
+        int failures=0;
+        void Trial(string name,Action transition,bool continuous=false){
+            app.readyForBag=false;
+            app.gameWindow=app.Handle;
+            app.UpdateWatch(true);
+            app.ArmSearch();
+            app.SearchResult(true,false);
+            long t=app.arrival.Since;
+            var hud=new Arrival(ArrivalKind.RaidHud);
+            app.ObserveArrival(new(ArrivalKind.Loading,Bridge),t);
+            app.ObserveArrival(new(ArrivalKind.Loading,Bridge),t+180);
+            app.ObserveArrival(hud,t+360);
+            transition();
+            if(app.arrival?.Map!=Bridge || app.arrival.Since!=t)throw new Exception("Lost launch or map: "+name);
+            app.ObserveArrival(hud,t+840);
+            bool started=app.readyForBag;
+            if(!started)app.ObserveArrival(hud,t+1020);
+            if(started!=continuous || !app.readyForBag || app.raidLocation!=Bridge){
+                Console.WriteLine($"FAIL {name}: first={started}, pair={app.readyForBag}, map={app.raidLocation}");
+                failures++;
+            }
+        }
+        Trial("continuous",()=>app.UpdateWatch(true),true);
+        Trial("focus without background frame",()=>{app.UpdateWatch(false);app.UpdateWatch(true);});
+        Trial("display reset",app.ResetDisplayReads);
+        Trial("queue size",()=>{app.queueSize=Size.Empty;app.UpdateWatch(true);});
+        Trial("replacement HWND",()=>{app.gameWindow=replacement.Handle;app.UpdateWatch(true);});
+        Console.WriteLine($"HUD continuity checks {5-failures}/5");
+        return failures;
+    }
+
     internal static int SpawnSafety(){
         var masks=new[]{(spawnFarmTitle,Farm,16,140),(spawnBridgeTitle,Bridge,4,144),
             (spawnForestTitle,Forest,4,144),(chateauSpawn,"Chateau",4,144),(spawn1050,"Farm1050",16,140),(home1050,"Home1050",4,144)};
@@ -83,6 +120,6 @@ partial class Loot {
             Check($"separate {masks[a].Item2} | {masks[b].Item2}",tile);
         }
         Console.WriteLine($"Spawn safety checks {total-bad}/{total}");
-        return bad==0?0:1;
+        return bad+CheckHudContinuity()==0?0:1;
     }
 }

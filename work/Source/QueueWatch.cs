@@ -102,6 +102,10 @@ partial class Loot
         long previous;
         public ArrivalEvidence(long now)=>Since=now;
         public bool Expired(long now)=>now-Since>=180000;
+        // A focus or display change can occur without an intervening frame.
+        public void InterruptHud(){
+            if(last.Kind==ArrivalKind.RaidHud)last=default;
+        }
         public bool Confirm(Arrival signal,long now,bool background=false)
         {
             // The Château and raid can both look like a HUD during launch.
@@ -448,6 +452,7 @@ partial class Loot
         focusTrace.Pump();
         if(focused && (wasFocused!=true || liveWindow!=gameWindow))CheckGameSession();
         if(wasFocused!=focused){
+            arrival?.InterruptHud();
             ForgetBoxMove();
             wasFocused=focused;
             FocusEvent("FOCUS CHANGED");

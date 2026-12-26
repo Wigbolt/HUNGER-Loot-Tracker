@@ -151,7 +151,12 @@ partial class Loot {
                  current.slots.Count(e=>e.sharedIcon==hint.Family)==1) ||
                 DocumentGap(old,current,hint.Family,true)>0))
                 hint=hint with {Source=dest.bounds};
-            else hint=pendingTitleLoot=null;
+            // A held scan must not erase a source hover before DocumentGap
+            // can verify that the roll compacted one slot to the left.
+            else if(old.full!=current.full || source is not {slot:>1 and <100} ||
+                    !current.slots.Exists(e=>e.slot==source.slot-1 && e.sharedIcon==hint.Family) ||
+                    old.slots.Count(e=>e.sharedIcon==hint.Family)!=current.slots.Count(e=>e.sharedIcon==hint.Family)+1)
+                hint=pendingTitleLoot=null;
         }
 
         // A last-item pickup can close the loot panel before a second scan.
@@ -208,12 +213,16 @@ partial class Loot {
                         }
                         int source=dest.slot<gap?dest.slot:dest.slot+(pickup?-1:1);
                         var known=prior.Find(e=>e.slot==source);
-                        // A unique removal leaves earlier coordinates intact. Accept
-                        // a first title there, but do not copy a disputed price.
-                        if(!pickup && dest.slot<gap && hint is {Container:false} &&
-                           hint.Family==group.Key && hint.Source==dest.bounds){
-                            if(known is {count:1} && known.bounds==dest.bounds && dest.count==1 &&
-                               dest.item==null && (known.item==null || known.item==hint.Item))
+                        // A title can refer to either end of a verified shift.
+                        // A coordinate shared by two different rolls proves neither.
+                        if(!pickup && hint is {Container:false} && hint.Family==group.Key &&
+                           (hint.Source==dest.bounds || hint.Source==known?.bounds)){
+                            bool unique=dest.slot<gap ? known?.bounds==dest.bounds :
+                                old.full==current.full && (hint.Source==dest.bounds
+                                    ? !prior.Exists(p=>p.bounds==hint.Source)
+                                    : !slots.Exists(s=>s.bounds==hint.Source));
+                            if(unique && known is {count:1} && dest.count==1 && dest.item==null &&
+                               (known.item==null || known.item==hint.Item))
                                 NameSlot(dest,hint.Item);
                             continue;
                         }

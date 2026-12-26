@@ -118,6 +118,21 @@ partial class Loot {
                         if(known && survivor.slots[0].item==pair[0])errors.Add("Stale price after conflicting hover");
                         if(!known)Check(survivor,"first hover outside removed suffix",pair[1]);
                     }
+                    // Reverse the removal: slot 3 moves over food into slot 2.
+                    foreach(int hover in new[]{2,3})
+                    foreach(bool known in new[]{false,true}){
+                        separated.slots[0]=old.slots[0];
+                        separated.slots[2].item=known?pair[1]:null;
+                        Pending(pair[0],hover);
+                        var shifted=Scan(true);
+                        shifted.slots.Clear();
+                        shifted.slots.AddRange([TestItem("Apple Pie",1,1),Roll(2),TestItem("Crude Ammunition",3,8)]);
+                        app.ResolveSlotNames(separated,shifted,app.pendingTitleLoot,null); // held
+                        shifted.slots[1]=Roll(2);
+                        Accept(separated,shifted);
+                        Check(shifted,"shifted hover "+hover,known?null:pair[0]);
+                        if(app.pendingTitleLoot!=null)throw new Exception("Shifted hint not consumed");
+                    }
                     var withBox=Scan(true);
                     withBox.slots.Clear();
                     withBox.slots.AddRange([old.slots[0],TestItem("Crude Ammunition",2,8),Roll(100)]);

@@ -333,7 +333,7 @@ partial class Loot {
         return Math.Abs(y)<=1?0:y;
     }
 
-    static int? StockRims(Bitmap frame,TraderOffer[] offers,bool horizontal,out int peak){
+    static int? StockRims(Bitmap frame,ReadOnlySpan<TraderOffer> offers,bool horizontal,out int peak){
         const int radius=8, pad=radius+3, taps=7;
         Span<int> top=stackalloc int[2*pad+1],bottom=stackalloc int[2*pad+1];
         top.Clear();
@@ -463,11 +463,17 @@ partial class Loot {
         if(StockInMotion(frame,shop.Offers,dy)){title=null;return null;}
         bool over=false;
         var rows=new TraderRow[shop.Offers.Length];
+        int kept=0;
         for(int i=0;i<rows.Length;i++){
             var offer=shop.Offers[i];
             var slot=TraderSlot(offer.Position,dy);
             bool wide=slot.Width==218, hovered=slot.Contains(cursor);
             int x=slot.X,y=slot.Y;
+            // A tooltip can supply both a stray price and text above it.
+            // Require art and a local rim. Recheck faint resampled rims against the grid.
+            if(!Filled(frame,x,y,slot.Width))continue;
+            if(Edge(frame,x,y,slot.Width)<8 &&
+               (StockRims(frame,shop.Offers.AsSpan(i,1),false,out _) is not int rim || Math.Abs(rim-dy)>2))continue;
             var features=IconFeatures(frame,x,y,wide);
             var scores=Batch.Evaluate(features);
             var item=Identify(frame,x,y,features,wide:wide,shop:true,scores:scores);
@@ -490,9 +496,14 @@ partial class Loot {
             if(shop.Font==TraderFont.Tiny && item?.max>1)count=TinyStack(frame,slot.Right-32,y+77,item.max,count);
             else if(count==null && (scale<1 || scale>1 && item?.max<=1) && !hovered)
                 count=ScaledTraderBadge(frame,slot.Right-32,y+77,item);
-            rows[i]=new(offer.Position,item?.name,count,offer.Copper,hovered,kind);
+            rows[kept++]=new(offer.Position,item?.name,count,offer.Copper,hovered,kind);
         }
         if(!over)title=null;
+        if(kept==0)return null;
+        if(kept!=rows.Length){
+            Array.Resize(ref rows,kept);
+            shop=shop with {Offers=Array.ConvertAll(rows,r=>new TraderOffer(r.Position,r.Copper))};
+        }
         return new(shop,rows,StockY:dy);
     }
 

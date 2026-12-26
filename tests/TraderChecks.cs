@@ -275,6 +275,27 @@ partial class Loot {
                 if(row.Quantity.HasValue)badges++;
                 if(row.Name!=null)names++;
             }
+            if(file=="test-201"){
+                // A silver 1 under the vacant last cell lines up with the real
+                // offers, including wide weapons. It must not reach the journal.
+                int x=TraderPixels.Center(18)-1,y=TraderPixels.Baseline(18);
+                for(int j=0;j<15;j++)
+                    for(int i=j<2?0:1;i<3;i++)frame.SetPixel(x+i,y+j,Color.FromArgb(243,242,241));
+                void ExpectUnchanged(){
+                    CachePixels(frame);
+                    var next=ReadTraderView(frame,Point.Empty,ref title);
+                    if(next==null || !next.Shop.Offers.SequenceEqual(view.Shop.Offers) ||
+                       !next.Rows.SequenceEqual(view.Rows))
+                        throw new Exception($"Loose price changed Voyant stock: {length} -> {next?.Rows.Length}");
+                }
+                ExpectUnchanged();
+                // A tooltip can also put contours above the price, without a slot rim.
+                using var card=new Bitmap(Path.Combine(root,"repeat-37.bmp"));
+                var line=TitleRegion(TraderSlot(4));
+                using(var g=Graphics.FromImage(frame))
+                    g.DrawImage(card,new Rectangle(x-50,372,100,line.Height),line.X,line.Y,100,line.Height,GraphicsUnit.Pixel);
+                ExpectUnchanged();
+            }
             if(file=="test-6"){
                 Console.WriteLine(string.Join(", ",view.Rows.Select(r=>r.Name+" x"+r.Quantity)));
                 using(var g=Graphics.FromImage(frame)){

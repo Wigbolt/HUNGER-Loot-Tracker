@@ -53,7 +53,16 @@ function Get-Score($source,$windows,$summary,$checks){
             $labels.Remove($label)
             $results.Remove($key)
             if($point.kind -eq 'closed'){$closed++}
-            if($row.Failures){$failed++}
+            if($row.Failures){$failed++;continue}
+            # Recheck labelled observations in checks.csv even when the producer reported success.
+            # Compare as text so a blank or missing amount can never become zero.
+            foreach($field in 'Loot','Protected'){
+                if($null -ne $point.$field -and [string]$row.$field -cne [string]$point.$field){
+                    throw "Wrong $field $key"
+                }
+            }
+            # Replay.cs exports only slot 100 as Box, without its quantity.
+            if($point.slot -eq 100 -and $point.item -and [string]$row.Box -cne $point.item){throw "Wrong Box $key"}
         }
         if($s.Failures -ne $failed){throw "Inconsistent failures $id"}
         [pscustomobject]@{Ratio=$clip.ratio;Clip=$clip.id;Times=$times;Manual=$w.manual.Count;Closed=$closed;Failed=$failed}
@@ -73,9 +82,9 @@ function Get-Score($source,$windows,$summary,$checks){
 }
 
 if($SelfTest){
-    $open=[ordered]@{ms=1500;kind='inventory'}
+    $open=[ordered]@{ms=1500;kind='inventory';slot=100;item='Gunsmith Recipe - Longboy';protected=1510}
     $closed=[ordered]@{ms=2500;kind='closed'}
-    $other=[ordered]@{ms=62;kind='container'}
+    $other=[ordered]@{ms=62;kind='container';loot=0}
     $a=@{id='A';file='A.mp4';ratio='16x9';size='2560x1440';bytes=20;manual=@($open,$closed)}
     $b=@{id='B';file='B.mp4';ratio='16x10';size='2304x1440';bytes=10;manual=@($other);samples=8;durationMs=250}
     $windows=foreach($p in $a.manual){
@@ -88,6 +97,8 @@ if($SelfTest){
     $checks=foreach($w in $windows){
         [pscustomobject]@{Id=$w.id;Ms=$w.manual[0].ms;Expected=($w.manual[0]|ConvertTo-Json -Compress);Failures=''}
     }
+    $checks[0] | Add-Member -NotePropertyMembers @{Box='Gunsmith Recipe - Longboy';Protected='1510'}
+    $checks[2] | Add-Member -NotePropertyName Loot -NotePropertyValue '0'
     $scores=@(Get-Score @($a,$b) $windows $summary $checks)
     $all=$scores[-1]
     if($all.Clips -ne 2 -or $all.Windows -ne 3 -or $all.Frames -ne 6 -or $all.UniqueTimes -ne 5 -or
@@ -107,12 +118,28 @@ if($SelfTest){
     Reject 'Duplicate or unexpected label*' @($windows[0],$duplicate,$b) @($checks[0],$copy,$checks[2])
     Reject 'Missing check*' $windows $checks[0..1]
     Reject 'Missing label*' $windows[0..1] $checks[0..1]
+    foreach($field in 'Protected','Box','Loot'){
+        $i=if($field -eq 'Loot'){2}else{0}
+        $mutated=$checks.Clone()
+        $mutated[$i]=$checks[$i].PSObject.Copy()
+        foreach($bad in '0','1','','?',$null){
+            if($bad -ceq $checks[$i].$field){continue}
+            $mutated[$i].$field=$bad
+            Reject "Wrong $field *" $windows $mutated
+        }
+        $mutated[$i].PSObject.Properties.Remove($field)
+        Reject "Wrong $field *" $windows $mutated
+    }
     $checks[0].Failures='panel missing'
+    $checks[0].Protected=''
     Reject 'Inconsistent failures*' $windows $checks
+    $summary[0].Failures=1
+    if((Get-Score @($a,$b) $windows $summary $checks)[-1].Failed -ne 1){throw 'Lost reported failure'}
+    $summary[0].Failures=0
     $checks[0].Failures=''
     $checks[0].Expected='{"ms":1500,"kind":"closed"}'
     Reject 'Changed label*' $windows $checks
-    'PASS overlap, two rates, missing negatives, duplicate check/label, missing check/label, inconsistent failure and changed expectation'
+    'PASS overlap, two rates, missing negatives, duplicate check/label, missing check/label, loot, protected value, box, reported failures and changed expectation'
     return
 }
 

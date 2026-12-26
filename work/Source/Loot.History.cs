@@ -6,14 +6,26 @@ using System.Windows.Forms;
 using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 partial class Loot {
     // Keep an unterminated or interrupted last row separate from the new raid.
     // Check and append under one writer lock without rewriting earlier history.
-    static void AppendRun(string path,Expedition run)
+    static bool AppendRun(string path,Expedition run)
     {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
         using var file=new FileStream(path,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.Read);
         bool separate=false;
         if(file.Length>0){
+            // ReadHistory hides duplicate IDs. Check the physical rows while holding
+            // the writer lock, including a complete final record without a newline.
+            using var reader=new StreamReader(file,leaveOpen:true);
+            string prefix=run.id+"|";
+            while(reader.ReadLine() is string line){
+                if(!line.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))continue;
+                if(line==run.Record())return false;
+                if(Expedition.Parse(line)!=null)
+                    throw new InvalidDataException("A different result already exists for this raid.");
+            }
             file.Seek(-1,SeekOrigin.End);
             int last=file.ReadByte();
             separate=last!='\n' && last!='\r';
@@ -21,6 +33,37 @@ partial class Loot {
         using var writer=new StreamWriter(file);
         if(separate)writer.WriteLine();
         writer.WriteLine(run.Record());
+        return true;
+    }
+
+    // Standalone callers without a message loop must finish inline. In the app,
+    // only the file work runs off-thread. The continuation owns the UI state.
+    static Task<T> HistoryIO<T>(Func<T> action)=>
+        Application.MessageLoop ? Task.Run(action) : Task.FromResult(action());
+
+    async Task<bool> PublishRun(Expedition run,DialogResult choice)
+    {
+        string path=Path.Combine(reportFolder,"history.txt");
+        for(int attempt=0;;attempt++){
+            try { return await HistoryIO(()=>AppendRun(path,run)); }
+            catch(IOException ex) when(Application.MessageLoop && attempt<3 && (ex.HResult & 0xffff) is 32 or 33){
+                // Sharing/lock violations only. No UI wait or scanner-driven retry.
+                WriteLog("HISTORY BUSY  retry "+(attempt+1)+" for "+run.id);
+                await Task.Delay(125<<attempt);
+                if(IsDisposed || Disposing || run.id!=Path.GetFileNameWithoutExtension(logFile))
+                    throw new OperationCanceledException("Raid changed during save.");
+            }
+            catch {
+                // A failed append must allow a fresh three-sample confirmation,
+                // including a failed XP banner after a death (both count as No).
+                if(run.id==Path.GetFileNameWithoutExtension(logFile)){
+                    resultSequence.Clear();
+                    if(resultSequence.prompted==choice)resultSequence.prompted=DialogResult.None;
+                    if(attempt==0)nextResultProbe=DateTime.UtcNow.AddSeconds(1);
+                }
+                throw;
+            }
+        }
     }
 
     static List<Expedition> ReadHistory(string path)
@@ -56,16 +99,24 @@ partial class Loot {
         } catch(IOException) { }
           catch(UnauthorizedAccessException) { }
     }
-    void RefreshJournal()
+    List<Expedition> LoadJournal()
+    {
+        try {
+            var rows=ReadHistory(Path.Combine(reportFolder,"history.txt"));
+            foreach(var run in rows)ReadDetails(run);
+            return rows;
+        }
+        catch(IOException) { return null; }
+        catch(UnauthorizedAccessException) { return null; }
+    }
+    void RefreshJournal()=>ApplyJournal(LoadJournal());
+    void ApplyJournal(List<Expedition> rows)
     {
         journal.Clear();
-        journalError=false;
-        try { journal.AddRange(ReadHistory(Path.Combine(reportFolder,"history.txt"))); }
-        catch(IOException) { journalError=true; }
-        catch(UnauthorizedAccessException) { journalError=true; }
+        journalError=rows==null;
+        if(rows!=null)journal.AddRange(rows);
         lifetime=new ExtractionStats(journal);
         journal.Reverse();
-        foreach(var run in journal) ReadDetails(run);
         ReadNote(lifetime.best);
         for(int i=0;i<Math.Min(reports.Length,journal.Count);i++)ReadNote(journal[i]);
         RefreshStats();

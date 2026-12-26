@@ -26,6 +26,13 @@ partial class Loot {
         detectedOutcome=outcome;
         reported=true;
     }
+    void SaveSceneResult(){
+        // SceneResult stops the simulated detector before the real save runs.
+        if(!reported || results!=1 || lastReport!=null)throw new Exception("Unexpected simulated result");
+        reported=false;
+        FinishRun(detectedOutcome,DateTime.UtcNow).GetAwaiter().GetResult();
+        if(!reported || lastReport==null)throw new Exception("Scene report was not saved");
+    }
     public static int RunScenes(string root){
         Init();LoadDigits();
         int failed=0;
@@ -259,7 +266,7 @@ partial class Loot {
                     string id=$"Run-20261225-122000-000-{++serial:x4}";
                     run.logFile=Path.Combine(AppContext.BaseDirectory,"Logs",id+".txt");
                     run.runStarted=DateTime.UtcNow.AddMinutes(-minutes);
-                    run.FinishRun(run.detectedOutcome,DateTime.UtcNow);
+                    run.SaveSceneResult();
                     run.FlushPng();
                     using var fresh=Session();
                     fresh.RefreshJournal();
@@ -360,7 +367,7 @@ partial class Loot {
                 string id=$"Run-20261225-122000-000-{++serial:x4}";
                 run.logFile=Path.Combine(AppContext.BaseDirectory,"Logs",id+".txt");
                 run.runStarted=DateTime.UtcNow.AddMinutes(-20);
-                run.FinishRun(run.detectedOutcome,DateTime.UtcNow);
+                run.SaveSceneResult();
                 run.detailsUntil=sceneTime.AddMinutes(2);
                 foreach(int i in new[]{31,34,37,40,49}){
                     using var xp=new Bitmap(Path.Combine(clips,"death",$"D{i}.bmp"));

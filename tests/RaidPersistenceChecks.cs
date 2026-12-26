@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+partial class Loot
+{
+    // Isolate this test from reports left by other checks in the same build.
+    Loot(DirectoryInfo reports):this(){reportFolder=reports.FullName;}
+
+    internal static class RaidPersistenceChecks
+    {
+        [STAThread] public static int Main()
+        {
+            FixtureInput.GuardBenchmark();
+            Init();
+            using var loop=new ApplicationContext();
+            int result=1;
+            async void Start(object sender,EventArgs args){
+                Application.Idle-=Start;
+                try {await Check();result=0;}
+                catch(Exception error){Console.Error.WriteLine(error);}
+                finally {loop.ExitThread();}
+            }
+            Application.Idle+=Start;
+            Application.Run(loop); // Pump UI continuations without showing a window.
+            return result;
+        }
+
+        static void Require(bool ok,string reason){if(!ok)throw new Exception(reason);}
+        static async Task Check(){
+            var root=Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory,"raid-"+Guid.NewGuid().ToString("N")));
+            string file=Path.Combine(root.FullName,"history.txt");
+            using var app=new Loot(root);
+            app.autoReport=app.overlayEnabled=true;
+            var started=DateTime.UtcNow.AddSeconds(-245);
+            void Begin(string suffix){
+                app.logFile=Path.Combine(root.FullName,"Run-20261215-111111-111-"+suffix+".txt");
+                app.CheckReading("inventory",true,0,0,[]);
+                app.AddFind("Copper Ore",3,15);
+                app.runStarted=started;
+            }
+            void Banner(int ms){
+                if(app.reported || !app.resultSequence.Observe(DialogResult.No,DateTime.UnixEpoch.AddMilliseconds(ms)))return;
+                app.resultSequence.Clear();
+                app.ShowRaidOverlay(IntPtr.Zero,DialogResult.No);
+            }
+            async Task Settled(Loot owner){
+                for(int i=0;owner.savingRun && i<300;i++)await Task.Delay(20);
+                Require(!owner.savingRun && !owner.ending && owner.raidReport==null,"Stuck save or unexpected panel");
+                owner.FlushPng();
+            }
+            Begin("ab12");
+            using(var held=File.Open(file,FileMode.Create,FileAccess.ReadWrite,FileShare.None)){
+                Banner(0); Banner(150); Banner(300);
+                await Task.Delay(70);
+                Require(app.savingRun && !app.reported && held.Length==0,"UI blocked or false success during lock");
+                app.ShowRaidOverlay(IntPtr.Zero,DialogResult.No);
+                app.loot=999;
+            }
+            await Settled(app);
+            Banner(900); Banner(1050); Banner(1200);
+            app.ShowRaidOverlay(IntPtr.Zero,DialogResult.No);
+            app.RefreshJournal();
+            int raw=File.ReadAllLines(file).Length;
+            Console.WriteLine($"lock then failed XP: raw={raw}, reloaded={app.journal.Count}, reported={app.reported}, prompted={app.resultSequence.prompted}, loot={app.journal.FirstOrDefault()?.value}");
+            Require(raw==1 && app.reported && app.journal.Single() is {result:"Died",value:45},"Lost or duplicate death");
+            string first=app.lastReport;
+            Require(File.Exists(first) && File.Exists(LootPath(first)) && app.pendingPreview==app.detailRun,"Missing report");
+
+            app.ResetRun(); Begin("ab13");
+            using(var held=File.Open(file,FileMode.Open,FileAccess.Read,FileShare.Read)){
+                Banner(2000); Banner(2150); Banner(2300);
+                await Settled(app);
+                Require(!app.reported && app.resultSequence.prompted==DialogResult.None &&
+                    File.ReadAllLines(file).Length==1,"Exhaustion marked the outcome as saved");
+            }
+            Banner(5000); Banner(5150);
+            Require(!app.savingRun && !app.reported,"Confirmation reused old votes");
+            Banner(5300);
+            await Settled(app);
+            Require(app.reported && app.detailRun.id.EndsWith("ab13") && File.ReadAllLines(file).Length==2,"Reconfirmation suppressed");
+            Console.WriteLine("PASS bounded lock failure and fresh loss confirmation with the same start time");
+
+            app.ResetRun(); Begin("ab14");
+            Task save;
+            using(var held=File.Open(file,FileMode.Open,FileAccess.Read,FileShare.Read)){
+                save=app.FinishRun(DialogResult.Yes,started.AddSeconds(220));
+                await Task.Delay(70);
+                Require(!save.IsCompleted && !app.reported,"Extraction blocked");
+            }
+            await save;
+            await Settled(app);
+            var run=app.detailRun;
+            Require(run is {result:"Extracted",value:45,seconds:220},"Wrong extraction");
+            app.ApplyGameTime(4);
+            app.FlushPng();
+            AppendRun(file,run);
+            var conflict=SnapshotReport(run);
+            conflict.result="Died";
+            try {AppendRun(file,conflict);throw new Exception("Conflicting outcome accepted");}
+            catch(InvalidDataException){}
+            using var fresh=new Loot(root);
+            fresh.RefreshJournal();
+            Require(File.ReadAllLines(file).Length==3 && fresh.allStats.count==3 && fresh.allStats.wins==1 &&
+                fresh.journal[0].minutes==4,"History duplicate after details or repeated append");
+            Require(fresh.LoadLoot(first,fresh.journal[2])?.Items.Single() is {Name:"Copper Ore",Final:3,Value:45},"Changed item snapshot");
+            Console.WriteLine("PASS locked extraction, exact duplicate, conflicting outcome and late clock");
+
+            app.ResetRun(); Begin("ab15");
+            string id=Path.GetFileNameWithoutExtension(app.logFile);
+            Directory.CreateDirectory(Path.Combine(root.FullName,id+".details"));
+            Directory.CreateDirectory(Path.Combine(root.FullName,id+".png"));
+            Banner(6000); Banner(6150); Banner(6300);
+            await Settled(app);
+            Require(app.reported && app.retryDetails==app.detailRun && !File.Exists(app.lastReport),"Export failure not exercised");
+            app.RetryReportWrites(app.detailRun);
+            app.ShowRaidOverlay(IntPtr.Zero,DialogResult.No);
+            Require(File.ReadAllLines(file).Length==4 && !app.savingRun,"Export re-appended history");
+
+            var bad=root.CreateSubdirectory("blocked");
+            bad.CreateSubdirectory("history.txt");
+            using var denied=new Loot(bad);
+            denied.CheckReading("inventory",true,0,0,[]);
+            denied.resultSequence.prompted=DialogResult.No;
+            denied.ShowRaidOverlay(IntPtr.Zero,DialogResult.No);
+            await Settled(denied);
+            Require(!denied.reported && denied.resultSequence.prompted==DialogResult.None &&
+                denied.lastReport==null && denied.pendingPreview==null,"Permanent error masked or prompt suppressed");
+            Console.WriteLine("PASS permanent path error, blocked details and failed PNG without duplicate history");
+
+            app.ResetRun(); Begin("ab16");
+            string bare="Run-20261215-111111-111-ab16|Died|45|0|180|False";
+            File.AppendAllText(file,bare);
+            await app.FinishRun(DialogResult.No,started.AddSeconds(180));
+            await Settled(app);
+            Require(app.reported && app.detailRun.Record()==bare && File.Exists(app.lastReport) &&
+                File.ReadAllLines(file).Length==5,"Already published row was duplicated or left incomplete");
+            Console.WriteLine("PASS complete bare final record without appending");
+
+            app.ResetRun(); Begin("ab17");
+            _=app.Handle; // Create the hidden test window so Close follows the normal WinForms path.
+            using(var held=File.Open(file,FileMode.Open,FileAccess.Read,FileShare.Read)){
+                save=app.FinishRun(DialogResult.Yes,started.AddSeconds(205));
+                app.Close();
+                Require(!app.IsDisposed && app.savingRun,"Closing interrupted a confirmed raid");
+            }
+            await save;
+            for(int i=0;!app.IsDisposed && i<100;i++)await Task.Delay(20);
+            Require(app.IsDisposed && File.ReadAllLines(file).Length==6 && File.Exists(app.lastReport) &&
+                File.Exists(LootPath(app.lastReport)),"Deferred close lost a report or did not finish");
+            Console.WriteLine("PASS close during locked save waits for one report and then exits");
+        }
+    }
+}

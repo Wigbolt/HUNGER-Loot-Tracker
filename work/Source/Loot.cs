@@ -2965,8 +2965,9 @@ partial class Loot : Form
         bool rebuilt;
         return ReportImage(lastReport,out rebuilt);
     }
-    void ShowRaidOverlay(IntPtr foreground,DialogResult detected=DialogResult.None)
+    async void ShowRaidOverlay(IntPtr foreground,DialogResult detected=DialogResult.None)
     {
+        if(savingRun || (reported && detected!=DialogResult.None))return;
         if(!reported && start==null) {
             hud.message="Open inventory first";
             hud.Invalidate();
@@ -2977,12 +2978,15 @@ partial class Loot : Form
         if(!reported && detected==DialogResult.No){
             // Save now, but keep the death card unobstructed until the cause is readable.
             try {
-                FinishRun(detected,ended);
+                bool failedXp=!checkDeath;
+                await FinishRun(detected,ended);
+                if(!reported || IsDisposed || closeAfterSave)return;
                 pendingPreview=detailRun;
-                deathXp=false;
+                deathXp=failedXp;
                 previewUntil=detailsUntil;
                 nextDetails=DateTime.MinValue;
             } catch(Exception ex) {
+                if(IsDisposed || Disposing)return;
                 WriteLog("AUTO REPORT ERROR "+ex.Message);
                 hud.message=reported?"Report saved":"Could not save report";
                 hud.Invalidate();
@@ -2998,20 +3002,20 @@ partial class Loot : Form
         gain.Stop();
         panel.Disposed+=delegate {
             if(raidReport==panel) {
-                if(!reported) {
+                if(!reported && !savingRun) {
                     pendingMinutes=confirmedMinutes=-1;
                     ResetDetails(true);
                 }
-                raidReport=null; ending=false;
+                raidReport=null; ending=savingRun;
             }
         };
-        panel.choose=delegate(DialogResult result) {
-            if(reported || panel!=raidReport) return;
+        panel.choose=async delegate(DialogResult result) {
+            if(reported || savingRun || panel!=raidReport) return;
             if(result!=DialogResult.Yes && result!=DialogResult.No) { panel.Close(); return; }
             try {
-                FinishRun(result,ended);
-                panel.Present(LastOverlayCard());
-            } catch(Exception ex) { OverlayFailure(panel,ex); }
+                await FinishRun(result,ended);
+                if(reported && !closeAfterSave && panel==raidReport)panel.Present(LastOverlayCard());
+            } catch(Exception ex) { if(!IsDisposed && !Disposing)OverlayFailure(panel,ex); }
         };
         if(!reported && (detected==DialogResult.Yes || detected==DialogResult.No)) {
             panel.choose(detected);
@@ -3028,8 +3032,9 @@ partial class Loot : Form
         hud.message=reported?"Preview unavailable":"Could not save report";
         hud.Invalidate();
     }
-    void SaveReport()
+    async void SaveReport()
     {
+        if(savingRun)return;
         pendingPreview=null;
         if(raidReport!=null) { raidReport.Close(); return; }
         if (ending) return;
@@ -3049,25 +3054,32 @@ partial class Loot : Form
                     var ended = DateTime.UtcNow;
                     var choice = dialog.ShowDialog();
                     if (choice != DialogResult.Yes && choice != DialogResult.No) return;
-                    FinishRun(choice,ended);
+                    await FinishRun(choice,ended);
                 }
-                ShowReport();
+                if(reported && !IsDisposed && !closeAfterSave)ShowReport();
             }
         }
         catch (Exception ex)
         {
+            if(IsDisposed || Disposing)return;
             status.Text = (reported ? "Report saved, preview failed: " : "Report not saved: ") + ex.Message;
             MessageBox.Show(this,status.Text,"Expedition report");
         }
         finally { ending = false; }
     }
-    void FinishRun(DialogResult choice, DateTime ended)
+    bool savingRun,closeAfterSave;
+    protected override void OnFormClosing(FormClosingEventArgs e)
     {
+        base.OnFormClosing(e);
+        // Keep pumping UI continuations during a normal close. Never veto OS shutdown.
+        if(!e.Cancel && savingRun && e.CloseReason==CloseReason.UserClosing)
+            e.Cancel=closeAfterSave=true;
+    }
+    System.Threading.Tasks.Task FinishRun(DialogResult choice, DateTime ended)
+    {
+        if(savingRun || reported)return System.Threading.Tasks.Task.CompletedTask;
         if(panelWake!=null)WriteLog(panelWake.Summary());
         FlushPanels();
-        Directory.CreateDirectory(reportFolder);
-        string path = Path.Combine(reportFolder, "history.txt");
-        var history=ReadHistory(path);
         var run = new Expedition { id = Path.GetFileNameWithoutExtension(logFile),
             result = choice == DialogResult.Yes ? "Extracted" : "Died", value = loot,
             pouch = waitingPouch ? 0 : ReportCalculations.Gain(cash,initialCash),
@@ -3077,18 +3089,46 @@ partial class Loot : Form
         run.map=raidLocation; run.party=party; run.cause=run.result=="Died"?cause:null;
         run.protectedLoot=ProtectedValue(data,start,run);
         run.cachedSplit=run.protectedLoot.HasValue && data.cachedBox;
-        string file = Path.Combine(reportFolder,run.id+".png");
-        AppendRun(path,run);
-        if(run.partial) WriteLog("VALUE NOTE  "+EndNote());
-        FreezeRun(file,run.result);
-        ArchiveLoot(run,file);
-        QueuePng(file,run,history);
-        SaveDetails(run);
-        detailRun=run;
-        detailsUntil=DateTime.UtcNow.AddMinutes(2);
-        RefreshJournal();
-        WriteLog("REPORT " + run.Record());
-        BeginClock(run,choice);
+        return SaveConfirmedRun(SnapshotReport(run),choice);
+    }
+
+    async System.Threading.Tasks.Task SaveConfirmedRun(Expedition run,DialogResult choice)
+    {
+        var panel=raidReport;
+        bool wasEnding=ending;
+        savingRun=ending=true;
+        try {
+            string file=Path.Combine(reportFolder,run.id+".png");
+            bool added=await PublishRun(run,choice);
+            if(IsDisposed || Disposing || run.id!=Path.GetFileNameWithoutExtension(logFile))return;
+            FreezeRun(file,run.result);
+            // Only a bare matching row can be completed. Never replace a report
+            // or re-arm history after a downstream export failure.
+            bool complete=added || !(File.Exists(file) || File.Exists(LootPath(file)) ||
+                File.Exists(TimeFile(reportFolder,run.id)) || File.Exists(Path.ChangeExtension(file,".details")));
+            if(complete){
+                if(run.partial)WriteLog("VALUE NOTE  "+EndNote());
+                ArchiveLoot(run,file);
+                SaveDetails(run);
+            }
+            var rows=await HistoryIO(LoadJournal);
+            if(IsDisposed || Disposing || run.id!=Path.GetFileNameWithoutExtension(logFile))return;
+            ApplyJournal(rows);
+            if(!complete)return;
+            int prior=journal.FindIndex(r=>r.id==run.id)+1;
+            var history=journal.GetRange(prior,journal.Count-prior);
+            history.Reverse();
+            QueuePng(file,run,history);
+            detailRun=run;
+            detailsUntil=DateTime.UtcNow.AddMinutes(2);
+            WriteLog("REPORT " + run.Record());
+            BeginClock(run,choice);
+        } finally {
+            savingRun=false;
+            ending=wasEnding && panel==raidReport;
+            if(closeAfterSave && IsHandleCreated && !IsDisposed && !Disposing)
+                BeginInvoke((Action)Close);
+        }
     }
 
     async System.Threading.Tasks.Task TickLive()

@@ -437,6 +437,14 @@ partial class Loot : Form
         // independently matching artwork away from the quantity badge.
         if(weakEdge && (found==null || best<.96f || best-next<.05f || !UpperIcon(a,found)))return null;
         if(equippedBag && found!=null && priorIcon==found && best>=.60f && best-next>=.08f)return found;
+        // An inline price hides the bottom of round items. Only break a close
+        // coin match when the current frame shows the uncommon rim, its pip
+        // and a distinct lead inside the exposed artwork, away from the rim.
+        if(!wide && coreRows==ExposedRows && found is {CoinValue:0} && runner is {CoinValue:>0} &&
+           best>=.97f && best-next is >.02f and <=.035f && GreenRim(b,x,y) && LeatherPip(b,x,y)){
+            double core=KeyCore(a,found,coreRows);
+            if(core>=.97 && core-KeyCore(a,runner,coreRows)>=.05)return found;
+        }
         // A common plate's top border varies around the Laudanum cutoff as
         // the scene moves. Verify the centre and the neutral corner as well.
         if(!wide && found?.name=="Brass Plate" && runner?.name=="Bottle of Laudanum" &&

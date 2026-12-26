@@ -74,6 +74,7 @@ class RaidChecks
         if(args.Length==1 && args[0]=="--stack-digits")return Loot.StackChecks();
         if(args.Length==2 && args[0]=="--weapon-frame")return Loot.WeaponFrame(args[1]);
         if(args.Length==2 && args[0]=="--weapon-sabres")return Loot.WeaponSabres(args[1]);
+        if(args.Length==2 && args[0]=="--bezoar-frame"){Loot.CheckBezoarFrame(args[1]);return 0;}
         if(args.Length==2 && args[0]=="--stash-frames")return Loot.StorageFrames(args[1]);
         if(args.Length==2 && args[0]=="--panels")return Loot.AtlasPreview(args[1],panelsOnly:true);
         if(args.Length==2 && args[0]=="--atlas")return Loot.AtlasPreview(args[1]);
@@ -1057,6 +1058,7 @@ partial class Loot
         using(var layer=new PriceLayer())layer.CheckPriceViewport();
         CheckInstaller();
         CheckCoinStacks();
+        CheckCoveredRoundIcon();
         CheckPickups();
         CheckWidePairs();
         CheckStowedClub();

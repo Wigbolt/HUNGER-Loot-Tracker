@@ -18,6 +18,33 @@ partial class Loot
 {
     [DllImport("dwmapi.dll")] static extern int DwmFlush();
     [DllImport("user32.dll")] static extern bool GetWindowDisplayAffinity(IntPtr window,out uint flag);
+    static void CheckPriceAnchors(InventoryLayer layer,Bitmap frame){
+        var product=new Product{name="Silver Key",price=1260,max=5};
+        foreach(var display in new Size[]{new(1920,1080),new(2304,1440),new(1680,1050),
+            new(2560,720),new(3840,1080),new(5120,1440),new(3200,1800),new(1920,1080)}){
+            float ratio=DisplayScale(display);
+            int Px(int v)=>(int)Math.Round(v*ratio);
+            var origin=new Point(ViewLeft(display,ratio)+2,-1);
+            foreach(bool full in new[]{false,true}){
+                int columns=full?12:10;
+                var bag=new Reading{valid=true,full=full,capacity=columns*4};
+                var entry=new Entry{item=product,count=1};
+                bag.slots.Add(entry);
+                for(int i=0;i<bag.capacity;i++){
+                    var cell=new Rectangle((full?107:1116)+112*(i%columns),(full?224:731)+112*(i/columns),106,106);
+                    entry.slot=i+1;
+                    entry.bounds=cell;
+                    int x=origin.X+Px(cell.Left+4),bottom=origin.Y+Px(cell.Bottom-4);
+                    bool Shown(int dx,int dy){
+                        layer.Present(frame,bag,origin,ratio,i%3,Point.Empty,false,new Rectangle(x+dx,bottom+dy,1,1),true);
+                        return layer.PriceSlots!=0;
+                    }
+                    if(Shown(0,-1)||!Shown(-1,-1)||!Shown(0,0))
+                        throw new Exception($"Label edge {display} full={full} slot={entry.slot}");
+                }
+            }
+        }
+    }
     public static void CheckInventoryLayer(string[] args)
     {
         Init();
@@ -25,6 +52,7 @@ partial class Loot
         using var layer=new InventoryLayer();
         using var dual=new Bitmap(Path.Combine(args[0],"dual.png"));
         using var tab=new Bitmap(Path.Combine(args[0],"f3.png"));
+        CheckPriceAnchors(layer,dual);
         string[] sizes={"Small","Medium","Large"};
         foreach(var (input,expected) in new (long,long)[]{(99,99),(100,100),(9999,9999),(10000,10000),
             (10099,10000),(14332,14300),(19999,19900),(20001,20000),(100102,100100)})

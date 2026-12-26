@@ -157,14 +157,24 @@ partial class Loot {
             page.Unread.Keys.All(page.Read.ContainsKey);
         // A hidden slot may be the source of a swap. A normal scan gives us
         // row bounds, so identical stacks on other pages are independent.
-        bool HiddenCopy(Shelf frame,Stock incoming){
-            bool Match(int id)=>!frame.Read.ContainsKey(id) && Current.Slots.GetValueOrDefault(id)==incoming;
+        bool HiddenCopy(Shelf frame,Stock incoming,bool cachedQuantity=false){
+            // Promoting a cached stack can complete the scan. A confirmed source
+            // could have moved into it, but a second cached copy is not evidence.
+            bool Match(int id)=>!frame.Read.ContainsKey(id) && Current.Slots.GetValueOrDefault(id)==incoming &&
+                (!cachedQuantity || Current.Confirmed(id));
             if(frame.Unread.Keys.Any(Match))return true;
             // A covered title supplies only one slot. The anchor row doesn't
             // bound the tooltip or the source. Wait for a normal scan if the
             // replacement could be a move. Cached titles still need correction.
-            if(frame.Partial)return Current.Confirmed(frame.Titled) && Current.Slots.Keys.Any(Match);
+            if(frame.Partial)return (cachedQuantity || Current.Confirmed(frame.Titled)) && Current.Slots.Keys.Any(Match);
             int first=(frame.Read.Keys.Min()-1)/Columns,last=(frame.Read.Keys.Max()-1)/Columns;
+            // An unread slot also anchors its row, even if the source rim is missing.
+            foreach(int id in frame.Unread.Keys){
+                if(id<1 || id>frame.Capacity)continue;
+                int row=(id-1)/Columns;
+                first=Math.Min(first,row);
+                last=Math.Max(last,row);
+            }
             for(int id=first*Columns+1;id<=(last+1)*Columns;id++)
                 if(Match(id))return true;
             return false;
@@ -190,7 +200,7 @@ partial class Loot {
                     // A 3 and a 15 can swap without either item changing name.
                     // Repeating the same obscured view cannot confirm both stacks.
                     else if(!header && old.Units!=value.Units){
-                        if(Current.Confirmed(id) && HiddenCopy(frame,value))hiddenQuantitySwap=true;
+                        if(HiddenCopy(frame,value,cachedQuantity:Current.Cached.Contains(id)))hiddenQuantitySwap=true;
                         // One side of a visible swap can have an earlier matching read.
                         // Confirm the changed stacks of this item together.
                         if(previous.GetValueOrDefault(id)!=value)(unsettledQuantities??=new()).Add(value.Name);

@@ -427,6 +427,25 @@ partial class Loot {
                 "same-name swap did not settle on the second clear scan");
         }
 
+        // An unrelated unreadable key still shows that its row is in view.
+        // Slot 250 itself may have no rim while moving a stack across the row break.
+        foreach(bool reverse in new[]{false,true}){
+            Stock small=new("Saffron Flower",3,10),large=small with {Units=15};
+            int source=reverse?251:250,target=reverse?250:251,marker=reverse?252:249;
+            var scan=new StorageScan();
+            var initial=new Shelf(4,255,new(){[249]=a,[250]=small,[251]=large,[252]=a});
+            scan.Merge(initial);scan.Merge(initial);
+            var prior=scan.Current;
+            var hidden=new Shelf(4,255,new(){[target]=initial.Read[source],[reverse?249:252]=a});
+            hidden.Unread[marker]=reverse?new(179,387):new(963,275);
+            Expect(!scan.Merge(hidden) && !scan.Merge(hidden) && scan.Current==prior && scan.Verifying,
+                $"unread key row omitted from visible range, value {scan.Current.Vendor} vs {prior.Vendor}");
+            var clear=new Shelf(4,255,new(initial.Read){[250]=large,[251]=small});
+            Expect(!scan.Merge(clear) && scan.Merge(clear) && scan.Current.Vendor==prior.Vendor &&
+                scan.Current.Slots[source]==initial.Read[target] && scan.Current.Slots[target]==initial.Read[source],
+                "row-edge swap failed to settle");
+        }
+
         // Same art in adjacent key slots requires an unambiguous row.
         var layout=new Storage{Capacity=80,Used=10,Slots=new(){[1]=a,[2]=b,[11]=c,[12]=b}};
         var neighbours=new Dictionary<int,Stock>{{-10,a},{-9,b},{0,c},{1,b}};
@@ -512,6 +531,60 @@ partial class Loot {
         Bid Order(int n,int price,string side="buy")=>new(a.Name,price,n,now.AddHours(1),now,1,"key",side);
         using var owner=new Loot();
         if(Environment.GetEnvironmentVariable("STASH_PIT_KEY") is string file)CheckStashKey(owner,file);
+        // Reopening the stash can leave only the destination cached. Accepting
+        // a covered move into it would mark both stacks fresh in daily history.
+        {
+            Stock low=new("Saffron Flower",3,10),high=low with {Units=15},mid=low with {Units=7};
+            var initial=new Shelf(6,255,new(){[241]=a,[242]=a,[250]=high,[251]=low,[252]=b,[255]=mid});
+            var top=new Shelf(6,255,new(initial.Read));
+            top.Read.Remove(251);
+            owner.storage=new();
+            var seed=new StorageScan();
+            seed.Merge(initial);seed.Merge(initial);
+            owner.RecordStorage(seed.Current);
+            owner.hubPerf.Drain();
+            var first=new StorageScan(saved:Storage.Load());
+            Expect(!first.Merge(top) && first.Merge(top) && first.Current.SavedScan &&
+                first.Current.Cached.SetEquals(new[]{251}),"last-row cache restore");
+            owner.RecordStorage(first.Current);
+            owner.hubPerf.Drain();
+            var snapshot=Storage.Load();
+            // Two stale stacks are not proof of a move. A fresh title must still
+            // correct one of them, leaving the other cached and out of history.
+            var thin=new Shelf(6,255,new(top.Read));
+            thin.Read.Remove(250);
+            var pair=new StorageScan(saved:snapshot);
+            pair.Merge(thin);pair.Merge(thin);
+            var corrected=new Shelf(6,255,new(){[251]=high}){Partial=true,Titled=251};
+            Expect(pair.Current.Cached.SetEquals(new[]{250,251}) && !pair.Merge(corrected) &&
+                pair.Merge(corrected) && pair.Current.Slots[251]==high && pair.Current.Cached.SetEquals(new[]{250}) &&
+                !pair.Current.SavedScan,"second cached copy blocked a fresh title");
+            owner.RecordStorage(pair.Current);
+            owner.hubPerf.Drain();
+            Expect(Storage.Load().History.Last().Vendor==snapshot.Vendor,"cached copy entered daily history");
+            foreach(int cover in new[]{0,1,2}){
+                var scan=new StorageScan(saved:snapshot);
+                Expect(!scan.Merge(top) && scan.Merge(top) && scan.Current.Cached.SetEquals(new[]{251}),
+                    "cached destination became fresh after restart");
+                var prior=scan.Current;
+                var hidden=new Shelf(6,255,new(){[251]=high}){Partial=cover==2,Titled=cover==2?251:0};
+                if(cover==0)hidden.Read[241]=a;
+                if(cover==1)hidden.Unread[250]=new(1075,275);
+                Expect(!scan.Merge(hidden) && !scan.Merge(hidden) && scan.Current==prior && scan.Verifying,
+                    $"cached destination duplicated slot 250, cover={cover}, value={scan.Current.Vendor}");
+                var clear=new Shelf(6,255,new(initial.Read){[250]=mid,[251]=high,[255]=low});
+                Expect(!scan.Merge(clear) && scan.Merge(clear) && scan.Current.Vendor==snapshot.Vendor &&
+                    scan.Current.Complete && scan.Current.Cached.Count==0 && !scan.Verifying &&
+                    clear.Read.All(p=>scan.Current.Slots[p.Key]==p.Value),"last-row rotation lost a stack");
+                owner.RecordStorage(scan.Current);
+                owner.hubPerf.Drain();
+                var loaded=Storage.Load();
+                Expect(loaded.Cached.Count==0 && loaded.Vendor==snapshot.Vendor &&
+                    loaded.History.Last().Vendor==snapshot.Vendor && clear.Read.All(p=>loaded.Slots[p.Key]==p.Value),
+                    "saved last-row rotation or daily value changed after reload");
+            }
+        }
+
         owner.storage=new(){Capacity=80,Used=2,Slots=new(){[1]=a,[2]=a}};
         var orders=new List<Bid>{Order(3,3000),Order(1,6000),Order(8,1000),Order(10,9000,"sell")};
         var h=Holdings(owner.storage,orders.ToLookup(v=>v.Name)).Single();

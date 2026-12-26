@@ -199,7 +199,8 @@ partial class Loot
             size=Math.Clamp(size,0,2);
             int Px(int v)=>(int)Math.Round(v*ratio);
             int left=bag.full?107:1116,top=bag.full?224:731,columns=bag.full?12:10;
-            var bounds=new Rectangle(origin.X+Px(left),origin.Y+Px(top),Px(columns*112),
+            int panelX=Px(left),panelY=Px(top);
+            var bounds=new Rectangle(origin.X+panelX,origin.Y+panelY,Px(columns*112),
                 Px(((bag.capacity+columns-1)/columns)*112));
             next.Clear();
             PriceSlots=0;
@@ -215,7 +216,9 @@ partial class Loot
                 bool estimate=e.item.name==KeyLabel;
                 // Fixed anchor and dimensions, independent of the icon and currency count.
                 var dims=Dimensions(size);
-                var box=new Rectangle(Px(cell.X-left+4),Px(cell.Y-top+102)-Px(dims.Height),Px(dims.Width),Px(dims.Height));
+                // Round in the same grid as the captured slot before converting to panel pixels.
+                int height=Px(dims.Height);
+                var box=new Rectangle(Px(cell.Left+4)-panelX,Px(cell.Bottom-4)-panelY-height,Px(dims.Width),height);
                 var screen=box;
                 screen.Offset(bounds.Location);
                 if(!hoverBox.IsEmpty && screen.IntersectsWith(hoverBox))continue;

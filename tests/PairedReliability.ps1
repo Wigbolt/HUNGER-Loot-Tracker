@@ -48,6 +48,8 @@ function Compare-PanelRuns($left,$right) {
         LostValid=0;Recovered=0;Unrecovered=0;MaxRecoveryMs=$null;ChangedPanelData=0}
     # A missing detection is relative to A. Gameplay with no panel on either side is neutral.
     $gap=$null
+    $referenceGap=$maxReferenceMs=$null
+    $referenceFrames=$referenceMisses=$referenceRecovered=$referenceUnrecovered=0
     $inventory=[Collections.Generic.List[long]]::new()
     $result.InventoryFreshPairs=0
     $result.InventoryFaster=0
@@ -57,6 +59,7 @@ function Compare-PanelRuns($left,$right) {
         if($old -and !$new){$result.MissingVsBefore++}
         if($new -and !$old){$result.AddedVsBefore++}
         if($old -and $new -and $old.panel -ne $new.panel){$result.ChangedPanel++}
+        $sameData=$false
         # Replay sets valid only on a fresh accepted snapshot. Unchanged frames also cost time.
         if($old -and $new -and $old.panel -eq $new.panel){
             $a.Panels.Add([long]$old.micros)
@@ -68,8 +71,26 @@ function Compare-PanelRuns($left,$right) {
                 if($delta -lt 0){$result.InventoryFaster++}
                 if($old.valid -eq '1' -and $new.valid -eq '1'){$result.InventoryFreshPairs++}
             }
+            $sameData=$true
             foreach($key in 'loot','coins','key','items','tags','box','protected','title','missing','unknown','stacks'){
-                if($old.$key -cne $new.$key){$result.ChangedPanelData++;break}
+                if($old.$key -cne $new.$key){$sameData=$false;$result.ChangedPanelData++;break}
+            }
+        }
+        # Compare with Before at this timestamp. The reference itself can be wrong.
+        # Missing values, a closed panel or a stale reference end the observation window.
+        if($old.panel -ne 'inventory' -or $old.valid -ne '1' -or $null -eq $old.items -or
+           $old.loot -notmatch '^\d+$' -or $old.protected -notmatch '^\d+$'){
+            if($null -ne $referenceGap){$referenceUnrecovered++; $referenceGap=$null}
+        }else{
+            $referenceFrames++
+            if(!$sameData -or $new.valid -ne '1'){
+                $referenceMisses++
+                if($null -eq $referenceGap){$referenceGap=[int]$ms}
+                $referenceStreak=0
+            }elseif($null -ne $referenceGap -and (++$referenceStreak) -eq 2){
+                $referenceRecovered++
+                $maxReferenceMs=[math]::Max([int]$maxReferenceMs,([int]$ms-$referenceGap))
+                $referenceGap=$null
             }
         }
         if($null -ne $gap -and ($old.valid -ne '1' -or $old.panel -ne $kind)){
@@ -95,6 +116,7 @@ function Compare-PanelRuns($left,$right) {
         }
     }
     if($null -ne $gap){$result.Unrecovered++}
+    if($null -ne $referenceGap){$referenceUnrecovered++}
     $result.Matched=$a.Cost.Count
     $result.MatchedPanels=$a.Panels.Count
     $result.InventoryPairs=$inventory.Count
@@ -123,6 +145,11 @@ function Compare-PanelRuns($left,$right) {
         $result["${name}PeakMiB"]=$run.Perf['Tracker RAM peak (MiB)']
         $result["${name}PrivateMiB"]=$run.Perf['Tracker private peak (MiB)']
     }
+    $result.InventoryReferenceFrames=$referenceFrames
+    $result.InventoryReferenceMisses=$referenceMisses
+    $result.InventoryReferenceRecovered=$referenceRecovered
+    $result.InventoryReferenceUnrecovered=$referenceUnrecovered
+    $result.InventoryReferenceMaxRecoveryMs=$maxReferenceMs
     [pscustomobject]$result
 }
 

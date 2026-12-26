@@ -117,6 +117,39 @@ try {
     if($one.InventoryPairs -ne 12 -or $one.InventoryFreshPairs -ne 11 -or $one.InventoryFaster -ne 12 -or
        $one.InventoryDeltaP50ms -ne -0.1 -or $one.MaxRecoveryMs -ne 2000){throw 'One-Hz paired timing mismatch'}
     Write-Output 'PASS explicit 1 Hz, default cadence guard and paired inventory timing'
+    if($one.InventoryReferenceFrames -ne 0){throw 'Legacy rows lack protected values'}
+    # Use the same 12 panel times as the one-Hz fixture. Values move with the reference.
+    foreach($case in 'early','late','never','interrupted','protected','switch','stale','unknown','same'){
+        $reference=@(foreach($row in $rows){
+            [pscustomobject]@{ms=$row.ms;panel='inventory';micros=1000;valid=1;items='1=Bronze Key*1;'
+                loot=460+[int]$row.ms;protected=0;coins=[int]$row.ms}
+        })
+        $candidate=@(foreach($row in $reference){$row.psobject.Copy()})
+        $candidate[0].valid=0
+        $expected=2000; $misses=1; $eligible=12
+        switch($case){
+            'late' {$candidate[1].loot=$candidate[2].loot=0; $expected=4000; $misses=3}
+            'never' {foreach($row in $candidate){$row.items=''}; $expected=$null; $misses=12}
+            'interrupted' {$candidate[2].protected=460; $expected=4000; $misses=2}
+            'protected' {$candidate[0].valid=1; $candidate[0].protected=460}
+            'stale' {$reference[2].valid=0; $expected=$null; $eligible=11}
+            'switch' {$reference[2].panel=$candidate[2].panel='container'; $expected=$null; $eligible=11}
+            'unknown' {$reference[2].protected=$candidate[2].protected=''; $expected=$null; $eligible=11}
+            'same' {$candidate[0].valid=1; $candidate[2].micros=2000; $expected=$null; $misses=0}
+        }
+        $reference | Export-Csv "$root/A/frames.tsv" -Delimiter "`t"
+        $candidate | Export-Csv "$root/B/frames.tsv" -Delimiter "`t"
+        $pair=& $pairScript -BeforeFolder "$root/A" -AfterFolder "$root/B" -Fps 1
+        $validMs=if($case -notin 'protected','switch','stale','same'){2000}
+        if($pair.InventoryReferenceFrames -ne $eligible -or $pair.InventoryReferenceMisses -ne $misses -or
+           $pair.InventoryReferenceRecovered -ne [int]($null -ne $expected) -or
+           $pair.InventoryReferenceUnrecovered -ne [int]($null -eq $expected -and $misses -gt 0) -or
+           $pair.InventoryReferenceMaxRecoveryMs -ne $expected -or
+           $pair.MaxRecoveryMs -ne $validMs){
+            throw "Inventory reference mismatch $case $($pair|ConvertTo-Json -Compress)"
+        }
+        Write-Output "PASS inventory reference $case misses=$misses recoveredMs=$expected"
+    }
     Write-Output 'PASS paired coverage, p99, recovery, resource counters, timestamp mismatch and total panel loss'
 } finally {
     foreach($side in 'A','B'){

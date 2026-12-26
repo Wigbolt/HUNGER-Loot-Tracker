@@ -16,7 +16,7 @@ try {
     if(!$Stress -and !$Screens){
         foreach($mode in '--queue-replay','--connector','--stack-digits','--pickup-move','--trader-selection',
             '--trader-offline','--trader-buy','--match-parity','--storage-atomic','--community-offline',
-            '--raid-fixtures','--box-move','--loot-details','--market-cache'){
+            '--raid-fixtures','--box-move','--loot-details','--market-cache','--spawn-fades'){
             & $exe $mode
             if($LASTEXITCODE){throw "Failed offline check $mode"}
         }

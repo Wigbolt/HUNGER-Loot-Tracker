@@ -126,17 +126,55 @@ partial class Loot
             StartTitle(tile,tallBridgeLoad,17,44,110,9,4,125)?Bridge:null;
     }
 
+    // A fade can put every stroke below 190. Only after all bright masks miss,
+    // require contrast and normalized mask correlation in both halves of a name.
+    static unsafe string FadedSpawn(Bitmap tile)
+    {
+        var bits=tile.LockBits(new Rectangle(Point.Empty,tile.Size),System.Drawing.Imaging.ImageLockMode.ReadOnly,
+            System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        try {
+            bool Match(byte[] mask,int x,int cols,int y,int start,int step=1){
+                int sum=0,square=0,dot=0,count=0,n=0;
+                for(int row=0;row<9;row++){
+                    byte* p=(byte*)bits.Scan0+(y+row*5)*bits.Stride+4*x+1;
+                    for(int col=start;col<start+cols/2;col+=step){
+                        int i=row*cols+col,g=p[20*col];
+                        sum+=g;square+=g*g;n++;
+                        if((mask[i>>3]&(1<<(i%8)))!=0){dot+=g;count++;}
+                    }
+                }
+                if(count==0 || count==n)return false;
+                double ink=(double)dot/count,contrast=ink-(double)(sum-dot)/(n-count);
+                if(step!=1)return contrast>=20; // sparse rejection for the tall search band
+                if(ink<80 || ink>=190 || contrast<40)return false;
+                double covariance=dot-(double)sum*count/n;
+                return covariance>=.60*Math.Sqrt((square-(double)sum*sum/n)*(count-(double)count*count/n));
+            }
+            bool Title(byte[] mask,int x,int cols,int offset){
+                for(int y=13;y<=13+offset;y++)
+                    if(Match(mask,x,cols,y,0,4) && Match(mask,x,cols,y,0) && Match(mask,x,cols,y,cols/2))
+                        return true;
+                return false;
+            }
+            int band=tile.Height-SpawnArea.Height;
+            if(Native1050(tile) && Title(spawn1050,16,140,0))return Farm;
+            if(Title(spawnFarmTitle,16,140,band))return Farm;
+            if(Title(spawnBridgeTitle,4,144,band))return Bridge;
+            return Title(spawnForestTitle,4,144,band)?Forest:null;
+        } finally { tile.UnlockBits(bits); }
+    }
+
     static string SpawnMap(Bitmap tile)
     {
         if(tile!=null && tile.Width==SpawnArea.Width && tile.Height==SpawnArea.Height+ExtraRows){
             if(Native1050(tile) && StartTitle(tile,spawn1050,16,13,140,9,5,190))return Farm;
             if(BandTitle(tile,spawnFarmTitle,16,13,140,9,5,190))return Farm;
             if(BandTitle(tile,spawnBridgeTitle,4,13,144,9,5,190))return Bridge;
-            return BandTitle(tile,spawnForestTitle,4,13,144,9,5,190)?Forest:null;
+            return BandTitle(tile,spawnForestTitle,4,13,144,9,5,190)?Forest:FadedSpawn(tile);
         }
         if(tile==null || tile.Size!=SpawnArea.Size)return null;
         if(StartTitle(tile,spawnFarmTitle,16,13,140,9,5,190))return Farm;
         if(StartTitle(tile,spawnBridgeTitle,4,13,144,9,5,190))return Bridge;
-        return StartTitle(tile,spawnForestTitle,4,13,144,9,5,190)?Forest:null;
+        return StartTitle(tile,spawnForestTitle,4,13,144,9,5,190)?Forest:FadedSpawn(tile);
     }
 }

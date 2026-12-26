@@ -208,6 +208,15 @@ partial class Loot {
                         }
                         int source=dest.slot<gap?dest.slot:dest.slot+(pickup?-1:1);
                         var known=prior.Find(e=>e.slot==source);
+                        // A unique removal leaves earlier coordinates intact. Accept
+                        // a first title there, but do not copy a disputed price.
+                        if(!pickup && dest.slot<gap && hint is {Container:false} &&
+                           hint.Family==group.Key && hint.Source==dest.bounds){
+                            if(known is {count:1} && known.bounds==dest.bounds && dest.count==1 &&
+                               dest.item==null && (known.item==null || known.item==hint.Item))
+                                NameSlot(dest,hint.Item);
+                            continue;
+                        }
                         if(known?.item!=null && known.count==1)NameSlot(dest,known.item);
                     }
                     if(hint?.Container!=false)continue;

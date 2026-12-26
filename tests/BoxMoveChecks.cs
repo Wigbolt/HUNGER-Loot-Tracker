@@ -107,6 +107,17 @@ partial class Loot {
                     kept.slots.AddRange([Roll(1),TestItem("Apple Pie",2,1),TestItem("Crude Ammunition",3,8)]);
                     Accept(separated,kept);
                     Check(kept,"anchored survivor",pair[0]);
+                    // Slot 3 disappeared. The hover on slot 1 is outside the compacted suffix.
+                    foreach(bool known in new[]{true,false}){
+                        if(!known)separated.slots[0]=Roll(1);
+                        var survivor=Scan(true);
+                        survivor.slots.Clear();
+                        survivor.slots.AddRange([Roll(1),TestItem("Apple Pie",2,1),TestItem("Crude Ammunition",3,8)]);
+                        Pending(pair[1],1);
+                        Accept(separated,survivor);
+                        if(known && survivor.slots[0].item==pair[0])errors.Add("Stale price after conflicting hover");
+                        if(!known)Check(survivor,"first hover outside removed suffix",pair[1]);
+                    }
                     var withBox=Scan(true);
                     withBox.slots.Clear();
                     withBox.slots.AddRange([old.slots[0],TestItem("Crude Ammunition",2,8),Roll(100)]);

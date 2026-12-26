@@ -21,6 +21,7 @@ class RaidChecks
         if(args.Length==1 && args[0]=="--raid-fixtures"){Loot.CheckRaidFixtures();Loot.CheckGridFallback();return 0;}
         if(args.Length==1 && args[0]=="--storage-atomic")return Loot.CheckStorageAtomicity();
         if(args.Length==1 && args[0]=="--market-cache")return Loot.CheckCachedOrders();
+        if(args.Length is 1 or 2 && args[0]=="--spawn-fades")return Loot.CheckSpawnFades(args.ElementAtOrDefault(1));
         if(args.Length==1 && args[0]=="--community-offline"){Loot.CheckCommunityOffline();return 0;}
         if(args.Length==1 && args[0]=="--trader-offline"){Loot.CheckTraderOffline();return 0;}
         if(args.Length==3 && args[0]=="--trader-tall")return Loot.CheckTallTraders(args[1],args[2]);

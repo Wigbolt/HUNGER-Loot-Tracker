@@ -9,7 +9,7 @@ partial class Loot {
     void ShowTraderHistory(){
         try{
             var history=TraderJournal.Load(HistoryDirectory,out int skipped);
-            foreach(var latest in history.Where(x=>x.Source=="Live").DistinctBy(x=>x.Vendor))Pilot.Remember(latest);
+            foreach(var latest in history.Where(TimedLive).DistinctBy(x=>x.Vendor))Pilot.Remember(latest);
             using var book=TraderBook(history,skipped,Pilot);
             book.ShowDialog(this);
         }catch(Exception e)when(e is IOException or UnauthorizedAccessException){

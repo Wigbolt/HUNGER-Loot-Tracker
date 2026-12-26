@@ -39,6 +39,9 @@ partial class Loot {
         public string Difference(int here,bool signed)=>TraderRate.FormatDifference(100.0*(Copper-here)/here,signed);
     }
 
+    // Keep clockless entries in history, but never let one displace a confirmed visit.
+    static bool TimedLive(TraderSnapshot s)=>s is {Source:"Live",Restock:not null};
+
     sealed class TraderRates {
         readonly Dictionary<string,LocalVisit> latest=new();
         readonly Dictionary<string,TraderRate> rates=new();
@@ -76,12 +79,13 @@ partial class Loot {
                     RecordAsk(rows,end,p);
                 }
             }
-            if(s.Source!="Live"||latest.TryGetValue(s.Vendor,out var old)&&old.Seen>s.Seen)return;
+            if(!TimedLive(s)||latest.TryGetValue(s.Vendor,out var old)&&old.Seen>s.Seen)return;
             latest[s.Vendor]=new(s);
-            if(s.Restock is DateTimeOffset until&&TraderRoll(s) is int roll)
+            var until=s.Restock.Value;
+            if(TraderRoll(s) is int roll)
                 rates[s.Vendor]=new(s.Vendor,s.Rank,roll,until,Observed:s.Seen);
             else if(!rates.TryGetValue(s.Vendor,out var known)||known.Rank!=s.Rank||
-                s.Restock==null||Math.Abs((known.End-s.Restock.Value).TotalSeconds)>5||
+                Math.Abs((known.End-until).TotalSeconds)>5||
                 s.Inventory.Any(q=>q.Copper!=null&&known.Bid(q) is int price&&price!=q.Copper))
                 rates.Remove(s.Vendor);
         }

@@ -27,6 +27,7 @@ class RaidChecks
         }
         if(args.Length==1 && args[0]=="--storage-atomic")return Loot.CheckStorageAtomicity();
         if(args.Length==1 && args[0]=="--market-cache")return Loot.CheckCachedOrders();
+        if(args.Length==1 && args[0]=="--trader-reload")return Loot.CheckTraderReload();
         if(args.Length is 1 or 2 && args[0]=="--spawn-fades")return Loot.CheckSpawnFades(args.ElementAtOrDefault(1));
         if(args.Length==1 && args[0]=="--community-offline"){Loot.CheckCommunityOffline();return 0;}
         if(args.Length==1 && args[0]=="--trader-offline"){Loot.CheckTraderOffline();return 0;}
@@ -99,7 +100,9 @@ partial class Loot
     static Loot()
     {
         var args=Environment.GetCommandLineArgs();
-        string subdir=args.Contains("--storage-atomic")?"atomic":args.Contains("--market-cache")?"orders":"";
+        string subdir=args.ElementAtOrDefault(1) switch {
+            "--storage-atomic"=>"atomic", "--market-cache"=>"orders", "--trader-reload"=>"reload", _=>""
+        };
         positionFile=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,subdir,"position.txt");
     }
 

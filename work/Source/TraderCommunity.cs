@@ -53,7 +53,7 @@ partial class Loot {
         readonly Dictionary<(string Vendor,int Rank),Pending> sent=new();
         readonly Dictionary<string,TraderRates.LocalVisit> visits=new();
         public void Remember(TraderSnapshot s){
-            if(s.Source=="Live" && s.Rank is >=1 and <=4 &&
+            if(TimedLive(s) && s.Rank is >=1 and <=4 &&
                 (!visits.TryGetValue(s.Vendor,out var old) || s.Seen>=old.Seen))visits[s.Vendor]=new(s);
         }
         public string Hint(string name){
@@ -402,7 +402,7 @@ partial class Loot {
         try{
             int version=traderProfileVersion;
             string directory=HistoryDirectory;
-            var latest=await Task.Run(()=>TraderJournal.Load(directory,out _).Where(x=>x.Source=="Live").DistinctBy(x=>x.Vendor).ToArray());
+            var latest=await Task.Run(()=>TraderJournal.Load(directory,out _).Where(TimedLive).DistinctBy(x=>x.Vendor).ToArray());
             if(pilot!=null && version==traderProfileVersion)foreach(var row in latest)pilot.Remember(row);
         }catch(Exception e)when(e is IOException or UnauthorizedAccessException){WarnOnce("Trader ranks",e);}
     }
@@ -445,8 +445,8 @@ partial class Loot {
             names.Select(n=>new TraderQuote("Estimate",0,n,null,TraderPrediction(n,rank,roll.Value)))
                 .Where(q=>q.Copper.HasValue).ToArray();
         if(local){
-            foreach(var s in history.Where(x=>x.Source=="Live").OrderByDescending(x=>x.Seen).DistinctBy(x=>x.Vendor)){
-                if(s.Restock<=now.AddSeconds(5) || s.Restock==null || s.Seen<now.AddHours(-6)||s.Seen>now)continue;
+            foreach(var s in history.Where(TimedLive).OrderByDescending(x=>x.Seen).DistinctBy(x=>x.Vendor)){
+                if(s.Restock<=now.AddSeconds(5) || s.Seen<now.AddHours(-6)||s.Seen>now)continue;
                 var guesses=Predictions(TraderRoll(s),s.Rank);
                 if(guesses.Length>0)yield return s with {Inventory=guesses,Stock=[],Source="Local model"};
             }

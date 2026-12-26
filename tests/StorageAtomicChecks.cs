@@ -188,6 +188,29 @@ partial class Loot {
             if(!ok)failed++;
             Console.WriteLine($"{(ok?"PASS":"FAIL")} third page cycle={cycle}");
         }
+        // Every start, destination and page order for three distinct stacks.
+        // Never publish a mixed total or require a second pass over stable pages.
+        int[][] orders=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+        int[] ids=[9,125,255],units=[3,7,15];
+        foreach(var seed in orders)foreach(var target in orders)foreach(var visit in orders){
+            var scan=new StorageScan();
+            Shelf At(int i,int q)=>new(3,255,new(){[ids[i]]=new("Saffron Flower",units[q],price)});
+            bool Settled(int[] layout)=>scan.Current.Complete && scan.Current.Cached.Count==0 &&
+                visit.All(i=>scan.Current.Slots.TryGetValue(ids[i],out var item) && item.Units==units[layout[i]]);
+            string Detail()=>$"seed={string.Concat(seed)} target={string.Concat(target)} visit={string.Concat(visit)}";
+            foreach(int i in orders[0]){
+                var page=At(i,seed[i]);
+                scan.Merge(page);scan.Merge(page);
+            }
+            if(!Settled(seed))throw new Exception("Invalid stash seed "+Detail());
+            foreach(int i in visit)for(int repeat=0;repeat<2;repeat++){
+                scan.Merge(At(i,target[i]));
+                if(scan.Current.Complete && scan.Current.Cached.Count==0 && scan.Current.Vendor!=25*price)
+                    throw new Exception($"Premature stash total {scan.Current.Vendor} at {ids[i]} "+Detail());
+            }
+            if(!Settled(target))throw new Exception("Unsettled stash after one pass "+Detail());
+        }
+        Console.WriteLine("PASS 216 three-page stash permutations");
         Console.WriteLine($"StorageAtomic passed={cases-failed}/{cases} failed={failed}");
         return failed==0?0:1;
     }

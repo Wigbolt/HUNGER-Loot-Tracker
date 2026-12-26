@@ -179,11 +179,19 @@ partial class Loot {
                 frame.Read.Any(p=>Weapons && p.Value.Units!=1 || p.Key<1 || p.Key>frame.Capacity || p.Value.Units<=0))return false;
             bool header=Current.Capacity!=frame.Capacity || Current.Used!=frame.Used;
             bool repeated=pending!=null && SameHeader(pending,frame);
+            bool hiddenQuantitySwap=false;
             int changes=0,confirmed=0,newIds=0,anchors=0;
             (int id,Stock item) mismatch=default;
             foreach(var (id,value) in frame.Read){
                 if(!Current.Slots.TryGetValue(id,out var old)){newIds++;continue;}
-                if(old.Name==value.Name){if(old==value)anchors++;continue;}
+                if(old.Name==value.Name){
+                    if(old==value)anchors++;
+                    // A 3 and a 15 can swap without either item changing name.
+                    // Repeating the same obscured view cannot confirm both stacks.
+                    else if(!header && old.Units!=value.Units && Current.Confirmed(id) && HiddenCopy(frame,value))
+                        hiddenQuantitySwap=true;
+                    continue;
+                }
                 mismatch=(id,value);
                 changes++;
                 if(repeated && pending.Read.TryGetValue(id,out var seen) && seen==value)confirmed++;
@@ -191,7 +199,7 @@ partial class Loot {
             bool excess=newIds>Current.Missing;
             // An isolated replacement needs a stable neighbour or a one-slot stash.
             bool local=changes==1 && !header && !excess && (anchors>0 || frame.Used==1 || frame.Titled==mismatch.id);
-            if(local && HiddenCopy(frame,mismatch.item)){
+            if(hiddenQuantitySwap || local && HiddenCopy(frame,mismatch.item)){
                 isolated=default;
                 pending=frame;
                 return false;

@@ -327,6 +327,29 @@ partial class Loot {
                 prior.Slots[2]==b,"lost a legitimate identical stack after uncovering the source");
         }
 
+        // A swap of two stacks of the same item only changes their quantities.
+        foreach(bool titleOnly in new[]{false,true})
+        foreach(bool marked in new[]{false,true})
+        foreach(bool swap in new[]{true,false}){
+            var scan=new StorageScan();
+            Stock small=new("Saffron Flower",3,10),large=small with {Units=15};
+            int source=titleOnly?20:10;
+            var initial=new Shelf(2,80,new(){[9]=small,[source]=large});
+            scan.Merge(initial);scan.Merge(initial);
+            var prior=scan.Current;
+            var hidden=new Shelf(2,80,new(){[9]=large}){Partial=titleOnly,Titled=titleOnly?9:0};
+            if(marked)hidden.Unread[source]=new(1075,titleOnly?387:275);
+            Expect(!scan.Merge(hidden) && !scan.Merge(hidden) && scan.Verifying &&
+                scan.Current==prior && prior.Vendor==180,"covered quantity swap counted 30 instead of 18");
+            var clear=new Shelf(2,80,new(){[9]=large,[source]=swap?small:large});
+            Expect(!scan.Merge(clear) && scan.Merge(clear) && !scan.Verifying && scan.Current.Complete &&
+                scan.Current.Vendor==(swap?180:300) && scan.Current.Slots[9]==large &&
+                scan.Current.Slots[source]==(swap?small:large),"clear quantity change not confirmed");
+            var distinct=hidden with {Read=new(){[9]=small with {Units=6}}};
+            Expect(!scan.Merge(distinct) && scan.Merge(distinct) && scan.Current.Slots[9].Units==6,
+                "ordinary quantity change lost while another slot was covered");
+        }
+
         // A tooltip can hide both the scrollbar and the old source slot.
         // The covered source may be outside the row that supplied the title.
         foreach(int source in new[]{10,20,30,80})

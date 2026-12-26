@@ -307,6 +307,26 @@ partial class Loot {
             !relocation.Current.Slots.ContainsKey(2) && original.Slots[2]==a && original.Vendor==11500,
             "single displaced slot left the old stack or stalled verification");
 
+        // A swap can look like an extra copy when the old source is under a tooltip.
+        // Missing rims can omit the slot altogether instead of marking it unreadable.
+        foreach(bool marked in new[]{false,true})
+        foreach(bool swap in new[]{true,false}){
+            var scan=new StorageScan();
+            var initial=new Shelf(3,80,new(){[1]=a,[2]=b,[3]=a});
+            scan.Merge(initial);scan.Merge(initial);
+            var prior=scan.Current;
+            var hidden=new Shelf(3,80,new(){[2]=a,[3]=a});
+            if(marked)hidden.Unread[1]=new(67,275);
+            Expect(!scan.Merge(hidden) && !scan.Merge(hidden) && !scan.Merge(hidden) &&
+                scan.Current==prior && prior.Vendor==11500 && scan.Verifying,
+                "covered source published a duplicate stack");
+            var clear=new Shelf(3,80,new(){[1]=swap?b:a,[2]=a,[3]=a});
+            Expect(!scan.Merge(clear) && scan.Current==prior && scan.Merge(clear) && !scan.Verifying &&
+                scan.Current.Complete && scan.Current.Vendor==(swap?11500:15360) &&
+                scan.Current.Slots[1]==(swap?b:a) && scan.Current.Slots[2]==a && scan.Current.Slots[3]==a &&
+                prior.Slots[2]==b,"lost a legitimate identical stack after uncovering the source");
+        }
+
         // Same art in adjacent key slots requires an unambiguous row.
         var layout=new Storage{Capacity=80,Used=10,Slots=new(){[1]=a,[2]=b,[11]=c,[12]=b}};
         var neighbours=new Dictionary<int,Stock>{{-10,a},{-9,b},{0,c},{1,b}};

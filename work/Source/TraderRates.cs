@@ -42,7 +42,7 @@ partial class Loot {
     sealed class TraderRates {
         readonly Dictionary<string,LocalVisit> latest=new();
         readonly Dictionary<string,TraderRate> rates=new();
-        readonly Dictionary<(string,int,string,int?),List<(DateTimeOffset End,int Price)>> asks=new();
+        readonly Dictionary<(string,int,string,int?),List<(DateTimeOffset End,int? Price)>> asks=new();
         TraderSnapshot handled;
 
         // Snapshot files are also our durable rank history. Older imports can
@@ -55,7 +55,13 @@ partial class Loot {
                     if(q.Name==null||q.Copper is not int p)continue;
                     var key=(s.Vendor,s.Rank,q.Name,q.Badge);
                     if(!asks.TryGetValue(key,out var rows))asks[key]=rows=new();
-                    if(rows.Any(a=>Math.Abs((a.End-end).TotalSeconds)<=5))continue;
+                    int cycle=rows.FindIndex(a=>Math.Abs((a.End-end).TotalSeconds)<=5);
+                    if(cycle>=0){
+                        // Keep a disputed cycle in place so repeats and older prices cannot replace it.
+                        var prior=rows[cycle];
+                        if(prior.Price!=p)rows[cycle]=(prior.End,null);
+                        continue;
+                    }
                     rows.Add((end,p));
                     rows.Sort((a,b)=>b.End.CompareTo(a.End));
                     if(rows.Count>2)rows.RemoveAt(2);
@@ -146,7 +152,10 @@ partial class Loot {
         }
         public int? Previous(TraderSnapshot s,TraderQuote row){
             if(s==null||row?.Name==null||!asks.TryGetValue((s.Vendor,s.Rank,row.Name,row.Badge),out var rows))return null;
-            foreach(var a in rows)if(a.End<s.Seen.AddSeconds(-5))return a.Price;
+            foreach(var a in rows){
+                if(a.Price==null&&s.Restock is DateTimeOffset end&&Math.Abs((a.End-end).TotalSeconds)<=5)return null;
+                if(a.End<s.Seen.AddSeconds(-5))return a.Price;
+            }
             return null;
         }
         public TraderRate[] Compare(TraderSnapshot here,DateTimeOffset now,PilotResult[] remote=null,bool visibleReset=false){

@@ -155,6 +155,17 @@ partial class Loot {
         static bool SameHeader(Shelf a,Shelf b)=>a.Used==b.Used && a.Capacity==b.Capacity;
         static bool FullPage(Shelf page)=>!page.Partial && page.Read.Count==page.Used &&
             page.Unread.Keys.All(page.Read.ContainsKey);
+        // A hidden slot may be the source of a swap. Check only the observed rows:
+        // identical stacks on other pages are independent. A title alone has no row coverage.
+        bool HiddenCopy(Shelf frame,Stock incoming){
+            bool Match(int id)=>!frame.Read.ContainsKey(id) && Current.Slots.GetValueOrDefault(id)==incoming;
+            if(frame.Unread.Keys.Any(Match))return true;
+            if(frame.Partial)return false;
+            int first=(frame.Read.Keys.Min()-1)/Columns,last=(frame.Read.Keys.Max()-1)/Columns;
+            for(int id=first*Columns+1;id<=(last+1)*Columns;id++)
+                if(Match(id))return true;
+            return false;
+        }
         public string ResetReason {get;private set;}
         // Require independent evidence for a new layout. No overlap is normal
         // after a fast scroll. A lone contradictory icon isn't a reorder.
@@ -177,6 +188,11 @@ partial class Loot {
             bool excess=newIds>Current.Missing;
             // An isolated replacement needs a stable neighbour or a one-slot stash.
             bool local=changes==1 && !header && !excess && (anchors>0 || frame.Used==1 || frame.Titled==mismatch.id);
+            if(local && HiddenCopy(frame,mismatch.item)){
+                isolated=default;
+                pending=frame;
+                return false;
+            }
             bool replace=local && mismatch==isolated;
             isolated=local?mismatch:default;
             bool reset=header || changes>=2 || excess;

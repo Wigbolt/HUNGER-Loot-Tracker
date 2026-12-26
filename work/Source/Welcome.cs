@@ -160,6 +160,17 @@ partial class Loot {
         if(atlasBook?.Visible==true)atlasBook.Sync();
     }
 
+    static void SaveWelcome(string path,SetupOptions options,string stylePath,HudStyle current,int mode,
+        Action<HudStyle> applyStyle,Action saveProfile){
+        HudStyle next=null;
+        if(mode>=0 && current.mode!=mode){
+            next=HudStyle.Parse(current.Encode());
+            next.mode=mode;
+        }
+        SetupStore.Save(path,options,stylePath,next?.Encode(),saveProfile);
+        if(next!=null)applyStyle(next);
+    }
+
     Form WelcomeWindow(bool returning,string preferencesPath=null,int initialPage=-1){
         bool editing=initialPage>=0;
         int step=Math.Max(0,initialPage),mode=overlayEnabled?hud.style.mode:-1;
@@ -313,13 +324,10 @@ partial class Loot {
                     MyStash=storage.Checked,Market=marketData.Checked,TradeKey=trade.Checked,BidHints=bids.Checked,
                     AutoStart=startRaid.Checked,AutoEnd=endRaid.Checked,MatchAlerts=alerts.Checked,Sound=sound.Checked
                 };
-                if(preferencesPath==null && mode>=0 && hud.style.mode!=mode){
-                    var style=HudStyle.Parse(hud.style.Encode());
-                    style.mode=mode;SaveStyle(style);ApplyStyle(style);
-                }
-                SetupStore.Save(preferencesPath??SetupPath,options);
-                if(preferencesPath==null){
-                    if(editing && selectedProfile!=ActiveTraderProfile)SwitchTraderProfile(selectedProfile);
+                if(preferencesPath!=null)SetupStore.Save(preferencesPath,options);
+                else{
+                    SaveWelcome(SetupPath,options,StylePath,hud.style,mode,ApplyStyle,
+                        editing && selectedProfile!=ActiveTraderProfile?()=>SwitchTraderProfile(selectedProfile):null);
                     ApplyPreferences(options,mode,editing);
                 }
                 form.DialogResult=DialogResult.OK;

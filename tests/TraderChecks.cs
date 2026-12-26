@@ -98,11 +98,16 @@ partial class Loot {
         Console.WriteLine($"PASS {checks} shifted inventory and loot headers");
     }
 
-    public static int CheckTraders(string root,string preview,string titles){
+    // Keep generated inputs separate from the optional player recordings.
+    internal static void CheckTraderOffline(){
         Init();
         CheckTraderCurrencies();
         CheckTraderTransitions();
         CheckPanelOffsets();
+    }
+
+    public static int CheckTraders(string root,string preview,string titles){
+        CheckTraderOffline();
         var counts=new Dictionary<int,string>{
             [6]="5 5 10 10 20 5 10",[18]="25 0 30",[24]="0 2 8 4 20 0",[41]="0 10 0 0 0 10 0 0",
             [51]="10 0 0 0",[63]="0 5 0 0",[74]="5 5 0 5 5 10 20 5",[84]="30 5 25 0 0 0",

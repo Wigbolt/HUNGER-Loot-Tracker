@@ -6,6 +6,13 @@ if($Destination -notmatch '^obj[\\/](?!.*\.\.)[\w.\\/-]+[\\/]sim-(RaidChecks|Rep
 $dir=[IO.Directory]::CreateDirectory((Join-Path $PWD $Destination))
 foreach($file in Get-ChildItem -File -Filter '*.cs'){
     $source=[IO.File]::ReadAllText($file.FullName)
+    if($Destination.EndsWith('sim-RaidChecks')){
+        # Static font loading runs before the test constructor redirects positionFile.
+        foreach($folder in 'LocalApplicationData','MyPictures'){
+            $source=$source.Replace("Environment.GetFolderPath(Environment.SpecialFolder.$folder)",'AppContext.BaseDirectory')
+        }
+        if($source -match 'SpecialFolder\.(LocalApplicationData|MyPictures)'){throw "Unmapped profile path in $file"}
+    }
     if($Destination.EndsWith('sim-Replay') -and $file.Name -in 'Loot.cs','BoxTransfer.cs','TitleLoot.cs'){
         $source=$source.Replace('Environment.TickCount64','FixtureInput.Now')
         if($file.Name -eq 'Loot.cs'){

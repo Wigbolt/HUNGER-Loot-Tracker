@@ -2,6 +2,7 @@
 // Test-only entry point. Every input is a full recorded frame, never a desktop capture.
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Text.Json;
@@ -31,7 +32,7 @@ partial class Loot {
                 new Rectangle(cut,0,tile.Width-cut,size.Height),GraphicsUnit.Pixel);
         }
 
-        static Dictionary<string,string> Read(Loot app,string file,Size size,bool native){
+        static Dictionary<string,string> Read(Loot app,string file,Size size,bool native,out double scanMs){
             using var original=new Bitmap(file);
             scale=DisplayScale(size);
             viewLeft=ViewLeft(size,scale);
@@ -41,10 +42,14 @@ partial class Loot {
             using(var g=Graphics.FromImage(screen.Image))Render(g,original,size,native);
             app.wideFrame=screen;
             TraderView view;
+            long start=Stopwatch.GetTimestamp();
             try{
                 int origin=app.TraderAt(0)?0:viewLeft>0 && app.TraderAt(viewLeft)?viewLeft:-1;
                 view=origin<0?null:app.CaptureAlignedTrader(ref origin,true,Point.Empty);
-            }finally{app.wideFrame=null;}
+            }finally{
+                scanMs=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                app.wideFrame=null;
+            }
             var values=new Dictionary<string,string>();
             void Put(string field,object value){
                 if(value!=null)values.Add(field,value.ToString());
@@ -68,15 +73,29 @@ partial class Loot {
         }
 
         [STAThread] public static void Main(string[] args){
+            using var process=Process.GetCurrentProcess();
+            var cpu=process.TotalProcessorTime;
+            var elapsed=Stopwatch.StartNew();
             Init();LoadDigits();
             using var app=new Loot();
             var results=new Dictionary<string,Dictionary<string,string>>();
+            var times=new Dictionary<string,double>();
             foreach(string line in File.ReadLines(args[0])){
                 var pair=line.Split('\t');
                 var parts=pair[0].Split('/');
                 var wh=parts[1].Split('x');
                 var size=new Size(int.Parse(wh[0]),int.Parse(wh[1]));
-                results.Add(pair[0],Read(app,pair[1],size,parts[0]=="native"));
+                results.Add(pair[0],Read(app,pair[1],size,parts[0]=="native",out var ms));
+                times.Add(pair[0],ms);
+            }
+            elapsed.Stop();
+            if(args.Length==3){
+                process.Refresh();
+                File.WriteAllText(args[2],JsonSerializer.Serialize(new {
+                    ScanMs=times,ElapsedMs=elapsed.Elapsed.TotalMilliseconds,
+                    CpuMs=(process.TotalProcessorTime-cpu).TotalMilliseconds,
+                    PeakWorkingSet=process.PeakWorkingSet64,EndPrivate=process.PrivateMemorySize64
+                }));
             }
             File.WriteAllText(args[1],JsonSerializer.Serialize(results));
         }

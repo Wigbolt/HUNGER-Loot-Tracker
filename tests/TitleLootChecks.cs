@@ -5,8 +5,43 @@ using System.Drawing;
 using System.Linq;
 
 partial class Loot {
+    static void CheckVariantFeedback(){
+        const string name="The Erosion of Conscience";
+        var epic=products.Single(p=>p.name==name && p.price==6233);
+        var legendary=products.Single(p=>p.name==name && p.price==2111);
+        foreach(bool partial in new[]{false,true})
+        foreach(var items in new[]{new[]{legendary},new[]{epic},new[]{legendary,epic},new[]{epic,legendary}}){
+            using var app=new Loot();
+            app.CheckReading("empty",true,0,0,Array.Empty<Entry>());
+            app.showGain.Checked=true;
+            var bag=items.Select((p,i)=>new Entry{item=p,count=1,slot=i+1,sharedIcon=sharedArt[p]}).ToArray();
+            int value=items.Sum(p=>p.price);
+            app.CheckReading("pickup",true,0,value,bag);
+            if(partial)app.pouchKnown=false;
+            // Keep the HUD hidden. Inspect the same source and amount sent to the popup.
+            var file=app.logFile=Path.GetTempFileName();
+            try{
+                app.ConfirmGain();
+                app.hubPerf.Drain();
+                var log=File.ReadAllText(file);
+                bool single=items.Length==1;
+                if(single ? !log.Contains($"GAIN SOURCE  {name} +{value}c") : log.Contains("GAIN SOURCE  "+name))
+                    throw new Exception($"Incorrect variant gain {value}, partial={partial}: {log}");
+                app.CheckReading("drop",true,0,0,Array.Empty<Entry>());
+                int wrong=value==6233 ? 2111 : 6233*items.Length;
+                if(app.LossSource(value)!=(single?name:null) || app.LossSource(wrong)!=null)
+                    throw new Exception($"Incorrect variant loss {value}, partial={partial}");
+            }finally{
+                app.logFile=null;
+                app.hubPerf.Drain();
+                File.Delete(file);
+            }
+        }
+        Console.WriteLine("PASS epic, legendary and mixed missive feedback on complete and partial scans");
+    }
     public static int CheckTitleLoot(string root){
         Init();
+        CheckVariantFeedback();
         using var app=new Loot();
         var item=products.Single(p=>p.name=="Grotesquerie - Dreg");
         var group=sharedArt[item];

@@ -8,10 +8,12 @@ param(
     [Parameter(Mandatory)][string]$Sales,
     [Parameter(Mandatory)][string]$Output,
     [string]$Reference='590646f9c9761ad306d51eea37c7b94b33fea560',
-    [string]$Candidate='HEAD'
+    [string]$Candidate='HEAD',
+    [ValidateRange(0,20)][int]$TimingPairs=0
 )
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
+if($TimingPairs){& "$PSScriptRoot/Require-IdleGame.ps1"}
 $repo=(Get-Item "$PSScriptRoot/..").FullName
 $data=(Get-Item -LiteralPath $Data).FullName
 $out=(New-Item -ItemType Directory -Path $Output).FullName
@@ -213,3 +215,40 @@ $summary | Export-Csv "$out/summary.csv"
 $diff | Export-Csv "$out/details.csv"
 $summary | Format-Table Mode,Size,Positive,Negative,FP1,Ask0,Ask1,Bid0,Bid1,Item0,Item1,Changes,Regressions -AutoSize
 if(($summary | Where-Object {$_.FP1 -or $_.Regressions -or $_.Wrong1 -or $_.Extra1})){throw "Review $out/details.csv"}
+
+if(!$TimingPairs){return}
+# Same full frames and executable as the correctness check. Include every miss.
+# Scan time excludes rendering the fixture. CPU and memory include setup and bitmap decoding.
+$native=@(Get-Content "$out/cases.tsv" | Where-Object { $_ -clike 'native/*' })
+$native | Set-Content "$out/native.tsv"
+function Get-Percentile($sorted,$p){$sorted[[math]::Ceiling($sorted.Count*$p)-1]}
+$samples=foreach($round in 1..$TimingPairs){
+    $order=if($round%2){'before','after'}else{'after','before'}
+    foreach($tag in $order){
+        & "$PSScriptRoot/Require-IdleGame.ps1"
+        $file="$out/$tag-$round"
+        & "$out/$tag/bin/Loot.TraderFormats.exe" "$out/native.tsv" "$file.json" "$file-metrics.json"
+        if($LASTEXITCODE){throw 'Timed replay failed'}
+        $run=Get-Content "$file-metrics.json" -Raw | ConvertFrom-Json -AsHashtable
+        $fields=Get-Content "$file.json" -Raw | ConvertFrom-Json -AsHashtable
+        $expected=if($tag -eq 'before'){$before}else{$after}
+        if($run.ScanMs.Count -ne $native.Count -or $fields.Count -ne $native.Count){throw 'Incomplete timed replay'}
+        foreach($line in $native){
+            $id=$line.Split("`t")[0]
+            if(!$run.ScanMs.Contains($id) -or !$fields.Contains($id) -or
+                (ConvertTo-Json $fields[$id] -Compress) -cne (ConvertTo-Json $expected[$id] -Compress)){
+                throw "Non-repeatable scan $tag $round $id"
+            }
+        }
+        $ms=@($run.ScanMs.Values | Sort-Object)
+        [pscustomobject]@{
+            Build=$tag;Round=$round;Frames=$ms.Count;P50ms=Get-Percentile $ms .50
+            P95ms=Get-Percentile $ms .95;P99ms=Get-Percentile $ms .99
+            CpuMs=$run.CpuMs;ElapsedMs=$run.ElapsedMs
+            PeakWorkingSetMiB=$run.PeakWorkingSet/1MB;EndPrivateMiB=$run.EndPrivate/1MB
+        }
+    }
+}
+if(Compare-Object $hashes (Get-Inputs)){throw 'Input changed during timing'}
+$samples | Export-Csv "$out/timings.csv"
+$samples | Format-Table -AutoSize

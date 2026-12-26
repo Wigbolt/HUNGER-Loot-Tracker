@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
+using System.IO;
 
 partial class Loot {
     public static int CheckTraderBuy(){
@@ -26,6 +27,36 @@ partial class Loot {
         Require(BuyChange.Compare(history.Rates,visit with {Restock=now},item)==null&&
             BuyChange.Compare(history.Rates,visit with {Restock=null},item)==null,"Reset or missing timer");
         Require(new BuyChange(10000,1).Row=="<0.1% less","Small savings");
+        BuyChange? Advice(params TraderSnapshot[] visits){
+            var index=new BestQuotes();
+            foreach(var snapshot in visits)index.Add(snapshot);
+            return BuyChange.Compare(index.Rates,visit,item);
+        }
+        var repeat=past with {Seen=past.Seen.AddMinutes(1),Restock=past.Restock?.AddSeconds(5)};
+        var conflict=repeat with {Stock=[item with {Slot=3,Copper=600}]};
+        var batch=new[]{past,conflict,visit};
+        var folder=Directory.CreateTempSubdirectory("trader-buy-");
+        var file=Path.Combine(folder.FullName,"visits.json");
+        try{
+            UserData.SaveJson(file,batch);
+            var loaded=TraderJournal.Load(folder.FullName,out int skipped);
+            Require(skipped==0&&loaded.Length==3&&loaded[0].Seen==visit.Seen,"Reload newest first");
+            var live=Advice(batch);
+            var reload=Advice(loaded);
+            if(live!=null||reload!=null){
+                Console.Error.WriteLine($"Conflicting asks gave live '{live?.Label}' and reloaded '{reload?.Label}'");
+                return 1;
+            }
+        }finally{File.Delete(file);folder.Delete();}
+        Require(Advice(past,repeat,visit)?.Previous==1000&&Advice(visit,repeat,past)?.Previous==1000,"Identical repeats");
+        Require(Advice(past,conflict,past,visit)==null,"Repeat cannot resolve a conflict");
+        Require(Advice(past,visit,visit with {Stock=[item with {Copper=600}]})==null,"Conflicting current stock");
+        var fresh=past with {Seen=now.AddMinutes(-30),Restock=now.AddMinutes(-10),Stock=[item with {Copper=900}]};
+        Require(Advice(past,fresh,fresh with {Stock=[item]})==null,"No fallback past a conflicting restock");
+        Require(Advice(past,conflict with {Rank=1},conflict with {Stock=[item with {Badge=1}]},visit)?.Previous==1000,
+            "Conflicts stay scoped to rank and badge");
+        Require(Advice(past,conflict,fresh,visit)?.Previous==900&&Advice(visit,fresh,conflict,past)?.Previous==900,
+            "Clean restock restores comparison");
         Console.WriteLine("PASS trader purchase comparison, restock, rank, badge, amount and percentage");
         return 0;
     }

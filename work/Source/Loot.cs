@@ -5730,10 +5730,37 @@ partial class Loot : Form
     Dictionary<string, int> gainCounts = new Dictionary<string, int>();
     long gainCash;
     int gainUnreadGear;
+    // Keep the accepted rarity beside the name-based counts, including partial high-water marks.
+    readonly Dictionary<string,Product> gainVariants=new();
+    static bool VariantPrice(Product item)=>item!=null && sharedArt.ContainsKey(item) &&
+        conflictingTitles.Contains(TitleKey(item.name));
+    static Product ObservedVariant(string name,int count)
+    {
+        Product variant=null;
+        foreach(var e in data.AllItems()){
+            if(e.item?.name!=name)continue;
+            if(e.count<1 || (variant!=null && variant!=e.item))return null;
+            variant=e.item;
+            count-=e.count;
+        }
+        return count==0?variant:null;
+    }
+    void RememberVariants(bool partial)
+    {
+        if(!partial)gainVariants.Clear();
+        foreach(var e in data.AllItems()){
+            if(!VariantPrice(e.item))continue;
+            string name=e.item.name;
+            if(!gainVariants.TryGetValue(name,out var prior))
+                gainVariants[name]=ObservedVariant(name,gainCounts.GetValueOrDefault(name));
+            else if(prior!=e.item)gainVariants[name]=null;
+        }
+    }
     void RememberGain()
     {
         gainUnreadGear=data.unreadGear;
         gainCounts = new Dictionary<string, int>(counts);
+        RememberVariants(false);
         gainCash = Math.Max(0, cash - initialCash);
     }
     string LossSource(long decrease)
@@ -5750,6 +5777,10 @@ partial class Loot : Form
             int lost=pair.Value-Math.Max(current,baseline);
             if(lost<=0)continue;
             var product=products.Find(p=>p.name==pair.Key);
+            if(VariantPrice(product)){
+                product=gainVariants.GetValueOrDefault(pair.Key);
+                if(current>0 && product!=ObservedVariant(pair.Key,current))return null;
+            }
             if(product==null || deferred.Contains(pair.Key))return null;
             removed+=(long)lost*product.price;
             source=source==null?pair.Key:"Net loss";
@@ -5798,6 +5829,10 @@ partial class Loot : Form
             if (added <= 0)
                 continue;
             var product = kv.Key == KeyLabel ? AverageKey() : products.Find(p => p.name == kv.Key);
+            if(VariantPrice(product)){
+                product=ObservedVariant(kv.Key,kv.Value);
+                if(previousCount>0 && product!=gainVariants.GetValueOrDefault(kv.Key))continue;
+            }
             if (product != null)
             {
                 long itemGain = (long)added * product.price;
@@ -5834,6 +5869,7 @@ partial class Loot : Form
                 gainCounts.TryGetValue(kv.Key, out n);
                 gainCounts[kv.Key] = Math.Max(n, kv.Value);
             }
+            RememberVariants(true);
             gainCash = coinsNow;
             confirmedLoot = Math.Max(confirmedLoot, loot);
         }

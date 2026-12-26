@@ -38,8 +38,51 @@ internal static class SetupStore {
         if(value?.Hidden==null)throw new JsonException("Invalid hidden profession list");
         return value;
     }
-    internal static void Save(string path,SetupOptions options){
+    internal static void Save(string path,SetupOptions options)=>Save(path,options,null,null,null);
+    internal static void Save(string path,SetupOptions options,string stylePath,string style,Action saveProfile){
         if(options?.Hidden==null)throw new JsonException("Invalid hidden profession list");
-        UserData.SaveJson(path,options);
+        string json=JsonSerializer.Serialize(options);
+        void SaveOptions()=>WriteThen(path,json,saveProfile);
+        if(style==null)SaveOptions();
+        else WriteThen(stylePath,style,SaveOptions);
+    }
+
+    // Keep the replaced file until the remaining writes succeed. This handles
+    // save errors, not a process or power loss between separate file renames.
+    static void WriteThen(string path,string content,Action remaining){
+        if(remaining==null){UserData.Write(path,content);return;}
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
+        string staged=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+        string backup=File.Exists(path)?staged+".bak":null;
+        var stream=new FileStream(staged,FileMode.CreateNew,FileAccess.Write,FileShare.None);
+        try{
+            using(stream)
+            using(var writer=new StreamWriter(stream))writer.Write(content);
+            if(backup==null)File.Move(staged,path);
+            else File.Replace(staged,path,backup);
+        }catch{
+            Cleanup(staged);
+            throw;
+        }
+        try{remaining();}
+        catch(Exception save){
+            try{
+                if(backup==null)File.Delete(path);
+                else File.Move(backup,path,true);
+            }catch(Exception restore)when(restore is IOException or UnauthorizedAccessException){
+                throw new IOException("Could not restore "+Path.GetFileName(path)+". "+
+                    (backup==null?"Check the new file.":"Previous copy: "+Path.GetFileName(backup)),
+                    new AggregateException(save,restore));
+            }
+            throw;
+        }
+        if(backup!=null)Cleanup(backup);
+
+        static void Cleanup(string file){
+            try{File.Delete(file);}
+            catch(Exception e)when(e is IOException or UnauthorizedAccessException){
+                System.Diagnostics.Trace.WriteLine("Temporary preferences cleanup failed ("+e.GetType().Name+")");
+            }
+        }
     }
 }

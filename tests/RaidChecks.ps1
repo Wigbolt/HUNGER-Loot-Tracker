@@ -14,7 +14,8 @@ try {
     elseif ($Stress) { & $exe $Seed $Raids } else { & $exe }
     if ($LASTEXITCODE) { throw 'Raid check failed' }
     if(!$Stress -and !$Screens){
-        foreach($mode in '--queue-replay','--connector','--stack-digits','--pickup-move','--trader-selection'){
+        foreach($mode in '--queue-replay','--connector','--stack-digits','--pickup-move','--trader-selection',
+            '--trader-offline','--trader-buy','--match-parity'){
             & $exe $mode
             if($LASTEXITCODE){throw "Failed offline check $mode"}
         }

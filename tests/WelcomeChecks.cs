@@ -33,7 +33,49 @@ partial class Loot {
             if(File.Exists(path))File.Delete(path);
             if(Directory.Exists(dir))Directory.Delete(dir);
         }
+        CheckPreferenceSave();
         Console.WriteLine("PASS RC84, clean setup, one-time offer, persistence and profession filters");
+    }
+    static void CheckPreferenceSave(){
+        var dir=Directory.CreateTempSubdirectory("buddy-setup-");
+        string path=Path.Combine(dir.FullName,"quick-setup.json"),style=Path.Combine(dir.FullName,"hud-style.txt");
+        string profile=Path.Combine(dir.FullName,"TraderProfile.txt");
+        var current=new HudStyle{mode=1,opacity=83};
+        var original=new SetupOptions{Seen=Tour,Sound=false,Hidden=["Cook"]};
+        int applied=0;
+        void Apply(HudStyle next){current=next;applied++;}
+        try{
+            SetupStore.Save(path,original);
+            UserData.Write(profile,"Main");
+            byte[] json=File.ReadAllBytes(path);
+            void Block(string locked,bool switchProfile=false){
+                byte[] before=File.Exists(style)?File.ReadAllBytes(style):null;
+                var draft=original.Copy();
+                draft.Sound=true;
+                using(var held=File.Open(locked,FileMode.Open,FileAccess.Read,FileShare.Read))
+                    try{
+                        SaveWelcome(path,draft,style,current,3,Apply,switchProfile?()=>UserData.Write(profile,"Second"):null);
+                        throw new Exception("Saved through lock "+locked);
+                    }catch(Exception e)when(e is IOException or UnauthorizedAccessException){}
+                // Cancel the failed edit. Reopening must see exactly the prior state.
+                if(applied!=0 || current.mode!=1 || SetupStore.Load(path).Sound || !File.ReadAllBytes(path).SequenceEqual(json) ||
+                    (before==null?File.Exists(style):!File.ReadAllBytes(style).SequenceEqual(before)) ||
+                    File.ReadAllText(profile)!="Main" || dir.GetFiles().Length!=(before==null?2:3))
+                    throw new Exception("Partial preferences after "+locked);
+            }
+            Block(path);
+            UserData.Write(style,current.Encode()+"\r\n");
+            Block(style);Block(path);Block(profile,true);
+            Block(path);Block(style);
+            var retry=SetupStore.Load(path);
+            retry.Sound=true;
+            SaveWelcome(path,retry,style,current,3,Apply,()=>UserData.Write(profile,"Second"));
+            if(applied!=1 || current.mode!=3 || current.opacity!=83 || File.ReadAllText(style)!=current.Encode() ||
+                !SetupStore.Load(path).Sound || SetupStore.Load(path).Hidden.Single()!="Cook" ||
+                File.ReadAllText(profile)!="Second" || dir.GetFiles().Length!=3)
+                throw new Exception("Preference retry");
+        }finally{dir.Delete(true);}
+        Console.WriteLine("PASS preference locks in both orders, cancel, profile rollback and retry");
     }
     static void CheckVisibilityMenu(Form form){
         var button=form.Controls.OfType<Button>().Single(b=>b.Text.StartsWith("Overlay visibility"));

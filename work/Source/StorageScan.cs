@@ -377,15 +377,18 @@ partial class Loot {
             }
             return top>=4 && bottom>=4;
         }
+        // A 106px slot may end exactly at the viewport boundary. StorageRims
+        // still needs a separate sample below it, even on a truncated capture.
+        static int LastSlotTop(Bitmap b,int height)=>Math.Min(275+height,b.Height-1)-106;
         // A right-side tooltip can cover the thumb. In that case recover only
         // the titled slot, never a page of guessed positions. Match neighbours
         // at their observed relative positions against one unique storage row.
         Shelf ResolveCovered(Bitmap b,int used,int capacity,int height,Entry verified){
             if(Current.Capacity!=capacity || Current.Used!=used || Verifying)return null;
             var slot=verified?.bounds??Rectangle.Empty;
-            int x=slot.X,y=slot.Y;
+            int x=slot.X,y=slot.Y,lastTop=LastSlotTop(b,height);
             bool titled=verified is {slot:-1,count:>0} && verified.item.name!=KeyLabel &&
-                slot.Width==106 && x>=67 && x<=1075 && (x-67)%112==0 && y>=275 && y+106<Math.Min(b.Height,275+height) &&
+                slot.Width==106 && x>=67 && x<=1075 && (x-67)%112==0 && y>=275 && y<=lastTop &&
                 StorageRims(b,x,y) && HighlightRim(b,x,y) &&
                 KeyCore(IconFeatures(b,x,y,false),verified.item)>.72;
             // While OCR is pending, use the previous grid only as a hypothesis.
@@ -398,7 +401,7 @@ partial class Loot {
             var neighbours=new Dictionary<int,Stock>();
             for(int dy=-10;dy<=10;dy++){
                 int top=y+112*dy;
-                if(top<275 || top+106>=Math.Min(b.Height,275+height))continue;
+                if(top<275 || top>lastTop)continue;
                 for(int c=0;c<10;c++){
                     int left=67+112*c;
                     if(left==x && dy==0 || !StorageRims(b,left,top))continue;
@@ -418,7 +421,7 @@ partial class Loot {
             foreach(var (other,p) in lastVisible.Unread){
                 if(Current.Confirmed(other) || !Unresolved.Contains(other))continue;
                 int projected=y+112*((other-1)/10-(id-1)/10);
-                if(Math.Abs(projected-p.Y)>1 || p.Y+106>=b.Height)continue;
+                if(Math.Abs(projected-p.Y)>1 || p.Y>lastTop)continue;
                 // Don't draw through a tooltip or over a newly empty cell.
                 if(StorageRims(b,p.X,p.Y) && !EmptyCorners(b,p.X,p.Y,106) && Filled(b,p.X,p.Y,106))
                     result.Unread[other]=p;
@@ -564,7 +567,7 @@ partial class Loot {
             Blocked="Uncover scrollbar";
             if(used==0)return new(0,capacity,new());
             int rows=(capacity+columns-1)/columns;
-            int edge=Math.Min(b.Height,275+height);
+            int edge=Math.Min(b.Height,275+height),lastTop=LastSlotTop(b,height);
             if(!TryStorageScroll(b,edge,height,rows,out int scroll))
                 return Weapons?null:ResolveCovered(b,used,capacity,height,verified);
             // Estimate a common lattice from interior rows before reading edge slots.
@@ -592,13 +595,13 @@ partial class Loot {
                     int id=r*columns+col+1,x=67+col*(width+6);
                     if(id>capacity)break;
                     int best=160,row=-1;
-                    for(int y=Math.Max(275,guess-2);y<=Math.Min(guess+2,edge-107);y++){
+                    for(int y=Math.Max(275,guess-2);y<=Math.Min(guess+2,lastTop);y++){
                         int score=0;
                         for(int i=x+10;i<x+98;i+=9)
                             score+=Math.Min(70,G(b,i,y)-G(b,i,y+5))+Math.Min(70,G(b,i,y+105)-G(b,i,y+100));
                         if(score>best){best=score;row=y;}
                     }
-                    if(row<0 || row+106>=edge || !StorageRims(b,x,row))continue;
+                    if(row<0 || !StorageRims(b,x,row))continue;
                     if(Weapons && (!StorageRims(b,x+112,row) || !WideSlot(b,x,row)))continue;
                     int index=-1;
                     if(HubFilled(b,x,row,width)){

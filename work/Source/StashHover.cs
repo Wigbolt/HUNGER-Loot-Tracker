@@ -7,9 +7,9 @@ partial class Loot {
     Bitmap stashTabs,stashTile;
     Entry stashItem;
     long lastStashRead;
-    static readonly Rectangle StashGrid=new(67,275,1114,1002);
+    static readonly Rectangle StashGrid=new(67,275,1114,1016);
     static Rectangle StashBag(bool tall)=>new(1356,175,1114,tall?1250:1130);
-    static Rectangle StorageArea(bool tall,int viewport)=>viewport>1016?new Rectangle(67,275,1114,viewport):
+    static Rectangle StorageArea(bool tall,int viewport)=>viewport>StashGrid.Height?new Rectangle(67,275,1114,viewport):
         tall?new Rectangle(67,275,1114,1165):StashGrid;
 
     // Selected storage tab has an ivory rim, the other a muted grey one.

@@ -26,6 +26,7 @@ class RaidChecks
             return 0;
         }
         if(args.Length==1 && args[0]=="--storage-atomic")return Loot.CheckStorageAtomicity();
+        if(args.Length is 2 or 3 && args[0]=="--storage-boundary")return Loot.CheckStorageBoundary(args[1..]);
         if(args.Length==1 && args[0]=="--market-cache")return Loot.CheckCachedOrders();
         if(args.Length==1 && args[0]=="--trader-reload")return Loot.CheckTraderReload();
         if(args.Length is 1 or 2 && args[0]=="--trader-schedule")return Loot.TraderReadScheduleChecks.Run(args);

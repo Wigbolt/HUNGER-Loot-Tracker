@@ -147,6 +147,47 @@ partial class Loot
                 File.ReadAllLines(file).Length==5,"Already published row was duplicated or left incomplete");
             Console.WriteLine("PASS complete bare final record without appending");
 
+            // The XP screen may be gone when the user confirms the extraction again.
+            var folder=root.CreateSubdirectory("locked-xp");
+            string history=Path.Combine(folder.FullName,"history.txt");
+            using var xp=new Loot(folder);
+            xp.logFile=Path.Combine(folder.FullName,"Run-20261215-111111-111-ab18.txt");
+            xp.CheckReading("inventory",true,0,0,[]);
+            xp.AddFind("Copper Ore",3,15);
+            xp.runStarted=started;
+            xp.checkDeath=false;
+            var votes=xp.resultSequence;
+            for(int i=0;i<3;i++)
+                Require(votes.Observe(DialogResult.Yes,started.AddMilliseconds(i*145),2,Farm)==(i==2),"Extraction votes");
+            xp.party=votes.Party;
+            xp.raidLocation=votes.Map;
+            votes.Clear();
+            xp.pendingOutcome=DialogResult.Yes;
+            xp.pendingMinutes=xp.confirmedMinutes=4;
+            using(var held=File.Open(history,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None)){
+                xp.ShowRaidOverlay(IntPtr.Zero,DialogResult.Yes);
+                await Settled(xp);
+                Require(!xp.reported && held.Length==0 && votes.prompted==DialogResult.None,"Extraction not retryable");
+            }
+            xp.pendingMinutes=xp.confirmedMinutes=-1; // No XP screen on the next probe.
+            await xp.FinishRun(DialogResult.Yes,DateTime.UtcNow);
+            await Settled(xp);
+            using var reload=new Loot(folder);
+            reload.RefreshJournal();
+            var row=reload.journal.Single();
+            Console.WriteLine($"Retried extraction: party={row.party}, minutes={row.minutes}, map={row.map}");
+            Require(xp.reported && File.ReadAllLines(history).Length==1 &&
+                row is {result:"Extracted",value:45,map:Farm,party:2,minutes:4},"Lost XP metadata after a locked extraction");
+            Require(xp.party==2 && xp.retryResult==default,"Stale retry state after successful append");
+
+            xp.ResetRun();
+            xp.logFile=Path.Combine(folder.FullName,"Run-20261215-111111-111-ab19.txt");
+            xp.CheckReading("inventory",true,0,0,[]);
+            xp.retryResult=(Path.GetFileNameWithoutExtension(xp.logFile),DialogResult.Yes,3,7);
+            await xp.FinishRun(DialogResult.No,DateTime.UtcNow);
+            await Settled(xp);
+            Require(xp.detailRun is {result:"Died",party:0,minutes:-1},"Conflicting outcome reused failed extraction details");
+
             app.ResetRun(); Begin("ab17");
             _=app.Handle; // Create the hidden test window so Close follows the normal WinForms path.
             using(var held=File.Open(file,FileMode.Open,FileAccess.Read,FileShare.Read)){

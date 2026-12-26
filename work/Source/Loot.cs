@@ -3091,15 +3091,25 @@ partial class Loot : Form
         return SaveConfirmedRun(SnapshotReport(run),choice);
     }
 
+    // The result panel and later blank frames can clear the XP readings before a retry.
+    (string id,DialogResult outcome,int party,int minutes) retryResult;
     async System.Threading.Tasks.Task SaveConfirmedRun(Expedition run,DialogResult choice)
     {
         var panel=raidReport;
         bool wasEnding=ending;
         savingRun=ending=true;
         try {
+            int minutes=pendingOutcome==choice?confirmedMinutes:-1;
+            if(retryResult.id==run.id && retryResult.outcome==choice){
+                if(run.party==0)run.party=retryResult.party;
+                if(minutes<0)minutes=retryResult.minutes;
+            }
             string file=Path.Combine(reportFolder,run.id+".png");
+            retryResult=(run.id,choice,run.party,minutes);
             bool added=await PublishRun(run,choice);
+            retryResult=default;
             if(IsDisposed || Disposing || run.id!=Path.GetFileNameWithoutExtension(logFile))return;
+            party=run.party;
             FreezeRun(file,run.result);
             // Only a bare matching row can be completed. Never replace a report
             // or re-arm history after a downstream export failure.
@@ -3121,6 +3131,7 @@ partial class Loot : Form
             detailRun=run;
             detailsUntil=DateTime.UtcNow.AddMinutes(2);
             WriteLog("REPORT " + run.Record());
+            if(minutes>=0){pendingOutcome=choice;confirmedMinutes=minutes;}
             BeginClock(run,choice);
         } finally {
             savingRun=false;
@@ -4173,6 +4184,7 @@ partial class Loot : Form
         hover.Clear();
         ClearPreview();
         ResetDetails();
+        retryResult=default;
         ClearSearch();
         cycle=new RaidCycle();
         InterruptLocation();

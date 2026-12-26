@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 param([string]$Output,[string[]]$Builds,[object[]]$Cases)
 $ErrorActionPreference='Stop'
+if(!$Builds.Count -or !$Cases.Count){throw 'Missing builds or replay cases'}
 function Percentile($sorted,$p){
     if($sorted.Count){[math]::Round($sorted[[math]::Ceiling($sorted.Count*$p)-1]/1000,3)}
 }
@@ -12,6 +13,7 @@ $checks=[Collections.Generic.List[object]]::new()
 $diffs=[Collections.Generic.List[object]]::new()
 $summary=foreach($case in $Cases){
     $id=$case.id
+    if(!$id -or !$case.manual.Count){throw "Missing manual checkpoints for $id"}
     $baseline=@{}
     foreach($build in $Builds){
         $dir="$Output/$build/$id"
@@ -20,8 +22,17 @@ $summary=foreach($case in $Cases){
         $perf=Import-Csv "$dir/performance.csv"|Select-Object -Last 1
         if(!$states.Count -or $states.Count -ne $perf.frames -or $data.Count -ne $perf.panels){throw "Incomplete $build $id"}
         $panels=@{};$events=@{}
-        foreach($row in $data){$panels[$row.ms]=$row}
-        foreach($row in $states){$events[$row.ms]=$row}
+        foreach($row in $states){
+            if($row.ms -notmatch '^\d+$' -or $events.ContainsKey($row.ms)){throw "Invalid sample time $build $id $($row.ms)"}
+            $events.Add($row.ms,$row)
+        }
+        foreach($row in $data){
+            if(!$events.ContainsKey($row.ms) -or $panels.ContainsKey($row.ms) -or
+               $row.micros -notmatch '^\d+$' -or $row.loot -notmatch '^-?\d+$' -or $row.valid -notin '0','1'){
+                throw "Invalid panel row $build $id $($row.ms)"
+            }
+            $panels.Add($row.ms,$row)
+        }
         $missing=0;$wrong=0;$duplicates=0;$failures=0;$unknown=0;$delta=$null
         foreach($point in $case.manual){
             $ms=[string]$point.ms

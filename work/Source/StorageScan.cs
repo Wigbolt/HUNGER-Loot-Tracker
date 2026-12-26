@@ -180,6 +180,7 @@ partial class Loot {
             bool header=Current.Capacity!=frame.Capacity || Current.Used!=frame.Used;
             bool repeated=pending!=null && SameHeader(pending,frame);
             bool hiddenQuantitySwap=false;
+            HashSet<string> unsettledQuantities=null;
             int changes=0,confirmed=0,newIds=0,anchors=0;
             (int id,Stock item) mismatch=default;
             foreach(var (id,value) in frame.Read){
@@ -188,8 +189,12 @@ partial class Loot {
                     if(old==value)anchors++;
                     // A 3 and a 15 can swap without either item changing name.
                     // Repeating the same obscured view cannot confirm both stacks.
-                    else if(!header && old.Units!=value.Units && Current.Confirmed(id) && HiddenCopy(frame,value))
-                        hiddenQuantitySwap=true;
+                    else if(!header && old.Units!=value.Units){
+                        if(Current.Confirmed(id) && HiddenCopy(frame,value))hiddenQuantitySwap=true;
+                        // One side of a visible swap can have an earlier matching read.
+                        // Confirm the changed stacks of this item together.
+                        if(previous.GetValueOrDefault(id)!=value)(unsettledQuantities??=new()).Add(value.Name);
+                    }
                     continue;
                 }
                 mismatch=(id,value);
@@ -231,6 +236,7 @@ partial class Loot {
                 if(!reset && Current.Slots.TryGetValue(p.Key,out var old)){
                     if(old==p.Value && !Current.Cached.Contains(p.Key))continue;
                     if(old.Name!=p.Value.Name && !replace)continue;
+                    if(old.Name==p.Value.Name && old.Units!=p.Value.Units && unsettledQuantities?.Contains(old.Name)==true)continue;
                 }
                 additions.Add(p);
             }

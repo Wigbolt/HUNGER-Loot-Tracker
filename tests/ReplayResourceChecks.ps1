@@ -55,6 +55,30 @@ try {
        $m.'Median scan (ms)' -ne 6 -or $m.'P99 scan (ms)' -ne 12){
         throw 'Incorrect replay coverage or p99'
     }
+    function Assert-ReplayRejected([scriptblock]$run,[string]$reason){
+        try { & $run | Out-Null } catch { if($_.Exception.Message -like $reason){return}; throw }
+        throw "Expected rejection: $reason"
+    }
+    $frameLog="$root/B/frames.tsv"
+    $saved=Get-Content $frameLog
+    $report={ & "$PSScriptRoot/ReplayReport.ps1" -Folder "$root/B" }
+    $compare="$PSScriptRoot/../scripts/Compare-Video.ps1"
+    $case=@{id='B';manual=@(@{ms=62;kind='inventory';loot=1})}
+    $score={ & $compare -Output $root -Builds '.' -Cases @($case) }
+    try {
+        Assert-ReplayRejected { & $compare -Output $root -Builds '.' -Cases @() } 'Missing builds or replay cases'
+        Assert-ReplayRejected { & $compare -Output $root -Builds '.' -Cases @(@{id='B'}) } 'Missing manual checkpoints*'
+        $saved[0..1] | Set-Content $frameLog
+        Assert-ReplayRejected $report 'Incomplete panel stream'
+        $saved -replace 'micros','missing' | Set-Content $frameLog
+        Assert-ReplayRejected $report 'Invalid panel row at 62'
+        Assert-ReplayRejected $score 'Invalid panel row . B 62'
+        # Preserve the count but replace the second timestamp with the first.
+        $saved -replace '^"187"','"62"' | Set-Content $frameLog
+        Assert-ReplayRejected $score 'Invalid panel row . B 62'
+        Assert-ReplayRejected $report 'Invalid panel row at 62'
+    } finally { $saved | Set-Content $frameLog }
+    Write-Output 'PASS empty checkpoint sets, missing timings, duplicate timestamps and partial reports rejected'
     $pairScript="$PSScriptRoot/PairedReliability.ps1"
     $p=& $pairScript -BeforeFolder "$root/A" -AfterFolder "$root/B"
     if($p.Offered -ne 25 -or $p.AfterValid -ne 11 -or $p.AfterNoFreshSnapshot -ne 1 -or

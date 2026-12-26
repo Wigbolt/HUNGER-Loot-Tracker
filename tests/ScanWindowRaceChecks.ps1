@@ -66,8 +66,8 @@ public class ScanWindowRace {
     }
 
     public static void Check(){
-        int stale=0,checks=0,fresh=0;
-        foreach(var size in new Size[]{new(1920,1080),new(1680,1050),new(5120,1440)})
+        int stale=0,checks=0,fresh=0,returns=0;
+        foreach(var size in new Size[]{new(1920,1080),new(1680,1050),new(2304,1440),new(2560,720),new(5120,1440)})
         foreach(bool widePath in new[]{true,false})
         foreach(string change in new[]{"valid","focus","epoch","epoch+focus","DPI","scale","other monitor","mode","no display"}){
             var a=new ScanWindowRace{preparedDisplay=size,initialWaitDisplay=size};
@@ -103,10 +103,28 @@ public class ScanWindowRace {
                 Console.WriteLine("STALE "+label+" prices="+a.shown+" candidate="+a.candidate);
                 stale++;
             }
+            if(change=="focus"){
+                // Restore focus with the same window, then move it one pixel.
+                // A return to the old bounds alone must not clear a dirty layout.
+                a.focus=1;
+                void Retry(bool valid){
+                    a.accepted=a.discarded=false;
+                    a.Resume(widePath,Task.CompletedTask).GetAwaiter().GetResult();
+                    if(a.accepted!=valid||a.discarded==valid||a.displayDirty==valid||a.shown||a.candidate!="")
+                        throw new Exception("Stale state after refocus "+label+" "+client);
+                }
+                Retry(true);
+                if(widePath)client.X++;else client.Y--;
+                Retry(false);
+                client=Screen.PrimaryScreen.Bounds;
+                Retry(false);
+                returns++;
+            }
             checks++;
         }
         Console.WriteLine("Resume decisions checked="+checks+" fresh generation="+fresh+" stale on focus loss="+stale);
         if(stale!=0)throw new Exception("Lost focus must clear prices and pending confirmation before return");
+        Console.WriteLine("PASS focus return, one-pixel displacement and blocked reuse="+returns);
     }
 }
 "@

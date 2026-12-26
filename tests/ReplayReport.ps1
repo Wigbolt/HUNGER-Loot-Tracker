@@ -144,6 +144,11 @@ function Read-Replay([string]$path) {
     $meta=Get-Content -LiteralPath "$path/run.json" -Raw|ConvertFrom-Json
     $rows=@(Import-Csv -LiteralPath "$path/frames.tsv" -Delimiter ([char]9))
     if(!$rows.Count){throw 'Empty replay'}
+    $seen=[Collections.Generic.HashSet[string]]::new()
+    foreach($row in $rows){
+        if($row.ms -notmatch '^\d+$' -or !$seen.Add($row.ms) -or $row.micros -notmatch '^\d+$' -or
+           $row.loot -notmatch '^-?\d+$' -or $row.valid -notin '0','1'){throw "Invalid panel row at $($row.ms)"}
+    }
     # Resource counters span the entire input, including gameplay and the hub.
     $detected=$rows.Count
     $performance=Measure-ReplayResources $path $meta.Fps
@@ -156,6 +161,8 @@ function Read-Replay([string]$path) {
     $metrics=Get-ReplayMetrics $rows
     if($performance){
         $offered=$performance['Frames processed']
+        $last=Import-Csv -LiteralPath "$path/performance.csv" | Select-Object -Last 1
+        if($last.panels -notmatch '^\d+$' -or [int]$last.panels -ne $detected){throw 'Incomplete panel stream'}
         if($offered -lt $detected){throw 'More detected panels than input frames'}
         $metrics['Offered frames']=$offered
         $metrics['Detected panels (full input)']=$detected

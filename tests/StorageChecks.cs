@@ -374,6 +374,59 @@ partial class Loot {
                 "unambiguous partial title stopped updating a confirmed slot");
         }
 
+        // Scroll away from a covered quantity change and back. A real increase,
+        // decrease or swap must settle when both stacks become visible again.
+        foreach(int cap in new[]{80,255,500,1250})
+        foreach(bool titleOnly in new[]{false,true})
+        foreach(bool reverse in new[]{false,true})
+        foreach(bool swap in new[]{false,true}){
+            var scan=new StorageScan();
+            Stock left=new("Saffron Flower",reverse?15:3,10),right=left with {Units=18-left.Units};
+            var top=new Shelf(3,cap,new(){[9]=left,[10]=right});
+            var bottom=new Shelf(3,cap,new(){[cap]=a});
+            scan.Merge(top);scan.Merge(top);scan.Merge(bottom);scan.Merge(bottom);
+            var prior=scan.Current;
+            var hidden=new Shelf(3,cap,new(){[9]=right}){Partial=titleOnly,Titled=titleOnly?9:0};
+            for(int i=0;i<8;i++){
+                Expect(!scan.Merge(hidden) && !scan.Merge(hidden) && !scan.Merge(bottom) &&
+                    !scan.Merge(bottom) && scan.Current==prior,"scroll committed a covered change");
+            }
+            var clear=new Shelf(3,cap,new(){[9]=right,[10]=swap?left:right});
+            Expect(!scan.Merge(clear) && scan.Merge(clear) && !scan.Verifying && scan.Current.Complete &&
+                scan.Current.Cached.Count==0 && scan.Current.Slots[9]==right &&
+                scan.Current.Slots[10]==clear.Read[10] && scan.Current.Slots[cap]==a &&
+                scan.Current.Vendor==prior.Vendor+(swap?0:(right.Units-left.Units)*10),
+                "scroll prevented a confirmed same-name change");
+            Expect(!scan.Merge(bottom) && !scan.Merge(clear),"stable pages were published again");
+        }
+
+        // A single prior observation of either side cannot confirm half a swap.
+        // Include uninterrupted reads, a missing rim and a title-only scan.
+        foreach(int cover in new[]{0,1,2})
+        foreach(bool leadRight in new[]{false,true})
+        foreach(bool reverse in new[]{false,true}){
+            var scan=new StorageScan();
+            Stock left=new("Saffron Flower",reverse?15:3,10),right=left with {Units=18-left.Units};
+            var initial=new Shelf(2,80,new(){[9]=left,[10]=right});
+            scan.Merge(initial);scan.Merge(initial);
+            var prior=scan.Current;
+            var ahead=leadRight?left:right;
+            var interim=new Shelf(2,80,new(){[9]=ahead,[10]=ahead});
+            Expect(!scan.Merge(interim) && scan.Current==prior,"published an unconfirmed interim quantity");
+            if(cover!=0){
+                int id=leadRight?10:9;
+                var hidden=new Shelf(2,80,new(){[id]=ahead}){Partial=cover==2,Titled=cover==2?id:0};
+                Expect(!scan.Merge(hidden) && !scan.Merge(hidden) && scan.Verifying && scan.Current==prior,
+                    "published an obscured swap");
+            }
+            var clear=new Shelf(2,80,new(){[9]=right,[10]=left});
+            Expect(!scan.Merge(clear) && scan.Current==prior,
+                $"first clear scan published half a swap: {scan.Current.Vendor} instead of 180");
+            Expect(scan.Merge(clear) && !scan.Verifying && scan.Current.Complete &&
+                scan.Current.Slots[9]==right && scan.Current.Slots[10]==left && scan.Current.Vendor==180,
+                "same-name swap did not settle on the second clear scan");
+        }
+
         // Same art in adjacent key slots requires an unambiguous row.
         var layout=new Storage{Capacity=80,Used=10,Slots=new(){[1]=a,[2]=b,[11]=c,[12]=b}};
         var neighbours=new Dictionary<int,Stock>{{-10,a},{-9,b},{0,c},{1,b}};

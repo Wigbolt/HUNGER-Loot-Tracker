@@ -27,6 +27,8 @@ $candidate = git rev-parse HEAD
 
 Checkpoints samples windows around labelled observations. Check both builds in `checks.csv` even if one fails. A passing window does not certify the full video. Report timing distributions separately for traders and video. Offline playback excludes game frame times and live capture costs.
 
+For continuous playback use `-Mode Full` with the same reference and a new output directory. With the optional private 2560×720 raid frames, run the RaidChecks harness with `--native-anchors <raid-directory>` and then `--false-grid <raid-directory>` in separate processes. The second probe uses a-019.bmp as the background and a-049.bmp as the positive control. It verifies that a misleading header cannot supply items, prices or a raid total.
+
 ## Offline check
 
 Run in PowerShell 7.2+ from the repository root. The first command uses only the manifest and synthetic mutations. The second reads an **existing** TraderFormats run and the corresponding local derived fixtures at their original paths. Supply the intended full commit ID separately. Select `-Side before` to check a reference build.

@@ -218,6 +218,29 @@ partial class Loot {
         return (0,null);
     }
 
+    bool traderRefreshUsed;
+    bool TraderInventoryDue(Point bagPoint,long tick){
+        if(traderPanel?.CoveredShop!=null)return false;
+        bool due=tick>=nextTraderInventory ||
+            traderJournal?.Display?.Inventory is TraderQuote[] items &&
+            Array.Exists(items,q=>q.Section=="Items" && q.Name==null &&
+                OverBid(q,bagPoint,traderPanel?.CurrentScroll??0));
+        if(due)traderRefreshUsed=false;
+        return due;
+    }
+
+    bool RefreshTraderInventory(TraderView header,int origin){
+        if(traderRefreshUsed || header is not {Bids:null,ScrollY:int scroll} || origin!=lastTraderOrigin ||
+            traderPanel?.CoveredShop!=null || traderJournal?.Display is not {Restock:DateTimeOffset end} prior ||
+            !SameTraderCycle(prior.Vendor,prior.Rank,end,header.Shop,DateTimeOffset.Now))return false;
+        bool appeared=!prior.InventorySeen && traderPanel?.CurrentScroll==null;
+        if(!appeared && !traderJournal.InventoryTitleReady(scroll))return false;
+        if(traderJournal.Saved==null)return false;
+        // Allow one upgrade per regular read, even if Items vanishes during capture.
+        traderRefreshUsed=true;
+        return true;
+    }
+
     bool TryTrader(){
         if(traderWindow!=gameWindow){
             ClearTrader();
@@ -239,11 +262,13 @@ partial class Loot {
             if(GetForegroundWindow()!=gameWindow)return false;
             // Read a shared icon's title before a brief hover ends.
             var bagPoint=GridPoint(Cursor.Position-new Size(origin+lastInventoryOffset,0),scale);
-            bool readingRecipe=traderJournal?.Display?.Inventory is TraderQuote[] items &&
-                Array.Exists(items,q=>q.Section=="Items" && q.Name==null &&
-                    OverBid(q,bagPoint,traderPanel?.CurrentScroll??0));
-            var view=CaptureAlignedTrader(ref origin,traderPanel?.CoveredShop==null &&
-                (readingRecipe || Environment.TickCount64>=nextTraderInventory));
+            bool read=TraderInventoryDue(bagPoint,Environment.TickCount64);
+            var view=CaptureAlignedTrader(ref origin,read);
+            if(!read && RefreshTraderInventory(view,origin)){
+                if(GetForegroundWindow()!=gameWindow)return false;
+                // Discard the probe. Only this full frame may reach the journal.
+                view=CaptureAlignedTrader(ref origin,true);
+            }
             if(view==null)return BridgeTrader(origin);
             if(view.Shop.Remaining==null && BridgeTrader(origin,live:view))return true;
             if(GetForegroundWindow()!=gameWindow)return false;

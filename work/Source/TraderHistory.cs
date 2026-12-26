@@ -73,6 +73,18 @@ partial class Loot {
         }
         readonly Dictionary<TraderQuote,TitleRead> reads=new();
         TraderSnapshot titleSource,titled;
+        const int MaxWaitMs=2000;
+        // A completed title can request a full read. Only TrackTitles may validate and display it.
+        public bool InventoryTitleReady(int scroll){
+            if(reads.Count==0 || !ReferenceEquals(saved,titleSource))return false;
+            long tick=Environment.TickCount64;
+            foreach(var read in reads.Values){
+                if(read.Scroll!=scroll || read.Finished || tick-read.Started>MaxWaitMs)continue;
+                var work=read.Job.Work;
+                if(work.IsCompletedSuccessfully && ResolveTitle(read.Family,work.Result)!=null)return true;
+            }
+            return false;
+        }
         void ClearTitles(){
             reads.Clear();
             titleSource=titled=null;
@@ -90,7 +102,6 @@ partial class Loot {
                 return;
             }
             titleSource=saved;
-            const int MaxWaitMs=2000;
             long tick=Environment.TickCount64;
             bool dirty=false;
             void Start(TraderQuote q,Rectangle bounds,int pos,ref TraderTitle job){
@@ -441,7 +452,7 @@ partial class Loot {
     TraderJournal traderJournal;
     Task<BestQuotes> historicalQuotes;
     long nextTraderInventory;
-    string TraderFeedback(TraderView view,Point cursor){
+    string TraderFeedback(TraderView view,Point cursor,long? tick=null){
         var directory=HistoryDirectory;
         traderJournal??=new(directory);
         historicalQuotes??=Task.Run(()=>{
@@ -461,7 +472,9 @@ partial class Loot {
         }
         if(view.Bids!=null){
             traderJournal.Observe(Snapshot(view,DateTimeOffset.Now,"Live"),cursor,view.ScrollY??0,traderFrame,view.StockY);
-            nextTraderInventory=Environment.TickCount64+(traderJournal.Status==null?120:550);
+            // A failed extra read must not postpone the regular poll.
+            if(!traderRefreshUsed || view.ScrollY!=null || traderJournal.Status==null)
+                nextTraderInventory=(tick??Environment.TickCount64)+(traderJournal.Status==null?120:550);
         }
         traderJournal.TrackTitles(view,cursor,traderFrame,ref traderTitle,ref inventoryTitle);
         traderPanel?.ExpireLateTitles(traderJournal.Display);

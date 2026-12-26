@@ -402,6 +402,39 @@ partial class Loot {
             Expect(StorageBadge.Read(badge)==(237,328),"three mistaken for eight");
             using(var g=Graphics.FromImage(badge))g.FillRectangle(Brushes.Black,1118,216,3,16);
             Expect(StorageBadge.Read(badge)==default,"covered eight");
+            // Dim 1080p weapon storage. OCR can return 16/30 for this badge.
+            badge.Tag=new Size(1920,1080);
+            using(var g=Graphics.FromImage(badge))g.Clear(Color.FromArgb(181,181,181));
+            Glyph(1071,32796,57375,64527,65287,51143,49663,49278);
+            Glyph(1080,16256,65520,62462,49375,57799,65473,32640);
+            for(int y=0;y<16;y++)badge.SetPixel(1100-(y+2)*10/22,216+y,Color.Black);
+            Glyph(1107,28684,61455,57487,49351,57831,32767,32638);
+            Glyph(1116,16380,32766,61455,49155,57351,32766,16380);
+            Expect(StorageBadge.Read(badge)==(26,30),"dim scaled weapon capacity");
+            badge.SetPixel(1083,210,Color.Black);
+            Expect(StorageBadge.Read(badge)==default,"occluded dim badge");
+            badge.SetPixel(1083,210,Color.FromArgb(181,181,181));
+            using(var g=Graphics.FromImage(badge))g.FillRectangle(Brushes.Black,1080,216,7,16);
+            Expect(StorageBadge.Read(badge)==default,"occluded scaled six");
+            badge.Tag=null;
+            using(var g=Graphics.FromImage(badge))g.Clear(Color.FromArgb(170,170,170));
+            Glyph(1071,two);
+            Glyph(1080,three);
+            for(int y=0;y<16;y++)badge.SetPixel(1100-(y+2)*10/22,216+y,Color.Black);
+            Glyph(1107,three);
+            Glyph(1116,8184,32766,57351,49155,57351,32766,16380);
+            Expect(StorageBadge.Read(badge)==(23,30),"dim native weapon capacity");
+            badge.SetPixel(1080,238,Color.Black);
+            Expect(StorageBadge.Read(badge)==default,"broken native bottom margin");
+            var sample=new byte[100*44];
+            Array.Fill(sample,(byte)181);
+            Expect(StorageScan.BadgeStart(sample)==8,"preserve wide badge");
+            foreach(int row in new[]{10,37})Array.Fill(sample,(byte)22,row*100+8,18);
+            Expect(StorageScan.BadgeStart(sample)==26,"trim both dark margins");
+            sample[3712]=181;
+            Expect(StorageScan.BadgeStart(sample)==8,"keep possible leading digit");
+            Array.Fill(sample,(byte)181,3708,18);
+            Expect(StorageScan.BadgeStart(sample)==8,"inconsistent badge edges");
         }
         foreach(string tag in new[]{"ru-RU","zh-Hans","zh-Hant","ja-JP","ko-KR","el-GR"}){
             var fallback=new Windows.Globalization.Language(tag);

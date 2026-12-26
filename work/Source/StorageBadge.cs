@@ -22,6 +22,8 @@ partial class Loot {
         // Alternate eights have a stronger centre stroke and rounded ends.
         static readonly int[] roundedEight={7704,32638,57831,49347,49347,32638,15900};
         static readonly int[] closedEight={15932,32766,57831,49347,57831,32766,15932};
+        // At reduced scale the lower bowl of a 6 can cover both outer columns.
+        static readonly int[] scaledSix={16256,65520,62462,49375,57799,65473,32640};
         static int Distance(ReadOnlySpan<int> ink,int[] mask){
             int errors=0;
             for(int i=0;i<7;i++)errors+=BitOperations.PopCount((uint)(ink[i]^mask[i]));
@@ -31,6 +33,7 @@ partial class Loot {
             int best=1000,second=1000,result=-1;
             for(int d=0;d<digits.Length;d++){
                 int errors=Distance(ink,digits[d]);
+                if(scaled && d==6)errors=Math.Min(errors,Distance(ink,scaledSix));
                 if(errors<best){second=best;best=errors;result=d;}
                 else second=Math.Min(second,errors);
             }
@@ -74,15 +77,21 @@ partial class Loot {
             Span<byte> shades=stackalloc byte[90*16];
             for(int x=0;x<90;x++)
                 for(int y=0;y<16;y++)shades[x*16+y]=(byte)G(b,1040+x,216+y);
-            var result=ReadAt(b,shades,scaled,125);
-            if(!scaled || result.capacity>0)return result;
+            // A dim capture lowers both the white margin and the antialiased strokes.
+            // Normalize to the low end of a bright badge and require threshold agreement.
+            int white=G(b,1120,210);
+            int dim=white is >=160 and <190?white:0;
+            if(dim!=0)
+                for(int i=0;i<shades.Length;i++)shades[i]=(byte)Math.Min(255,shades[i]*(scaled?210:255)/dim);
+            var primary=ReadAt(b,shades,scaled,125,dim);
+            if(dim==0 && (!scaled || primary.capacity>0))return primary;
+            var result=primary;
             // Scaling blurs the ink. Require the complete badge at two adjacent
             // thresholds and reject any competing reading before falling back to OCR.
             int previous=0;
             bool agreed=false;
             for(int threshold=110;threshold<=150;threshold+=5){
-                if(threshold==125)continue;
-                var next=ReadAt(b,shades,true,threshold);
+                var next=threshold==125?primary:ReadAt(b,shades,scaled,threshold,dim);
                 if(next.capacity==0)continue;
                 if(result.capacity!=0 && result!=next)return default;
                 if(threshold==previous+5)agreed=true;
@@ -91,7 +100,7 @@ partial class Loot {
             }
             return agreed?result:default;
         }
-        static (int used,int capacity) ReadAt(Bitmap b,ReadOnlySpan<byte> shades,bool scaled,int threshold){
+        static (int used,int capacity) ReadAt(Bitmap b,ReadOnlySpan<byte> shades,bool scaled,int threshold,int dim){
             Span<int> ink=stackalloc int[90];
             for(int x=0;x<ink.Length;x++){
                 int bits=0;
@@ -120,8 +129,10 @@ partial class Loot {
             if(threshold<125 && used<100)
                 for(int x=begin-6;x<=begin-2;x++)
                     for(int y=0;y<16;y++)if(shades[x*16+y]<125)return default;
-            for(int x=begin-4;x<=86;x++)
-                if(G(b,1040+x,210)<190 || G(b,1040+x,238)<190)return default;
+            for(int x=begin-4;x<=86;x++){
+                int top=G(b,1040+x,210),bottom=G(b,1040+x,238);
+                if(dim==0 ? top<190 || bottom<190 : Math.Abs(top-dim)>12 || Math.Abs(bottom-dim)>12)return default;
+            }
             return (used,cap);
         }
     }

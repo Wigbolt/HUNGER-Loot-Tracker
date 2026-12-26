@@ -354,6 +354,27 @@ partial class Loot {
         }
         byte[] last,badgePixels,ocrPixels;
         (int used,int capacity) text;
+        // The badge grows leftwards in nine-pixel steps. Only trim a dark
+        // exterior when both blank margins confirm the same edge.
+        internal static int BadgeStart(byte[] sample){
+            int Edge(int row){
+                int offset=row*100,white=sample[offset+82];
+                if(white<160 || sample[offset+8]>=100)return 8;
+                for(int x=9;x<=46;x++){
+                    if(Math.Abs(sample[offset+x]-white)>12)continue;
+                    if(Math.Abs(sample[offset+x+1]-white)<=12 && Math.Abs(sample[offset+x+2]-white)<=12)return x;
+                }
+                return 8;
+            }
+            int top=Edge(10),bottom=Edge(37);
+            if(Math.Abs(top-bottom)>1)return 8;
+            int start=Math.Min(top,bottom);
+            if(start<16 || Math.Abs((start-8+4)%9-4)>1)return 8;
+            // A covered margin above a real digit must not crop the digit away.
+            for(int x=8;x<start-4;x++)
+                if(sample[10*100+x]>=100 || sample[37*100+x]>=100)return 8;
+            return start;
+        }
         (int used,int capacity) Capacity(Bitmap b){
             // The dark digits sit inside the white capacity badge, above the grid.
             const int w=300,h=132;
@@ -377,9 +398,13 @@ partial class Loot {
             CapacitySource=engine==null?"OCR unavailable":"Windows OCR "+engine.RecognizerLanguage.LanguageTag;
             if(engine==null)return default;
             var bytes=ocrPixels??=new byte[w*h];
+            int start=BadgeStart(sample);
+            int white=sample[10*100+82];
             for(int y=0;y<44;y++)for(int x=0;x<100;x++){
                 int pos=3*(y*w+x);
-                for(int j=0;j<3;j++)Array.Fill(bytes,sample[y*100+x],pos+j*w,3);
+                byte pixel=x<start?(byte)255:sample[y*100+x];
+                if(start>8)pixel=(byte)(pixel*2<white?0:255);
+                for(int j=0;j<3;j++)Array.Fill(bytes,pixel,pos+j*w,3);
             }
             using var image=new SoftwareBitmap(BitmapPixelFormat.Gray8,w,h);
             (int used,int capacity) ReadBadge(){
@@ -393,7 +418,7 @@ partial class Loot {
             }
             var result=ReadBadge();
             // Resampling can erase the slash or a digit. Retry only invalid scaled reads.
-            if(result.capacity==0 && CapacitySource!="OCR unavailable" && ScaledInput(b)){
+            if(start==8 && result.capacity==0 && CapacitySource!="OCR unavailable" && ScaledInput(b)){
                 for(int i=0;i<bytes.Length;i++)bytes[i]=bytes[i]<160?(byte)0:(byte)255;
                 result=ReadBadge();
             }

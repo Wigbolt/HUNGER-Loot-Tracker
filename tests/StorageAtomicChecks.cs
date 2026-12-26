@@ -108,6 +108,56 @@ partial class Loot {
             if(!ok)failed++;
             Console.WriteLine($"{(ok?"PASS":"FAIL")} remote cached={cached} reverse={reverse} swap={swap} day={estimate.History.Last().Vendor} final={final.Vendor}");
         }
+        // A repeated cached count cannot settle a rotation while its neighbour changes.
+        // The next page may clip that neighbour. A real increase must still settle.
+        foreach(bool reverse in new[]{false,true})
+        foreach(bool clip in new[]{false,true})
+        foreach(bool rotate in new[]{false,true}){
+            cases++;
+            app.storage=new();
+            var scan=new StorageScan();
+            Stock Stack(int n)=>new("Saffron Flower",n,price);
+            Shelf Top(int n)=>new(3,255,new(){[9]=Stack(n)});
+            Shelf End(int m,int n)=>new(3,255,new(){[241]=Stack(m),[255]=Stack(n)});
+            void Feed(Shelf page){
+                if(!scan.Merge(page))return;
+                app.RecordStorage(scan.Current);
+                app.hubPerf.Drain();
+                if(app.hubPerf.Failed)throw new IOException("Storage write failed");
+            }
+            void Twice(Shelf page){Feed(page);Feed(page);}
+            int a=reverse?15:3,b=18-a;
+            Twice(Top(a));Twice(End(7,b));Twice(Top(b));
+            Feed(End(7,b));Feed(End(a,b));
+            if(clip)Twice(new Shelf(3,255,new(){[255]=Stack(b)}));
+            var held=Storage.Load();
+            var clear=rotate?End(a,7):End(7,b);
+            Feed(clear);
+            var first=Storage.Load();
+            Feed(clear);
+            var final=Storage.Load();
+            bool ok=held.Cached.SetEquals([255]) && !held.SavedScan && held.History.Last().Vendor==25*price &&
+                first.History.Last().Vendor==25*price && final.Cached.Count==0 && final.Complete &&
+                final.Slots[9]==Stack(b) && clear.Read.All(p=>final.Slots[p.Key]==p.Value) &&
+                final.History.Last().Vendor==(rotate?25:2*b+7)*price;
+            if(!ok)failed++;
+            Console.WriteLine($"{(ok?"PASS":"FAIL")} mixed reverse={reverse} clip={clip} rotate={rotate} held={held.History.Last().Vendor} first={first.History.Last().Vendor} final={final.History.Last().Vendor}");
+        }
+        // First sight of another unchanged cached stack is not a contradictory read.
+        {
+            cases++;
+            Stock ammo=new("Heavy Ammunition",20,10);
+            var top=new Shelf(6,255,new(){[1]=ammo,[2]=ammo,[3]=ammo,[4]=new("A",1,10)});
+            var saved=new Storage{Used=6,Capacity=255,Slots=new(top.Read){[241]=ammo,[255]=ammo}};
+            var scan=new StorageScan(saved:saved);
+            scan.Merge(top);scan.Merge(top);
+            scan.Merge(new(6,255,new(){[241]=ammo}));
+            scan.Merge(new(6,255,new(){[241]=ammo,[255]=ammo}));
+            scan.Merge(new(6,255,new(){[255]=ammo}));
+            bool ok=scan.Current.Complete && scan.Current.Cached.Count==0 && scan.Current.Vendor==1010;
+            if(!ok)failed++;
+            Console.WriteLine($"{(ok?"PASS":"FAIL")} overlapping full ammo cached={scan.Current.Cached.Count}");
+        }
         // Many full stacks do not identify a source. Ordinary changes must not require another scroll.
         {
             cases++;

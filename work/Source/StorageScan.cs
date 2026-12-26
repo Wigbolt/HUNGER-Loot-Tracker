@@ -215,7 +215,8 @@ partial class Loot {
                         HiddenCopy(frame,value,cachedQuantity:Current.Cached.Contains(id)))hiddenQuantitySwap=true;
                     // Confirm both ends of a swap together. A 15 reverting to its
                     // saved 3 is still unstable if the preceding scan read 15.
-                    if(!header && previous.GetValueOrDefault(id)!=value)
+                    // A first read matching a saved stack is not a change to its neighbours.
+                    if(!header && previous.GetValueOrDefault(id,old)!=value)
                         (unsettledQuantities??=new()).Add(value.Name);
                     continue;
                 }
@@ -259,7 +260,15 @@ partial class Loot {
                 if(!reset && Current.Slots.TryGetValue(p.Key,out var old)){
                     if(old==p.Value && !Current.Cached.Contains(p.Key))continue;
                     if(old.Name!=p.Value.Name && !replace)continue;
-                    if(old.Name==p.Value.Name && old.Units!=p.Value.Units && unsettledQuantities?.Contains(old.Name)==true)continue;
+                    // A changing neighbour may have scrolled off the page after one
+                    // observation. Its last reading is still evidence against the saved total.
+                    if(old==p.Value && previous.Any(t=>t.Value.Name==old.Name && !frame.Read.ContainsKey(t.Key) &&
+                        Current.Slots.TryGetValue(t.Key,out var saved) && saved.Name==old.Name && saved.Units!=t.Value.Units))
+                        continue;
+                    // Clearing the last cached source also publishes the daily total.
+                    // A third stack of the same item may still be moving on this page.
+                    if(old.Name==p.Value.Name && unsettledQuantities?.Contains(old.Name)==true &&
+                       (old.Units!=p.Value.Units || Current.Cached.Contains(p.Key)))continue;
                 }
                 additions.Add(p);
             }

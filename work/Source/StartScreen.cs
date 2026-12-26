@@ -157,10 +157,15 @@ partial class Loot
                 return false;
             }
             int band=tile.Height-SpawnArea.Height;
-            if(Native1050(tile) && Title(spawn1050,16,140,0))return Farm;
-            if(Title(spawnFarmTitle,16,140,band))return Farm;
-            if(Title(spawnBridgeTitle,4,144,band))return Bridge;
-            return Title(spawnForestTitle,4,144,band)?Forest:null;
+            // Fading titles can overlap. Require one map across the whole band,
+            // counting alternate masks of the same name only once.
+            bool native=Native1050(tile);
+            bool farm=(native && Title(spawn1050,16,140,0)) || Title(spawnFarmTitle,16,140,band);
+            bool bridge=Title(spawnBridgeTitle,4,144,band);
+            bool forest=Title(spawnForestTitle,4,144,band);
+            if((farm?1:0)+(bridge?1:0)+(forest?1:0)!=1)return null;
+            if(Title(chateauSpawn,4,144,band) || (native && Title(home1050,4,144,0)))return null;
+            return farm?Farm:bridge?Bridge:Forest;
         } finally { tile.UnlockBits(bits); }
     }
 

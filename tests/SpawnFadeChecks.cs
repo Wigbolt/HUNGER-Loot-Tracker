@@ -36,6 +36,6 @@ partial class Loot {
             }
         }
         Console.WriteLine($"Spawn fade checks {checkedCount-failed}/{checkedCount}");
-        return failed==0?0:1;
+        return failed==0?SpawnSafety():1;
     }
 }

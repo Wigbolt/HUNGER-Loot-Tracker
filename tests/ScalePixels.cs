@@ -14,6 +14,7 @@ partial class Loot
         CheckCoveredDigits();
         CheckRealStacks(Environment.GetEnvironmentVariable("HB_STACK_FRAMES"));
         Console.WriteLine($"PASS stack checks {CheckScalePixels()}");
+        CheckAmmoBadgeContrast();
         return 0;
     }
 

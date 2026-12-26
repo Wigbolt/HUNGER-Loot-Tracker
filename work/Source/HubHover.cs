@@ -109,6 +109,27 @@ partial class Loot {
         }
         return value;
     }
+    // StackPoints also returns one for fewer than four bright pixels. Replace only
+    // that fallback, never an actual digit, and require two aligned cartridge reads.
+    static int CheckSingleCartridge(Bitmap tile,int x,int y){
+        if(x<11)return 1;
+        int digit=CartridgeCount(tile,x,y);
+        if(digit==1)return 1;
+        if(digit>1 && (x<12 || CartridgeCount(tile,x-1,y)!=digit))return -1;
+        Span<byte> ink=stackalloc byte[26*23];
+        int bright=0;
+        for(int i=0;i<26;i++)
+            for(int j=0;j<23;j++){
+                int c=Pixel(tile,x+i,y+j);
+                byte light=(byte)Math.Min(c&255,Math.Min(c>>8&255,c>>16&255));
+                if(light>158 && ++bright>=4)return digit>1?-1:1;
+                ink[i*23+j]=light;
+            }
+        if(digit>1)return digit;
+        // A faint two-digit stack lacks a cartridge. Veto a false one without
+        // promoting a single lower-threshold reading to an exact quantity.
+        return ReadAmount(tile,x,y,false,120,ink)>1?-1:1;
+    }
     static Entry ReadHubItem(Bitmap tile,int x,int y,Rectangle bounds,int gear,Entry recent,int stashY,RawRegion raw,
         bool wide,float[] features,float[] scores){
         bool highlighted=HighlightRim(tile,x,y);
@@ -125,6 +146,10 @@ partial class Loot {
             item.max>1;
         int n=stackable?HoverAmount(tile,x+74,y+77):1;
         if(stackable && n<1)n=NearbyCount(tile,x+74,y+77,item,raw);
+        if(n==1 && stackable && item.name=="Heavy Ammunition"){
+            n=CheckSingleCartridge(tile,x+74,y+77);
+            if(n<1)return null;
+        }
         if(n<10 && stackable && recent==null && raw.Tile==null && gear<0 && stashY>=0 && tile.Tag is Size {Height:720} &&
             item.name=="Heavy Ammunition"){
             int confirmed=CartridgeCount(tile,x+74,y+77);

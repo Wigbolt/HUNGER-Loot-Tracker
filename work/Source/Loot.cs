@@ -906,6 +906,7 @@ partial class Loot : Form
     {
         if(item?.max==1)return 1;
         int n=CachedAmount(b,x,y,false);
+        if(n==1 && item?.name=="Heavy Ammunition")return CheckSingleCartridge(b,x,y);
         if(n>=0 || item?.name!="Heavy Ammunition")return n;
         // A shifted cartridge can put its bright cap inside the tens column.
         // Require two adjacent cartridge reads and a matching full count at the corrected origin.

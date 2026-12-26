@@ -87,8 +87,27 @@ if($PSCmdlet.ParameterSetName -eq 'Check'){
 }
 
 $Data=(Get-Item -LiteralPath $Data).FullName
-$builds=@(Get-Content -LiteralPath "$Run/builds.txt" | Where-Object {$_ -like "$Side *"})
-if($builds.Count -ne 1 -or $builds[0] -ne "$Side $Commit"){throw 'Wrong or missing evaluation commit'}
+$builds=@(Get-Content -LiteralPath "$Run/builds.txt")
+if($builds -notcontains "$Side $Commit"){throw 'Wrong or missing evaluation commit'}
+foreach($tag in 'before','after'){
+    if(@($builds -cmatch "^$tag [0-9a-f]{40}$").Count -ne 1){throw "Missing or duplicate $tag commit"}
+}
+if($builds.Count -eq 2){
+    Write-Warning 'Legacy archive: result and harness digests unavailable. Verify the source of the files.'
+}else{
+    $stamp=@($builds -clike 'inputs *')
+    if($builds.Count -ne 5 -or $stamp.Count -ne 1 -or
+       $stamp[0] -cnotmatch '^inputs ([A-F0-9]{64}) ([A-F0-9]{64}) ([A-F0-9]{64})$' -or
+       $Matches[2] -ne (Get-FileHash -LiteralPath "$Run/cases.tsv").Hash -or
+       $Matches[3] -ne (Get-FileHash -LiteralPath "$Run/hashes.txt").Hash){throw 'Incomplete or changed trader input manifest'}
+    $harness=$Matches[1]
+    foreach($tag in 'before','after'){
+        $build=($builds -cmatch "^$tag [0-9a-f]{40}$")[0]
+        if(@($builds -cmatch "^result $build $harness [A-F0-9]{64}$").Count -ne 1){throw "Unmatched $tag commit or harness"}
+    }
+    $result=(Get-FileHash -LiteralPath "$Run/$Side.json").Hash
+    if($builds -notcontains "result $Side $Commit $harness $result"){throw 'Result does not match the selected commit'}
+}
 $inputs=@{}
 foreach($line in Get-Content -LiteralPath "$Run/cases.tsv"){
     $id,$file=$line -split "\t",2

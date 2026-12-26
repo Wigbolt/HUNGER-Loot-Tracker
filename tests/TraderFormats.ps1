@@ -49,12 +49,22 @@ foreach($size in '1680x1050','1920x1200','2304x1440','2560x1600','1920x1080','38
 if($cases.Count -ne 399){throw 'Incomplete format matrix'}
 $cases.GetEnumerator() | ForEach-Object {"$($_.Key)`t$($_.Value)"} | Set-Content "$out/cases.tsv"
 function Get-Inputs {
-    foreach($file in @($cases.Values)+@($Sales,"$data/replay/captures.csv") | Sort-Object -Unique){
+    foreach($file in @($cases.Values)+@($Sales,"$data/replay/captures.csv","$PSScriptRoot/TraderFormats.csv") | Sort-Object -Unique){
         (Get-FileHash -LiteralPath $file).Hash
     }
 }
 $hashes=Get-Inputs
 $hashes | Set-Content "$out/hashes.txt"
+$harness=(Get-FileHash -LiteralPath "$PSScriptRoot/TraderFormats.cs").Hash
+$matrix=(Get-FileHash -LiteralPath "$out/cases.tsv").Hash
+$digestList=(Get-FileHash -LiteralPath "$out/hashes.txt").Hash
+"inputs $harness $matrix $digestList" | Set-Content "$out/builds.txt"
+function Assert-Inputs {
+    # Get-Inputs uses stable path order. Compare-Object misses swaps between paths.
+    if(($hashes -join ',') -cne ((Get-Inputs) -join ',') -or
+       (Get-FileHash -LiteralPath "$out/cases.tsv").Hash -ne $matrix -or
+       (Get-FileHash -LiteralPath "$out/hashes.txt").Hash -ne $digestList){throw 'Replay inputs changed'}
+}
 $cache=if($env:NUGET_PACKAGES){$env:NUGET_PACKAGES}else{"$HOME/.nuget/packages"}
 $env:DOTNET_CLI_HOME=$out
 $env:DOTNET_GENERATE_ASPNET_CERTIFICATE='false'
@@ -77,14 +87,18 @@ function Invoke-Formats([string]$tag,[string]$revision){
     if(!$code.Contains($local)){throw 'Review UserData isolation'}
     [IO.File]::WriteAllText($path,$code.Replace($local,'AppContext.BaseDirectory'))
     Copy-Item -LiteralPath "$PSScriptRoot/TraderFormats.cs" -Destination $src
+    $staged=(Get-FileHash -LiteralPath "$src/TraderFormats.cs").Hash
+    if($staged -ne $harness){throw 'Trader harness changed'}
     & dotnet build "$src/Tracker.csproj" -c Release -p:Harness=Loot.TraderFormats -p:NuGetAudit=false "-p:RestoreSources=$cache" -v:q -o "$out/$tag/bin"
     if($LASTEXITCODE){throw 'Build failed'}
+    if((Get-FileHash -LiteralPath "$out/cases.tsv").Hash -ne $matrix){throw 'Replay matrix changed'}
     & "$out/$tag/bin/Loot.TraderFormats.exe" "$out/cases.tsv" "$out/$tag.json"
     if($LASTEXITCODE){throw 'Replay failed'}
+    "result $tag $commit $staged $((Get-FileHash -LiteralPath "$out/$tag.json").Hash)" | Add-Content "$out/builds.txt"
 }
 Invoke-Formats before $Reference
 Invoke-Formats after $Candidate
-if(Compare-Object $hashes (Get-Inputs)){throw 'Input changed during replay'}
+Assert-Inputs
 
 
 # Independent labels where available. For stability checks use the corresponding
@@ -249,6 +263,6 @@ $samples=foreach($round in 1..$TimingPairs){
         }
     }
 }
-if(Compare-Object $hashes (Get-Inputs)){throw 'Input changed during timing'}
+Assert-Inputs
 $samples | Export-Csv "$out/timings.csv"
 $samples | Format-Table -AutoSize

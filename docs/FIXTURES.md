@@ -20,6 +20,7 @@ $base = '34b37eb9ae93ff55fd1403bcd60fa299a79280bd'
 $candidate = git rev-parse HEAD
 ./tests/TraderFormats.ps1 -Data $data -Sales $sales -Reference $base -Candidate $candidate -TimingPairs 4 -Output "$out/traders"
 ./scripts/Test-Video.ps1 -Mode Checkpoints -Library $clips -Reference $base -Output "$out/video"
+./tests/CheckpointScore.ps1 -Run "$out/video"
 ./tests/PairedReliability.ps1 -Before $base -After $candidate -Video $clip -Fps 1 -Pairs 4 -DurationMs 9000
 ./tests/ProfileUpgrade.ps1 -Candidate $candidate
 ./tests/ScanWindowRaceChecks.ps1
@@ -28,6 +29,10 @@ $candidate = git rev-parse HEAD
 Checkpoints samples windows around labelled observations. Check both builds in `checks.csv` even if one fails. A passing window does not certify the full video. Report timing distributions separately for traders and video. Offline playback excludes game frame times and live capture costs.
 
 For continuous playback use `-Mode Full` with the same reference and a new output directory. With the optional private 2560×720 raid frames, run the RaidChecks harness with `--native-anchors <raid-directory>` and then `--false-grid <raid-directory>` in separate processes. The second probe uses a-019.bmp as the background and a-049.bmp as the positive control. It verifies that a misleading header cannot supply items, prices or a raid total.
+
+The scorecard counts distinct clip times separately from decoded frames because two windows can overlap. It checks the original labels independently of the scanner. Only use it with Checkpoints output and the matching version of Recordings.json.
+
+Current trader runs record the input manifest, harness and result digests in builds.txt. Older runs without these links trigger a warning. A digest check detects mismatched files in a local run. It cannot authenticate an untrusted archive.
 
 ## Offline check
 

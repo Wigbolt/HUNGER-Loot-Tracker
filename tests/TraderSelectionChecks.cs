@@ -20,6 +20,9 @@ partial class Loot {
                 var q=p.Selection;
                 if(q?.Section!=bid?.Section||q?.Slot!=bid?.Slot||q?.Copper!=bid?.Copper)
                     throw new Exception($"Scroll {p.CurrentScroll} selected {q} instead of {bid}");
+                if(bid==null && (p.PendingSellText!="Selected item out of view" || !p.ItemStatus().Contains("Scroll")))
+                    throw new Exception("Offscreen selection presented as an empty list");
+                if(bid!=null && p.PendingSellText!=null)throw new Exception("Status persisted after selection");
             }
             Read(0,item,gear,tool);
             p.HandleClick(60,p.FooterY);
@@ -64,6 +67,8 @@ partial class Loot {
             void Pending(){
                 if(p.Selection!=null||p.DirectOffers.Length!=0||p.MarkCounts()[(int)MarkKind.Selected]!=0)
                     throw new Exception("Unconfirmed slot highlighted a different offer: "+p.Selection);
+                if(p.visibleRows.Length==0 || p.PendingSellText!="Checking selected item…" ||
+                    !p.ItemStatus().Contains("confirm"))throw new Exception("Missing pending title status");
             }
             Read(0,item);Read(0,item);
             p.HandleClick(120,103); // Identical titles and prices, sorted by name.
@@ -72,7 +77,7 @@ partial class Loot {
             Read(478,item);Read(478,closed);
             Pending();
             p.HandleClick(200,12);
-            if(p.Selection?.Section!="Stock")throw new Exception("Pending Sell blocked Buy");
+            if(p.Selection?.Section!="Stock" || p.PendingSellText!=null)throw new Exception("Pending Sell blocked Buy");
             p.HandleClick(80,12);
             Pending();
             Read(478,closed);

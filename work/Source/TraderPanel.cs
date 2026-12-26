@@ -268,8 +268,8 @@ partial class Loot {
             tab.Offset=reset?0:Math.Clamp(tab.Offset,0,Math.Max(0,visibleRows.Length-page));
             // A title change also needs two matching screen reads. Preserve the
             // slot and page while pending, never a quote or a filtered-out row.
-            if(!reset&&match<0&&!buying&&Includes(tab.Choice.Section)&&view.ScrollY is int scroll&&
-                (!VisibleBid(BidSlot(tab.Choice,scroll).Y)||
+            if(!reset&&match<0&&!buying&&Includes(tab.Choice.Section)&&view.ScrollY!=null&&
+                (SelectionOffscreen||
                  bag.Source=="Screen"&&!Array.Exists(sell,tab.Matches)&&HasSellSlot(openingBids)))SelectRow(-1);
             else SelectRow(reset||match<0?tab.Offset:match);
         }

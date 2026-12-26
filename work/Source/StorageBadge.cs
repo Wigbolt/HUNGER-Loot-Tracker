@@ -27,44 +27,78 @@ partial class Loot {
             for(int i=0;i<7;i++)errors+=BitOperations.PopCount((uint)(ink[i]^mask[i]));
             return errors;
         }
-        static int Match(ReadOnlySpan<int> ink){
+        static int Match(ReadOnlySpan<int> ink,bool scaled){
             int best=1000,second=1000,result=-1;
             for(int d=0;d<digits.Length;d++){
                 int errors=Distance(ink,digits[d]);
                 if(errors<best){second=best;best=errors;result=d;}
                 else second=Math.Min(second,errors);
             }
-            if(best<=12 && second-best>=7)return result;
             int distance=Math.Min(Distance(ink,roundedEight),Distance(ink,closedEight));
             int other=result==8?second:best;
-            return distance<=4 && other-distance>=7?8:-1;
+            // A blurred eight can look like zero if the centre stroke breaks.
+            if(best<=12 && second-best>=7 && (!scaled || result==8 || distance-best>=7))return result;
+            if(distance<=4 && other-distance>=7)return 8;
+            // At smaller scales require all three bars, two open counters and
+            // a larger lead over every other digit before accepting a soft edge.
+            const int bars=0b1100000011000011,holes=0b0001111000011000;
+            return scaled && distance<=8 && other-distance>=12 && (ink[3]&(bars|holes))==bars?8:-1;
         }
-        static int Number(ReadOnlySpan<int> ink,int right,out int start){
+        // A resampled stroke may bleed one column into the two-column gap.
+        // Only accept a sparse extension of the adjacent stroke, never detached ink.
+        static bool Edge(int spill,int stroke)=>BitOperations.PopCount((uint)spill)<=4 && (spill&~stroke)==0;
+        static int Number(ReadOnlySpan<int> ink,int right,bool scaled,out int start){
             int result=0;
             start=right;
             for(int factor=1;factor<=100;factor*=10){
                 int left=start-6;
-                if(left<6 || ink[left-1]!=0 || ink[left+7]!=0)return -1;
-                int digit=Match(ink.Slice(left,7));
+                if(left<6)return -1;
+                int before=ink[left-1],after=ink[left+7];
+                if((before|after)!=0 && (!scaled || before!=0 && after!=0 ||
+                    !Edge(before,ink[left]) || !Edge(after,ink[left+6]) ||
+                    before!=0 && ink[left-2]!=0 || after!=0 && ink[left+8]!=0))return -1;
+                int digit=Match(ink.Slice(left,7),scaled);
                 if(digit<0)return -1;
                 result+=digit*factor;
                 start=left;
                 bool gap=true;
                 // A scaled leading 1 can end six columns before the next digit.
-                for(int i=1;i<=6;i++)if(ink[left-i]!=0)gap=false;
+                for(int i=2;i<=6;i++)if(ink[left-i]!=0)gap=false;
                 if(gap)return factor>1 && digit==0?-1:result;
                 start-=3;
             }
             return -1;
         }
         public static (int used,int capacity) Read(Bitmap b){
+            bool scaled=ScaledInput(b);
+            Span<byte> shades=stackalloc byte[90*16];
+            for(int x=0;x<90;x++)
+                for(int y=0;y<16;y++)shades[x*16+y]=(byte)G(b,1040+x,216+y);
+            var result=ReadAt(b,shades,scaled,125);
+            if(!scaled || result.capacity>0)return result;
+            // Scaling blurs the ink. Require the complete badge at two adjacent
+            // thresholds and reject any competing reading before falling back to OCR.
+            int previous=0;
+            bool agreed=false;
+            for(int threshold=110;threshold<=150;threshold+=5){
+                if(threshold==125)continue;
+                var next=ReadAt(b,shades,true,threshold);
+                if(next.capacity==0)continue;
+                if(result.capacity!=0 && result!=next)return default;
+                if(threshold==previous+5)agreed=true;
+                result=next;
+                previous=threshold;
+            }
+            return agreed?result:default;
+        }
+        static (int used,int capacity) ReadAt(Bitmap b,ReadOnlySpan<byte> shades,bool scaled,int threshold){
             Span<int> ink=stackalloc int[90];
             for(int x=0;x<ink.Length;x++){
                 int bits=0;
-                for(int y=0;y<16;y++)if(G(b,1040+x,216+y)<125)bits|=1<<y;
+                for(int y=0;y<16;y++)if(shades[x*16+y]<threshold)bits|=1<<y;
                 ink[x]=bits;
             }
-            int cap=Number(ink,82,out int first);
+            int cap=Number(ink,82,scaled,out int first);
             if(cap<=0)return default;
             int slash=first-16;
             // A diagonal stroke, with whitespace on both sides, separates
@@ -72,15 +106,20 @@ partial class Loot {
             for(int y=0;y<16;y++){
                 int center=slash+9-(y+2)*10/22;
                 int hits=0;
-                for(int x=slash-2;x<first;x++){
+                for(int x=slash-2;x<first-1;x++){
                     if((ink[x]&(1<<y))==0)continue;
                     if(Math.Abs(x-center)>2)return default;
                     hits++;
                 }
                 if(hits is <1 or >3)return default;
             }
-            int used=Number(ink,slash-5,out int begin);
+            int used=Number(ink,slash-5,scaled,out int begin);
             if(used<0 || used>cap)return default;
+            // A darker retry must not turn a faint leading 1 into whitespace
+            // and silently convert a partially readable 110 to 10.
+            if(threshold<125 && used<100)
+                for(int x=begin-6;x<=begin-2;x++)
+                    for(int y=0;y<16;y++)if(shades[x*16+y]<125)return default;
             for(int x=begin-4;x<=86;x++)
                 if(G(b,1040+x,210)<190 || G(b,1040+x,238)<190)return default;
             return (used,cap);

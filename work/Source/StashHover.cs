@@ -18,7 +18,7 @@ partial class Loot {
     // Outside the normal Château path the tab rims alone can match scenery.
     // The grid icon has five dark centres and four lighter ones, even on the inactive tab.
     static int RecoveryTab(Bitmap tabs){
-        int width=StashWidth(tabs);
+        int width=StashSelection(tabs);
         if(width==0)return 0;
         int light=G(tabs,13,21)+G(tabs,31,21)+G(tabs,22,30)+G(tabs,31,30);
         int dark=G(tabs,13,12)+G(tabs,22,12)+G(tabs,31,12)+G(tabs,22,21)+G(tabs,13,30);
@@ -30,7 +30,19 @@ partial class Loot {
         int tab;
         long seen;
         public bool Confirmed {get;private set;}
+        public bool Switching=>Confirmed && tab==SwitchingStorage;
         public bool Observe(int width,long now,bool reused){
+            // A crossfade with a verified grid keeps the tools, never a grid read.
+            // It cannot open storage or settle the next tab on a reused frame.
+            if(width==SwitchingStorage){
+                if(Confirmed)tab=width;
+                else this=default;
+                return Confirmed;
+            }
+            if(Switching && width>0){
+                if(!reused)tab=width;
+                return true;
+            }
             // Only the two opening samples must be fresh and close together.
             // DXGI can reuse the same confirmed tab indefinitely on a static screen.
             if(Confirmed && width==tab)return true;
@@ -66,7 +78,7 @@ partial class Loot {
         nextStashCheck=width==0?now+350:0;
         if(!stashEvidence.Observe(width,now,hubPerf.Source=="reuse"))return false;
         stashVisible=true;
-        return ProbeStashHover(width);
+        return ProbeStashHover(stashEvidence.Switching?SwitchingStorage:width);
     }
     void ReadStashTabs(){
         stashTabs??=new Bitmap(112,44);

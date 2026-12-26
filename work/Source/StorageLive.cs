@@ -142,7 +142,7 @@ partial class Loot {
         long now=Environment.TickCount64;
         if(work!=storageWork || workEpoch!=storageEpoch || scanning || IsDisposed || Disposing ||
            !IsHandleCreated || now-lastStorage>=90 || storageScan==null ||
-           storageScan.Weapons==storageGeneral || !StorageAvailable ||
+           storageScan.Weapons==storageGeneral || !StorageAvailable || stashEvidence.Switching ||
            stashTools?.ShortcutPressed==true || Control.MouseButtons!=MouseButtons.None || BuddyToolsBlocked)return;
         try{
             ConsumeStorage(now);
@@ -213,13 +213,13 @@ partial class Loot {
         }
         // The shortcut window owns this press. It cannot move an item or scrollbar.
         if(stashTools?.ShortcutPressed==true)return;
-        if((Control.MouseButtons & (MouseButtons.Left|MouseButtons.Right))!=0){
+        if(stashEvidence.Switching || (Control.MouseButtons & (MouseButtons.Left|MouseButtons.Right))!=0){
             // Discard the in-flight capture, not the stash. A mouse press may
             // simply drag the scrollbar. Verify the layout after release.
             storageMarks?.Hide();
             if(workEpoch==storageEpoch)storageEpoch++;
             storageRequestedAt=0;
-            nextStorage=now+350;
+            nextStorage=stashEvidence.Switching?now:now+350;
             priorityAfter=long.MaxValue;
         }else{
             try{

@@ -14,6 +14,18 @@ partial class Loot {
         var digits=StorageBadge.Read(page);
         Console.WriteLine($"Storage badge {digits}, selected tab {StashWidth(page,50,201)}");
         if(digits!=(287,328))throw new Exception("Native storage digits");
+        // Scale the display first, then crop on the same pixel boundaries as CaptureRegion.
+        foreach(var size in new Size[]{new(1920,1080),new(1920,1200),new(1867,1050),new(2560,1080)}){
+            float ratio=DisplayScale(size);
+            int origin=ViewLeft(size,ratio);
+            using var screen=new Bitmap(size.Width,size.Height);
+            using(var g=Graphics.FromImage(screen))Resample(g,image,new(origin,0,image.Width*ratio,image.Height*ratio));
+            using var small=screen.Clone(PhysicalBounds(new(0,0,1210,250),ratio,new(origin,0)),page.PixelFormat);
+            using var normalized=new Bitmap(1210,250){Tag=size};
+            using(var g=Graphics.FromImage(normalized))
+                Resample(g,small,new(0,0,small.Width/ratio,small.Height/ratio));
+            if(StorageBadge.Read(normalized)!=(287,328))throw new Exception("Scaled storage digits "+size);
+        }
         using(var tabs=page.Clone(PanelRecognition.Stash,page.PixelFormat))
             if(RecoveryTab(tabs)!=106 || Header(image,88,168) || Header(image,1098,674) || PouchAnchor(image,1314,139))
                 throw new Exception("Expected a distinct stash, no inventory, loot grid or pouch");
@@ -256,6 +268,15 @@ partial class Loot {
             "fallback language for numeric badges only");
         Expect(StorageScan.ParseBadge("287 / 328")==(287,328) && StorageScan.ParseBadge("0/30")==(0,30),
             "numeric badge");
+        var culture=System.Globalization.CultureInfo.CurrentCulture;
+        try{
+            System.Globalization.CultureInfo.CurrentCulture=new("ru-RU");
+            var russian=new Windows.Globalization.Language("ru-RU");
+            Expect(StorageScan.LocalBadgeLanguages([russian]).Single()==russian &&
+                StorageScan.ParseBadge("287\u00a0/\u202f328")==(287,328) &&
+                StorageScan.ParseBadge("287 / З28")==default && StorageScan.ParseBadge("З0 / 30")==default,
+                "Russian-only badge OCR, including Cyrillic lookalikes");
+        }finally{System.Globalization.CultureInfo.CurrentCulture=culture;}
         foreach(string value in new[]{"","28B/328","287 328","287//328","-1/30","+2/30","2/0","30/29","01/28","1/1234"})
             Expect(StorageScan.ParseBadge(value)==default,"invalid capacity "+value);
         using(var tile=new Bitmap(222,110)){
@@ -313,11 +334,35 @@ partial class Loot {
                     canvas.FillRectangle(Brushes.White,1199,536,2,3);
                 Expect(clipped.Analyze(tall,true)==null && clipped.Blocked=="Pause scrolling",
                     "corroborated thumb tip lost before grid validation");
+                // The probe visits 1200, 1197 and 1201 in that order.
+                // The centre is covered, so only same-side pairs corroborate.
+                using(var canvas=Graphics.FromImage(tall)){
+                    canvas.FillRectangle(Brushes.Black,1194,275,11,1165);
+                    void Tip(int x,int y){
+                        canvas.FillRectangle(Brushes.White,x,y,1,3);
+                        canvas.FillRectangle(Brushes.White,x,y+24,1,length-24);
+                    }
+                    Tip(1200,536);Tip(1197,536);
+                    Expect(clipped.Analyze(tall,true)==null && clipped.Blocked=="Uncover scrollbar",
+                        "distant thumb tips agreed");
+                    Tip(1201,540);
+                    Expect(clipped.Analyze(tall,true)==null && clipped.Blocked=="Uncover scrollbar",
+                        "inconsistent thumb tips agreed");
+                    canvas.FillRectangle(Brushes.Black,1201,275,1,1165);
+                    Tip(1201,536);
+                    Expect(clipped.Analyze(tall,true)==null && clipped.Blocked=="Pause scrolling",
+                        "alternating columns lost matching thumb tips");
+                }
             }
             // The scaled leading 1 has a five-column gap. Never publish 10 for 110.
             using(var g=Graphics.FromImage(badge))g.FillRectangle(Brushes.White,1053,216,7,16);
             Glyph(1053,3,3,65535,65535);
             Expect(StorageBadge.Read(badge)==default,"ambiguous leading one should require OCR");
+            badge.Tag=new Size(1920,1080);
+            for(int y=216;y<232;y++)for(int x=1053;x<1057;x++)
+                if(badge.GetPixel(x,y).R==0)badge.SetPixel(x,y,Color.FromArgb(123,123,123));
+            Expect(StorageBadge.Read(badge)==default,"contrast retry dropped faint hundreds digit");
+            badge.Tag=null;
             using(var g=Graphics.FromImage(badge))g.FillRectangle(Brushes.White,1053,216,7,16);
             Glyph(1054,3,3,65535,65535);
             Expect(StorageBadge.Read(badge)==(110,215),"clear leading one");
@@ -335,11 +380,33 @@ partial class Loot {
             Glyph(1107,two);
             Glyph(1116,eight);
             Expect(StorageBadge.Read(badge)==(287,328),"closed eight in both values");
+            badge.Tag=new Size(1920,1080);
+            for(int y=216;y<232;y++)for(int x=1107;x<1114;x++)
+                if(badge.GetPixel(x,y).R==0)badge.SetPixel(x,y,Color.FromArgb(139,139,139));
+            Expect(StorageBadge.Read(badge)==(287,328),"consistent lighter ink");
+            Glyph(1107,two);
+            Glyph(1097,4);
+            Expect(StorageBadge.Read(badge)==(287,328),"scaled three with a single attached pixel");
+            Glyph(1097,1);
+            Expect(StorageBadge.Read(badge)==default,"noise next to capacity");
+            using(var g=Graphics.FromImage(badge))g.FillRectangle(Brushes.White,1097,216,1,16);
+            Glyph(1105,15932);
+            Expect(StorageBadge.Read(badge)==default,"second stroke outside capacity");
+            using(var g=Graphics.FromImage(badge))g.FillRectangle(Brushes.White,1105,216,1,16);
+            using(var g=Graphics.FromImage(badge))g.FillRectangle(Brushes.White,1118,222,3,2);
+            Expect(StorageBadge.Read(badge)==default,"broken middle of eight");
+            Glyph(1116,eight);
+            badge.Tag=null;
             using(var g=Graphics.FromImage(badge))g.FillRectangle(Brushes.White,1062,216,7,16);
             Glyph(1062,three);
             Expect(StorageBadge.Read(badge)==(237,328),"three mistaken for eight");
             using(var g=Graphics.FromImage(badge))g.FillRectangle(Brushes.Black,1118,216,3,16);
             Expect(StorageBadge.Read(badge)==default,"covered eight");
+        }
+        foreach(string tag in new[]{"ru-RU","zh-Hans","zh-Hant","ja-JP","ko-KR","el-GR"}){
+            var fallback=new Windows.Globalization.Language(tag);
+            var local=StorageScan.LocalBadgeLanguages([fallback,new("fr-FR")]).ToArray();
+            Expect(local.Length==2 && local[0].LanguageTag=="fr-FR" && local[1]==fallback,"badge fallback "+tag);
         }
         var weaponScan=new StorageScan(weapons:true);
         var sword=new Stock("Longsword",1,525);

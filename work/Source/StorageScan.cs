@@ -328,7 +328,9 @@ partial class Loot {
         static bool MissingOcr(Exception e)=>e is System.Runtime.InteropServices.COMException
             or ArgumentException or InvalidOperationException or UnauthorizedAccessException or NotSupportedException;
         internal static IEnumerable<Language> LocalBadgeLanguages(IEnumerable<Language> installed)=>
-            installed.Where(l=>l.Script=="Latn" && !l.LanguageTag.Equals("en-US",StringComparison.OrdinalIgnoreCase));
+            installed.Where(l=>!l.LanguageTag.Equals("en-US",StringComparison.OrdinalIgnoreCase) &&
+                l.Script is "Latn" or "Cyrl" or "Grek" or "Hans" or "Hant" or "Jpan" or "Kore")
+                .OrderBy(l=>l.Script!="Latn");
         static OcrEngine FindBadgeEngine(){
             static OcrEngine Try(Language language){
                 try{return OcrEngine.TryCreateFromLanguage(language);}
@@ -345,7 +347,7 @@ partial class Loot {
         internal static (int used,int capacity) ParseBadge(string value){
             static bool Digits(string s)=>s.Length is >=1 and <=3 && (s.Length==1 || s[0]!='0') &&
                 s.All(char.IsAsciiDigit);
-            var words=value.Replace(" ","").Split('/');
+            var words=value.Replace(" ","").Replace("\u00a0","").Replace("\u202f","").Split('/');
             if(words.Length!=2 || !Digits(words[0]) || !Digits(words[1]))return default;
             int used=int.Parse(words[0]),cap=int.Parse(words[1]);
             return cap>0 && used<=cap?(used,cap):default;
@@ -542,7 +544,9 @@ partial class Loot {
             if(track<=0)return false;
             // Keep the uncertainty well below half a slot before lattice fitting.
             double tolerance=Math.Clamp(24*track/travel,6,16);
-            int tipX=-10,tipTop=0,tipBottom=0,confirmed=-1;
+            Span<(int Top,int Bottom)> tips=stackalloc (int,int)[11];
+            tips.Clear();
+            int confirmed=-1;
             for(int probe=0;probe<=10;probe++){
                 int x=1199+((probe&1)==0?probe/2:-(probe+1)/2);
                 if(x+5>=b.Width)continue;
@@ -567,9 +571,13 @@ partial class Loot {
                         // both ends, with the original gap, length and coverage limits.
                         if(tip>=0 && first-tip<=gap+3 && lit>=span*.98 &&
                             Math.Abs(last-tip+1-length)<=tolerance && lit+3>=(last-tip+1)*.92){
-                            if(Math.Abs(x-tipX)<=2 && Math.Abs(tip-tipTop)<=1 && Math.Abs(last-tipBottom)<=1)
-                                confirmed=tip+last+1;
-                            tipX=x;tipTop=tip;tipBottom=last;
+                            // Probes alternate sides. Compare physical neighbours,
+                            // even when an intervening probe matched the other side.
+                            int column=x-1194;
+                            for(int i=Math.Max(0,column-2);i<=Math.Min(tips.Length-1,column+2);i++)
+                                if(i!=column && Math.Abs(tip-tips[i].Top)<=1 && Math.Abs(last-tips[i].Bottom)<=1)
+                                    confirmed=tip+last+1;
+                            tips[column]=(tip,last);
                         }
                         if(span==lit && lit is >=3 and <6)tip=first;
                         first=-1;

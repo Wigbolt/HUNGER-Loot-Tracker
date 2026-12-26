@@ -32,11 +32,11 @@ partial class Loot {
             setup.MyStash=true;
             using var wide=new WideFrame(new(2560,1440),CaptureMode.Raid);
             using var app=new Loot{preparedDisplay=wide.Size,wideFrame=wide};
-            void Draw(bool general,bool icon){
+            void Draw(bool general,bool icon,bool switching=false){
                 using var g=Graphics.FromImage(wide.Image);
                 g.Clear(Color.Black);
-                g.FillRectangle(general?Brushes.White:Brushes.Gray,53,202,41,42);
-                g.FillRectangle(general?Brushes.Gray:Brushes.White,117,202,41,42);
+                g.FillRectangle(switching?Brushes.Silver:general?Brushes.White:Brushes.Gray,53,202,41,42);
+                g.FillRectangle(switching?Brushes.Silver:general?Brushes.Gray:Brushes.White,117,202,41,42);
                 if(icon)foreach(var (x,y) in new[]{(13,12),(22,12),(31,12),(22,21),(13,30)})
                     g.FillRectangle(Brushes.Black,50+x-3,201+y-3,7,7);
             }
@@ -51,6 +51,8 @@ partial class Loot {
             app.autoStart=false;
             Draw(true,false);
             Expect(!Tick() && !Tick() && !Tick(delay:500) && !app.HubTools,"plain bright rims");
+            Draw(false,true,switching:true);
+            Expect(!Tick(delay:500) && !app.StorageAvailable,"fade confirmed a closed stash");
             Draw(false,true);
             Expect(!Tick(delay:500) && !Tick(reuse:true),"single or reused frame");
             Expect(!Tick(reuse:true,delay:900) && !Tick(),"reuse extended unconfirmed evidence");
@@ -59,6 +61,13 @@ partial class Loot {
             for(int i=0;i<30;i++)
                 Expect(Tick(reuse:true) && app.StorageAvailable && app.TradeContext,"idle weapon stash lost");
             Expect(Tick() && app.StorageAvailable,"first fresh weapon frame after idle");
+            foreach(bool general in new[]{true,false}){
+                Draw(general,true,switching:true);
+                Expect(Tick() && app.StorageAvailable && app.storageGeneral!=general && app.nextStashCheck<=now &&
+                    Tick(reuse:true,delay:900) && app.StorageAvailable,"lost stash during tab fade");
+                Draw(general,true);
+                Expect(Tick() && app.StorageAvailable && app.storageGeneral==general,"missed settled tab after fade");
+            }
             app.scanning=app.storageKey=true;
             app.OpenShortcut(StorageKeyId);
             app.scanning=app.storageKey=false;

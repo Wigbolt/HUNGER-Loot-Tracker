@@ -7,6 +7,12 @@ using System.Linq;
 partial class Loot {
     sealed partial class TraderPanel {
         public void RefreshMarkers(){markers?.Invalidate();filters?.Invalidate();}
+        bool SelectionOffscreen=>view.ScrollY is int scroll && !VisibleBid(BidSlot(ActiveTab.Choice,scroll).Y);
+        string PendingSellText=>!buying && ActiveTab.Pending && bag!=null ?
+            (SelectionOffscreen?"Selected item out of view":"Checking selected item…"):null;
+        string ItemStatus()=>PendingSellText==null?EmptyListStatus(buying,bag,view.ScrollY,buying?stock.Length:sell.Length):
+            SelectionOffscreen?"Scroll back to the selected item or choose another row.":
+            "Waiting for a second scan to confirm this item.";
         static string EmptyListStatus(bool buying,TraderSnapshot bag,int? scrollY,int count){
             // Stock can be ready before the Items header is visible.
             if(buying)return count>0?"No matching items":"Reading shop prices…";
@@ -133,7 +139,6 @@ partial class Loot {
             var best=ranks.FirstOrDefault();
             bool other=here!=null&&best.Rate>here.Rate;
             var chosen=Selection;
-            string EmptyListText()=>EmptyListStatus(buying,bag,view.ScrollY,buying?stock.Length:sell.Length);
             var direct=DirectOffers;
             var itemBest=direct.FirstOrDefault();
             bool byItem=direct.Length>=2;
@@ -149,7 +154,9 @@ partial class Loot {
             int rank=here==null?0:1+ranks.Count(r=>r.Rate>here.Rate);
             int known=buying?stock.Count(q=>ChangeFor(q)!=null):0;
             int deals=buying?stock.Count(q=>Saving(q)>=threshold):0;
-            string title=bag?.Source=="Screen"?(view.Feedback??"Checking prices…"):buying?(bag==null?"Reading shop prices…":
+            var pending=PendingSellText;
+            string title=here==null && pending!=null?pending:
+                bag?.Source=="Screen"?(view.Feedback??"Checking prices…"):buying?(bag==null?"Reading shop prices…":
                 Restocking?"Restocking · Waiting for new prices":
                 bag.Restock==null?"Reading the restock timer…":
                 quotes==null?"Loading your price history…":
@@ -188,7 +195,7 @@ partial class Loot {
             else if(ranks.Length>1)sub+=$"   ·   {rank} of {ranks.Length}"+(!other&&ranks.Any(r=>r.Community)?"   ·   Est.":"");
             TextAt(sub,lead,0,568-lead,Tabs,dim,12);
             if(showPlayers){
-                if(!byItem&&ranks.Length<=1)title="Check this item at another trader";
+                if(!byItem && (here==null || ranks.Length<=1))title=pending??"Check this item at another trader";
                 else if(!byItem&&!other)title=ranks[1].Rate==here.Rate?"Joint highest rate":"Sell here · Highest trader offer";
                 var link=PlayerFilter;
                 MarketIcon(g,link.X+5,Tabs+5,18);
@@ -244,7 +251,7 @@ partial class Loot {
                         known==0?"Prices are compared with your earlier visits to this trader":
                         "No matching price for this item at the same rank";
                     TextAt(note,51,Details+19,width,17,dim,11);
-                }else TextAt(EmptyListText(),14,Details,500,Columns-Details,dim);
+                }else TextAt(ItemStatus(),14,Details,500,Columns-Details,dim);
                 Box(0,Columns,650,First-Columns,field);
                 Box(0,Columns,650,1,edge);
                 int qty=QuantityRight,offer=buying?402:other||playersOnly?488:626;
@@ -311,7 +318,8 @@ partial class Loot {
                         else Cash(diff>=0?diff:null,626,y+Line/2,green,14,true);
                     }
                 }
-                if(Rows==0&&bag!=null)TextAt(comparing?"No other current offer for this item":EmptyListText(),14,StartY,600,40,dim);
+                if(Rows==0&&bag!=null && (comparing || pending==null))
+                    TextAt(comparing?(pending??"No other current offer for this item"):ItemStatus(),14,StartY,600,40,dim);
                 g.Restore(clip);
                 if(ShowScale){
                     int y=Math.Min(BottomY,StartY+Rows*LineH+4);

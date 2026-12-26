@@ -133,6 +133,20 @@ partial class Loot {
                         Check(shifted,"shifted hover "+hover,known?null:pair[0]);
                         if(app.pendingTitleLoot!=null)throw new Exception("Shifted hint not consumed");
                     }
+                    // Dropping the first roll moves two verified rolls over one
+                    // another. A hover at their shared coordinate cannot retitle either.
+                    foreach(var hover in pair){
+                        var before=Scan(false);
+                        before.slots.Clear();
+                        before.slots.AddRange([Roll(1),TestItem("Apple Pie",2,1),Roll(3),Roll(4),TestItem("Crude Ammunition",5,8)]);
+                        before.slots[2].item=pair[0];
+                        before.slots[3].item=pair[1];
+                        var after=Scan(false);
+                        Pending(hover,3);
+                        Accept(before,after);
+                        Check(after,"two rolls share a hover coordinate",pair);
+                        if(app.pendingTitleLoot!=null)throw new Exception("Stale hover after compaction");
+                    }
                     var withBox=Scan(true);
                     withBox.slots.Clear();
                     withBox.slots.AddRange([old.slots[0],TestItem("Crude Ammunition",2,8),Roll(100)]);

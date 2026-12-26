@@ -214,17 +214,21 @@ partial class Loot {
                         int source=dest.slot<gap?dest.slot:dest.slot+(pickup?-1:1);
                         var known=prior.Find(e=>e.slot==source);
                         // A title can refer to either end of a verified shift.
-                        // A coordinate shared by two different rolls proves neither.
+                        // A shared coordinate cannot identify either roll, but
+                        // the unique gap still preserves their verified order.
                         if(!pickup && hint is {Container:false} && hint.Family==group.Key &&
                            (hint.Source==dest.bounds || hint.Source==known?.bounds)){
                             bool unique=dest.slot<gap ? known?.bounds==dest.bounds :
                                 old.full==current.full && (hint.Source==dest.bounds
                                     ? !prior.Exists(p=>p.bounds==hint.Source)
                                     : !slots.Exists(s=>s.bounds==hint.Source));
-                            if(unique && known is {count:1} && dest.count==1 && dest.item==null &&
-                               (known.item==null || known.item==hint.Item))
-                                NameSlot(dest,hint.Item);
-                            continue;
+                            if(dest.item!=null || dest.count!=1)continue;
+                            if(unique){
+                                // A conflicting, unambiguous hover invalidates the old price.
+                                if(known is {count:1} && (known.item==null || known.item==hint.Item))
+                                    NameSlot(dest,hint.Item);
+                                continue;
+                            }
                         }
                         if(known?.item!=null && known.count==1)NameSlot(dest,known.item);
                     }

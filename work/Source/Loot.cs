@@ -4989,7 +4989,7 @@ partial class Loot : Form
                 else using(new PriceStep(Part.Qty))n =
                     w == 218 || item.max == 1
                         ? 1
-                        : Amount(b, x + 74, y + 77, false);
+                        : ContainerAmount(b, item, x + 74, y + 77);
                 trace += " x" + n;
                 n=CheckedCount(item,n);
                 // Only retain an already displayed stack while the same icon remains visible.

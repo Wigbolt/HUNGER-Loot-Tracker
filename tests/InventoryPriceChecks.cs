@@ -32,6 +32,56 @@ partial class Loot {
         using(var g=Graphics.FromImage(tile))g.FillRectangle(Brushes.Black,20,25,66,42);
         if(CachedMatch(tile,0,0,1000,priceStrip:true)!=null)throw new Exception("Held a removed Bezoar");
         Console.WriteLine("PASS exposed inventory artwork, rarity, label changes and removal");
+        CheckAmmunitionPrices();
+    }
+
+    static void CheckAmmunitionPrices(){
+        var ammo=products.Single(p=>p.name=="Heavy Ammunition");
+        using var tile=PriceTile(ammo.name,106);
+        using var frame=new Bitmap(2560,1440);
+        var box=new Rectangle(115,533,106,106);
+        int x=box.X+74,y=box.Y+77;
+        var entry=new Entry{slot=1,item=ammo,bounds=box};
+        var prior=new Reading{valid=true,capacity=10,slots={entry}};
+        var saved=(pp,scrollRow,cachedFrame,scanPixels,localMatches,counters);
+        try{
+            pp=new();scrollRow=0;scanPixels=null;localMatches=new();counters=new();
+            int errors=0;
+            // Reuse one bitmap and slot. The dim counters all have the same empty high-threshold mask.
+            foreach(var (n,light,label,expected) in new[]{(1,137,false,1),(7,137,false,7),
+                (17,137,false,-1),(7,137,true,-1),(1,137,true,1),(17,255,false,17),(7,137,false,7)}){
+                using(var g=Graphics.FromImage(frame)){
+                    g.DrawImageUnscaled(tile,box.Location);
+                    g.DrawRectangle(Pens.LightGray,box.X,box.Y,105,105);
+                    g.FillRectangle(Brushes.Black,x-14,y,41,23);
+                }
+                var ink=Color.FromArgb(light,light,light);
+                if(n<10){
+                    for(int i=-14;i<=5;i++)for(int j=7;j<=12;j++)frame.SetPixel(x+i,y+j,ink);
+                }else foreach(var p in glyphs[1])frame.SetPixel(x+6+p.X,y+4+p.Y,ink);
+                foreach(var p in glyphs[n%10])frame.SetPixel(x+(n==1?17:14)+p.X,y+4+p.Y,ink);
+                if(label)using(var g=Graphics.FromImage(frame))InventoryLayer.Example(g,0,0,box,n*ammo.UnitPrice,true);
+                bool Shows(int count,bool hover){
+                    entry.count=count;
+                    return ExposedPrices(frame,prior,false,hover?entry:null,box.Location,label?(UInt128)1:0).slots.Count>0;
+                }
+                cachedFrame=null;
+                for(int pass=0;pass<3;pass++){
+                    if(pass==1)CachePixels(frame);
+                    pp.slots.Begin();
+                    var item=pp.slots.Resolve(frame,box,out int raw);
+                    // The uncached slot leaves the count to the caller. Verify the direct read independently.
+                    bool shown=Shows(n,false),one=Shows(1,false),hoverOne=Shows(1,true);
+                    if(item!=ammo || ContainerAmount(frame,ammo,x,y)!=expected || raw!=(pass==0?0:expected) ||
+                       shown!=(expected==n) || one!=(expected==1) || hoverOne!=(expected==1)){
+                        errors++;
+                        Console.WriteLine($"Ammo x{n} light={light} label={label} pass={pass} expected={expected} slot={raw} shown={shown} x1={one} hoverX1={hoverOne}");
+                    }
+                }
+            }
+            if(errors!=0 || pp.hits==0)throw new Exception($"Ammunition price errors={errors} cache hits={pp.hits}");
+        }finally{(pp,scrollRow,cachedFrame,scanPixels,localMatches,counters)=saved;}
+        Console.WriteLine("PASS ammunition prices on reused slot, covered counters and hover");
     }
 
     public static void CheckBezoarFrame(string file){

@@ -4,6 +4,10 @@ using System.Collections.Generic;
 using System.Drawing;
 
 partial class Loot {
+    // Both the cached grid and the scrolling path must verify faint cartridge counts.
+    static int ContainerAmount(Bitmap b,Product item,int x,int y)=>
+        item.name=="Heavy Ammunition" ? RaidAmount(b,item,x,y) : Amount(b,x,y,false);
+
     // Reuse only raw recognition. Transfer, hover and confidence logic still runs.
     // Compare every pixel including the quantity, pips, rim and tooltip area.
     sealed class PriceSlots {
@@ -46,7 +50,7 @@ partial class Loot {
             var product=Match(b,r.X,r.Y,w==218,true);
             if(product==null)return null;
             if(w==106 && product.max!=1){
-                using(new PriceStep(Part.Qty))quantity=Amount(b,r.X+74,r.Y+77,false);
+                using(new PriceStep(Part.Qty))quantity=ContainerAmount(b,product,r.X+74,r.Y+77);
                 if(quantity<1)return product;
             }else quantity=1;
             for(int j=0;j<106;j++)

@@ -100,14 +100,13 @@ partial class Loot
             if(r.Width!=106 || r.Height!=106 || !new Rectangle(Point.Empty,frame.Size).Contains(r))continue;
             int x=r.X,y=r.Y;
             if(!Filled(frame,x,y,106))continue;
-            if(hovered!=null && r.Contains(pointer) && hovered.bounds==r && hovered.item==e.item &&
-               hovered.count==e.count && !EmptyCorners(frame,x,y,106)) {
-                view.slots.Add(e);
-                continue;
-            }
-            if(Edge(frame,x,y,106)<18 || CachedMatch(frame,x,y,(full?1200:1000)+e.slot-1,
-                priceStrip:(labels & ((UInt128)1<<(e.slot-1)))!=0)!=e.item)continue;
-            if(e.item.max!=1 && CheckedCount(e.item,CachedAmount(frame,x+74,y+77,false))!=e.count)continue;
+            bool fromHover=hovered!=null && r.Contains(pointer) && hovered.bounds==r && hovered.item==e.item &&
+                hovered.count==e.count && !EmptyCorners(frame,x,y,106);
+            if(!fromHover && (Edge(frame,x,y,106)<18 || CachedMatch(frame,x,y,(full?1200:1000)+e.slot-1,
+                priceStrip:(labels & ((UInt128)1<<(e.slot-1)))!=0)!=e.item))continue;
+            // A held hover can still say one when a faint ammunition counter has changed.
+            if(e.item.max!=1 && (!fromHover || e.item.name=="Heavy Ammunition") &&
+                CheckedCount(e.item,RaidAmount(frame,e.item,x+74,y+77))!=e.count)continue;
             view.slots.Add(e);
         }
         return view;

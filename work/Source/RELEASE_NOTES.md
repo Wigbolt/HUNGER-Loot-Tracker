@@ -4,11 +4,18 @@ Windows x64 · Unsigned local candidate · LootTracker-1.0.0-rc.192.exe
 
 ## Scanning and prices
 
+- Inventory price labels stay visible for more items, including Wool and Saffron Threads. Buddy checks the exposed artwork again before showing a price.
+- With hover prices enabled, Buddy can follow a recipe from a scrolled loot panel into your bag. Pause over the scroll until its title appears. If the title or transfer is unclear, hover over the scroll in your bag.
+- Weapon Storage recognizes more Sabres, including the highlighted slot.
 - Buddy clears old price labels if the game window moves or changes size during a scan. Return to borderless fullscreen on the primary display to resume scanning.
 - A second check helps locate inventory and loot panels when their icons sit near the edge of the search area.
 - Loot notifications use the confirmed rarity for items that share a name and icon. An ambiguous variant can leave the individual amount blank.
 - When a tooltip hides part of a stash swap, Buddy waits for a clearer view before counting a possible duplicate. Move the pointer away to finish the scan.
 - Conflicting prices in the same restock no longer give opposite buy advice after a restart.
+
+## Raid history
+
+If another program briefly locks your raid history, Buddy retries the save up to three times. Closing Buddy normally lets the save finish. If the file stays locked, Buddy reports the failure and can accept a new confirmation.
 
 ## Settings
 

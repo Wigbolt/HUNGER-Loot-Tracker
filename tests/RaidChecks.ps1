@@ -17,9 +17,13 @@ try {
         foreach($mode in '--queue-replay','--connector','--stack-digits','--pickup-move','--trader-selection',
             '--trader-offline','--trader-buy','--match-parity','--storage-atomic','--community-offline',
             '--raid-fixtures','--box-move','--loot-details','--market-cache','--spawn-fades','--trader-reload',
-            '--trader-schedule'){
+            '--trader-schedule','--raid-persistence','--price-cycles'){
             & $exe $mode
             if($LASTEXITCODE){throw "Failed offline check $mode"}
+        }
+        if($env:HB_RECIPE_FRAMES){
+            & $exe --recipe-frames $env:HB_RECIPE_FRAMES
+            if($LASTEXITCODE){throw 'Failed native recipe replay'}
         }
     }
 } finally {

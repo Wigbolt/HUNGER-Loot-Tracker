@@ -10,6 +10,9 @@ class RaidChecks
     [STAThread]
     static int Main(string[] args)
     {
+        if(args.Length==1 && args[0]=="--raid-persistence")return Loot.RaidPersistenceChecks.Main();
+        if(args.Length==1 && args[0]=="--price-cycles"){Loot.CheckInventoryPriceCycles();return 0;}
+        if(args.Length==2 && args[0]=="--recipe-frames")return Loot.CheckUnresolvedSlots(args[1]);
         if(args.Length==1 && args[0]=="--scan-window"){SlideStartup.Main(["repeat","--expect-warm"]);return 0;}
         if(args.Length==2 && args[0]=="--native-anchors"){Loot.CheckNativeAnchors(args[1]);return 0;}
         if(args.Length==2 && args[0] is "--false-grid" or "--grid-hud"){

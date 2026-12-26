@@ -49,6 +49,7 @@ partial class Loot {
         int failures;
         string consent;
         string CacheFile=>Path.Combine(folder,"quotes.json");
+        string CacheUpdate=>CacheFile+".next";
         string PendingFile=>Path.Combine(folder,"pending.json");
         readonly Dictionary<(string Vendor,int Rank),Pending> sent=new();
         readonly Dictionary<string,TraderRates.LocalVisit> visits=new();
@@ -179,8 +180,8 @@ partial class Loot {
             ResetSession();
             if(mode==0){
                 prices=[];
-                Store(CacheFile,null);
-            }else if(!save && Load<Snapshot>(CacheFile) is {} cached &&
+                StorePrices();
+            }else if(!save && Load<Snapshot>(File.Exists(CacheUpdate)?CacheUpdate:CacheFile) is {} cached &&
                 cached.Received<=Now &&
                 ValidPrices(cached.Rows,cached.Received))SetPrices(cached.Rows,cached.Received);
             if(resume)return;
@@ -235,6 +236,22 @@ partial class Loot {
             try{
                 if(data!=null)UserData.SaveJson(path,data);
                 else if(File.Exists(path))File.Delete(path);
+            }catch(Exception e)when(StorageError(e)){
+                Status="Local storage unavailable";
+            }
+        }
+        void StorePrices(bool withdrawal=false){
+            var snapshot=new Snapshot(received,prices);
+            if(!withdrawal && !File.Exists(CacheUpdate)){
+                Store(CacheFile,prices.Length==0?null:snapshot);
+                return;
+            }
+            // Until the rename succeeds, this complete snapshot (even an empty one)
+            // supersedes the locked cache on restart. Never reuse withdrawn rows.
+            try{
+                UserData.SaveJson(CacheUpdate,snapshot);
+                File.Move(CacheUpdate,CacheFile,true);
+                if(prices.Length==0)File.Delete(CacheFile);
             }catch(Exception e)when(StorageError(e)){
                 Status="Local storage unavailable";
             }
@@ -303,7 +320,7 @@ partial class Loot {
                 }
                 Merge(data,fetched);
                 Status=prices.Length==0?"Waiting for matches":data.Length==0?"Using saved prices":$"{prices.Length} matches";
-                Store(CacheFile,prices.Length==0?null:new Snapshot(received,prices));
+                StorePrices(data.Any(row=>row.Withdrawn is {Length:>0}));
             }catch(Exception e)when(NetworkError(e)){
                 if(!cancel.IsCancellationRequested)Status=Prices.Length>0?"Using saved prices":"Could not sync";
             }finally{if(!cancel.IsCancellationRequested)fetching=false;}

@@ -134,6 +134,7 @@ partial class Loot {
             [new("Stock",1,"Gold Key",5,10957)]);
         CheckTraderPilot([visit]);
         CheckSyncRecovery(visit);
+        CheckLockedWithdrawal();
         CheckPendingUpgrades(visit);
     }
 
@@ -270,6 +271,55 @@ partial class Loot {
         DateTimeOffset now=DateTimeOffset.UtcNow;
         public override DateTimeOffset GetUtcNow()=>now;
         public void Advance(int seconds)=>now=now.AddSeconds(seconds);
+    }
+    static void CheckLockedWithdrawal(){
+        foreach(bool partial in new[]{false,true}){
+            var tmp=Directory.CreateTempSubdirectory("buddy-withdraw-").FullName;
+            using var wire=new PilotFixture();
+            var clock=new SyncClock();
+            TraderPilot Open()=>new(tmp,new HttpClient(wire,false),clock);
+            var row=new PilotResult("Louis",1,clock.GetUtcNow().AddHours(1).ToUnixTimeSeconds(),102,2,
+                partial?[new(PilotItem("Gold Key"),5,321,2)]:[]);
+            void Reply(PilotResult update)=>wire.Response=JsonSerializer.Serialize(new[]{update},JsonSerializerOptions.Web);
+            void Check(TraderPilot client,string step){
+                if(partial?client.Prices is not [{Roll:null,Stock:[{Copper:321}]}]:client.Prices.Length!=0)
+                    throw new Exception($"Withdrawal ({partial}, {step}) restored a rate or lost unrelated stock");
+            }
+            using(var client=Open()){
+                client.Configure(1);
+                Reply(row);
+                client.Refresh().GetAwaiter().GetResult();
+                if(client.Prices is not [{Roll:102}])throw new Exception("Missing original rate");
+                clock.Advance(301);
+                Reply(row with {Roll=null,Votes=0,Stock=[],Withdrawn=["roll"]});
+                using(var held=File.Open(Path.Combine(tmp,"quotes.json"),FileMode.Open,FileAccess.Read,FileShare.Read))
+                    client.Refresh().GetAwaiter().GetResult();
+                Check(client,"locked");
+            }
+            wire.Offline=true;
+            using(var offline=Open()){
+                offline.Refresh().GetAwaiter().GetResult();
+                Check(offline,"offline restart");
+            }
+            wire.Offline=false;
+            wire.Failure=HttpStatusCode.TooManyRequests;
+            using(var retry=Open()){
+                retry.Refresh().GetAwaiter().GetResult();
+                Check(retry,"429 restart");
+                wire.Failure=null;
+                clock.Advance(301);
+                Reply(row with {Roll=97,Stock=[]});
+                retry.Refresh().GetAwaiter().GetResult();
+            }
+            wire.Offline=true;
+            using(var recovered=Open()){
+                recovered.Refresh().GetAwaiter().GetResult();
+                if(recovered.Prices is not [{Roll:97}] || recovered.Prices[0].Stock.Length!=(partial?1:0))
+                    throw new Exception("Offline restart lost a confirmed update after withdrawal");
+            }
+            Directory.Delete(tmp,true);
+        }
+        Console.WriteLine("PASS locked cache, full and partial withdrawals, offline and 429 restarts, refresh and reuse");
     }
     static void CheckSyncRecovery(TraderSnapshot visit){
         void Check(bool success,string detail){if(!success)throw new Exception("Recovery: "+detail);}

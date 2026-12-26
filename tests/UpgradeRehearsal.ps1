@@ -19,10 +19,13 @@ $sources=@{
     163='619fd88e0ea5255b217a217fd9b29811655121b4'
     177='1efa9fdc5cbc9077d0503a8bb918ea626e7a7966'
     191='590646f9c9761ad306d51eea37c7b94b33fea560'
+    192='86e9124717cb845d1e07ba33d415d35d5219746f'
 }
 # Keep the documented RC181 rehearsal and explicit -Clients selections intact.
-if(!$PSBoundParameters.ContainsKey('Clients') -and ($Target -eq '1.0.0' -or [int]$Target.Split('.')[-1] -gt 191)){
-    $Clients+=191
+if(!$PSBoundParameters.ContainsKey('Clients')){
+    foreach($client in 191,192){
+        if($Target -eq '1.0.0' -or [int]$Target.Split('.')[-1] -gt $client){$Clients+=$client}
+    }
 }
 if(!$Clients){throw 'No upgrade clients selected'}
 $zip=(Resolve-Path -LiteralPath $Package).Path
@@ -47,7 +50,8 @@ try{
             $version="1.0.0-rc.$n"
             if(!(Read-ClientSource Loot).Contains('AssemblyInformationalVersion("'+$version+'")')){throw "Wrong source for $version"}
             $modern=if($installer.Contains('string digest,Uri uri')){'MODERN'}else{'LEGACY'}
-            if($n -eq 191){
+            # RC191 enables the atomic settings writer and its lock test in Fixture.cs.
+            if($n -in 191,192){
                 Set-Content "$stage/UserData.cs" (Read-ClientSource UserData)
                 $modern+=';RC191'
             }
@@ -67,6 +71,8 @@ try{
 <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
 <TargetFramework>net10.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms>
 <OutputType>Exe</OutputType><DisableWinExeOutputInference>true</DisableWinExeOutputInference>
+<!-- A scratch directory inside a checkout must not append its commit to the pinned client version. -->
+<IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 <InformationalVersion>$version</InformationalVersion><DefineConstants>$modern</DefineConstants>
 </PropertyGroup></Project>
 "@

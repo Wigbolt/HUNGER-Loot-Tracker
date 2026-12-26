@@ -1,8 +1,13 @@
 #Requires -Version 7.2
 # SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
-# Compare committed readers on identical RC191 bytes. Never launch either application.
-param([string]$Candidate='HEAD')
+# Compare each committed reader and the candidate on the same isolated profile.
+param([string]$Candidate='HEAD',
+      [ValidateNotNullOrEmpty()][ValidateSet('191','192')][int[]]$Clients=@(191))
 $ErrorActionPreference='Stop'
+$sources=@{
+    191='590646f9c9761ad306d51eea37c7b94b33fea560'
+    192='86e9124717cb845d1e07ba33d415d35d5219746f'
+}
 $repo=(Get-Item "$PSScriptRoot/..").FullName
 $stage=New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("hb-profile-"+[guid]::NewGuid().ToString('N')))
 $cache=if($env:NUGET_PACKAGES){$env:NUGET_PACKAGES}else{"$HOME/.nuget/packages"}
@@ -41,17 +46,27 @@ function Test-Reader($name,$action){
     if($LASTEXITCODE){throw "$name $action failed"}
 }
 try{
-    Build-Reader old 590646f9c9761ad306d51eea37c7b94b33fea560
-    Build-Reader new $Candidate
-    Test-Reader old seed
-    Copy-Item "$stage/old/bin/HungerLootTracker" "$stage/new/bin" -Recurse
-    Test-Reader old check
-    Test-Reader new check
-    # Reopen the candidate's output with the original RC191 reader in a fresh directory.
-    $rollback=New-Item -ItemType Directory -Path "$stage/rollback/bin"
-    Get-ChildItem "$stage/old/bin" -File | Copy-Item -Destination $rollback.FullName
-    Copy-Item "$stage/new/bin/HungerLootTracker" $rollback.FullName -Recurse
-    Test-Reader rollback reopen
+    Build-Reader candidate $Candidate
+    if(!$PSBoundParameters.ContainsKey('Clients')){
+        $target=[Diagnostics.FileVersionInfo]::GetVersionInfo("$stage/candidate/bin/Loot.ProfileProbe.exe").ProductVersion
+        if($target -eq '1.0.0' -or ($target -match '^1\.0\.0-rc\.(\d+)$' -and [int]$Matches[1] -gt 192)){$Clients+=192}
+    }
+    foreach($n in ($Clients | Select-Object -Unique)){
+        $old="old-$n"
+        $new="new-$n"
+        $rollback="rollback-$n"
+        Build-Reader $old $sources[$n]
+        Test-Reader $old seed
+        # Keep the candidate build pristine for the next source profile.
+        $null=New-Item -ItemType Directory -Path "$stage/$new/bin","$stage/$rollback/bin"
+        Get-ChildItem "$stage/candidate/bin" -File | Copy-Item -Destination "$stage/$new/bin"
+        Copy-Item "$stage/$old/bin/HungerLootTracker" "$stage/$new/bin" -Recurse
+        Test-Reader $old check
+        Test-Reader $new check
+        Get-ChildItem "$stage/$old/bin" -File | Copy-Item -Destination "$stage/$rollback/bin"
+        Copy-Item "$stage/$new/bin/HungerLootTracker" "$stage/$rollback/bin" -Recurse
+        Test-Reader $rollback reopen
+    }
 }finally{
     if($stage.Parent.FullName -eq (Resolve-Path $env:TEMP).Path -and $stage.Name -match '^hb-profile-[0-9a-f]{32}$' -and !$stage.LinkType){
         Remove-Item -LiteralPath $stage.FullName -Recurse -Force

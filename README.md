@@ -6,11 +6,18 @@
 
 *From a raid. The vendor pays 12 copper for all three Damp Rags. A buyer offered 50 silver for one. Press **F7** to check the orders.*
 
-## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.191/LootTracker-1.0.0-rc.191-win-x64.zip)
+## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.192/LootTracker-1.0.0-rc.192-win-x64.zip)
 
-[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.191/SHA256SUMS.txt) · [Installation](#your-first-raid) · [RC191 release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.191)
+[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.192/SHA256SUMS.txt) · [Installation](#your-first-raid) · [RC192 release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.192)
 
 [Join Discord](https://discord.gg/RTkhmy8ZMt) · [☕ Support development on Ko-fi](https://ko-fi.com/wigbolt) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
+
+## RC192 · Stash, loot and trader fixes
+
+- **Stash** can recover the toolbar and F8 after a manual run or with Auto raid start off. Capacity numbers can use a local Windows recognizer, including Russian, if English OCR is missing. Item titles still need English OCR.
+- **Loot** keeps more confirmed recipe names when you pick up a scroll from a scrolled container. If the title is unclear, hover over it in your bag.
+- **Traders** tell you when the selected item needs a second scan or has moved out of view. Buddy also withholds buy advice when prices conflict within a restock.
+- **Raid history** retries a locked save up to three times. If that fails, Buddy stays open so you can retry.
 
 ## RC191 · Trading Assistant
 
@@ -67,7 +74,7 @@ Select a raid in **Recent expeditions** to inspect the loot breakdown inside the
 
 ### License change in RC191
 
-You can read, build and change the code, and share free forks under the [HUNGER Buddy Community License 1.0](https://github.com/Wigbolt/HUNGER-Loot-Tracker/blob/v1.0.0-rc.191/LICENSE). Paid versions and fundraising for shared forks are prohibited, including optional donation buttons and links. You can earn money from gameplay videos and livestreams. RC190 and earlier releases keep their original terms.
+You can read, build and change the code, and share free forks under the [HUNGER Buddy Community License 1.0](https://github.com/Wigbolt/HUNGER-Loot-Tracker/blob/v1.0.0-rc.192/LICENSE). Paid versions and fundraising for shared forks are prohibited, including optional donation buttons and links. You can earn money from gameplay videos and livestreams. RC190 and earlier releases keep their original terms.
 
 ## RC190 · Inventory prices 🎄
 
@@ -184,12 +191,12 @@ Move the quantity slider to see how much buyers offer for the whole stack. Selec
 
 **Market prices are available to everyone.** No account or API key is needed to browse. Data comes from [HUNGER Companion](https://hunger-companion.com/community/trade) and refreshes every five minutes. Disable **Settings → Trading Post → Market data** to stop automatic checks.
 
-> **Already using Loot Tracker?** Finish your raid, then choose **Settings → Updates → Update & Restart**. RC191 keeps your saved reports and preferences. The ZIP and EXE still say `LootTracker` so older versions can install this update. Check the version below **Check for updates** in the sidebar.
+> **Already using Loot Tracker?** Finish your raid, then choose **Settings → Updates → Update & Restart**. RC192 keeps your saved reports and preferences. The ZIP and EXE still say `LootTracker` so older versions can install this update. Check the version below **Check for updates** in the sidebar.
 
 ## Your first raid
 
 1. Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Choose **.NET Desktop Runtime → Windows → x64**.
-2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.191/LootTracker-1.0.0-rc.191-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.191/SHA256SUMS.txt). [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
+2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.192/LootTracker-1.0.0-rc.192-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.192/SHA256SUMS.txt). [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
 3. Set HUNGER to **English**, borderless fullscreen and default UI scale on your primary display. Complete the five setup tabs and click **Save settings**. You can reopen any section directly from **Settings**.
 4. **Set your starting inventory before looting.** Open Tab after spawn and wait for the counter. Opening a loot panel first also works, though hidden gear may be estimated. Items already in your bag at the first scan count as starting gear.
 5. Check Tab again after a bag swap or fast transfers. Before leaving, give Buddy one last look at your inventory and leave the XP screen visible briefly. If detection misses the ending, press **Ctrl + F11**.
@@ -291,10 +298,10 @@ At 2304 × 1440 the Sarlat Farm loading title can be missed. The tracker checks 
 
 ## Check your download
 
-RC191 is unsigned. Run this in PowerShell from your download folder and compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** from the same release.
+RC192 is unsigned. Run this in PowerShell from your download folder and compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** from the same release.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.191-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.192-win-x64.zip
 ```
 
 If they differ, stop. A matching hash checks integrity. It cannot verify the publisher independently. Keep Windows security protections enabled.

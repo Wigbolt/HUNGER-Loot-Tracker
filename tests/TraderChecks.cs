@@ -50,6 +50,39 @@ partial class Loot {
             if(ask!=expected || bid!=expected)
                 throw new Exception($"Leading 1 peak {peak}: ask {ask}, bid {bid}, expected {expected}");
         }
+        // A native 1 can have a three-column cap and a two-column stem.
+        // Check the whole price, including the other two currency groups.
+        void NarrowOne(int left,int green,int blue){
+            for(int y=0;y<15;y++)
+                for(int x=y<2?0:1;x<3;x++)
+                    tile.SetPixel(left+x,459+y,Color.FromArgb(243,green,blue));
+        }
+        void Check(int? expected){
+            var groups=pixels.Prices(1).Single().Groups;
+            var ask=text.PriceAt(pixels,459,groups);
+            var bid=TraderBidPrice(pixels,text,81,344,106);
+            if(ask!=expected || bid!=expected)
+                throw new Exception($"Narrow price: ask {ask}, bid {bid}, expected {expected}");
+        }
+        using(var g=Graphics.FromImage(tile))g.Clear(Color.Black);
+        NarrowOne(109,240,143);
+        Draw(5,128,220);
+        for(int x=128;x<136;x++)for(int y=459;y<474;y++){
+            int r=tile.GetPixel(x,y).R;
+            tile.SetPixel(x,y,Color.FromArgb(r,r,r));
+        }
+        Draw(5,150,210);
+        Draw(7,158,210);
+        Check(10557);
+        using(var g=Graphics.FromImage(tile))g.FillRectangle(Brushes.Black,109,459,3,2);
+        Check(null);
+        foreach(var (green,blue,unit) in new[]{(240,143,10000),(242,241,100),(200,140,1)}){
+            using(var g=Graphics.FromImage(tile))g.Clear(Color.Black);
+            NarrowOne(133,green,blue);
+            Check(unit);
+            Draw(1,123,94);
+            Check(null);
+        }
     }
 
     static void CheckTraderTransitions(){

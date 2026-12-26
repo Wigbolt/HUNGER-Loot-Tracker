@@ -528,7 +528,8 @@ partial class Loot
             foreach (var g in groups)
             {
                 // Narrow ones can fall one column below the usual 8-pixel pitch cutoff.
-                bool narrow = consensus && g.Right - g.Left is 2 or 10;
+                bool nativeOne = scale == 1 && !compact && !frame.Tiny && g.Right - g.Left == 2;
+                bool narrow = nativeOne || consensus && g.Right - g.Left is 2 or 10;
                 int length = narrow ? g.Length + 1 : g.Length;
                 if (g.Scale <= 0 || g.Scale >= prior || length < 1 || length > (g.Scale == 10000 ? 3 : 2))
                     return null;
@@ -536,6 +537,11 @@ partial class Loot
                 for (int i = 0; i < length; i++)
                 {
                     int x = narrow ? g.Left - 2 + 8*i : g.DigitX(i);
+                    // A native three-column 1 has a short cap above a straight stem.
+                    // Its nominal length is zero, so ReadGroup skipped the faint tens check.
+                    if (nativeOne && (frame.Red(g.Left,baseline)<=94 || frame.Red(g.Left,baseline+1)<=94 ||
+                        frame.Red(g.Left,baseline+4)>94 || !StraightStem(frame,x,baseline) ||
+                        FaintOne(frame,x-8,baseline)))return null;
                     int? digit = resampled || consensus ? ResampledDigit(frame,x,baseline,consensus:consensus)
                         : frame.Tiny ? SmallDigit(frame, x, baseline) : Digit(frame.Shape(x, baseline, 8, 15, 34));
                     if (narrow && digit != 1) return null;

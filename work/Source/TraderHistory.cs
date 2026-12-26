@@ -323,8 +323,9 @@ partial class Loot {
         static string SavedLabel(TraderSnapshot snapshot)=>
             $"Saved locally    ·    {snapshot.Inventory.Count(q=>q.Section=="Items")} in bag    /    {snapshot.Stock.Length} stock";
 
-        public static TraderSnapshot[] Load(string directory,out int skipped){
+        public static TraderSnapshot[] Load(string directory,out int skipped,Func<string,int?> priceOf=null){
             skipped=0;
+            priceOf??=HistoryPrices(TraderBaseCopper);
             var rows=new List<TraderSnapshot>();
             if(Directory.Exists(directory)){
                 foreach(var file in Directory.EnumerateFiles(directory,"*.json")){
@@ -349,7 +350,7 @@ partial class Loot {
                         foreach(var visit in batch){
                             if(visit?.Vendor==null || visit.Stock==null || visit.Inventory==null ||
                                 visit.Stock.Concat(visit.Inventory).Any(q=>q?.Section==null) ||
-                                ConflictingRank(visit)){skipped++;continue;}
+                                ConflictingRank(visit,priceOf)){skipped++;continue;}
                             rows.Add(visit);
                         }
                     }catch(Exception e)when(e is IOException or UnauthorizedAccessException or JsonException){
@@ -380,10 +381,10 @@ partial class Loot {
             var k=(false,q.Name,q.Badge);
             return varied.Contains(k)?best[k].Price:null;
         }
-        public void Add(TraderSnapshot snapshot){
+        public void Add(TraderSnapshot snapshot,Func<string,int?> priceOf=null){
             if(ReferenceEquals(snapshot,handled)||AtReset(snapshot))return;
             handled=snapshot;
-            Rates.Add(snapshot);
+            Rates.Add(snapshot,priceOf);
             if(snapshot.Source is "Live" or "Recording"&&snapshot.Restock is DateTimeOffset end&&snapshot.Seen<end){
                 foreach(var q in snapshot.Stock){
                     if(q.Name==null||q.Copper==null)continue;
@@ -446,7 +447,8 @@ partial class Loot {
         historicalQuotes??=Task.Run(()=>{
             var index=new BestQuotes();
             try{
-                foreach(var snapshot in TraderJournal.Load(directory,out _))index.Add(snapshot);
+                var priceOf=HistoryPrices(TraderBaseCopper);
+                foreach(var snapshot in TraderJournal.Load(directory,out _,priceOf))index.Add(snapshot,priceOf);
             }catch(Exception e)when(e is IOException or UnauthorizedAccessException){WarnOnce("Trader comparison",e);}
             return index;
         });

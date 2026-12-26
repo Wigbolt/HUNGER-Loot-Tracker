@@ -24,7 +24,7 @@ partial class Loot {
         public static int BandFor(int rank,int roll)=>((Effective(rank,roll)-8000)*100/5800) switch {
             <10=>-3,<25=>-2,<40=>-1,<60=>0,<75=>1,<90=>2,_=>3
         };
-        public int? Bid(TraderQuote item)=>item==null?null:TraderPrediction(item.Name,Rank,Roll);
+        public int? Bid(TraderQuote item,Func<string,int?> priceOf=null)=>item==null?null:TraderPrediction(item.Name,Rank,Roll,priceOf);
         public double ExtraOver(TraderRate current)=>100.0*(Rate-current.Rate)/current.Rate;
         public string DifferenceLabel(TraderRate current,bool signed)=>FormatDifference(ExtraOver(current),signed);
         public static string FormatDifference(double change,bool signed){
@@ -68,7 +68,7 @@ partial class Loot {
 
         // Snapshot files are also our durable rank history. Older imports can
         // supply historical asks but are never current visits for this player.
-        public void Add(TraderSnapshot s){
+        public void Add(TraderSnapshot s,Func<string,int?> priceOf=null){
             if(ReferenceEquals(handled,s)||s.Rank is <1 or >4)return;
             handled=s;
             if(s.Restock is DateTimeOffset end){
@@ -82,11 +82,11 @@ partial class Loot {
             if(!TimedLive(s)||latest.TryGetValue(s.Vendor,out var old)&&old.Seen>s.Seen)return;
             latest[s.Vendor]=new(s);
             var until=s.Restock.Value;
-            if(TraderRoll(s) is int roll)
+            if(TraderRoll(s,priceOf) is int roll)
                 rates[s.Vendor]=new(s.Vendor,s.Rank,roll,until,Observed:s.Seen);
             else if(!rates.TryGetValue(s.Vendor,out var known)||known.Rank!=s.Rank||
                 Math.Abs((known.End-until).TotalSeconds)>5||
-                s.Inventory.Any(q=>q.Copper!=null&&known.Bid(q) is int price&&price!=q.Copper))
+                s.Inventory.Any(q=>q.Copper!=null&&known.Bid(q,priceOf) is int price&&price!=q.Copper))
                 rates.Remove(s.Vendor);
         }
         public int? Rank(string vendor)=>latest.GetValueOrDefault(vendor)?.Snapshot.Rank;

@@ -16,22 +16,33 @@ partial class Loot {
         return price;
     }
 
+    // One journal read only. Cache exact base prices and misses, never bids or inferred rolls.
+    static Func<string,int?> HistoryPrices(Func<string,int?> read){
+        var prices=new Dictionary<string,int?>(StringComparer.Ordinal);
+        return name=>{
+            if(name==null)return null;
+            if(!prices.TryGetValue(name,out var price))prices[name]=price=read(name);
+            return price;
+        };
+    }
+
     // Single precision and order matter at half copper (e.g. 200 * 1.05f * 1.05f).
     static int TraderRoundedBid(int price,int rank,int roll)=>
         (int)MathF.Round(price*(roll/100f)*((95+5*rank)/100f),MidpointRounding.AwayFromZero);
 
-    static int? TraderPrediction(string name,int rank,int roll){
-        if(rank is <1 or >4 || roll is <80 or >120 || TraderBaseCopper(name) is not int price)return null;
+    static int? TraderPrediction(string name,int rank,int roll,Func<string,int?> priceOf=null){
+        priceOf??=TraderBaseCopper;
+        if(rank is <1 or >4 || roll is <80 or >120 || priceOf(name) is not int price)return null;
         return TraderRoundedBid(price,rank,roll);
     }
 
     // Exclude contradictory readings without deriving a player's rank from prices.
     // Several ranks can produce the same bids. A missing roll alone proves nothing.
-    static bool ConflictingRank(TraderSnapshot s){
+    static bool ConflictingRank(TraderSnapshot s,Func<string,int?> priceOf=null){
         if(s is not {Source:"Live",InventorySeen:true,Inventory.Length:>=3,Rank:>=1 and <=4}
-            || TraderRoll(s)!=null)return false;
+            || TraderRoll(s,priceOf)!=null)return false;
         for(int rank=1;rank<=4;rank++)
-            if(rank!=s.Rank && TraderRoll(s with {Rank=rank})!=null)return true;
+            if(rank!=s.Rank && TraderRoll(s with {Rank=rank},priceOf)!=null)return true;
         return false;
     }
 
@@ -45,15 +56,16 @@ partial class Loot {
         return (first,last);
     }
 
-    static int? TraderRoll(TraderSnapshot snapshot){
+    static int? TraderRoll(TraderSnapshot snapshot,Func<string,int?> priceOf=null){
         if(snapshot is not {InventorySeen:true, Inventory.Length:>=3, Rank:>=1 and <=4})return null;
+        priceOf??=TraderBaseCopper;
         var slots=new HashSet<(string,int)>();
         var anchors=new HashSet<int>();
         int low=80,high=120;
         foreach(var q in snapshot.Inventory){
             if(q==null || q.Section is not ("Items" or "Equipment" or "Toolbelt") ||
                 q.Slot<1 || !slots.Add((q.Section,q.Slot)))return null;
-            if(q.Copper is not int bid || TraderBaseCopper(q.Name) is not int price)continue;
+            if(q.Copper is not int bid || priceOf(q.Name) is not int price)continue;
             // Each anchor must identify the roll on its own. Cheap items still veto
             // inconsistent results. Repeated stacks of one base count only once.
             var (first,last)=TraderBidRange(price,snapshot.Rank,bid);

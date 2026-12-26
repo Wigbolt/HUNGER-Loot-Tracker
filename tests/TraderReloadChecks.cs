@@ -7,11 +7,51 @@ using System.Net.Http;
 using System.Threading;
 
 partial class Loot {
+    static void CheckHistoryPrices(string directory){
+        if(Directory.Exists(directory))throw new Exception("Fresh price fixture required");
+        var now=DateTimeOffset.UnixEpoch.AddDays(1);
+        var gold=new TraderQuote("Items",1,"Gold Key",1,2048);
+        var ask=gold with {Section="Stock",Copper=8887};
+        var visit=new TraderSnapshot(now,"Live","Louis",1,now.AddMinutes(30),
+            [gold,new("Items",2,"Silver Key",1,1008),new("Items",3,"Bronze Key",1,368),
+             gold with {Slot=4,Badge=5},gold with {Slot=5,Name="Gold-Key"},gold with {Slot=6,Name="gold key"},
+             gold with {Slot=7,Name=null},gold with {Slot=8,Name="The Pit Key"}],
+            [ask,ask with {Slot=2,Badge=5,Copper=10000}]);
+        var file=Path.Combine(directory,"visits.json");
+        UserData.SaveJson(file,new[]{visit,visit with {Rank=4},visit with {Restock=null,Seen=now.AddMinutes(1)}});
+        var reads=new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+        var priceOf=HistoryPrices(name=>{
+            if(!reads.Add(name))throw new Exception("Duplicate price read for "+name);
+            return TraderBaseCopper(name);
+        });
+        var index=new BestQuotes();
+        var rows=TraderJournal.Load(directory,out int skipped,priceOf);
+        foreach(var row in rows)index.Add(row,priceOf);
+        var next=visit with {Seen=now.AddHours(1),Restock=now.AddHours(2)};
+        if(skipped!=1||rows.Length!=2||rows[0].Restock!=null||reads.Count!=6||
+           index.Rates.Compare(rows[1],now) is not [{Roll:80}]||
+           index.Rates.Previous(next,ask)!=8887||index.Rates.Previous(next,ask with {Badge=5})!=10000||
+           priceOf("Gold Key")!=2560||priceOf("Gold-Key")!=null||priceOf("gold key")!=null||
+           priceOf(null)!=null||priceOf("The Pit Key")!=null||priceOf(KeyLabel)!=null)
+            throw new Exception("Price identity, rank, legacy or badge regression");
+
+        // A later catalog can contain a second same-name variant. Neither result may outlive its load.
+        var variant=new Product{name="Gold Key",price=5000,max=5};
+        products.Add(variant);
+        try{
+            if(HistoryPrices(TraderBaseCopper)("Gold Key")!=null||TraderJournal.Load(directory,out _).Length!=3)
+                throw new Exception("Reused positive result across loads");
+        }finally{products.Remove(variant);}
+        if(TraderJournal.Load(directory,out _).Length!=2)throw new Exception("Reused ambiguous result across loads");
+        Console.WriteLine("PASS one lookup per exact name, aliases, epic keys, badges, rank and catalog reload");
+    }
+
     public static int CheckTraderReload(){
         FixtureInput.GuardBenchmark();
         if(positionFile!=Path.Combine(AppContext.BaseDirectory,"reload","position.txt"))
             throw new InvalidOperationException("Run the isolated RaidChecks harness.");
         Init();
+        CheckHistoryPrices(Path.Combine(Path.GetDirectoryName(positionFile),"price-fixture"));
         var folder=Path.Combine(Path.GetDirectoryName(positionFile),"TraderCommunity");
         if(Directory.Exists(folder))throw new Exception("Fresh fixture directory required");
         UserData.Write(Path.Combine(folder,"participation.txt"),"1");

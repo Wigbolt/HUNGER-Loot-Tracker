@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 # Exercise the scorer with tiny synthetic files. Never read a player recording or launch a scanner.
 $ErrorActionPreference='Stop'
-$root=New-Item -ItemType Directory "$env:TEMP/hb-evidence-$([guid]::NewGuid().ToString('N'))"
+# Expand Windows 8.3 aliases before recording paths in cases.tsv, just as the scorer does.
+$tempRoot=[IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($env:TEMP))
+$root=New-Item -ItemType Directory "$tempRoot/hb-evidence-$([guid]::NewGuid().ToString('N'))"
 try {
     Copy-Item "$PSScriptRoot/FixtureManifest.ps1" $root
     New-Item -ItemType Directory "$root/fixtures" | Out-Null
@@ -70,7 +72,7 @@ try {
     if($failures.Count){throw "Incorrectly accepted: $($failures -join ', ')"}
     'PASS synthetic archive checks'
 } finally {
-    if($root.Parent.FullName -eq (Resolve-Path $env:TEMP).Path -and $root.Name -match '^hb-evidence-[0-9a-f]{32}$' -and !$root.LinkType){
+    if($root.Parent.FullName -eq $tempRoot -and $root.Name -match '^hb-evidence-[0-9a-f]{32}$' -and !$root.LinkType){
         Remove-Item -LiteralPath $root.FullName -Recurse -Force
     }
 }

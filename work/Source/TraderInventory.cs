@@ -180,7 +180,10 @@ partial class Loot
     static int? SmallBadge(Bitmap frame,int left,int top,bool bagGlyph=false)
     {
         Span<Point> points = stackalloc Point[26 * 23];
-        for(int start=0;start<=11;start+=11){
+        // A broad single digit next to a verified bag emblem can reach column
+        // 10 after resampling. Keep the four-pixel gap even in that case.
+        int tail=bagGlyph?10:11;
+        for(int start=0;start<=tail;start+=tail){
             int votes=0, value=0;
             for(int threshold=120;threshold<=155;threshold+=5){
                 int n=0;
@@ -195,9 +198,7 @@ partial class Loot
                 if(digit<=0 || (start==0 ? digit<10 : digit>9))continue;
                 if(start!=0){
                     int x=points[0].X;
-                    // A broad single digit next to a verified bag emblem can
-                    // reach column 11. Still require the full four-pixel gap.
-                    if(x<(bagGlyph?11:12))continue;
+                    if(x<(bagGlyph?10:12))continue;
                     bool clear=true;
                     for(int i=x-4;i<x;i++)
                         for(int j=0;j<23;j++)

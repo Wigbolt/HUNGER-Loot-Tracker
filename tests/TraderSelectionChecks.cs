@@ -6,6 +6,15 @@ partial class Loot {
     sealed partial class TraderPanel {
         public static void CheckBuyTimerGap(){
             var now=DateTimeOffset.UtcNow;
+            var empty=new TraderSnapshot(now,"Live","Example",2,now.AddMinutes(2),[],[]);
+            var pending=empty with {InventorySeen=false};
+            if(EmptyListStatus(true,null,null,1)!="No matching items" ||
+               EmptyListStatus(false,null,null,0)!="Items header not detected" ||
+               EmptyListStatus(false,pending,null,0)!="Items header not detected" ||
+               EmptyListStatus(false,pending,0,0)!="Checking item prices…" ||
+               EmptyListStatus(false,empty,0,0)!="No sell items detected" ||
+               EmptyListStatus(false,empty,0,1)!="No matching items")
+                throw new Exception("Trader status confused inventory visibility with filtering");
             var shop=new TraderShop("Dr. Lucien",3,TimeSpan.FromMinutes(8),[]);
             var first=new TraderView(shop,[new(0,"Old",1,101,false)]);
             foreach(var (origin,zoom) in new[]{(0,.75f),(0,.65625f),(1280,1f)}){

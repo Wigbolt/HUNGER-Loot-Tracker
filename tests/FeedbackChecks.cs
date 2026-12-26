@@ -35,6 +35,21 @@ partial class Loot {
         s.Slots[195]=new Stock("Replacement",1,2480);
         Check(!f.Update(s,false,6600) && f.Added==0 && !f.Update(s,false,6700));
         Check(f.Update(new Storage{Capacity=30},false,7000) && !f.Complete);
+        var empty=new Storage{Capacity=30};
+        Check(f.Label=="Empty" && f.Update(empty,false,7100,blocked:"Waiting for capture") &&
+            f.Label=="Checking…" && f.Hint=="Waiting for capture");
+        Check(f.Update(empty,false,7200) && f.Label=="Empty" && f.Hint==null);
+        Check(f.Update(s,false,7300) && f.Complete);
+        Check(f.Update(s,false,7400,blocked:"Retrying capture") && !f.Complete && f.Added==0 && f.Hint=="Retrying capture");
+        string scroll=ScanFeedback.ReadHint("Uncover scrollbar","digits");
+        Check(f.Update(s,true,7500,blocked:scroll) && f.Hint=="Check scrollbar");
+        Check(!f.Update(s,true,7600,blocked:scroll));
+        Check(f.Update(s,true,7700,blocked:ScanFeedback.ReadHint("Check capacity badge","OCR unavailable")) &&
+            f.Hint=="OCR unavailable");
+        Check(ScanFeedback.ReadHint("Check capacity badge","Windows OCR")=="Check capacity badge" &&
+            ScanFeedback.ReadHint("Check storage tab","OCR unavailable")=="Check storage tab");
+        Check(f.Update(s,true,7750,blocked:"Check capacity badge") && f.Hint=="Check badge");
+        Check(f.Update(s,false,7800) && f.Complete && f.Label=="Scan complete" && f.Hint==null);
         if(folder!=null){
             Directory.CreateDirectory(folder);
             using var tools=new BuddyPanel();

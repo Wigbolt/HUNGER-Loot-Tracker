@@ -7,6 +7,12 @@ using System.Linq;
 partial class Loot {
     sealed partial class TraderPanel {
         public void RefreshMarkers(){markers?.Invalidate();filters?.Invalidate();}
+        static string EmptyListStatus(bool buying,TraderSnapshot bag,int? scrollY,int count){
+            // Stock can be ready before the Items header is visible.
+            if(buying)return count>0?"No matching items":"Reading shop prices…";
+            if(bag?.InventorySeen!=true)return scrollY==null?"Items header not detected":"Checking item prices…";
+            return count==0?"No sell items detected":"No matching items";
+        }
         static string BadgeLabel(TraderQuote q){
             if(q.Badge is not int n)return "—";
             if(q.Section=="Stock")return n.ToString();
@@ -127,6 +133,7 @@ partial class Loot {
             var best=ranks.FirstOrDefault();
             bool other=here!=null&&best.Rate>here.Rate;
             var chosen=Selection;
+            string EmptyListText()=>EmptyListStatus(buying,bag,view.ScrollY,buying?stock.Length:sell.Length);
             var direct=DirectOffers;
             var itemBest=direct.FirstOrDefault();
             bool byItem=direct.Length>=2;
@@ -156,6 +163,7 @@ partial class Loot {
                 here==null&&bag.Restock<=marketTime.AddSeconds(5)?"Restocking · Checking visible prices":
                 betterItem?$"{itemBest.Vendor} pays {itemBest.Difference(chosen.Copper.Value,false)} more":
                 byItem?(direct[1].Copper==itemBest.Copper?"Joint highest offer for this item":"Sell here · Best offer for this item"):
+                here==null&&chosen==null&&!bag.InventorySeen?(view.ScrollY==null?"Show the Items header to compare offers":"Checking inventory…"):
                 here==null&&chosen==null?"Keep an item in your bag to compare offers":
                 here==null&&chosen?.Name==null?"Hover this item to identify it":
                 here==null&&chosen?.Copper is not >0?"Waiting for a readable price":
@@ -236,7 +244,7 @@ partial class Loot {
                         known==0?"Prices are compared with your earlier visits to this trader":
                         "No matching price for this item at the same rank";
                     TextAt(note,51,Details+19,width,17,dim,11);
-                }else TextAt(bag==null?(view.ScrollY==null?"Waiting for inventory…":"Checking item prices…"):"No matching items",14,Details,500,Columns-Details,dim);
+                }else TextAt(EmptyListText(),14,Details,500,Columns-Details,dim);
                 Box(0,Columns,650,First-Columns,field);
                 Box(0,Columns,650,1,edge);
                 int qty=QuantityRight,offer=buying?402:other||playersOnly?488:626;
@@ -303,7 +311,7 @@ partial class Loot {
                         else Cash(diff>=0?diff:null,626,y+Line/2,green,14,true);
                     }
                 }
-                if(Rows==0&&bag!=null)TextAt(comparing?"No other current offer for this item":"No matching items",14,StartY,600,40,dim);
+                if(Rows==0&&bag!=null)TextAt(comparing?"No other current offer for this item":EmptyListText(),14,StartY,600,40,dim);
                 g.Restore(clip);
                 if(ShowScale){
                     int y=Math.Min(BottomY,StartY+Rows*LineH+4);

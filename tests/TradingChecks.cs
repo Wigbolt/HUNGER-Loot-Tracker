@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
+using System.Collections.Generic;
 using static MarketRules;
 using System.Drawing;
 using System.Linq;
@@ -7,6 +8,23 @@ using System.Windows.Forms;
 
 partial class Loot {
     sealed partial class TradePanel {
+        public static void CheckOrderBounds(){
+            var now=DateTimeOffset.UnixEpoch;
+            var first=new Bid("Heavy Ammunition",201,10,now.AddMinutes(2),now);
+            if(BestBid([first],200,now).best?.Price!=201 || QuoteOrders([first],"buy",10)!=(10,2010))
+                throw new Exception("Per-unit bid and order total");
+            if(BestBid([first with {Count=0},first with {Quantity=0},first with {Expires=now}],200,now)!=default ||
+               QuoteOrders([first with {Quantity=-1},first],"buy",10)!=(10,2010))
+                throw new Exception("Invalid or expired bid");
+            var large=first with {Quantity=int.MaxValue,Price=int.MaxValue,Count=int.MaxValue};
+            Bid[] levels=[large,large with {Price=int.MaxValue-1},large with {Price=int.MaxValue-2}];
+            long two=2L*int.MaxValue;
+            if(QuoteOrders(levels,"buy",two)!=(two,(two-1)*int.MaxValue) ||
+               QuoteOrders(levels,"buy",two+int.MaxValue)!=default)
+                throw new Exception("Market total overflow");
+            if(OrderCount([large,first])!=1L+int.MaxValue || BestBid([large,first],200,now)!=default)
+                throw new Exception("Market order count overflow");
+        }
         public void CheckRoute(string item){
             if(item==null){
                 if(focusedItem!=null || names.Length!=2 || chosen==null)throw new Exception("Global F7");
@@ -91,7 +109,28 @@ partial class Loot {
             if(chosen!=null || levels.Length!=0)throw new Exception("Expired level");
         }
     }
+    static void CheckWithdrawnBid(){
+        var now=DateTimeOffset.UnixEpoch;
+        var visit=new TraderSnapshot(now,"Live","Louis",1,now.AddHours(1),[
+            new("Items",1,"Bronze Key",5,460),new("Items",2,"Silver Key",1,1260),new("Items",3,"Gold Key",1,2560)],[]);
+        var board=new BestQuotes();
+        board.Add(visit);
+        board.Add(visit with {Vendor="Eloise"});
+        var shop=new TraderView(new("Louis",1,TimeSpan.FromHours(1),[]),[]);
+        var bid=new Bid("Bronze Key",700,1,now.AddMinutes(2),now);
+        var market=new Dictionary<string,List<Bid>>{{bid.Name,[bid]}};
+        using var panel=new TraderPanel();
+        void Read(int seconds)=>panel.Prepare(shop,0,1,visit,board,null,null,now.AddSeconds(seconds),market);
+        Read(0);
+        if(panel.SelectedOffer!=bid)throw new Exception("Expected initial Trading Post bid");
+        market.Clear(); // MarketSync clears the existing snapshot on rejection.
+        Read(1);
+        if(panel.SelectedOffer!=null||panel.PlayerCount!=0)throw new Exception("Cleared Trading Post bid still displayed");
+    }
     static void CheckTradingPost(){
+        CheckWithdrawnBid();
+        TradePanel.CheckOrderBounds();
+        if(BidPremium(201,200)!="<1%"||BidPremium(202,200)!="+1%")throw new Exception("Half-percent bid premium");
         using var owner=new PreviewLauncher();
         var now=DateTimeOffset.UtcNow;
         var key=new Bid("Key",41000,1,now.AddMinutes(20),now,1,"ID_Key_U_Undercroft");

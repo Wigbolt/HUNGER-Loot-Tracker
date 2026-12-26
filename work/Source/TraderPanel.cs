@@ -374,6 +374,7 @@ partial class Loot {
             // The timer can reach zero before the next confirmed inventory capture.
             bool waiting=saved!=null&&!AtReset(saved)&&(next.Shop.Remaining==TimeSpan.Zero||saved.Restock<=now);
             bool rebuild=waiting!=awaitingRestock||changed||!ReferenceEquals(saved,bag)||index!=quotes||remote!=prices||market!=orderBook||
+                market is {Count:0}&&PlayerCount!=0|| // MarketSync clears the existing book on rejection.
                 sameCycle&&stock.Any(q=>q.Name==null && WithTitle(q).Name!=null)||
                 (view.Shop.Remaining==TimeSpan.Zero)!=(next.Shop.Remaining==TimeSpan.Zero);
             bool same=!changed&&(saved!=null||view.Rows.SequenceEqual(next.Rows)&&next.Feedback==view.Feedback);

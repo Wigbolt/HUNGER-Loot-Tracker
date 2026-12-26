@@ -83,7 +83,28 @@ partial class Loot {
         if(transfer.pickupCounts["Bone Char"].Added!=13)throw new Exception("Held quantity double counted");
         Console.WriteLine("PASS partial pickup archive, growth, occlusion, re-pick and transfer");
     }
+    static void CheckPartialLootSheet(){
+        const string name="Charon's Oyster";
+        var seen=new Dictionary<string,PickupCount>{{name,new(){Added=1,Unit=75000}}};
+        foreach(var result in new[]{"Died","Extracted"}){
+            var run=Expedition.Parse($"Run-abcd|{result}|26|26|121|True");
+            var list=BuildLootList(run,null,null,false,seen);
+            var row=list.Items.Single();
+            if(!MatchesLoot(list,run) || row.Picked!=1 || row.Unit!=75000 || row.Value!=0 ||
+               LootSheetEnd(run,row)!=(null,null,"Unverified"))
+                throw new Exception("Unverified pickup shown as lost");
+            run.partial=false;
+            if(LootSheetEnd(run,row)!=(0,0,"No longer held"))throw new Exception("Confirmed removal hidden");
+            run.partial=true;
+            run.value+=75000;
+            run.finds.Add(new FindValue{name=name,quantity=1,value=75000});
+            list=BuildLootList(run,name,75000,false,seen);
+            if(!MatchesLoot(list,run) || LootSheetEnd(run,list.Items.Single())!=(1,1,null))
+                throw new Exception("Confirmed lockbox item hidden");
+        }
+    }
     static void CheckLootArchive(){
+        CheckPartialLootSheet();
         using var app=new Loot();
         string root=Path.GetDirectoryName(positionFile);
         Directory.CreateDirectory(Path.Combine(root,"Logs"));

@@ -175,7 +175,7 @@ partial class Loot {
                 }
                 UpdateStorageMarks(frame);
                 badStorage=frame==null?badStorage+1:0;
-                storageHint=badStorage>=3?storageScan.Blocked:null;
+                storageHint=badStorage>=3?ScanFeedback.ReadHint(storageScan.Blocked,storageSource):null;
                 if(badStorage==3 || (badStorage>3 && now-lastStorageLog>15000)){
                     WriteLog($"STASH waiting {storageHint} source={hubPerf.Source} origin={viewLeft} size={preparedDisplay}");
                     lastStorageLog=now;

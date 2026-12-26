@@ -90,6 +90,7 @@ partial class Loot
         locationLabel="Detecting…";
     }
     void ShowWaitingStatus(){
+        if(!inventoryOpen && locationLabel=="Close Tab to detect")locationLabel="Detecting…";
         string text=cycle.Phase==EntryPhase.Waiting?locationLabel:cycle.Status;
         if(hud.message==text)return;
         hud.message=text;

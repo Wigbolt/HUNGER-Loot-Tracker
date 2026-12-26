@@ -20,15 +20,24 @@ partial class Loot {
         public bool Complete=>done;
         public int Added=>added;
         public string Hint {get;private set;}
-        public bool Update(Storage s,bool verifying,long now,bool marked=false,bool weapons=false,bool reviewReady=false,bool conflict=false){
+        public static string ReadHint(string blocked,string source)=>blocked switch{
+            // A missing thumb alone doesn't prove that a tooltip is covering it.
+            "Uncover scrollbar"=>"Check scrollbar",
+            "Check capacity badge" when source=="OCR unavailable"=>"OCR unavailable",
+            _=>blocked
+        };
+        public bool Update(Storage s,bool verifying,long now,bool marked=false,bool weapons=false,bool reviewReady=false,bool conflict=false,string blocked=null){
+            // A capture retry can start before a new storage frame arrives.
+            verifying|=blocked!=null;
             bool restored=s.SavedScan && !verifying;
             int count=restored?s.Used:s.Slots.Count-s.Cached.Count;
             bool cached=s.Cached.Count>0;
             bool complete=s.Used>0 && s.Complete && !cached && !verifying;
             bool reset=capacity!=s.Capacity || used!=s.Used || count<confirmed || restored!=saved;
-            string hint=complete || restored || verifying || s.Used==0?null:
+            string hint=blocked??(complete || restored || verifying || s.Used==0?null:
                 conflict?"Price uncertain":!reviewReady?"Scroll to auto-scan":!marked?"Find red ! slots":
-                weapons?"Uncover red ! slots":"Hover red ! only";
+                weapons?"Uncover red ! slots":"Hover red ! only");
+            if(hint=="Check capacity badge")hint="Check badge";
             bool changed=reset || count!=confirmed || paused!=verifying || cached!=Cached || complete!=done || Hint!=hint;
             float target=s.Used>0?(float)count/s.Used:0;
             if(verifying || (reset && !complete)){
@@ -53,7 +62,7 @@ partial class Loot {
             confirmed=count;used=s.Used;capacity=s.Capacity;paused=verifying;Cached=cached;done=complete;
             Hint=hint;
             saved=restored;
-            Label=saved?$"{used}/{used} saved":done?"Scan complete":paused?$"{count} / {used} …":used==0?"Empty":
+            Label=saved?$"{used}/{used} saved":done?"Scan complete":paused?(used==0?"Checking…":$"{count} / {used} …"):used==0?"Empty":
                 added>0?$"{used-count} left":$"{count}/{used}  ·  {used-count} left";
             return true;
         }

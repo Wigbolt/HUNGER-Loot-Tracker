@@ -63,6 +63,15 @@ partial class Loot
         CheckLowHealth();
         using(var app=new Loot{preparedDisplay=new Size(5120,1440),autoStart=true}){
             app.readyForBag=false;
+            app.inventoryOpen=true;
+            app.locationLabel="Close Tab to detect";
+            app.ShowWaitingStatus();
+            if(app.hud.message!="Close Tab to detect")throw new Exception("Open Tab prompt");
+            app.inventoryOpen=false;
+            app.ConfirmLocation(DateTime.UnixEpoch,false,18);
+            app.ShowWaitingStatus();
+            if(app.hud.message!="Detecting…")throw new Exception("Closed Tab prompt");
+            app.InterruptLocation();
             using(var owner=new System.Threading.CancellationTokenSource()){
                 app.watch=owner;
                 app.queueWindow=app.Handle;

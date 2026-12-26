@@ -106,7 +106,7 @@ partial class Loot {
         public void SetShortcuts(bool recipes,bool orders,bool storageKey,bool showValue,Storage snapshot,bool verifying,string hint=null,bool weaponTab=false,bool marked=false,bool reviewReady=false,bool conflict=false){
             bool known=showValue && snapshot?.Capacity>0;
             if(weapons!=weaponTab || !known)scan=default;
-            bool repaint=known && scan.Update(snapshot,verifying,Environment.TickCount64,marked,weaponTab,reviewReady,conflict);
+            bool repaint=known && scan.Update(snapshot,verifying,Environment.TickCount64,marked,weaponTab,reviewReady,conflict,hint);
             string next=!showValue?null:known?scan.Label:hint??"Scanning…";
             long value=known?snapshot.Vendor:-1;
             if(!repaint && weapons==weaponTab && book==recipes && trade==orders && stash==storageKey && progress==next && subtotal==value)return;
@@ -172,6 +172,10 @@ partial class Loot {
             DrawBid(g,ClientRectangle,bid,count,vendor,trade);
         }
     }
+    static string BidPremium(int price,int vendor){
+        double gain=100d*(price-vendor)/vendor;
+        return gain<=.5?"<1%":"+"+Math.Round(gain)+"%";
+    }
     static void DrawBid(Graphics g,Rectangle bounds,Bid bid,int count,int vendor,bool trade){
         float z=Math.Min(bounds.Height/60f,bounds.Width/552f);
         float surplus=bounds.Width-552*z;
@@ -190,8 +194,7 @@ partial class Loot {
         DashText(g,"HUNGER Companion",R(184,30,146,24),(int)Math.Round(14*z),AtlasSoft);
         using var divider=new SolidBrush(Color.FromArgb(75,85,78));
         g.FillRectangle(divider,R(333,17,2,26));
-        double gain=100d*(bid.Price-vendor)/vendor;
-        string premium=gain<.5?"<1%":"+"+Math.Round(gain)+"%";
+        string premium=BidPremium(bid.Price,vendor);
         DashText(g,"↗ "+premium,R(341,0,trade?105:201,60),(int)Math.Round(premium.Length>6?15*z:18*z),mint,true,true);
         if(trade){
             var key=R(454,17,32,26);

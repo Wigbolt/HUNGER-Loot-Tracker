@@ -52,7 +52,8 @@ partial class Loot {
         string focusedItem;
         ILookup<string,Bid> byName;
         bool wishlist,above;
-        int offset,levelOffset,orderCount;
+        int offset,levelOffset;
+        long orderCount;
         Point mouse=new(-1,-1);
         Bid[] data=Array.Empty<Bid>(),levels=Array.Empty<Bid>();
         string[] names=Array.Empty<string>();
@@ -189,9 +190,9 @@ partial class Loot {
             var results=data.Where(b=>(side==""||side==b.Side) && (!wishlist || Wanted(b.Name)) &&
                 (!above || Premium(b)) && b.Name.Contains(q,StringComparison.OrdinalIgnoreCase)).ToArray();
             byName=results.ToLookup(b=>b.Name);
-            orderCount=results.Sum(o=>o.Count);
+            orderCount=OrderCount(results);
             names=results.GroupBy(b=>b.Name).OrderByDescending(g=>g.Key.Equals(q,StringComparison.OrdinalIgnoreCase))
-                .ThenByDescending(g=>g.Sum(b=>b.Count)).ThenBy(g=>g.Key).Select(g=>g.Key).ToArray();
+                .ThenByDescending(g=>OrderCount(g)).ThenBy(g=>g.Key).Select(g=>g.Key).ToArray();
             if(!names.Contains(selected)){selected=names.FirstOrDefault();offset=0;}
             SetLevels(false);
         }
@@ -299,7 +300,8 @@ partial class Loot {
             }
             g.DrawImageUnscaled(icon,x,y);
         }
-        static string CountLabel(int n,string label)=>n+" "+label+(n==1?"":"s");
+        static long OrderCount(IEnumerable<Bid> rows)=>rows.Sum(o=>(long)o.Count);
+        static string CountLabel(long n,string label)=>n+" "+label+(n==1?"":"s");
         protected override void OnPaint(PaintEventArgs e){
             var g=e.Graphics;
             hits.Clear();
@@ -371,7 +373,7 @@ partial class Loot {
                 y+=Spacious?52:34;
                 foreach(string kind in new[]{"buy","sell"}){
                     var group=orders.Where(o=>o.Side==kind).ToArray();
-                    int count=group.Sum(o=>o.Count);
+                    long count=OrderCount(group);
                     g.DrawLine(rule,Pad,y,Pad+left,y);
                     Caption(g,kind=="buy"?"Demand":"Supply",new(Pad,y+7,left,28),px,paper,true);
                     long units=group.Sum(o=>(long)o.Quantity);
@@ -405,7 +407,7 @@ partial class Loot {
                     Tile(g,item,Pad+7,y+7,size);
                     int tx=Pad+size+18;
                     var group=byName[item];
-                    int buys=group.Where(o=>o.Side=="buy").Sum(o=>o.Count),sells=group.Where(o=>o.Side=="sell").Sum(o=>o.Count);
+                    long buys=OrderCount(group.Where(o=>o.Side=="buy")),sells=OrderCount(group.Where(o=>o.Side=="sell"));
                     Caption(g,item,new(tx,y+2,rect.Right-tx-5,RowH/2),px-1,item==selected?AtlasGold:paper,true);
                     Caption(g,$"{buys} buy  ·  {sells} sell",new(tx,y+RowH/2,rect.Right-tx-10,RowH/2-3),Math.Min(px-2,15),soft);
                     if(Wanted(item))WishStar(g,rect.Right-10,y+RowH*3/4,6);
@@ -440,7 +442,7 @@ partial class Loot {
             long? vendor=MarketVendor(selected);
             Tile(g,selected,x,ty,icon);
             int vx=x+icon+(Small?9:14);
-            int ordersShown=levels.Sum(o=>o.Count);
+            long ordersShown=OrderCount(levels);
             string detail=CountLabel(ordersShown,"order")+(ordersShown>levels.Length?" in "+CountLabel(levels.Length,"group"):"");
             int titlePx=Spacious?Math.Min(34,icon/2):Small?18:24;
             var titleBox=new Rectangle(vx,ty,x+w-vx,icon*2/3);
@@ -584,7 +586,7 @@ partial class Loot {
             int right=StackAction?x+w:button.Left-margin;
             int height=StackAction?button.Top-TotalY:TotalH;
             if(quote.units==0){
-                Caption(g,"No listed price",new(x+margin,TotalY,right-x-margin,height),fsRow,soft);
+                Caption(g,available>0?"Total too large":"No listed price",new(x+margin,TotalY,right-x-margin,height),fsRow,soft);
             }else{
                 long? extra=quote.total-vendor*quote.units;
                 int middle=x+(right-x)/2;

@@ -6,6 +6,12 @@ using System.IO;
 using System.Windows.Forms;
 
 partial class Loot {
+    // A pickup missing from a partial final scan is not proof of removal.
+    static (int? Final,int? Box,string Status) LootSheetEnd(Expedition run,LootItem row){
+        if(run.partial && row.Final==0)return (null,null,"Unverified");
+        return (row.Final,row.Box,row.Final==0?"No longer held":null);
+    }
+
     sealed class LootSheet:Control {
         readonly LootList list;
         readonly Expedition run;
@@ -122,16 +128,17 @@ partial class Loot {
                 void Qty(int x,int? n,Color color){
                     DashText(g,n?.ToString()??"–",new(x,y,count,RowHeight),16,color,true,true);
                 }
+                var end=LootSheetEnd(run,row);
                 Qty(picked,row.Picked,ink);
-                Qty(final,row.Final,ink);
-                if(row.Box>0){
+                Qty(final,end.Final,ink);
+                if(end.Box>0){
                     var pill=new Rectangle(box+4,y+12,count-8,32);
                     DashBox(g,pill,Color.FromArgb(65,51,30),Color.FromArgb(132,101,54));
-                    Qty(box,row.Box,AtlasGold);
-                }else Qty(box,row.Box,AtlasSoft);
+                    Qty(box,end.Box,AtlasGold);
+                }else Qty(box,end.Box,AtlasSoft);
                 if(row.Unit.HasValue)AtlasMoney(g,row.Unit.Value,new(unit,y,amount-10,RowHeight),16,true);
                 else DashText(g,"Mixed",new(unit,y,amount-10,RowHeight),13,AtlasSoft,right:true);
-                if(row.Final==0)DashText(g,"No longer held",new(unit+amount,y,amount,RowHeight),13,AtlasSoft,right:true);
+                if(end.Status!=null)DashText(g,end.Status,new(unit+amount,y,amount,RowHeight),13,AtlasSoft,right:true);
                 else AtlasMoney(g,row.Value,new(unit+amount,y,amount,RowHeight),16,true);
             }
         }

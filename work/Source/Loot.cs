@@ -445,6 +445,8 @@ partial class Loot : Form
             double core=KeyCore(a,found,coreRows);
             if(core>=.97 && core-KeyCore(a,runner,coreRows)>=.05)return found;
         }
+        if(!wide && coreRows==ExposedRows && found is {CoinValue:0} && runner is {CoinValue:0} &&
+           best>=.97f && best-next is >.02f and <=.035f && ConfirmPriceDetail(a,found,best,all))return found;
         // A common plate's top border varies around the Laudanum cutoff as
         // the scene moves. Verify the centre and the neutral corner as well.
         if(!wide && found?.name=="Brass Plate" && runner?.name=="Bottle of Laudanum" &&

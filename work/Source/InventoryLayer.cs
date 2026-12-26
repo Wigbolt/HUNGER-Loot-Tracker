@@ -48,6 +48,44 @@ partial class Loot
         return Identify(frame,x,y,sample,scores:exposedScores,coreRows:ExposedRows);
     }
 
+    // The label may hide the part that separates two similar silhouettes.
+    // Compare horizontal and vertical contrast within the exposed artwork only.
+    static double PriceDetail(float[] sample,Product item){
+        double best=0;
+        foreach(var v in item.variants){
+            double aa=0,bb=0,ab=0;
+            void Edge(int i,int step){
+                double a=sample[i+step]-sample[i],b=v[i+step]-v[i];
+                aa+=a*a;bb+=b*b;ab+=a*b;
+            }
+            for(int y=6;y<ExposedRows;y++)
+            for(int x=2;x<=17;x++){
+                int i=y*20+x;
+                if(x<=15)Edge(i,2);
+                if(y+2<ExposedRows)Edge(i,40);
+            }
+            if(aa*bb>0)best=Math.Max(best,ab/Math.Sqrt(aa*bb));
+        }
+        return best;
+    }
+
+    static bool ConfirmPriceDetail(float[] sample,Product winner,float best,float[] scores){
+        double core=KeyCore(sample,winner,ExposedRows);
+        if(core<.97)return false;
+        double detail=PriceDetail(sample,winner);
+        if(detail<.94)return false;
+        // Every close competitor must lose both checks. Never resolve a coin
+        // or a cosmetic this way, even when it ranks third.
+        for(int i=0;i<iconProducts.Length;i++){
+            int k=3*i;
+            var other=iconProducts[i];
+            if(other==winner || best-Math.Max(scores[k],Math.Max(scores[k+1],scores[k+2]))>.035f)continue;
+            if(other.skin || other.CoinValue!=0 || core-KeyCore(sample,other,ExposedRows)<.02 ||
+               detail-PriceDetail(sample,other)<.05)return false;
+        }
+        return true;
+    }
+
     UInt128 VisiblePriceSlots(bool full)=>inventoryLayer is {Visible:true} layer && layer.Full==full?layer.PriceSlots:0;
 
     // A tooltip can hide the header or split a row. Recheck only previously

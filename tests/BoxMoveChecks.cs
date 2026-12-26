@@ -141,7 +141,49 @@ partial class Loot {
     }
 
     // Synthetic accepted readings. No player screenshots, paths or account data.
+    // A cached title has been verified outside the hidden lockbox. Its later
+    // disappearance from the bag is not evidence that it went back into the box.
+    static void CheckHiddenTitle(){
+        using var app=new Loot();
+        app.showGain.Checked=false;
+        app.CheckReading("empty",true,0,0,Array.Empty<Entry>());
+        var title=TestItem("Gunsmith Recipe - Longboy",100,1).item;
+        var family=sharedArt[title];
+        Reading Read(bool full,int slot=0,Product inspect=null){
+            var r=new Reading{valid=true,full=full,capacity=21,lockboxVisible=full,slingVisible=full};
+            r.slots.Add(TestItem("Journeyman Tongs",1,1));
+            if(slot!=0){
+                var bounds=slot==100?new Rectangle(107,896,106,106):new Rectangle(1228,731,106,106);
+                r.slots.Add(new Entry{slot=slot,count=1,bounds=bounds,sharedIcon=family});
+                if(inspect!=null)app.RememberTitleLoot(new Entry{slot=-1,count=1,bounds=bounds,item=inspect},false);
+            }
+            if(app.ResolveSlotNames(data,r,app.pendingTitleLoot,null))app.pendingTitleLoot=null;
+            app.Sections(r);
+            return data=r;
+        }
+        Product Box(Reading r)=>r.slots.Find(e=>e.slot==100)?.item;
+        if(Box(Read(true,100,title))!=title || Box(Read(false))!=title)
+            throw new Exception("Uncontested hidden title lost");
+        var other=TestItem("Metallurgist Recipe - Club",2,1).item;
+        if(sharedArt[other]!=family || Box(Read(false,2,other))!=title || Box(Read(false))!=title ||
+           Box(Read(true,100))!=title)throw new Exception("Different recipe displaced the verified title");
+        Read(false);
+        var outside=Read(false,2,title);
+        if(!outside.ambiguous || Box(outside)!=null || outside.slots.Single(e=>e.slot==2).item!=title)
+            throw new Exception("Expected a verified withdrawal candidate");
+        var run=new Expedition{result="Died",value=1764};
+        run.finds.Add(new FindValue{name=title.name,quantity=1,value=title.price});
+        var missing=Read(false);
+        var reopened=Read(true,100);
+        long? Kept(Reading r)=>ProtectedValue(r,app.start,run);
+        Console.WriteLine($"Contested lockbox: hidden={Kept(missing)?.ToString()??"?"}, reopened={Kept(reopened)?.ToString()??"?"}");
+        if(Box(missing)!=null || Box(reopened)!=null || Kept(missing)!=null || Kept(reopened)!=null)
+            throw new Exception("Reused contested lockbox title");
+        if(Box(Read(true,100,title))!=title)throw new Exception("Fresh tooltip discarded");
+    }
+
     static void CheckBoxMove(){
+        CheckHiddenTitle();
         CheckTitleShift();
         using var app=new Loot();
         app.showGain.Checked=false;

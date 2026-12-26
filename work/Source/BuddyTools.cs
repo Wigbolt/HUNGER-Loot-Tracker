@@ -21,7 +21,7 @@ partial class Loot {
             var file=new FileInfo(Path.Combine(AppContext.BaseDirectory,"buddy-bids.local.json"));
             if(!file.Exists || file.Length>1000000)return result;
             foreach(var b in JsonSerializer.Deserialize<Bid[]>(File.ReadAllBytes(file.FullName))??Array.Empty<Bid>()){
-                if(b==null || string.IsNullOrWhiteSpace(b.Name) || b.Quantity<=0 || b.Price<=0)continue;
+                if(!ValidOrder(b))continue;
                 if(!result.TryGetValue(b.Name,out var list))result[b.Name]=list=new();
                 list.Add(b);
             }

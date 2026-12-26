@@ -16,6 +16,7 @@ partial class Loot {
         public const float Unit=1.77f;
         sealed class TabState {
             public int Offset,Sort,Page,Selected;
+            public bool Pending;
             public string Search="";
             public (string Section,int Slot) Choice;
             public bool Matches(TraderQuote q)=>Choice==(q.Section,q.Slot);
@@ -121,7 +122,7 @@ partial class Loot {
         public int PlayerCount=>players.Count;
         public string SelectedName=>Selection?.Name;
         public Bid SelectedOffer=>Selection?.Name is string name&&!buying?players.GetValueOrDefault(name):null;
-        TraderQuote Selection=>visibleRows.ElementAtOrDefault(selected);
+        TraderQuote Selection=>ActiveTab.Pending?null:visibleRows.ElementAtOrDefault(selected);
         // Even the large list must leave the trader name, rank and timer readable.
         public int TopY=>folded?1234:expanded&&!buying?316:Math.Max(buying?676:494,
             stock.Length==0?0:stock.Max(r=>TraderSlot(r.Slot-1,view.StockY).Bottom)+44);
@@ -217,7 +218,7 @@ partial class Loot {
                 if(best is not int predicted)continue;
                 int baseline=Math.Max(local,predicted);
                 foreach(var b in orders){
-                    if(b.Side!="buy"||b.Negotiable||b.Quantity<=0||b.Count<=0||
+                    if(!MarketRules.ValidOrder(b)||b.Side!="buy"||b.Negotiable||
                         b.Price<baseline+100L||b.Price*5L<baseline*6L)continue;
                     if(b.Captured>now&&b.Captured<b.Expires&&(nextCapture==null||b.Captured<nextCapture))
                         nextCapture=b.Captured;
@@ -265,16 +266,21 @@ partial class Loot {
                 tab.Offset=Math.Clamp(tab.Offset,match-page+1,match);
             tab.Page=page;
             tab.Offset=reset?0:Math.Clamp(tab.Offset,0,Math.Max(0,visibleRows.Length-page));
-            // An unconfirmed screen list omits sections above the viewport. Keep
-            // only the slot key until it returns, without pointing at another row.
+            // A title change also needs two matching screen reads. Preserve the
+            // slot and page while pending, never a quote or a filtered-out row.
             if(!reset&&match<0&&!buying&&Includes(tab.Choice.Section)&&view.ScrollY is int scroll&&
-                !VisibleBid(BidSlot(tab.Choice,scroll).Y))SelectRow(-1);
+                (!VisibleBid(BidSlot(tab.Choice,scroll).Y)||
+                 bag.Source=="Screen"&&!Array.Exists(sell,tab.Matches)&&HasSellSlot(openingBids)))SelectRow(-1);
             else SelectRow(reset||match<0?tab.Offset:match);
         }
+        bool HasSellSlot(TraderBid[] bids)=>bids!=null&&Array.Exists(bids,b=>sellTab.Choice==(b.Section,b.Slot));
         void SelectRow(int i){
-            selected=i;
             var q=visibleRows.ElementAtOrDefault(i);
-            if(i>=0)ActiveTab.Choice=q==null?default:(q.Section,q.Slot);
+            ActiveTab.Pending=i<0;
+            if(!ActiveTab.Pending){
+                selected=i;
+                ActiveTab.Choice=q==null?default:(q.Section,q.Slot);
+            }
             DirectOffers=ItemOffers(q);
             if(ranks.Length<2)RateSource=ItemSource;
         }
@@ -359,6 +365,8 @@ partial class Loot {
             var stable=next.Bids.Where(b=>b.Copper>0 && Array.IndexOf(previous,b)>=0).ToArray();
             if(stable.Length==0)return null;
             var visible=Snapshot(next with {Bids=stable},now,"Screen") with {Restock=null};
+            // A pending bid can disappear without changing any confirmed row.
+            if(sellTab.Pending&&HasSellSlot(previous)&&!HasSellSlot(next.Bids))return visible;
             return bag?.Source=="Screen" && bag.Inventory.SequenceEqual(visible.Inventory) &&
                 bag.Stock.SequenceEqual(visible.Stock)?bag:visible;
         }

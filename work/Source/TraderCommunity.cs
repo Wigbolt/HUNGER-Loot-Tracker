@@ -423,7 +423,11 @@ partial class Loot {
             if(SaveCommunityChoice(form,pilot,share.Checked?2:read.Checked?1:0))form.DialogResult=DialogResult.OK;
         };
         form.AcceptButton=save;
+        var cancel=ReportButton(form,"Cancel",262,260,140);
+        cancel.DialogResult=DialogResult.Cancel;
+        form.CancelButton=cancel;
         form.Controls.AddRange([off,read,share,details]);
+        form.ActiveControl=share.Checked?share:read.Checked?read:off;
         form.ShowDialog(owner);
     }
     TraderPilot Pilot=>pilot??=new(Path.Combine(Path.GetDirectoryName(positionFile),"TraderCommunity"),

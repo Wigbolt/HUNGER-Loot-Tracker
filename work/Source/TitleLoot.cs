@@ -131,6 +131,14 @@ partial class Loot {
 
     bool ResolveSlotNames(Reading old,Reading current,TitleLoot hint,Bitmap frame){
         if(start==null || old==null)return false;
+        // An accepted hidden-box reading already saw the exact title outside.
+        // Losing it from the bag later is not proof of a return to the box.
+        if(old.valid && old.cachedBox && old.ambiguous && !old.lockboxVisible &&
+           savedBox is {item:{max:1} stored,count:1,sharedIcon:not null} &&
+           !old.slots.Exists(e=>e.slot==100) &&
+           old.slots.Count(e=>e.slot<100 && e.item==stored && e.count==1 &&
+               e.sharedIcon==savedBox.sharedIcon)>boxOutsideCount)
+            savedBox=null;
         if(hint is {Container:false} && !current.slots.Exists(e=>e.sharedIcon==hint.Family && e.bounds==hint.Source)){
             // A tooltip can obscure the Tab grid until the next accepted scan is
             // the right-hand bag. Match the same logical slot, never the icon alone.

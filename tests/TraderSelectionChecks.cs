@@ -51,6 +51,44 @@ partial class Loot {
             Console.WriteLine("PASS scrolled Sell selection, fresh prices, manual override and visible removal");
         }
 
+        public static void CheckPendingSellSlot(){
+            var now=DateTimeOffset.UnixEpoch.AddDays(1);
+            var view=new TraderView(new TraderShop("Eloise",3,null,[]),[new(2,"Recipe",1,100,false)]);
+            using var p=new TraderPanel();
+            TraderBid item=new("Items",3,"Recipe",1,100);
+            void Read(int dy,TraderBid current){
+                var bids=Enumerable.Range(1,20).Select(i=>i==3?current:item with {Slot=i}).Where(b=>b!=null).ToArray();
+                p.Prepare(view with {ScrollY=dy,Bids=bids},0,1f,null,null,null,null,now);
+            }
+            void Pending(){
+                if(p.Selection!=null||p.DirectOffers.Length!=0||p.MarkCounts()[(int)MarkKind.Selected]!=0)
+                    throw new Exception("Unconfirmed slot highlighted a different offer: "+p.Selection);
+            }
+            Read(0,item);Read(0,item);
+            p.HandleClick(120,103); // Identical titles and prices, sorted by name.
+            p.HandleClick(120,First+2*Line+9);
+            var closed=item with {Name=null};
+            Read(478,item);Read(478,closed);
+            Pending();
+            p.HandleClick(200,12);
+            if(p.Selection?.Section!="Stock")throw new Exception("Pending Sell blocked Buy");
+            p.HandleClick(80,12);
+            Pending();
+            Read(478,closed);
+            if(p.Selection is not {Section:"Items",Slot:3,Name:null})throw new Exception("Lost slot on mouse-out");
+            var fresh=item with {Name="Zinc",Copper=450};
+            Read(0,closed);Read(0,fresh);
+            Pending();
+            Read(0,fresh);
+            if(p.Selection is not {Slot:3,Name:"Zinc",Copper:450}||p.selected>=p.Offset+p.PageSize)
+                throw new Exception("Fresh slot left the viewport");
+            Read(0,closed);
+            Pending();
+            Read(0,null);
+            if(p.Selection==null||p.Selection.Slot==3)throw new Exception("Sold slot stayed pending");
+            Console.WriteLine("PASS timerless Sell across duplicate titles, hover, tabs, replacement and sale");
+        }
+
         public static void CheckBuyTimerGap(){
             var now=DateTimeOffset.UtcNow;
             var empty=new TraderSnapshot(now,"Live","Example",2,now.AddMinutes(2),[],[]);
@@ -96,6 +134,7 @@ partial class Loot {
     public static int CheckTraderSelection(){
         TraderPanel.CheckBuyTimerGap();
         TraderPanel.CheckScrolledSelection();
+        TraderPanel.CheckPendingSellSlot();
         var now=DateTimeOffset.UnixEpoch.AddDays(1);
         var view=new TraderView(new TraderShop("Eloise",3,TimeSpan.FromMinutes(8),[]),[]);
         foreach(bool buy in new[]{false,true}){

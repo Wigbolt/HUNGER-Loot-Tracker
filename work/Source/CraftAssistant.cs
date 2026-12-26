@@ -100,7 +100,7 @@ partial class Loot {
             if(Scanned)foreach(var s in stash.Slots.Values)
                 quantities[s.Name]=quantities.GetValueOrDefault(s.Name)+s.Units;
             var live=feed==null || !Scanned?Enumerable.Empty<Bid>():feed.Values.SelectMany(v=>v);
-            orders=live.Where(b=>b.Quantity>0 && b.Price>0 && Fresh(b,now))
+            orders=live.Where(b=>Fresh(b,now) && b.Price>0)
                 .OrderBy(b=>b.Side=="buy"?-b.Price:b.Price).ToLookup(b=>b.Name,StringComparer.OrdinalIgnoreCase);
             expires=orders.SelectMany(g=>g).Select(b=>b.Expires<b.Captured.AddMinutes(15)?b.Expires:b.Captured.AddMinutes(15))
                 .DefaultIfEmpty(DateTimeOffset.MaxValue).Min();

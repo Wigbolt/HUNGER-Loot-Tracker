@@ -53,6 +53,26 @@ partial class Loot {
     [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="WindowFromPoint")]
     static extern IntPtr CommunityHit(Point point);
 
+    // Exercise WinForms dialog processing locally, without sending input to the desktop.
+    static void CheckCommunityKeys(Form options,TraderPilot client,string folder,bool cancel){
+        bool Key(Keys key){
+            var control=options.ActiveControl;
+            var message=Message.Create(control.Handle,0x100,(IntPtr)key,IntPtr.Zero);
+            return control.PreProcessMessage(ref message);
+        }
+        var radios=options.Controls.OfType<RadioButton>().OrderBy(b=>b.Top).ToArray();
+        int target=cancel?2:1;
+        for(int i=1;i<=target;i++)
+            if(!Key(Keys.Down) || options.ActiveControl!=radios[i] || !radios[i].Checked || client.Mode!=0)
+                throw new Exception("Arrow must change only the displayed choice");
+        if(!Key(cancel?Keys.Escape:Keys.Enter) ||
+            options.DialogResult!=(cancel?DialogResult.Cancel:DialogResult.OK))
+            throw new Exception("Community keyboard dismissal");
+        using var reopened=new TraderPilot(folder,new HttpClient(new PilotFixture()));
+        if(client.Mode!=(cancel?0:1) || reopened.Mode!=client.Mode)
+            throw new Exception("Community choice after keyboard dismissal");
+    }
+
     static void CheckCommunitySettings(){
         string folder=Directory.CreateTempSubdirectory("buddy-settings-").FullName;
         using var app=new Loot();
@@ -74,15 +94,21 @@ partial class Loot {
                     return;
                 }
                 var options=editor.OwnedForms.Single();
-                var apply=options.Controls.OfType<Button>().Single(b=>b.Text=="Apply");
-                var radio=options.Controls.OfType<RadioButton>().OrderBy(b=>b.Top).ElementAt(new[]{2,1,0,2}[step]);
-                foreach(Control c in new Control[]{radio,apply})
-                    if(CommunityHit(c.PointToScreen(new Point(12,c.Height/2)))!=c.Handle)
-                        throw new Exception("Community prices covered at "+c.Text);
-                radio.PerformClick();
-                if(step==3)options.Close();else apply.PerformClick();
-                if(client.Mode!=new[]{2,1,0,0}[step])throw new Exception("Apply or cancel lost choice");
-                if(++step<4){timer.Start();return;}
+                var selected=options.Controls.OfType<RadioButton>().OrderBy(b=>b.Top).ElementAt(client.Mode);
+                if(options.ActiveControl!=selected || !selected.Checked)
+                    throw new Exception("Community focus must start on the current choice");
+                if(step>=4)CheckCommunityKeys(options,client,folder,step==4);
+                else{
+                    var apply=options.Controls.OfType<Button>().Single(b=>b.Text=="Apply");
+                    var radio=options.Controls.OfType<RadioButton>().OrderBy(b=>b.Top).ElementAt(new[]{2,1,0,2}[step]);
+                    foreach(Control c in new Control[]{radio,apply})
+                        if(CommunityHit(c.PointToScreen(new Point(12,c.Height/2)))!=c.Handle)
+                            throw new Exception("Community prices covered at "+c.Text);
+                    radio.PerformClick();
+                    if(step==3)options.Close();else apply.PerformClick();
+                    if(client.Mode!=new[]{2,1,0,0}[step])throw new Exception("Apply or cancel lost choice");
+                }
+                if(++step<6){timer.Start();return;}
             }catch(Exception e){error=e.Message;}
             foreach(var editor in settings.OwnedForms){
                 foreach(var child in editor.OwnedForms)child.Close();
@@ -96,8 +122,8 @@ partial class Loot {
         };
         settings.ShowDialog();
         Directory.Delete(folder,true);
-        if(error!=null || step!=4)throw new Exception(error??"Skipped community settings");
-        Console.WriteLine("PASS Settings > Trading Post > Community prices hit testing, Apply and cancel");
+        if(error!=null || step!=6)throw new Exception(error??"Skipped community settings");
+        Console.WriteLine("PASS Settings > Trading Post > Community prices hit testing, Apply, cancel and keyboard");
     }
 
     // Synthetic snapshots and in-process HTTP handlers only. No user overrides or dialogs.

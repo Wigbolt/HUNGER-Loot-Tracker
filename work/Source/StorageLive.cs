@@ -101,7 +101,7 @@ partial class Loot {
     }
     static Holding[] Holdings(Storage store,ILookup<string,Bid> bids)=>store.Slots.Values.GroupBy(p=>p.Name)
         .Select(group=>new Holding(group.Key,group.Sum(p=>(long)p.Units),group.First().Price,
-            bids[group.Key].Where(b=>b.Side=="buy" && b.Quantity>0).OrderByDescending(b=>b.Price).ToArray()))
+            bids[group.Key].Where(b=>ValidOrder(b) && b.Side=="buy").OrderByDescending(b=>b.Price).ToArray()))
         .OrderByDescending(x=>x.Profit.extra).ThenByDescending(x=>x.Demand).ThenBy(x=>x.Name).ToArray();
 
     void RecordStorage(Storage current,bool weapons=false){

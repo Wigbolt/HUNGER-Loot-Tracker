@@ -33,6 +33,8 @@ jobs:
         run: .\tests\ReplayResourceChecks.ps1
       - name: Verify native fixture labels and negative controls
         run: .\tests\FixtureManifest.ps1 -SelfTest
+      - name: Replay focus changes during asynchronous scans
+        run: .\tests\ScanWindowRaceChecks.ps1
       - name: Check raids, missed transitions and connector pixels
         run: .\tests\RaidChecks.ps1
       - name: Simulate inventory changes

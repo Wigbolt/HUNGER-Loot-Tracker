@@ -76,6 +76,23 @@ try {
     $empty=& $pairScript -BeforeFolder "$root/A" -AfterFolder "$root/B"
     if($empty.MissingVsBefore -ne 12 -or $empty.AfterNoPanel -ne 25 -or $empty.Matched -or
        $null -ne $empty.AfterP99ms){throw 'Silent total panel loss'}
+    # Rescore a one-Hz clip. Timing pairs include unchanged inventory snapshots.
+    Copy-Item $file "$root/B/performance.csv" -Force
+    foreach($side in 'A','B'){
+        @('ms';0..24 | ForEach-Object {500+1000*$_}) | Set-Content "$root/$side/results.tsv"
+    }
+    $rows=@(Import-Csv "$root/A/frames.tsv" -Delimiter "`t")
+    foreach($row in $rows){$row.ms=500+([int]$row.ms-62)*8}
+    $rows | Export-Csv "$root/A/frames.tsv" -Delimiter "`t"
+    foreach($row in $rows){$row.micros=[int]$row.micros-100}
+    $rows[0].valid=0
+    $rows | Export-Csv "$root/B/frames.tsv" -Delimiter "`t"
+    try { & $pairScript -BeforeFolder "$root/A" -AfterFolder "$root/B"; throw 'Accepted wrong cadence' }
+    catch { if($_.Exception.Message -ne 'Expected consecutive samples at 8 Hz'){throw} }
+    $one=& $pairScript -BeforeFolder "$root/A" -AfterFolder "$root/B" -Fps 1
+    if($one.InventoryPairs -ne 12 -or $one.InventoryFreshPairs -ne 11 -or $one.InventoryFaster -ne 12 -or
+       $one.InventoryDeltaP50ms -ne -0.1 -or $one.MaxRecoveryMs -ne 2000){throw 'One-Hz paired timing mismatch'}
+    Write-Output 'PASS explicit 1 Hz, default cadence guard and paired inventory timing'
     Write-Output 'PASS paired coverage, p99, recovery, resource counters, timestamp mismatch and total panel loss'
 } finally {
     foreach($side in 'A','B'){

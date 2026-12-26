@@ -39,12 +39,19 @@ internal static class SetupStore {
         return value;
     }
     internal static void Save(string path,SetupOptions options)=>Save(path,options,null,null,null);
-    internal static void Save(string path,SetupOptions options,string stylePath,string style,Action saveProfile){
+    internal static void Save(string path,SetupOptions options,string stylePath,string style,Action saveProfile,Action applied=null){
         if(options?.Hidden==null)throw new JsonException("Invalid hidden profession list");
+        // A later save must not land between publication and rollback or HUD application.
+        // Like RunSingle, use handle lifetime, so even a reentrant caller cannot enter.
+        var key=System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToUpperInvariant());
+        string id=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(key));
+        using var guard=new System.Threading.Mutex(false,@"Local\HungerLootTracker.Setup."+id,out bool first);
+        if(!first)throw new IOException("Preferences are already being saved. Please try again.");
         string json=JsonSerializer.Serialize(options);
         void SaveOptions()=>WriteThen(path,json,saveProfile);
         if(style==null)SaveOptions();
         else WriteThen(stylePath,style,SaveOptions);
+        applied?.Invoke();
     }
 
     // Keep the replaced file until the remaining writes succeed. This handles

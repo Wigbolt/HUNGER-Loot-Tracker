@@ -161,14 +161,16 @@ partial class Loot {
     }
 
     static void SaveWelcome(string path,SetupOptions options,string stylePath,HudStyle current,int mode,
-        Action<HudStyle> applyStyle,Action saveProfile){
+        Action<HudStyle> applyStyle,Action saveProfile,Action applyPreferences=null){
         HudStyle next=null;
         if(mode>=0 && current.mode!=mode){
             next=HudStyle.Parse(current.Encode());
             next.mode=mode;
         }
-        SetupStore.Save(path,options,stylePath,next?.Encode(),saveProfile);
-        if(next!=null)applyStyle(next);
+        SetupStore.Save(path,options,stylePath,next?.Encode(),saveProfile,()=>{
+            if(next!=null)applyStyle(next);
+            applyPreferences?.Invoke();
+        });
     }
 
     Form WelcomeWindow(bool returning,string preferencesPath=null,int initialPage=-1){
@@ -327,8 +329,8 @@ partial class Loot {
                 if(preferencesPath!=null)SetupStore.Save(preferencesPath,options);
                 else{
                     SaveWelcome(SetupPath,options,StylePath,hud.style,mode,ApplyStyle,
-                        editing && selectedProfile!=ActiveTraderProfile?()=>SwitchTraderProfile(selectedProfile):null);
-                    ApplyPreferences(options,mode,editing);
+                        editing && selectedProfile!=ActiveTraderProfile?()=>SwitchTraderProfile(selectedProfile):null,
+                        ()=>ApplyPreferences(options,mode,editing));
                 }
                 form.DialogResult=DialogResult.OK;
             }catch(Exception ex)when(ex is IOException or UnauthorizedAccessException){

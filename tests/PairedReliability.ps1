@@ -8,13 +8,15 @@ param(
     [Parameter(Mandatory,ParameterSetName='Report')][string]$BeforeFolder,
     [Parameter(Mandatory,ParameterSetName='Report')][string]$AfterFolder,
     [string]$FFmpegPath='ffmpeg.exe',[ValidateRange(1,50)][int]$Pairs=5,
+    [ValidateSet(1,8)][int]$Fps=8,
     [ValidateRange(0,86400000)][int]$StartMs=0,[ValidateRange(125,3600000)][int]$DurationMs=30000
 )
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/ReplayResources.ps1"
+$stepMs=1000/$Fps
 
 function Read-PanelRun($dir) {
-    $perf=Measure-ReplayResources $dir 8
+    $perf=Measure-ReplayResources $dir $Fps
     $samples=@(Import-Csv -LiteralPath "$dir/results.tsv" -Delimiter "`t" | ForEach-Object { $_.ms })
     if(!$perf -or $samples.Count -ne $perf['Frames processed']){throw 'Incomplete offered frame stream'}
     $timeline=[Collections.Generic.HashSet[string]]::new()
@@ -40,12 +42,15 @@ function Compare-PanelRuns($left,$right) {
     $b=Read-PanelRun $right
     if(($a.Times -join ',') -ne ($b.Times -join ',')){throw 'Replay timeline mismatch'}
     for($i=1;$i -lt $a.Times.Count;$i++){
-        if([int]$a.Times[$i]-[int]$a.Times[$i-1] -ne 125){throw 'Expected consecutive samples at 8 Hz'}
+        if([int]$a.Times[$i]-[int]$a.Times[$i-1] -ne $stepMs){throw "Expected consecutive samples at $Fps Hz"}
     }
     $result=[ordered]@{Offered=$a.Times.Count;MissingVsBefore=0;AddedVsBefore=0;ChangedPanel=0;ChangedReading=0
         LostValid=0;Recovered=0;Unrecovered=0;MaxRecoveryMs=$null;ChangedPanelData=0}
     # A missing detection is relative to A. Gameplay with no panel on either side is neutral.
     $gap=$null
+    $inventory=[Collections.Generic.List[long]]::new()
+    $result.InventoryFreshPairs=0
+    $result.InventoryFaster=0
     foreach($ms in $a.Times){
         $old=$a.Frames[$ms]
         $new=$b.Frames[$ms]
@@ -56,6 +61,13 @@ function Compare-PanelRuns($left,$right) {
         if($old -and $new -and $old.panel -eq $new.panel){
             $a.Panels.Add([long]$old.micros)
             $b.Panels.Add([long]$new.micros)
+            # A difference of marginal medians can compare two unrelated frames.
+            if($old.panel -eq 'inventory'){
+                $delta=[long]$new.micros-[long]$old.micros
+                $inventory.Add($delta)
+                if($delta -lt 0){$result.InventoryFaster++}
+                if($old.valid -eq '1' -and $new.valid -eq '1'){$result.InventoryFreshPairs++}
+            }
             foreach($key in 'loot','coins','key','items','tags','box','protected','title','missing','unknown','stacks'){
                 if($old.$key -cne $new.$key){$result.ChangedPanelData++;break}
             }
@@ -85,6 +97,11 @@ function Compare-PanelRuns($left,$right) {
     if($null -ne $gap){$result.Unrecovered++}
     $result.Matched=$a.Cost.Count
     $result.MatchedPanels=$a.Panels.Count
+    $result.InventoryPairs=$inventory.Count
+    $result.InventoryDeltaP50ms=if($inventory.Count){
+        $inventory.Sort()
+        $inventory[[int][math]::Ceiling($inventory.Count/2)-1]/1000
+    }
     foreach($name in 'Before','After'){
         $run=if($name -eq 'Before'){$a}else{$b}
         $run.Cost.Sort()
@@ -111,14 +128,14 @@ function Compare-PanelRuns($left,$right) {
 
 if($PSCmdlet.ParameterSetName -eq 'Report'){Compare-PanelRuns $BeforeFolder $AfterFolder;return}
 & "$PSScriptRoot/Require-IdleGame.ps1"
-if($DurationMs%125){throw 'Use whole 125 ms samples at 8 Hz'}
+if($DurationMs%$stepMs){throw "Use whole $stepMs ms samples at $Fps Hz"}
 $root=(Resolve-Path "$PSScriptRoot/..").Path
 $clip=(Get-Item -LiteralPath $Video).FullName
 $ff=(Get-Command $FFmpegPath -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 $out=(New-Item -ItemType Directory -Path "$env:TEMP/hb-pairs-$([guid]::NewGuid().ToString('N'))").FullName
 Write-Host "Replay output $out"
 $meta=[ordered]@{VideoHash=(Get-FileHash -LiteralPath $clip).Hash;Decoder=(Get-FileHash -LiteralPath $ff).Hash
-    Fps=8;StartMs=$StartMs;DurationMs=$DurationMs;Pairs=$Pairs;Prepared=$env:HB_REPLAY_PREPARE;Worker=$env:LOOT_REPLAY_WORKER}
+    Fps=$Fps;StartMs=$StartMs;DurationMs=$DurationMs;Pairs=$Pairs;Prepared=$env:HB_REPLAY_PREPARE;Worker=$env:LOOT_REPLAY_WORKER}
 $harness='Replay.cs','ReplayPerformance.cs','PriceReplay.cs','FixtureInput.cs','Stage-Input.ps1'
 $meta.Harness=@{}
 foreach($name in $harness){$meta.Harness[$name]=(Get-FileHash -LiteralPath "$PSScriptRoot/$name").Hash}
@@ -147,11 +164,11 @@ for($i=1;$i -le $Pairs;$i++){
     foreach($side in $order){
         & "$PSScriptRoot/Require-IdleGame.ps1"
         $dir=(New-Item -ItemType Directory "$out/$i-$side").FullName
-        & "$out/$side/bin/Replay.exe" $ff $clip 8 "$dir/frames.tsv" --record $StartMs $DurationMs *> "$dir/run.log"
+        & "$out/$side/bin/Replay.exe" $ff $clip $Fps "$dir/frames.tsv" --record $StartMs $DurationMs *> "$dir/run.log"
         if($LASTEXITCODE){throw "Discard incomplete replay ($LASTEXITCODE). See $dir/run.log"}
     }
     $row=Compare-PanelRuns "$out/$i-Before" "$out/$i-After"
-    if($row.Offered -ne $DurationMs/125){throw 'Short input. Choose a complete clip interval.'}
+    if($row.Offered -ne $DurationMs/$stepMs){throw 'Short input. Choose a complete clip interval.'}
     if(!$row.MatchedPanels){Write-Warning 'No common panels. Timings unavailable.'}
     $row | Select-Object @{n='Pair';e={$i}},@{n='First';e={$order[0]}},* | Export-Csv "$out/pairs.csv" -Append
     Write-Host "Pair $i, $($row.Matched) valid matches, $($row.LostValid) lost"

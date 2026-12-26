@@ -59,10 +59,23 @@ partial class Loot {
         public string Hint(string name){
             if(Mode==0 || string.IsNullOrEmpty(name) || Prices is not {Length:>0} candidates)return null;
             var now=Now;
-            var best=candidates.Where(v=>visits.TryGetValue(v.Vendor,out var visit) && visit.Allows(v,now))
-                .MaxBy(v=>v.Roll.Value*(95+5*v.Rank));
-            if(best==null || TraderPrediction(name,best.Rank,best.Roll.Value) is not int bid)return null;
-            return $"Est. {TraderPanel.Ask(bid)}  ·  {best.Vendor} R{best.Rank}";
+            return BestHint(name,candidates.Where(v=>visits.TryGetValue(v.Vendor,out var visit) && visit.Allows(v,now)));
+        }
+        internal static string BestHint(string name,IEnumerable<PilotResult> eligible){
+            if(TraderBaseCopper(name) is not int price)return null;
+            // Equal nominal rates can round to different amounts for a specific item.
+            PilotResult best=null;
+            (int Amount,int Rate) high=default;
+            foreach(var next in eligible){
+                int roll=next.Roll.Value;
+                var score=(TraderRoundedBid(price,next.Rank,roll),roll*(95+5*next.Rank));
+                if(best==null || score.CompareTo(high)>0 ||
+                    score==high && string.CompareOrdinal(next.Vendor,best.Vendor)<0){
+                    best=next;
+                    high=score;
+                }
+            }
+            return best==null?null:$"Est. {TraderPanel.Ask(high.Amount)}  ·  {best.Vendor} R{best.Rank}";
         }
         CancellationTokenSource stop=new();
         DateTimeOffset enabledAt,nextRead;

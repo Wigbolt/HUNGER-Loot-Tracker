@@ -3119,10 +3119,16 @@ partial class Loot : Form
             wideEnd=System.Diagnostics.Stopwatch.GetTimestamp();
             if(IsDisposed || Disposing)return;
             RecheckScanWindow();
+            bool lostFocus=GetForegroundWindow()!=target;
             if(displayDirty || generation!=epoch || busy || ending || !automatic.Checked || !Enabled ||
-               !hud.locked || recipeBook!=null || GetForegroundWindow()!=target || preparedDisplay!=display ||
+               !hud.locked || recipeBook!=null || lostFocus || preparedDisplay!=display ||
                Screen.PrimaryScreen.Bounds.Size!=display){
                 scanner.Invalidate(displayDirty || Screen.PrimaryScreen.Bounds.Size!=preparedDisplay);
+                if(lostFocus){
+                    SyncOverlay(false);
+                    DismissPrices();
+                    candidate="";
+                }
                 return;
             }
             sample.Wide=true;
@@ -3326,15 +3332,16 @@ partial class Loot : Form
                 sample.Path=wideFrame!=null?(full?"inventory":"container"):captureIssues.Checked?"diagnostic":scale!=1?"scaled":"gdi";
                 if(IsDisposed || Disposing)return;
                 RecheckScanWindow();
+                bool lostFocus=GetForegroundWindow()!=gameWindow;
                 if(displayDirty || generation!=version || before!=data || busy || ending || reported || !automatic.Checked ||
                     modeAtRead!=hud.style.mode || diagnostics!=captureIssues.Checked || overlayAtRead!=overlayEnabled ||
                     recipeBook!=null || inventoryOpen!=full || (full && ready==null) ||
-                    !hud.locked || !Enabled || GetForegroundWindow()!=gameWindow || Screen.PrimaryScreen.Bounds.Size!=preparedDisplay){
+                    !hud.locked || !Enabled || lostFocus || Screen.PrimaryScreen.Bounds.Size!=preparedDisplay){
                     scanner.Invalidate(displayDirty || Screen.PrimaryScreen.Bounds.Size!=preparedDisplay);
                     inventoryOpen=false;
                     currentPanelMeter=null;
                     panelMeter.Closed();
-                    if(GetForegroundWindow()!=gameWindow)SyncOverlay(false);
+                    if(lostFocus)SyncOverlay(false);
                     lastLayout=0;
                     candidate="";
                     DismissPrices();

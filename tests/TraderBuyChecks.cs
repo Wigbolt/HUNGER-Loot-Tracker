@@ -74,6 +74,14 @@ partial class Loot {
             "Conflicts stay scoped to rank and badge");
         Require(Advice(past,conflict,fresh,visit)?.Previous==900&&Advice(visit,fresh,conflict,past)?.Previous==900,
             "Clean restock restores comparison");
+        Init();
+        var louis=new PilotResult("Louis",2,now.AddHours(1).ToUnixTimeSeconds(),115,2,[]);
+        var eloise=louis with {Vendor="Eloise",Rank=4,Roll=105};
+        foreach(var order in new[]{new[]{louis,eloise},new[]{eloise,louis}}){
+            Require(TraderPilot.BestHint("Rapier",order)==$"Est. {TraderPanel.Ask(725)}  ·  Eloise R4","Higher rounded Rapier estimate");
+            Require(TraderPilot.BestHint("Lionne",order)==$"Est. {TraderPanel.Ask(8453)}  ·  Louis R2","Higher rounded Lionne estimate");
+            Require(TraderPilot.BestHint("unknown",order)==null,"Unknown hint");
+        }
         Console.WriteLine("PASS trader purchase comparison, restock, rank, badge, amount and percentage");
         return 0;
     }

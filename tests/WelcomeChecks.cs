@@ -67,9 +67,27 @@ partial class Loot {
             UserData.Write(style,current.Encode()+"\r\n");
             Block(style);Block(path);Block(profile,true);
             Block(path);Block(style);
+            // B must not report success and then get overwritten by A's rollback.
+            void Compete(){
+                try{SaveWelcome(path,original,style,current,2,Apply,null);}
+                catch(IOException){return;}
+                throw new Exception("Overlapping preferences accepted");
+            }
+            var failure=new IOException("Profile write failed");
+            var other=original.Copy();
+            other.Sound=true;
+            try{
+                SaveWelcome(path,other,style,current,3,Apply,()=>{
+                    System.Threading.Tasks.Task.Run(Compete).GetAwaiter().GetResult();
+                    throw failure;
+                });
+                throw new Exception("Profile failure ignored");
+            }catch(IOException e)when(ReferenceEquals(e,failure)){}
+            if(applied!=0 || !File.ReadAllBytes(path).SequenceEqual(json) || File.ReadAllText(style)!=current.Encode()+"\r\n")
+                throw new Exception("Concurrent rollback changed preferences");
             var retry=SetupStore.Load(path);
             retry.Sound=true;
-            SaveWelcome(path,retry,style,current,3,Apply,()=>UserData.Write(profile,"Second"));
+            SaveWelcome(path,retry,style,current,3,next=>{Compete();Apply(next);},()=>UserData.Write(profile,"Second"));
             if(applied!=1 || current.mode!=3 || current.opacity!=83 || File.ReadAllText(style)!=current.Encode() ||
                 !SetupStore.Load(path).Sound || SetupStore.Load(path).Hidden.Single()!="Cook" ||
                 File.ReadAllText(profile)!="Second" || dir.GetFiles().Length!=3)

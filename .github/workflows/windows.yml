@@ -37,6 +37,7 @@ jobs:
         run: |
           .\tests\TraderEvidenceChecks.ps1
           .\tests\CheckpointScore.ps1 -SelfTest
+          .\tests\TransferStreamChecks.ps1
       - name: Replay focus changes during asynchronous scans
         run: .\tests\ScanWindowRaceChecks.ps1
       - name: Check raids, missed transitions and connector pixels

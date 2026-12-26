@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 param([string]$Output,[string[]]$Builds,[object[]]$Cases)
 $ErrorActionPreference='Stop'
+. "$PSScriptRoot/TransferCounts.ps1"
 if(!$Builds.Count -or !$Cases.Count){throw 'Missing builds or replay cases'}
 function Percentile($sorted,$p){
     if($sorted.Count){[math]::Round($sorted[[math]::Ceiling($sorted.Count*$p)-1]/1000,3)}
@@ -69,8 +70,8 @@ $summary=foreach($case in $Cases){
                 if(!$before -or $p.box -ne $point.item){$missing++;$fail+='missed transfer'}
                 foreach($r in $data){
                     if([int]$r.ms -lt $point.transferFrom -or [int]$r.ms -gt $point.ms){continue}
-                    if(@(($r.items -split ';')|Where-Object { $_.EndsWith("=$($point.item)*$($point.quantity)") }).Count -gt 1){
-                        $duplicates++;$fail+='double transfer';break
+                    if($fail -notcontains 'double transfer' -and (Test-DuplicateTransfer $r $point $before)){
+                        $duplicates++;$fail+='double transfer'
                     }
                     if($before -and $r.loot -ne $before.loot -and $fail -notcontains 'value changed'){$fail+='value changed'}
                 }

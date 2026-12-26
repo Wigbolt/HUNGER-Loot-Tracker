@@ -84,7 +84,7 @@ foreach($case in $cases){
             Confirm-Idle
             $trial="$id-$rate"
             & "$PSScriptRoot/Run-Video.ps1" $build $dest $trial $file $Decoder $case.size $rate $start $length $hints
-            & "$PSScriptRoot/Check-Transfer.ps1" "$dest/$build/$trial" $case
+            & "$PSScriptRoot/Check-Transfer.ps1" "$dest/$build/$trial" $case -Samples $rate
         }
     }
     $number++

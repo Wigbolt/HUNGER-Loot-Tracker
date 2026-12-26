@@ -45,11 +45,13 @@ $clips=foreach($c in $Cases){
     foreach($old in $rows|Where-Object Build -ne $next.Build){
         foreach($key in 'P50','P95','P99','ContainerP50','InventoryP50','PeakMiB','CpuPct','ThreadBytes'){
             if(!$old.$key -or [double]$old.$key -le 0){continue}
-            $delta=[double]$next.$key-[double]$old.$key
-            $pct=100*$delta/[double]$old.$key
+            $missing=[string]::IsNullOrWhiteSpace($next.$key) -or
+                ($key -eq 'ThreadBytes' -and [int]$next.Inventory+[int]$next.Container -eq 0)
+            $delta=if(!$missing){[double]$next.$key-[double]$old.$key}
+            $pct=if(!$missing){100*$delta/[double]$old.$key}
             [pscustomobject]@{Id=$c.id;Reference=$old.Build;Candidate=$next.Build;Metric=$key
-                Absolute=[math]::Round($delta,4);Percent=[math]::Round($pct,2)
-                Status=if($pct -gt 5){'REVIEW'}else{'OK'}}
+                Absolute=if(!$missing){[math]::Round($delta,4)};Percent=if(!$missing){[math]::Round($pct,2)}
+                Status=if($missing -or $pct -gt 5){'REVIEW'}else{'OK'}}
         }
     }
 }

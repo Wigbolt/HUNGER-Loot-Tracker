@@ -78,7 +78,7 @@ partial class Loot
         dialog.Name="TrackerSettings";
         dialog.BackColor=AtlasInk;
         dialog.AutoScroll=true;
-        dialog.AutoScrollMinSize=new Size(724,654);
+        dialog.AutoScrollMinSize=new Size(698,654); // Leave the right margin for the vertical scrollbar.
         var hero=new SettingsHero { Bounds=new Rectangle(26,55,672,124),style=hud.style };
         dialog.Controls.Add(hero);
         hero.Click+=delegate {

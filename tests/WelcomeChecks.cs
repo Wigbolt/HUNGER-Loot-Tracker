@@ -6,6 +6,17 @@ using System.Windows.Forms;
 using System.Linq;
 
 partial class Loot {
+    static void CheckSetupViewport(Form dialog,int width){
+        // 720p, a 48 DIP taskbar and standard vertical bars at 125% / 150%.
+        var canvas=dialog.AutoScrollMinSize;
+        foreach(var (available,bar) in new[]{(606,21),(594,26)}){
+            int visible=width-(canvas.Height>available?bar:0);
+            if(!dialog.AutoScroll || canvas.Width>visible ||
+                dialog.Controls.Cast<Control>().Any(c=>c.Right>canvas.Width || c.Bottom>canvas.Height))
+                throw new Exception($"Setup needs horizontal scrolling at {width}x{available}: {dialog.Text}");
+        }
+    }
+
     static void CheckWelcome(){
         if(WelcomeFor("",false,0,false)!=WelcomeKind.First ||
             WelcomeFor("crafting-v1",true,1,true)!=WelcomeKind.Returning ||
@@ -120,6 +131,7 @@ partial class Loot {
         foreach(bool returning in new[]{true,false}){
             var path=Path.Combine(folder,"tour-test-"+Guid.NewGuid()+".json");
             using var form=app.WelcomeWindow(returning,path);
+            CheckSetupViewport(form,940);
             form.Opacity=0;
             form.ShowInTaskbar=false;
             form.Show();
@@ -188,6 +200,7 @@ partial class Loot {
                         restarted.autoReport!=saved.AutoEnd || restarted.matchAlerts!=saved.MatchAlerts)
                         throw new Exception("Restored preferences");
                     using var edit=restarted.WelcomeWindow(false,path,3);
+                    CheckSetupViewport(edit,940);
                     edit.Opacity=0;
                     edit.ShowInTaskbar=false;
                     edit.Show();

@@ -118,14 +118,34 @@ partial class Loot {
         board.Add(visit with {Vendor="Eloise"});
         var shop=new TraderView(new("Louis",1,TimeSpan.FromHours(1),[]),[]);
         var bid=new Bid("Bronze Key",700,1,now.AddMinutes(2),now);
-        var market=new Dictionary<string,List<Bid>>{{bid.Name,[bid]}};
+        var market=new Dictionary<string,List<Bid>>{{bid.Name,[bid,bid with {Price=900,Count=0}]}};
         using var panel=new TraderPanel();
-        void Read(int seconds)=>panel.Prepare(shop,0,1,visit,board,null,null,now.AddSeconds(seconds),market);
+        bool Read(double seconds)=>panel.Prepare(shop,0,1,visit,board,null,null,now.AddSeconds(seconds),market);
         Read(0);
         if(panel.SelectedOffer!=bid)throw new Exception("Expected initial Trading Post bid");
         market.Clear(); // MarketSync clears the existing snapshot on rejection.
         Read(1);
         if(panel.SelectedOffer!=null||panel.PlayerCount!=0)throw new Exception("Cleared Trading Post bid still displayed");
+        if(Read(2))throw new Exception("Empty book refreshed without a change");
+        var delayed=bid with {Captured=now.AddSeconds(4)};
+        market=new(){{bid.Name,[delayed]}};
+        Read(3);
+        if(panel.PlayerCount!=0 || !Read(9) || panel.SelectedOffer!=delayed)
+            throw new Exception("Future bid missing five seconds after activation");
+        var higher=bid with {Price=900,Captured=now.AddSeconds(11.5),Expires=now.AddSeconds(13)};
+        market[bid.Name].Add(higher);
+        Read(10);
+        Read(11.25);
+        if(panel.SelectedOffer!=delayed || !Read(11.5) || panel.SelectedOffer!=higher || Read(11.75))
+            throw new Exception("Appended bid did not replace the lower bid exactly at capture");
+        if(!Read(13) || panel.SelectedOffer!=delayed)throw new Exception("Lost lower bid at expiry");
+        panel.HandleClick(100,150); // Select the second inventory row in the offline panel.
+        var silver=bid with {Name="Silver Key",Price=1800,Captured=now.AddSeconds(16)};
+        market=new(){{bid.Name,[delayed]},{silver.Name,[silver]}};
+        Read(14);
+        if(panel.SelectedName!=silver.Name || panel.SelectedOffer!=null || Read(15) ||
+           !Read(16) || panel.SelectedOffer!=silver || panel.PlayerCount!=2 || Read(17))
+            throw new Exception("Market refresh lost selection or redrew an unchanged book");
     }
     static void CheckTradingPost(){
         CheckWithdrawnBid();

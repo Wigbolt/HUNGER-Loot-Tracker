@@ -111,6 +111,8 @@ partial class Loot {
         readonly Dictionary<string,Bid> players=new(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<string,int> playerBaselines=new(StringComparer.OrdinalIgnoreCase);
         Dictionary<string,List<Bid>> orderBook;
+        readonly Dictionary<string,(List<Bid> Orders,int Count)> watchedOrders=new();
+        DateTimeOffset? nextCapture;
         DateTimeOffset marketTime;
         bool playersOnly;
         Bid pressedBid;
@@ -192,6 +194,14 @@ partial class Loot {
             RefreshRows(true);
             if(Visible)LayoutPanel();
         }
+        // On the existing second tick, check only the lists relevant to the inventory.
+        bool OrdersChanged(){
+            foreach(var (name,old) in watchedOrders){
+                var orders=orderBook.GetValueOrDefault(name);
+                if(orders!=old.Orders||(orders?.Count??0)!=old.Count)return true;
+            }
+            return false;
+        }
         // Fixed buy orders are per unit. Never multiply a price by a bag capacity or a stack badge.
         void CheckPlayers(IEnumerable<TraderQuote> items){
             players.Clear();
@@ -199,13 +209,19 @@ partial class Loot {
             if(orderBook==null)return;
             var now=marketTime;
             foreach(var q in items){
-                if(q.Name==null||q.Copper is not int local||local<=0||!orderBook.TryGetValue(q.Name,out var orders))continue;
+                if(q.Name==null||q.Copper is not int local||local<=0)continue;
+                var orders=orderBook.GetValueOrDefault(q.Name);
+                watchedOrders[q.Name]=(orders,orders?.Count??0);
+                if(orders==null)continue;
                 int? best=ItemOffers(q).FirstOrDefault()?.Copper??ranks.FirstOrDefault()?.Bid(q);
                 if(best is not int predicted)continue;
                 int baseline=Math.Max(local,predicted);
                 foreach(var b in orders){
-                    if(b.Side!="buy"||b.Negotiable||b.Quantity<=0||!MarketRules.Fresh(b,now)||
+                    if(b.Side!="buy"||b.Negotiable||b.Quantity<=0||b.Count<=0||
                         b.Price<baseline+100L||b.Price*5L<baseline*6L)continue;
+                    if(b.Captured>now&&b.Captured<b.Expires&&(nextCapture==null||b.Captured<nextCapture))
+                        nextCapture=b.Captured;
+                    if(!MarketRules.Fresh(b,now))continue;
                     if(!players.TryGetValue(q.Name,out var prior)||b.Price>prior.Price){
                         players[q.Name]=b;
                         playerBaselines[q.Name]=baseline;
@@ -220,6 +236,8 @@ partial class Loot {
             return kind==null?"Hover in shop":kind+" · Hover in shop";
         }
         void RefreshRows(bool reset=false){
+            nextCapture=null;
+            watchedOrders.Clear();
             sell=SellRows(bag,Equipment,Toolbelt);
             // Keep only navigation state while the journal verifies a new reading.
             if(!buying && bag==null){visibleRows=[];players.Clear();DirectOffers=[];return;}
@@ -247,13 +265,16 @@ partial class Loot {
                 tab.Offset=Math.Clamp(tab.Offset,match-page+1,match);
             tab.Page=page;
             tab.Offset=reset?0:Math.Clamp(tab.Offset,0,Math.Max(0,visibleRows.Length-page));
-            if(reset||match<0)SelectRow(tab.Offset);
-            else SelectRow(match);
+            // An unconfirmed screen list omits sections above the viewport. Keep
+            // only the slot key until it returns, without pointing at another row.
+            if(!reset&&match<0&&!buying&&Includes(tab.Choice.Section)&&view.ScrollY is int scroll&&
+                !VisibleBid(BidSlot(tab.Choice,scroll).Y))SelectRow(-1);
+            else SelectRow(reset||match<0?tab.Offset:match);
         }
         void SelectRow(int i){
             selected=i;
             var q=visibleRows.ElementAtOrDefault(i);
-            ActiveTab.Choice=q==null?default:(q.Section,q.Slot);
+            if(i>=0)ActiveTab.Choice=q==null?default:(q.Section,q.Slot);
             DirectOffers=ItemOffers(q);
             if(ranks.Length<2)RateSource=ItemSource;
         }
@@ -307,7 +328,7 @@ partial class Loot {
                 if(x>=525)menu=3;
                 else if(!buying&&x<215){
                     if(x<119)Equipment=!Equipment;else Toolbelt=!Toolbelt;
-                    RefreshRows(true);
+                    RefreshRows(!Includes(sellTab.Choice.Section));
                 }else if(Visible){
                     int start=buying?10:220;
                     BeginSearch(RectangleToScreen(Rectangle.Round(new RectangleF(start*Unit*factor,(BottomY+6)*Unit*factor,(521-start)*Unit*factor,29*Unit*factor))));
@@ -374,6 +395,7 @@ partial class Loot {
             // The timer can reach zero before the next confirmed inventory capture.
             bool waiting=saved!=null&&!AtReset(saved)&&(next.Shop.Remaining==TimeSpan.Zero||saved.Restock<=now);
             bool rebuild=waiting!=awaitingRestock||changed||!ReferenceEquals(saved,bag)||index!=quotes||remote!=prices||market!=orderBook||
+                now>=nextCapture||
                 market is {Count:0}&&PlayerCount!=0|| // MarketSync clears the existing book on rejection.
                 sameCycle&&stock.Any(q=>q.Name==null && WithTitle(q).Name!=null)||
                 (view.Shop.Remaining==TimeSpan.Zero)!=(next.Shop.Remaining==TimeSpan.Zero);
@@ -392,7 +414,7 @@ partial class Loot {
             TraderRate[] current=waiting?[]:quotes?.Rates.Compare(bag,now,prices,next.Shop.Remaining==TimeSpan.Zero)??[];
             string source=current.Length>1&&current[0].Vendor!=bag.Vendor?current[0].SourceLabel(now):null;
             if(!rebuild&&same&&!moved&&ranks.SequenceEqual(current)&&DirectOffers.SequenceEqual(ItemOffers(Selection))&&
-               !players.Values.Any(b=>!MarketRules.Fresh(b,now)) && (ranks.Length>=2 || PlayerCount==0)){
+               !OrdersChanged() && !players.Values.Any(b=>!MarketRules.Fresh(b,now)) && (ranks.Length>=2 || PlayerCount==0)){
                 if(DirectOffers.Length>0)source=ItemSource;
                 if(RateSource==source)return false;
                 RateSource=source;
@@ -452,7 +474,7 @@ partial class Loot {
             }
         }
         protected override void OnVisibleChanged(EventArgs e){
-            if(!Visible){ClearIcons();CancelSearch();filters?.Hide();markers?.Hide();view=null;bag=null;openingBids=null;pressedBid=null;players.Clear();orderBook=null;}
+            if(!Visible){ClearIcons();CancelSearch();filters?.Hide();markers?.Hide();view=null;bag=null;openingBids=null;pressedBid=null;players.Clear();watchedOrders.Clear();nextCapture=null;orderBook=null;}
             base.OnVisibleChanged(e);
         }
         protected override void Dispose(bool disposing){

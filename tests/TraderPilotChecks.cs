@@ -58,6 +58,7 @@ partial class Loot {
         using var app=new Loot();
         using var client=app.pilot=new TraderPilot(folder,new HttpClient(new PilotFixture()));
         using var settings=app.SettingsWindow();
+        CheckSetupViewport(settings,724);
         using var timer=new System.Windows.Forms.Timer{Interval=80};
         int step=0;
         string error=null;
@@ -122,6 +123,7 @@ partial class Loot {
             using var client=new TraderPilot(folder,new HttpClient(fixture));
             if(choice=="existing-off")client.Configure(0);
             using var intro=app.TraderIntroduction(client);
+            CheckSetupViewport(intro,714);
             intro.Opacity=0;
             intro.ShowInTaskbar=false;
             intro.Shown+=delegate{

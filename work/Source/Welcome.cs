@@ -181,7 +181,7 @@ partial class Loot {
             Math.Min(940,area.Width-32),Math.Min(610,area.Height-54));
         form.Name="TrackerSettings";
         form.AutoScroll=true;
-        form.AutoScrollMinSize=new Size(940,610);
+        form.AutoScrollMinSize=new Size(910,610);
         var tabs=new List<SetupLink>();
         var pages=new List<(Control control,int page)>();
         for(int i=0;i<SetupPages.Length;i++){

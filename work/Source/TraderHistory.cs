@@ -413,7 +413,8 @@ partial class Loot {
         }
     }
 
-    static Rectangle BidBounds(TraderQuote q,int scrollY=0){
+    static Rectangle BidBounds(TraderQuote q,int scrollY=0)=>BidSlot((q.Section,q.Slot),scrollY);
+    static Rectangle BidSlot((string Section,int Slot) q,int scrollY){
         int i=q.Slot-1;
         int y=q.Section switch{"Items"=>723+i/10*152,"Equipment"=>480,_=>237};
         return new Rectangle(1302+i%10*112,y-scrollY,q.Section=="Toolbelt" && i<4?218:106,106);

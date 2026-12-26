@@ -60,7 +60,7 @@ partial class Loot {
         var area=Screen.FromControl(this).WorkingArea;
         var form=ReportWindow(Brand+"  /  What's new",Math.Min(width,area.Width-32),Math.Min(height,area.Height-54));
         form.AutoScroll=true;
-        form.AutoScrollMinSize=new Size(width,height);
+        form.AutoScrollMinSize=new Size(width-28,height);
         form.AccessibleDescription=$"First shop: {first} Next shop: {second}";
         var image=TraderPanel.IntroExample();
         form.Disposed+=delegate{image.Dispose();};

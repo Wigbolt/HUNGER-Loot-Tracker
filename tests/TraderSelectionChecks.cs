@@ -4,6 +4,53 @@ using System.Linq;
 
 partial class Loot {
     sealed partial class TraderPanel {
+        public static void CheckScrolledSelection(){
+            var now=DateTimeOffset.UnixEpoch.AddDays(1);
+            var view=new TraderView(new TraderShop("Eloise",3,null,[]),[]);
+            TraderBid item=new("Items",2,"Bag",1,100),gear=new("Equipment",2,"Purse",1,200),
+                tool=new("Toolbelt",5,"Knife",1,300);
+            using var p=new TraderPanel();
+            void Read(int dy,params TraderBid[] bids){
+                var frame=view with {ScrollY=dy,Bids=bids};
+                for(int i=0;i<2;i++)p.Prepare(frame,0,1f,null,null,null,null,now);
+            }
+            void Pick(int index)=>p.HandleClick(120,First+index*Line+9);
+            void Expect(TraderBid bid){
+                var q=p.Selection;
+                if(q?.Section!=bid?.Section||q?.Slot!=bid?.Slot||q?.Copper!=bid?.Copper)
+                    throw new Exception($"Scroll {p.CurrentScroll} selected {q} instead of {bid}");
+            }
+            Read(0,item,gear,tool);
+            p.HandleClick(60,p.FooterY);
+            p.HandleClick(160,p.FooterY);
+            Pick(1);
+            Expect(tool);
+            Read(64,item,gear);
+            Expect(null);
+            Read(478,item);
+            Expect(null);
+            Read(0,item,gear,tool with {Copper=350});
+            Expect(tool with {Copper=350});
+            Pick(0);
+            Read(306,item,gear);
+            Expect(gear);
+            Read(307,item);
+            Expect(null);
+            Read(478,item);
+            Pick(0);
+            Read(0,item,gear,tool);
+            Expect(item);
+            p.HandleClick(60,p.FooterY);
+            Expect(item);
+            p.HandleClick(60,p.FooterY);
+            Expect(item);
+            Pick(0);
+            Read(478,item);
+            Read(0,item,tool);
+            Expect(tool); // A visibly empty slot is no longer a pending selection.
+            Console.WriteLine("PASS scrolled Sell selection, fresh prices, manual override and visible removal");
+        }
+
         public static void CheckBuyTimerGap(){
             var now=DateTimeOffset.UtcNow;
             var empty=new TraderSnapshot(now,"Live","Example",2,now.AddMinutes(2),[],[]);
@@ -48,6 +95,7 @@ partial class Loot {
 
     public static int CheckTraderSelection(){
         TraderPanel.CheckBuyTimerGap();
+        TraderPanel.CheckScrolledSelection();
         var now=DateTimeOffset.UnixEpoch.AddDays(1);
         var view=new TraderView(new TraderShop("Eloise",3,TimeSpan.FromMinutes(8),[]),[]);
         foreach(bool buy in new[]{false,true}){

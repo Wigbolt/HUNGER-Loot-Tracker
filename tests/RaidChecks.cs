@@ -12,8 +12,10 @@ class RaidChecks
     {
         if(args.Length==1 && args[0]=="--scan-window"){SlideStartup.Main(["repeat","--expect-warm"]);return 0;}
         if(args.Length==2 && args[0]=="--native-anchors"){Loot.CheckNativeAnchors(args[1]);return 0;}
-        if(args.Length==2 && args[0]=="--false-grid"){
-            Loot.CheckFalseGrid(Path.Combine(args[1],"a-019.bmp"),Path.Combine(args[1],"a-049.bmp"));
+        if(args.Length==2 && args[0] is "--false-grid" or "--grid-hud"){
+            string scenery=Path.Combine(args[1],"a-019.bmp"),loot=Path.Combine(args[1],"a-049.bmp");
+            if(args[0]=="--false-grid")Loot.CheckFalseGrid(scenery,loot);
+            else Loot.CheckGridHud(scenery,loot);
             return 0;
         }
         if(args.Length==1 && args[0]=="--raid-fixtures"){Loot.CheckRaidFixtures();return 0;}

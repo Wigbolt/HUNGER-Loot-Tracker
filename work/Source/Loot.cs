@@ -3242,7 +3242,9 @@ partial class Loot : Form
             hoverReason = full || grid ? "header-lost" : pouch ? "pouch-only" : "no-panel";
             inventoryOpen = full;
             long syncStart=System.Diagnostics.Stopwatch.GetTimestamp(),syncMem=GC.GetAllocatedBytesForCurrentThread();
-            SyncOverlay(true,full,grid || pouch);
+            bool pendingHud=grid && overlayEnabled && !hud.Visible &&
+                DeferGridHud(wideFrame,viewLeft,hud.style.mode,readyForBag || start!=null);
+            SyncOverlay(true,full,(grid && !pendingHud) || pouch);
             panelMeter.syncTicks=System.Diagnostics.Stopwatch.GetTimestamp()-syncStart;
             panelMeter.syncBytes=GC.GetAllocatedBytesForCurrentThread()-syncMem;
             if (reported) { pulse.Interval = 145; return; }
@@ -3277,7 +3279,7 @@ partial class Loot : Form
             var frame = liveFrame;
             frame.Tag=scale==1 && ContainerOffset(preparedDisplay)==0?null:(object)preparedDisplay;
             {
-                bool left=captureIssues.Checked || (showPrices.Checked && hud.Visible);
+                bool left=captureIssues.Checked || (showPrices.Checked && (hud.Visible || pendingHud));
                 bool key=!containerRead && previousBag!=null && previousBag.Exists(e=>e.item.name=="Bronze Key");
                 var version=generation;
                 var modeAtRead=hud.style.mode;
@@ -3366,6 +3368,8 @@ partial class Loot : Form
                     grid=false;
                 }
                 if(captureIssues.Checked && GetForegroundWindow()!=gameWindow) return;
+                // Keep the first prices in this scan, after the focus and generation guards.
+                if(pendingHud && ConfirmGridHud(grid,ready))SyncOverlay(true,false,true);
                 currentPanel=captureIssues.Checked && (!full || Header(frame,88,168));
                 panelMeter.Switch(Stage.Other);
                 using(new Measure(Stage.Pixels))CachePixels(frame);

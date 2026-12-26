@@ -7,6 +7,19 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 partial class Loot {
+    // Only a hidden panel-dependent HUD needs corroboration. The raid probe
+    // already captured the coins, so this never requests another screen read.
+    static bool DeferGridHud(IPanelSamples source,int left,int mode,bool tracking){
+        if(source==null || default(PanelState).ShowsHud(mode,tracking) ||
+           !new PanelState(false,true).ShowsHud(mode,tracking))return false;
+        var (image,x,y)=source.Sample(PanelRecognition.Pouch,left);
+        return !PouchAnchor(image,x+12,y+12);
+    }
+
+    // A surviving pouch-only fallback has already passed the same-frame check.
+    static bool ConfirmGridHud(bool grid,PanelResult ready)=>
+        !grid || ready?.Reading is {valid:true,capacity:>=2};
+
     void SyncOverlay(bool focused,bool inventory=false,bool container=false)
     {
         if(!focused || !overlayEnabled || !hud.locked)ClearTrader();

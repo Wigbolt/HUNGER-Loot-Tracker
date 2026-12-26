@@ -1,3 +1,22 @@
+# HUNGER Buddy 1.0.0-rc.193
+
+Windows x64 · Unsigned local test build · LootTracker-1.0.0-rc.193.exe
+
+## Inventory and raid reports
+
+- Moving a split stack into your lockbox no longer counts the stack twice when its icon briefly appears in both places. A second lasting stack still counts.
+- Buddy checks faint Heavy Ammunition counters in containers and on inventory price labels. An unclear count can leave the price blank.
+- After a focus or display change, Buddy waits for fresh HUD readings to confirm a raid start.
+- If the history file is busy, confirming the same result again can recover the group size and game time from the first save attempt.
+
+## Stash and traders
+
+- A partial scan keeps the last full stash save when all readable slots and the capacity badge still agree. The live scan keeps showing its progress.
+- Buddy reads more scaled or dim capacity badges and narrow digits in trader prices. A stray number below an empty shop slot should no longer create an offer.
+- When the community price file is locked, Buddy keeps confirmed withdrawals in a separate local file if it can write to the folder.
+
+## Previous releases
+
 # HUNGER Buddy 1.0.0-rc.192
 
 Windows x64 · Unsigned local candidate · LootTracker-1.0.0-rc.192.exe

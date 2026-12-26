@@ -146,7 +146,12 @@ partial class Loot
                     else if (gb >= 20*n && 6*rg <= gb) scale = 10000;
                 }
             }
-            return new(left, right, scale);
+            var group = new Group(left, right, scale);
+            // Both the shop and bag segment at red > 94. A faint tens digit
+            // can disappear there. Veto the whole group, including retries.
+            if (scale != 0 && !Tiny && group.Length == 1 &&
+                TraderText.FaintOne(this, group.DigitX(0) - 8, y)) group.Scale = 0;
+            return group;
         }
 
         public IEnumerable<(int Position, Group[] Groups)> Prices(int rows=2)
@@ -417,6 +422,20 @@ partial class Loot
             scores[best]=0;
             foreach(float other in scores)if(topScore-other<.01f)return null;
             return topScore>=.98f?best:null;
+        }
+
+        internal static bool FaintOne(TraderPixels frame,int x,int y)
+        {
+            if (x < 1) return false;
+            for (int col = x + 2; col <= x + 6; col++)
+            {
+                if (frame.Red(col,y+5) is <= 50 or > 94 || frame.Red(col,y+11) is <= 50 or > 94) continue;
+                for (int dx = -1; dx <= 1; dx++)
+                    if (StraightStem(frame,x+dx,y) && Instance.Digit(frame.Shape(x+dx,y,8,15,34)) == 1)
+                        return true;
+                break;
+            }
+            return false;
         }
 
         // A clipped round glyph can leave a stem that resembles a 1.

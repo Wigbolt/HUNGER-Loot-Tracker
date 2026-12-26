@@ -329,11 +329,27 @@ partial class Loot {
             if(Directory.Exists(directory)){
                 foreach(var file in Directory.EnumerateFiles(directory,"*.json")){
                     try{
-                        var batch=UserData.ReadJson<TraderSnapshot[]>(file);
-                        if(batch==null || batch.Any(v=>v?.Vendor==null || v.Stock==null || v.Inventory==null ||
-                            v.Stock.Concat(v.Inventory).Any(q=>q?.Section==null)))throw new JsonException();
+                        // Keep intact visits even when another entry in the array is damaged.
+                        // The normal case still deserializes the entire batch in one pass.
+                        string json=File.ReadAllText(file);
+                        TraderSnapshot[] batch;
+                        try{batch=JsonSerializer.Deserialize<TraderSnapshot[]>(json);}
+                        catch(JsonException){
+                            using var doc=JsonDocument.Parse(json);
+                            if(doc.RootElement.ValueKind!=JsonValueKind.Array)throw;
+                            batch=new TraderSnapshot[doc.RootElement.GetArrayLength()];
+                            int i=0;
+                            foreach(var entry in doc.RootElement.EnumerateArray()){
+                                try{batch[i]=entry.Deserialize<TraderSnapshot>();}
+                                catch(JsonException){ /* Count the invalid entry below. */ }
+                                i++;
+                            }
+                        }
+                        if(batch==null)throw new JsonException();
                         foreach(var visit in batch){
-                            if(ConflictingRank(visit)){skipped++;continue;}
+                            if(visit?.Vendor==null || visit.Stock==null || visit.Inventory==null ||
+                                visit.Stock.Concat(visit.Inventory).Any(q=>q?.Section==null) ||
+                                ConflictingRank(visit)){skipped++;continue;}
                             rows.Add(visit);
                         }
                     }catch(Exception e)when(e is IOException or UnauthorizedAccessException or JsonException){

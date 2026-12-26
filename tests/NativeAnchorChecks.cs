@@ -15,8 +15,39 @@ static class NativeAnchorChecks {
 }
 
 partial class Loot {
+    static void CheckClippedGrid(){
+        const int pad=11;
+        using var tile=new Bitmap(36+2*pad,36+2*pad);
+        void Check(Point shift,int radius,int cover,int tolerance){
+            using(var g=Graphics.FromImage(tile)){
+                g.Clear(Color.Black);
+                int x=pad+shift.X,y=pad+shift.Y;
+                if(radius==0){
+                    // Bounds of the five bright cells in the 36 px loot icon.
+                    foreach(var r in new[]{new Rectangle(0,0,11,11),new Rectangle(12,0,12,11),
+                        new Rectangle(25,0,11,11),new Rectangle(12,13,12,10),new Rectangle(0,25,11,11)})
+                        g.FillRectangle(Brushes.White,x+r.X,y+r.Y,r.Width,r.Height);
+                }else foreach(var p in new[]{new Point(5,5),new Point(17,5),new Point(29,5),new Point(17,17),new Point(5,29)})
+                    g.FillRectangle(Brushes.White,x+p.X-radius,y+p.Y-radius,2*radius+1,2*radius+1);
+                if(cover>0)g.FillRectangle(Brushes.Black,x,y,36,cover);
+            }
+            var found=PanelRecognition.Locate(tile,pad,1);
+            if(found is not Point pnt || Math.Abs(pnt.X-shift.X)>tolerance || Math.Abs(pnt.Y-shift.Y)>tolerance)
+                throw new Exception($"Grid {shift} radius {radius} top {cover} got {found}");
+        }
+        foreach(int d in new[]{5,8}){
+            Check(new Point(d,0),3,0,0);
+            Check(new Point(0,d),3,0,0);
+        }
+        // Keep a covered top row from moving a near-edge grid into the interior.
+        Check(new Point(4,-7),4,2,1);
+        Check(new Point(5,-7),0,2,1);
+        Check(new Point(0,-5),4,2,1);
+    }
+
     internal static void CheckNativeAnchors(string folder){
         CheckPanelSamples();
+        CheckClippedGrid();
         var mode=CaptureMode.Raid;
         Bitmap Frame(string name)=>new Bitmap(Path.Combine(folder,name+".bmp"));
         using(var wide=new WideFrame(new(2560,720),mode)){

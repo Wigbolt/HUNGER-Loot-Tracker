@@ -24,6 +24,34 @@ partial class Loot {
         Console.WriteLine("PASS compressed copper, silver, gold and ambiguous colours");
     }
 
+    static void CheckTraderPricePrefix(){
+        // Render the same two price glyphs for the shop and bag, fading just the tens.
+        using var tile=new Bitmap(1200,480);
+        var pixels=new TraderPixels(tile,0);
+        var text=TraderText.Instance;
+        var field=typeof(TraderText).GetField("digits",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+        var digits=(List<(int Digit,float[] Shape)>)field.GetValue(text);
+        void Draw(int digit,int left,int peak){
+            var a=digits.First(t=>t.Digit==digit).Shape;
+            float max=a.Max();
+            for(int i=0;i<a.Length;i++){
+                int r=(int)Math.Round(34+(peak-34)*a[i]/max);
+                tile.SetPixel(left+i%8,459+i/8,Color.FromArgb(r,r-15,Math.Max(0,r-50)));
+            }
+        }
+        foreach(var (peak,expected) in new (int,int?)[]{(184,15),(95,15),(94,null),(0,5)}){
+            using(var g=Graphics.FromImage(tile))g.Clear(Color.Black);
+            if(peak>0)Draw(1,126,peak);
+            Draw(5,134,184);
+            var groups=pixels.Prices(1).Single().Groups;
+            var ask=text.PriceAt(pixels,459,groups)??FallbackPrice(pixels,459,groups,true)
+                ??text.PriceAt(pixels,459,groups,consensus:true);
+            var bid=TraderBidPrice(pixels,text,81,344,106);
+            if(ask!=expected || bid!=expected)
+                throw new Exception($"Leading 1 peak {peak}: ask {ask}, bid {bid}, expected {expected}");
+        }
+    }
+
     static void CheckTraderTransitions(){
         var now=DateTimeOffset.UnixEpoch;
         var end=now.AddMinutes(1);
@@ -102,6 +130,7 @@ partial class Loot {
     internal static void CheckTraderOffline(){
         Init();
         CheckTraderCurrencies();
+        CheckTraderPricePrefix();
         CheckTraderTransitions();
         CheckPanelOffsets();
     }

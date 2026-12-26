@@ -47,7 +47,7 @@ partial class Loot {
     }
     static int Recognize(List<Point> pts,bool money,bool single=false)=>
         Recognize(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(pts),money,single);
-    static int Recognize(ReadOnlySpan<Point> pts,bool money,bool single=false,double minimum=.74){
+    static int Recognize(ReadOnlySpan<Point> pts,bool money,bool single=false,double minimum=.74,bool requireAllInk=false){
         if(pts.Length==0)return -1;
         var sets=digitSets;
         var templates=money?sets.Money:single?sets.Single:sets.Stacks;
@@ -57,7 +57,7 @@ partial class Loot {
         mask.Clear();
         foreach(var p in pts){
             int x=p.X-left,y=p.Y-top;
-            if((uint)x>=62 || (uint)y>=30)return minimum>.74?-1:SlowDigits(pts,templates);
+            if((uint)x>=62 || (uint)y>=30)return minimum>.74 || requireAllInk?-1:SlowDigits(pts,templates);
             // No packed template can overlap a point beyond column 30.
             // Still include those points in the score denominator.
             if(x<=30)mask[y+1]|=2U<<x;
@@ -65,7 +65,7 @@ partial class Loot {
         int answer=-1;
         double best=minimum;
         foreach(var g in templates){
-            if(!g.Valid)return minimum>.74?-1:SlowDigits(pts,templates);
+            if(!g.Valid)return minimum>.74 || requireAllInk?-1:SlowDigits(pts,templates);
             int total=pts.Length+g.Source.Count;
             if(2*Math.Min(pts.Length,g.Source.Count)<=best*total)continue;
             int hits=0;
@@ -81,7 +81,10 @@ partial class Loot {
                 hits=Math.Max(hits,Math.Max(a,Math.Max(b,c)));
             }
             double score=2.0*hits/total;
-            if(score>best){best=score;answer=g.Value;}
+            if(score>best){
+                best=score;
+                answer=requireAllInk && hits!=pts.Length ? -1 : g.Value;
+            }
         }
         return answer;
     }

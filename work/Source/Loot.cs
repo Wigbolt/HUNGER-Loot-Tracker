@@ -790,7 +790,11 @@ partial class Loot : Form
                 // Keep a weaker pair only when the whole-number template agrees.
                 if (pair is >=12 and <=19 && pts[i].X-pts[i-1].X==4 &&
                     !ScaledInput(b) && (ReadPair(pts,i,.92)==pair ||
-                    (ReadPair(pts,i,.87)==pair && Recognize(pts,false,false,.88)==pair)))
+                    (ReadPair(pts,i,.87)==pair && Recognize(pts,false,false,.88)==pair) ||
+                    // Compression can thin the 1. Require a strong unit and every
+                    // lit pixel to fit the winning whole-number template together.
+                    (Recognize(pts[i..],false,true,.87)==pair%10 &&
+                     Recognize(pts,false,false,.87,requireAllInk:true)==pair)))
                     return pair;
                 pts=pts[i..];
                 break;

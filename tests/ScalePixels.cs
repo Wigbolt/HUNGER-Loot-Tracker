@@ -136,6 +136,26 @@ partial class Loot
     static int CheckScalePixels()
     {
         int cases=0,unreadable=0;
+        // V23, 5.5 s, slots 16 and 25. Compression erases ink from the narrow 1.
+        foreach(uint[] mask in new uint[][] {
+            [0xc0400,0x1f0700,0x180700,0x180600,0x180300,0x180300,0xc0300,0x60300,0x10180,0x8180,0x841c0,0xfc7c0,0x7c080],
+            [0xc0400,0x1f0780,0x180700,0x180600,0x180200,0x180300,0xc0300,0x60300,0x10180,0x100,0x84180,0xfc7c0,0x7c180]
+        }){
+            using var tile=new Bitmap(26,23);
+            void Expect(int n){
+                int actual=Amount(tile,0,0,false);
+                if(actual!=n)throw new Exception($"Thin counter expected {n}, got {actual}");
+                cases++;
+            }
+            for(int y=0;y<mask.Length;y++)for(int x=14;x<26;x++)
+                if((mask[y]&(1u<<x))!=0)tile.SetPixel(x,y+3,Color.White);
+            Expect(2);
+            for(int y=0;y<mask.Length;y++)for(int x=0;x<14;x++)
+                if((mask[y]&(1u<<x))!=0)tile.SetPixel(x,y+3,Color.White);
+            Expect(12);
+            tile.SetPixel(6,7,Color.White); // Extra ink outside the template.
+            Expect(2);
+        }
         // Native Woodchips counter. A one-pixel change opens a three-column gap.
         string[] rows={
             ".....................####.",

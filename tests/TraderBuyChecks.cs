@@ -48,6 +48,12 @@ partial class Loot {
                 Console.Error.WriteLine($"Conflicting asks gave live '{live?.Label}' and reloaded '{reload?.Label}'");
                 return 1;
             }
+            string valid=System.Text.Json.JsonSerializer.Serialize(visit);
+            string mixed=$"[null,{valid},{{\"Rank\":\"invalid\"}}]";
+            File.WriteAllText(file,mixed);
+            var recovered=TraderJournal.Load(folder.FullName,out int rejected);
+            Require(rejected==2 && recovered.Length==1 && recovered[0].Vendor==visit.Vendor &&
+                File.ReadAllText(file)==mixed,"Isolate bad visits without rewriting history");
         }finally{File.Delete(file);folder.Delete();}
         Require(Advice(past,repeat,visit)?.Previous==1000&&Advice(visit,repeat,past)?.Previous==1000,"Identical repeats");
         Require(Advice(past,conflict,past,visit)==null,"Repeat cannot resolve a conflict");

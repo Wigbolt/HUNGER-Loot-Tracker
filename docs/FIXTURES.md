@@ -11,6 +11,22 @@ Each native size (2560×1440, 1680×1050, 2304×1440, 2560×720) has one positiv
 
 These are inherited regression labels. They have no new independent human review. No OCR sales labels, historical HUD values, inferred inventory names or candidate output supply expectations. A negative requires a present, empty result. Missing frames, missing or wrong labelled fields and extra labelled slots fail. Other positive fields remain the responsibility of the full suite.
 
+## Reproduce the local comparison
+
+Use an idle machine with both commits available and separate, fresh output directories. Set `$data` to the private vendor corpus, `$sales` to its sales CSV, `$clips` to the native replay library and `$clip` to one of its videos. The video scripts need a local FFmpeg decoder. Keep the same decoder, corpus and hardware for both sides.
+
+```powershell
+$base = '34b37eb9ae93ff55fd1403bcd60fa299a79280bd'
+$candidate = git rev-parse HEAD
+./tests/TraderFormats.ps1 -Data $data -Sales $sales -Reference $base -Candidate $candidate -TimingPairs 4 -Output "$out/traders"
+./scripts/Test-Video.ps1 -Mode Checkpoints -Library $clips -Reference $base -Output "$out/video"
+./tests/PairedReliability.ps1 -Before $base -After $candidate -Video $clip -Fps 1 -Pairs 4 -DurationMs 9000
+./tests/ProfileUpgrade.ps1 -Candidate $candidate
+./tests/ScanWindowRaceChecks.ps1
+```
+
+Checkpoints samples windows around labelled observations. Check both builds in `checks.csv` even if one fails. A passing window does not certify the full video. Report timing distributions separately for traders and video. Offline playback excludes game frame times and live capture costs.
+
 ## Offline check
 
 Run in PowerShell 7.2+ from the repository root. The first command uses only the manifest and synthetic mutations. The second reads an **existing** TraderFormats run and the corresponding local derived fixtures at their original paths. Supply the intended full commit ID separately. Select `-Side before` to check a reference build.

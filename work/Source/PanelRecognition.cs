@@ -56,14 +56,20 @@ partial class Loot {
             // Never move a valid corner or a narrow edge. For a single clipped
             // axis compare the outer halves of the five bright cells.
             if(!(cx==shift.X && maxY-minY>=4 || cy==shift.Y && maxX-minX>=4))return shift;
-            int Support(int dx,int dy){
-                int x=pad+(int)System.Math.Round(dx/ratio)+3*(shift.X/8);
-                int y=pad+(int)System.Math.Round(dy/ratio)+3*(shift.Y/8);
+            int Support(int dx,int dy,int offset=3){
+                int x=pad+(int)System.Math.Round(dx/ratio)+offset*(shift.X/8);
+                int y=pad+(int)System.Math.Round(dy/ratio)+offset*(shift.Y/8);
                 int n=0;
                 foreach(var p in Lit)if(G(tile,x+p.X,y+p.Y)>150)n++;
                 return n;
             }
-            return Support(shift.X,shift.Y)<3 && Support(cx,cy)==5?new Point(cx,cy):shift;
+            if(Support(shift.X,shift.Y)>=3 || Support(cx,cy)!=5)return shift;
+            // A strip across the top or left can hide several outer samples.
+            // Keep the valid edge if it still has light one pixel in and
+            // the proposed centre is brighter on the side facing that edge.
+            if((shift.X==-8 || shift.Y==-8) && Support(shift.X,shift.Y,2)>0 &&
+               Support(cx,cy,4)>Support(cx,cy,-4))return shift;
+            return new Point(cx,cy);
         }
         static bool HasHeader(IPanelSamples source,Rectangle area,int origin){
             var (image,x,y)=source.Sample(area,origin);

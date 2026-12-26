@@ -141,7 +141,9 @@ partial class Loot {
             var verified=Identify(tile,x,y,features,wide:wide,container:true,scores:scores);
             if(wide || verified?.name=="Gold Coin")item=verified;
         }
-        if(item==null || item.price<=0)return null;
+        // A wide weapon slot cannot contain a stackable item, even if a
+        // slightly displaced sample gives its artwork a convincing score.
+        if(item==null || item.price<=0 || (wide && stashY>=0 && item.max>1))return null;
         bool stackable=!wide && (gear<0 || (gear>=2 && gear<6)) &&
             item.max>1;
         int n=stackable?HoverAmount(tile,x+74,y+77):1;

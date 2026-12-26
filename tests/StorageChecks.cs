@@ -6,6 +6,35 @@ using System.Drawing;
 using System.IO;
 
 partial class Loot {
+    // Native 2560x1440 weapon tab, with the fifth slot highlighted. Keep the capture private.
+    public static int WeaponSabres(string file){
+        Init();
+        using var image=new Bitmap(file);
+        using var crop=image.Clone(NativeStash,System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        var scan=new StorageScan(weapons:true);
+        for(int pass=0;pass<3;pass++){
+            var frame=scan.Analyze(crop,false)??throw new Exception(scan.Blocked);
+            scan.Merge(frame);
+            if(pass==0 && scan.Current.Slots.Count!=0)throw new Exception("Unconfirmed weapon");
+            if(pass==0)continue;
+            var s=scan.Current;
+            Console.WriteLine($"Weapons {s.Slots.Count}/{s.Used}, value {s.Vendor}, unread {string.Join(",",frame.Unread.Keys)}");
+            if(!s.Complete || s.Used!=23 || s.Capacity!=30 || s.Slots.Count!=23 || s.Vendor!=50656 ||
+                frame.Unread.Count!=0 || s.Slots.Any(p=>p.Value.Units!=1) ||
+                Enumerable.Range(3,5).Any(id=>s.Slots[id]!=new Stock("Sabre",1,3800)))
+                throw new Exception("Five individual Sabres, including hover");
+        }
+        Entry Read(int y){
+            const int x=515;
+            var features=IconFeatures(crop,x,y,true);
+            return ReadHubItem(crop,x,y,new(x,y,218,106),-1,null,y,default,true,features,Batch.Evaluate(features));
+        }
+        if(Read(277)!=null)throw new Exception("Misaligned weapon given a price");
+        using(var g=Graphics.FromImage(crop))g.FillRectangle(Brushes.Black,522,280,24,24);
+        if(Read(275)!=null)throw new Exception("Ambiguous blade accepted with rarity covered");
+        return 0;
+    }
+
     // Private videos stay outside the source tree. Read ordered, full-size frames.
     public static int WeaponFrame(string file){
         Init();
@@ -161,6 +190,13 @@ partial class Loot {
             if(!ok)throw new Exception("Stash: "+message);
         }
         Expect(Path.GetFullPath(Storage.FileName).StartsWith(AppContext.BaseDirectory,StringComparison.OrdinalIgnoreCase),"fixture profile");
+        using(var tile=new Bitmap(222,110)){
+            foreach(var name in new[]{"Short Sword","Sabre","Fresh Baguette"}){
+                var art=iconProducts.First(p=>p.name==name).variants[0];
+                var slot=ReadHubItem(tile,2,2,new(2,2,218,106),-1,null,2,default,true,art,Batch.Evaluate(art));
+                Expect(slot?.item.name==(name=="Fresh Baguette"?null:name),"weapon storage accepted wrong artwork for "+name);
+            }
+        }
         using(var wide=new WideFrame(new Size(5120,1440),CaptureMode.Hub)){
             if(wide.StashReady(NativeStash))throw new Exception("Stale stash crop");
             var plan=wide.NextPlan(CaptureMode.Hub,true);

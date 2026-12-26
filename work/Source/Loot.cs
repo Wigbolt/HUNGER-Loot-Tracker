@@ -531,6 +531,15 @@ partial class Loot : Form
                     match.detail-alternative.detail>.08)return found;
             }
         }
+        // The Sabre and Short Sword silhouettes nearly coincide. Require the
+        // epic pips and an independent lead on both blade shape and contrast.
+        if(wide && container && found?.name=="Sabre" && runner?.name=="Short Sword" &&
+           best>=.85f && best-next is >.01f and <=.035f && RarityPips(b,x,y,true)){
+            var blade=WideStrip(a,found);
+            var sword=WideStrip(a,runner);
+            if(blade.shape>=.90 && blade.detail>=.80 && blade.shape-sword.shape>=.01 &&
+               blade.detail-sword.detail>=.05)return found;
+        }
         // Stowed slots share the Club artwork with containers, but not their
         // other recognition rules. Require fresh evidence on every changed icon.
         if(wide && best>=.75f && best-next<=.035f &&

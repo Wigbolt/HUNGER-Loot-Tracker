@@ -429,9 +429,11 @@ partial class Loot {
             if(track<=0)return false;
             // Keep the uncertainty well below half a slot before lattice fitting.
             double tolerance=Math.Clamp(24*track/travel,6,16);
+            int tipX=-10,tipTop=0,tipBottom=0,confirmed=-1;
             for(int probe=0;probe<=10;probe++){
                 int x=1199+((probe&1)==0?probe/2:-(probe+1)/2);
                 if(x+5>=b.Width)continue;
+                int tip=-1;
                 int first=-1,last=-1,lit=0;
                 // The pointer can cover a short stretch between two visible ends.
                 int gap=Math.Min(32,(int)(length*.07));
@@ -447,10 +449,25 @@ partial class Loot {
                             scroll=(int)Math.Round(travel*Math.Clamp(fraction,0,1));
                             return true;
                         }
+                        // A pointer just below the top can leave only 3-5 bright pixels.
+                        // Preserve the short tip only if two nearby columns agree on
+                        // both ends, with the original gap, length and coverage limits.
+                        if(tip>=0 && first-tip<=gap+3 && lit>=span*.98 &&
+                            Math.Abs(last-tip+1-length)<=tolerance && lit+3>=(last-tip+1)*.92){
+                            if(Math.Abs(x-tipX)<=2 && Math.Abs(tip-tipTop)<=1 && Math.Abs(last-tipBottom)<=1)
+                                confirmed=tip+last+1;
+                            tipX=x;tipTop=tip;tipBottom=last;
+                        }
+                        if(span==lit && lit is >=3 and <6)tip=first;
                         first=-1;
                         lit=0;
                     }
                 }
+            }
+            if(confirmed>=0){
+                double fraction=((confirmed-length)*.5-278)/track;
+                scroll=(int)Math.Round(travel*Math.Clamp(fraction,0,1));
+                return true;
             }
             return false;
         }

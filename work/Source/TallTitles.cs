@@ -28,7 +28,10 @@ partial class Loot
     static bool EnteringTitle(Bitmap b)=>StartTitle(b,enteringTitle,17,10,66,5,3,90) ||
         StartTitle(b,tallEntering,17,8,66,5,3,90) ||
         (Native1050(b) && StartTitle(b,enter1050,17,8,66,5,3,90));
+    // Native 32:9 has wider letter spacing on the left-anchored Château loading line.
+    static readonly byte[] wideChateauLoad=Convert.FromBase64String("wAAAAABgAAAAAAEAANwknIMJABOcAwKbMAEBAwFGYAFAAEaAAAYIwMBAgBFYABiAEVCAAQogIBDgBxYABuAHFGCAAgoIBAiBAQAhGAEMGCCABAIBRmAGwAhGIAIGiBCB4cA5+ADgwDvcwQMf7sA=");
     static bool LoadingChateau(Bitmap b)=>StartTitle(b,chateauLoad,17,44,110,8,4,125) ||
+        (b.Tag is Size s && s.Width*9==s.Height*32 && StartTitle(b,wideChateauLoad,17,44,110,8,4,125)) ||
         (Native1050(b) && StartTitle(b,hub1050,17,44,110,8,4,125));
     static bool ArrivingChateau(Bitmap b)=>StartTitle(b,chateauSpawn,4,13,144,9,5,190) ||
         (Native1050(b) && StartTitle(b,home1050,4,13,144,9,5,190));

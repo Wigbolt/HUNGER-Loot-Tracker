@@ -212,6 +212,8 @@ partial class Loot {
                     throw new Exception($"Scaled trader or price mismatch {height}p {fields[0]}");
                 matched+=seen.Shop.Offers.Length;
                 expected+=reference.Offers.Length;
+                if(second==24 && height is 720 or 1080 && seen.Rows.Single(q=>q.Position==6).Quantity!=4)
+                    throw new Exception($"Scaled bag capacity missing at {height}p");
                 if(height is 720 or 768 && second is 24 or 63 or 190){
                     int? Stock(int pos)=>seen.Rows.Single(q=>q.Position==pos).Quantity;
                     if(second==24 && (Stock(0)!=null || Stock(2)!=2) ||
@@ -350,7 +352,10 @@ partial class Loot {
             wide.Select(CaptureMode.Hub,new[]{new Rectangle(Point.Empty,size)});
             using(var g=Graphics.FromImage(wide.Image))g.DrawImage(louis,new Rectangle(Point.Empty,size));
             app.wideFrame=wide;
-            var scan=app.TraderAt(0)?app.CaptureTrader(0):null;
+            var scan=app.TraderAt(0)?app.CaptureTrader(0,true):null;
+            if(scan?.Bids.Single(q=>q.Section=="Items" && q.Slot==29).Badge!=6 ||
+                scan.Bids.Single(q=>q.Section=="Items" && q.Slot==30).Badge!=4)
+                throw new Exception($"Scaled inventory bag capacity missing at {height}p");
             Console.WriteLine($"Capture {height}p: {scan?.Shop.Vendor} {string.Join(", ",scan?.Rows.Select(r=>r.Quantity+":"+r.Copper)??Array.Empty<string>())}");
             if(height==1440 && (scan?.Shop.Vendor!="Louis" || scan.Rows.Length!=7 ||
                 !scan.Rows.Select(r=>r.Quantity??0).SequenceEqual(counts[6].Split(' ').Select(int.Parse))))

@@ -14,7 +14,7 @@ partial class Loot
         for(int x=left-10;x<=left-5;x++)
             for(int y=top+3;y<=top+5;y++)
                 if(BagGlyph(frame,x,y))
-                    return SmallBadge(frame,left,top) is int n && n is >=2 and <=9 ? n : null;
+                    return SmallBadge(frame,left,top,bagGlyph:true) is int n && n is >=2 and <=9 ? n : null;
         return null;
     }
 

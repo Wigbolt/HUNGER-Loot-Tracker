@@ -16,10 +16,20 @@ partial class Loot {
     // last accepted reading for one scan only, never transplant the old name.
     bool checkingReplacement;
     long replacementUntil;
+    Entry draggedStack;
+    long stackDragUntil;
 
     // Dragging a named recipe can paint an unrelated sprite over the empty
     // lockbox before the source slot changes. Arm once from the previous hover.
     void BeginBoxDrag(Reading prior,System.Drawing.Rectangle hovered,Product item,long now){
+        draggedStack=null;
+        if(prior is {valid:true,full:true,lockboxVisible:true,slingVisible:true,gearPartial:false,
+                     ambiguous:false,provisional:false} && !hovered.IsEmpty && item is {max:>1} &&
+           !prior.slots.Exists(e=>e.slot==100 || e.item==null || e.count<1 || e.item==item && e.bounds!=hovered) &&
+           !prior.equipped.Exists(e=>e.item==item)){
+            draggedStack=prior.slots.Find(e=>e.slot is >0 and <100 && e.bounds==hovered && e.item==item && e.count>1);
+            stackDragUntil=now+BoxMoveWindowMs;
+        }
         if(prior is not {valid:true,full:true,lockboxVisible:true,slingVisible:true} ||
            hovered.IsEmpty || item is not {max:1} || !sharedArt.TryGetValue(item,out var family) ||
            startingIcons.Contains(family) || EpicKeys.Contains(item.name) ||
@@ -31,7 +41,7 @@ partial class Loot {
     // A sprite moving across a previously empty lockbox or sling can itself
     // look like a new item. Only defer an isolated addition while all original
     // slots are still occupied by the same items. Never extend the deadline.
-    static bool ExtraStorageIcon(Reading before,Reading after){
+    static bool ExtraStorageIcon(Reading before,Reading after,Entry stack=null){
         if(before==null || !before.full || !after.full || before.capacity!=after.capacity ||
             before.slots.Count+1!=after.slots.Count || !before.lockboxVisible || !after.lockboxVisible ||
             !before.slingVisible || !after.slingVisible)return false;
@@ -40,11 +50,24 @@ partial class Loot {
             var prior=before.slots.Find(e=>e.slot==current.slot);
             if(prior!=null){
                 if(prior.item!=current.item || prior.count!=current.count)return false;
-            }else if(current.slot<100 || current.count!=1 || current.sharedIcon!=null || ++extras>1)return false;
+            }else if(current.slot<100 || current.sharedIcon!=null || ++extras>1)return false;
+            else if(stack==null ? current.count!=1 :
+                current.slot!=100 || current.item!=stack.item || current.count!=stack.count)return false;
         }
         return extras==1;
     }
     bool RetryTitleReplacement(Reading before,Reading after){
+        // A drag sprite can show the complete stack at both ends for one frame.
+        // Hold only this unchanged bag plus its exact copy. A second copy wins on repeat.
+        if(draggedStack!=null){
+            if(before==null || !before.slots.Contains(draggedStack) || Environment.TickCount64>stackDragUntil)
+                draggedStack=null;
+            else if(after.valid && !after.provisional && !after.ambiguous && !after.gearPartial &&
+                    before.coins.AsSpan().SequenceEqual(after.coins) && ExtraStorageIcon(before,after,draggedStack)){
+                draggedStack=null;
+                return true;
+            }
+        }
         if(replacementUntil!=0 && Environment.TickCount64<replacementUntil &&
             ExtraStorageIcon(before,after))return true;
         if(checkingReplacement){checkingReplacement=false;return false;}
@@ -67,6 +90,7 @@ partial class Loot {
     }
 
     void ForgetBoxMove(){
+        draggedStack=null;
         pickupBefore=pickupOverlap=pickupGap=null;
         pickupSource=null;
         ClearTitleMove();

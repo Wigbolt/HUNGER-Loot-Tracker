@@ -42,6 +42,69 @@ partial class Loot {
             Console.WriteLine("PASS "+variant);
         }
         CheckBoxWithdrawal();
+        CheckStackDrag();
+    }
+
+    // Accepted slot sequences from Dec 24 at 12:22:41 and 21:13:30.
+    // Simulate the press on the last hovered slot. Never price from that press.
+    static void CheckStackDrag(){
+        int failures=0;
+        foreach(string variant in new[]{"twine","sheets","persistent","no press","expired","reset","other slot","other count","changed bag"}){
+            using var app=new Loot();
+            app.showGain.Checked=false;
+            bool twine=variant=="twine";
+            string item=twine?"Impeccable Twine":"Cotton Bed Sheets";
+            Entry[] bag=twine
+                ? [TestItem("Pickaxe",1,1),TestItem("Crude Ammunition",2,24),TestItem(item,3,2),
+                   TestItem("Old Gunpowder",4,11),TestItem("Twine Ball",5,3)]
+                : [TestItem("Iron Nails",1,10),TestItem("Brass Plate",2,3),TestItem("Madder Root",3,2),
+                   TestItem(item,4,2),TestItem("Cloth Armour Plate",5,1)];
+            foreach(var e in bag)e.bounds=new Rectangle(107+(e.slot-1)*112,224,106,106);
+            var pricker=TestItem("Pricker",1,1);
+            var pocket=TestItem("Silver Pocket",9,1);
+            Entry[] gear=twine?[pricker,TestItem("Cloth Armour Plate",3,1),TestItem("Stewed Apple",4,1),pocket]
+                              :[pricker,TestItem("Rusty Tongs",3,1),pocket];
+            app.CheckReading("start",true,0,0,[],pricker,pocket);
+            void Read(params Entry[] cells){
+                var next=new Reading{valid=true,full=true,capacity=5,coins=[0,0,twine?0:40],
+                    lockboxVisible=true,slingVisible=true};
+                next.slots.AddRange(cells);
+                if(app.RetryTitleReplacement(data,next))return;
+                next.equipped.AddRange(gear);
+                data=next;
+                app.Sections(data);
+                app.origin="AUTO";
+                app.Display("Full");
+            }
+            Read(bag);
+            long original=app.loot;
+            var source=variant=="other slot"?bag[0]:bag.Single(e=>e.item.name==item);
+            if(variant!="no press")app.BeginBoxDrag(data,source.bounds,source.item,
+                Environment.TickCount64-(variant=="expired"?2500:twine?252:502));
+            if(variant=="reset")app.ForgetBoxMove();
+            var box=TestItem(item,100,variant=="other count"?1:2);
+            var overlap=bag.Append(box).ToArray();
+            if(variant=="changed bag")overlap[0]=TestItem("Iron Nails",1,9);
+            Read(overlap);
+            long peak=app.loot;
+            if(variant=="persistent")Read(overlap);
+            if(twine)Read(bag);
+            if(twine || variant=="sheets"){
+                var final=bag.Where(e=>e.item.name!=item).Select((e,i)=>TestItem(e.item.name,i+1,e.count)).Append(box).ToArray();
+                Read(final);
+                Read(final);
+            }
+            var run=new Expedition{result="Extracted",value=app.loot};
+            run.finds.AddRange(app.netFinds.Values);
+            var row=BuildLootList(run,item,LockboxValue(data,app.start,run),false,app.pickupCounts).Items.Single(e=>e.Name==item);
+            bool move=twine || variant=="sheets";
+            int expected=move?2:2+box.count;
+            bool ok=row.Picked==expected && row.Final==expected && row.Box==box.count &&
+                (!move || (peak==original && app.loot==original));
+            Console.WriteLine($"{(ok?"PASS":"FAIL")} mirror {variant} picked={row.Picked} final={row.Final} box={row.Box} loot={original}/{peak}/{app.loot}");
+            if(!ok)failures++;
+        }
+        if(failures>0)throw new Exception("Stack drag failures "+failures);
     }
 
     // Synthetic scanner results through Live, including its HOLD and repeat frames.

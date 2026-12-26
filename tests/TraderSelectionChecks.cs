@@ -3,7 +3,42 @@ using System;
 using System.Linq;
 
 partial class Loot {
+    sealed partial class TraderPanel {
+        public static void CheckBuyTimerGap(){
+            var now=DateTimeOffset.UtcNow;
+            var shop=new TraderShop("Dr. Lucien",3,TimeSpan.FromMinutes(8),[]);
+            var first=new TraderView(shop,[new(0,"Old",1,101,false)]);
+            foreach(var (origin,zoom) in new[]{(0,.75f),(0,.65625f),(1280,1f)}){
+                using var p=new TraderPanel();
+                p.Prepare(first,origin,zoom,null,null,null,null,now);
+                p.OnMouseDown(new(System.Windows.Forms.MouseButtons.Left,1,(int)(220*Unit*zoom),(int)(14*Unit*zoom),0));
+                var key=p.RememberBuy(500)??throw new Exception("Lost first Buy click");
+                p.OnVisibleChanged(EventArgs.Empty); // Hidden, no desktop window.
+                Action<TraderPanel> resume=null;
+                bool Wait(TraderShop header,long tick)=>p.WaitForBuyTimer(header,origin,zoom,now,tick,ref resume);
+                var noTimer=shop with {Remaining=null};
+                foreach(var invalid in new[]{shop with {Vendor="Louis"},shop with {Rank=1},
+                    shop with {Remaining=TimeSpan.Zero},shop with {Remaining=TimeSpan.FromMinutes(9)}}){
+                    p.TrackBuyRecovery(key);
+                    if(!Wait(noTimer,600)||Wait(invalid,700)||Wait(shop,800)||resume!=null)
+                        throw new Exception("Buy crossed a different header or restock");
+                }
+                p.TrackBuyRecovery(key);
+                if(!Wait(noTimer,600)||Wait(noTimer,key.Deadline+1)||Wait(shop,key.Deadline+2)||resume!=null)
+                    throw new Exception("Buy recovery extended its deadline");
+                p.TrackBuyRecovery(key);
+                if(!Wait(noTimer,600)||!Wait(noTimer,700)||resume!=null||Wait(shop,800)||resume==null)
+                    throw new Exception("Missing timer consumed the Buy click");
+                p.Prepare(first with {Rows=[new(2,"Current",1,201,false)]},origin,zoom,null,null,null,null,now);
+                resume(p);
+                if(!p.buying||p.SelectedName!="Current")throw new Exception("Buy reused an old offer");
+            }
+            Console.WriteLine("PASS first Buy click, missing timer, fresh stock, header and deadline guards");
+        }
+    }
+
     public static int CheckTraderSelection(){
+        TraderPanel.CheckBuyTimerGap();
         var now=DateTimeOffset.UnixEpoch.AddDays(1);
         var view=new TraderView(new TraderShop("Eloise",3,TimeSpan.FromMinutes(8),[]),[]);
         foreach(bool buy in new[]{false,true}){

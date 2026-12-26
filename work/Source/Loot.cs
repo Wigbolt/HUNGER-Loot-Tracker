@@ -652,6 +652,9 @@ partial class Loot : Form
         if(!coin && Avx2.IsSupported && (uint)x<=2560-26 && (uint)y<=1440-23)
             src=ReferenceEquals(b,boundFrame)?boundPixels:ReferenceEquals(b,cachedFrame)?scanPixels:null;
         if(coin || !ScaledInput(b))return src!=null?PackedRead(b,x,y,src,158):ReadAmount(b,x,y,coin,158,default);
+        return ScaledStack(b,x,y,src,true);
+    }
+    static int ScaledStack(Bitmap b,int x,int y,int[] src,bool retry){
         Span<byte> pixels=stackalloc byte[26*23];
         if(src==null){
             for(int u=0;u<26;u++)
@@ -672,6 +675,23 @@ partial class Loot : Form
         if(c>=10 && a<0 && d<0 && original<0 && DisplayScale((Size)b.Tag)<.75f &&
             Threshold(b,x,y,src,144,pixels)==c && Threshold(b,x,y,src,155,pixels)==c)
             return c;
+        // At half scale the cartridge cap can enter the tens column. Only retry
+        // unresolved counts. Require two adjacent cartridge shapes and a second
+        // full-width read after the cap. Never infer a single unit from artwork.
+        if(retry && DisplayScale((Size)b.Tag)==.5f &&
+           x>=12 && x+29<=Math.Min(2560,b.Width)){
+            int digit=CartridgeCount(b,x,y);
+            if(digit>1 && (a<0 || a==digit) && (c<0 || c==digit) &&
+               (d<0 || d==digit) && (original<0 || original==digit)){
+                int previous=-1;
+                for(int dx=-1;dx<=2;dx++){
+                    int next=dx==0?digit:CartridgeCount(b,x+dx,y);
+                    if(previous==digit && next==digit && ScaledStack(b,x+dx+1,y,src,false)==digit)
+                        return digit;
+                    previous=next;
+                }
+            }
+        }
         return -1;
     }
     static int Threshold(Bitmap b,int x,int y,int[] src,int level,ReadOnlySpan<byte> pixels)=>

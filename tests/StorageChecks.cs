@@ -197,6 +197,18 @@ partial class Loot {
                 var clipped=new StorageScan();
                 Expect(clipped.Analyze(tall,true)==null && clipped.Blocked=="Uncover scrollbar",
                     "tall capture with hidden scrollbar");
+                // A pointer interrupts the thumb just below its narrow visible tip.
+                int length=(int)Math.Round(1170d*1208/(22*112));
+                using(var canvas=Graphics.FromImage(tall)){
+                    canvas.FillRectangle(Brushes.White,1198,560,3,length-24);
+                    canvas.FillRectangle(Brushes.White,1198,536,1,3);
+                }
+                Expect(clipped.Analyze(tall,true)==null && clipped.Blocked=="Uncover scrollbar",
+                    "a single stray column completed a clipped thumb");
+                using(var canvas=Graphics.FromImage(tall))
+                    canvas.FillRectangle(Brushes.White,1199,536,2,3);
+                Expect(clipped.Analyze(tall,true)==null && clipped.Blocked=="Pause scrolling",
+                    "corroborated thumb tip lost before grid validation");
             }
             // The scaled leading 1 has a five-column gap. Never publish 10 for 110.
             using(var g=Graphics.FromImage(badge))g.FillRectangle(Brushes.White,1053,216,7,16);

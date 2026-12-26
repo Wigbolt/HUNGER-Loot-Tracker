@@ -81,6 +81,22 @@ partial class Loot {
         public sealed class LocalVisit(TraderSnapshot snapshot){
             public TraderSnapshot Snapshot {get;}=snapshot;
             public DateTimeOffset Seen=>Snapshot.Seen;
+            bool? consistent;
+            public bool Consistent=>consistent??=BidsAgree(Snapshot);
+            // Scrolling can leave an older equipment bid beside a newer item bid.
+            // Only veto contradictory offers. Never infer a rate from a small bag.
+            static bool BidsAgree(TraderSnapshot s){
+                int low=80,high=120;
+                foreach(var q in s.Inventory){
+                    if(!EligibleBid(q)||TraderBaseCopper(q.Name) is not int price)continue;
+                    var (first,last)=TraderBidRange(price,s.Rank,q.Copper.Value);
+                    if(first==0)continue; // An impossible price cannot be compared on its own either.
+                    low=Math.Max(low,first);
+                    high=Math.Min(high,last);
+                    if(low>high)return false;
+                }
+                return true;
+            }
             int checkedRoll;
             bool compatible;
             public bool Allows(PilotResult p,DateTimeOffset now){
@@ -98,7 +114,8 @@ partial class Loot {
         public SeenBid[] CompareItem(TraderSnapshot here,TraderQuote item,DateTimeOffset now){
             if(here is not {Source:"Live",InventorySeen:true} || item is not {Copper:>0,TooltipOnly:false} ||
                TraderBaseCopper(item.Name) is not int price || !here.Inventory.Contains(item))return [];
-            SeenBid Read(TraderSnapshot s){
+            SeenBid Read(LocalVisit visit){
+                var s=visit.Snapshot;
                 if(!CurrentBids(s,now))return null;
                 int? bid=null;
                 foreach(var q in s.Inventory){
@@ -106,7 +123,7 @@ partial class Loot {
                     if(bid!=null && bid!=q.Copper)return null;
                     bid=q.Copper;
                 }
-                if(bid is not int value)return null;
+                if(bid is not int value || !visit.Consistent)return null;
                 // Rounding can put several possible rolls behind one price. Keep the
                 // exact bid, but show an item icon only when all those rolls agree.
                 int? band=null;
@@ -118,10 +135,12 @@ partial class Loot {
                 }
                 return band.HasValue?new(s.Vendor,value,s.Seen,band):null;
             }
-            if(Read(here) is not SeenBid local || local.Copper!=item.Copper)return [];
+            if(!latest.TryGetValue(here.Vendor,out var current)||!ReferenceEquals(current.Snapshot,here))
+                current=new(here);
+            if(Read(current) is not SeenBid local || local.Copper!=item.Copper)return [];
             var rows=new List<SeenBid>{local};
             foreach(var visit in latest.Values)
-                if(visit.Snapshot.Vendor!=here.Vendor && Read(visit.Snapshot) is SeenBid other)rows.Add(other);
+                if(visit.Snapshot.Vendor!=here.Vendor && Read(visit) is SeenBid other)rows.Add(other);
             return rows.OrderByDescending(r=>r.Copper).ThenByDescending(r=>r.Vendor==here.Vendor)
                 .ThenBy(r=>r.Vendor).ToArray();
         }

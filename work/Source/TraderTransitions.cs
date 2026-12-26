@@ -91,6 +91,7 @@ partial class Loot {
             traderBuyBookmark=null;
         else if(traderPanel?.Visible==true && GetForegroundWindow()==traderWindow)
             traderBuyBookmark=traderPanel.RememberBuy(lastTraderRead);
+        traderPanel?.TrackBuyRecovery(traderBuyBookmark);
         if(allowResume && missedTraderFrame && traderPanel?.Visible==true &&
             traderJournal?.Display is {Restock:DateTimeOffset end} saved &&
             Environment.TickCount64-lastTraderRead<=TraderGapMs &&
@@ -100,6 +101,24 @@ partial class Loot {
     }
 
     sealed partial class TraderPanel {
+        // A timerless first frame consumes the normal resume key. Keep the hidden
+        // panel hidden until the original Buy deadline or a complete header.
+        (TraderBookmark Key,bool Waiting) buyRecovery;
+        public void TrackBuyRecovery(TraderBookmark key)=>buyRecovery=(key,false);
+        bool WaitForBuyTimer(TraderShop shop,int origin,float zoom,DateTimeOffset now,long tick,
+            ref Action<TraderPanel> restore){
+            var (key,waiting)=buyRecovery;
+            if(key==null)return false;
+            buyRecovery=default;
+            if(restore!=null || view!=null || origin!=anchor || zoom!=factor || tick>key.Deadline ||
+                key.End<=now || shop.Vendor!=key.Vendor || shop.Rank!=key.Rank)return false;
+            if(shop.Remaining==null){
+                buyRecovery=(key,true);
+                return true;
+            }
+            if(waiting && SameTraderCycle(key.Vendor,key.Rank,key.End,shop,now))restore=key.Restore;
+            return false;
+        }
         public TraderBookmark RememberBuy(long lastRead){
             // A click can precede the second inventory scan. Use the displayed
             // header only as a navigation key, even before a journal entry exists.
@@ -121,6 +140,7 @@ partial class Loot {
         }
         public void PresentReading(TraderView next,int origin,float zoom,TraderSnapshot saved,BestQuotes index,
             Bitmap capture,PilotResult[] prices,Dictionary<string,List<Bid>> market,Action<TraderPanel> restore){
+            if(WaitForBuyTimer(next.Shop,origin,zoom,DateTimeOffset.Now,Environment.TickCount64,ref restore))return;
             if(restore==null){Present(next,origin,zoom,saved,index,capture,prices,market);return;}
             if(!Prepare(next,origin,zoom,saved,index,capture,prices,DateTimeOffset.Now,market))return;
             restore(this);

@@ -459,7 +459,7 @@ partial class Loot {
                 }else title=null;
             }
             if(shop.Font==TraderFont.Tiny && item?.max>1)count=TinyStack(frame,slot.Right-32,y+77,item.max,count);
-            else if(count==null && scale<1 && !hovered)
+            else if(count==null && (scale<1 || scale>1 && item?.max<=1) && !hovered)
                 count=ScaledTraderBadge(frame,slot.Right-32,y+77,item);
             rows[i]=new(offer.Position,item?.name,count,offer.Copper,hovered,kind);
         }

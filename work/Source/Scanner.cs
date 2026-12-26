@@ -2,6 +2,7 @@
 using System;
 using System.Drawing;
 using System.Diagnostics;
+using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 using System.Collections.Concurrent;
 using System.Threading;
@@ -29,23 +30,57 @@ partial class Loot {
     sealed record PanelResult(bool Full,string Label,Reading Reading,GearScan Gear=null,bool FromPouch=false);
     [ThreadStatic] static Dictionary<int,Tuple<ulong,Product>> localMatches;
     [ThreadStatic] static Dictionary<(int,int,bool),Counter> counters;
-    sealed record Counter(uint[] Columns,int Amount);
+    readonly record struct Counter(uint[] Mask,int Amount,DigitSets Templates);
+
+    // Coin OCR uses Ink (>158 in every RGB channel) at every scale. Preserve all
+    // 47 bits in each row, including the final column that terminates a number.
+    static void CoinMask(int[] pixels,int start,Span<uint> mask){
+        static uint Eight(ref int pixel){
+            var v=Vector256.LoadUnsafe(ref pixel).AsByte();
+            var limit=Vector256.Create((byte)158);
+            var dark=Avx2.CompareEqual(Avx2.Max(v,limit),limit).AsUInt32();
+            return Vector256.ExtractMostSignificantBits(
+                Avx2.CompareEqual(dark & Vector256.Create(0xffffffu),Vector256<uint>.Zero));
+        }
+        for(int j=0,p=start;j<29;j++,p+=2560){
+            if(Avx2.IsSupported){
+                mask[2*j]=Eight(ref pixels[p]) | Eight(ref pixels[p+8])<<8 |
+                    Eight(ref pixels[p+16])<<16 | Eight(ref pixels[p+24])<<24;
+                // Overlap one pixel so the last load ends inside the crop.
+                mask[2*j+1]=Eight(ref pixels[p+32]) | Eight(ref pixels[p+39])<<7;
+            }else{
+                ulong row=0;
+                for(int i=0;i<47;i++){
+                    int c=pixels[p+i];
+                    if((c&255)>158 && (c>>8&255)>158 && (c>>16&255)>158)row|=1UL<<i;
+                }
+                mask[2*j]=(uint)row;
+                mask[2*j+1]=(uint)(row>>32);
+            }
+        }
+    }
+
     static int CachedAmount(Bitmap b,int x,int y,bool coin) {
         // On native scan buffers Amount already checks the complete 26x23 mask
         // in PackedRead. Avoid rebuilding the same mask one pixel at a time.
-        if(counters==null || ScaledInput(b) || (!coin && Avx2.IsSupported && ReferenceEquals(b,cachedFrame)))
+        bool packed=coin && ReferenceEquals(b,cachedFrame) && (uint)x<=2560-47 && (uint)y<=1440-29;
+        if(counters==null || (!packed && ScaledInput(b)) || (!coin && Avx2.IsSupported && ReferenceEquals(b,cachedFrame)))
             return Amount(b,x,y,coin);
-        Span<uint> ink=stackalloc uint[coin?47:26];
-        for(int i=0;i<ink.Length;i++) {
+        Span<uint> ink=stackalloc uint[packed?58:coin?47:26];
+        if(packed)CoinMask(scanPixels,y*2560+x,ink);
+        else for(int i=0;i<ink.Length;i++) {
             uint column=0;
             for(int j=0;j<(coin?29:23);j++) column=(column<<1)|(Ink(b,x+i,y+j)?1u:0);
             ink[i]=column;
         }
         var key=(x,y,coin);
-        if(counters.TryGetValue(key,out var previous) && ink.SequenceEqual(previous.Columns))
-            return previous.Amount;
+        var templates=digitSets;
+        if(counters.TryGetValue(key,out var previous) && ReferenceEquals(previous.Templates,templates) &&
+           ink.SequenceEqual(previous.Mask))return previous.Amount;
         int n=Amount(b,x,y,coin);
-        counters[key]=new(ink.ToArray(),n);
+        var mask=previous.Mask?.Length==ink.Length?previous.Mask:new uint[ink.Length];
+        ink.CopyTo(mask);
+        counters[key]=new(mask,n,templates);
         return n;
     }
 

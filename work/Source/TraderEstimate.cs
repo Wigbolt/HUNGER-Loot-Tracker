@@ -35,6 +35,16 @@ partial class Loot {
         return false;
     }
 
+    static (int First,int Last) TraderBidRange(int price,int rank,int bid){
+        int first=0,last=0;
+        for(int roll=80;roll<=120;roll++){
+            if(TraderRoundedBid(price,rank,roll)!=bid)continue;
+            if(first==0)first=roll;
+            last=roll;
+        }
+        return (first,last);
+    }
+
     static int? TraderRoll(TraderSnapshot snapshot){
         if(snapshot is not {InventorySeen:true, Inventory.Length:>=3, Rank:>=1 and <=4})return null;
         var slots=new HashSet<(string,int)>();
@@ -46,12 +56,7 @@ partial class Loot {
             if(q.Copper is not int bid || TraderBaseCopper(q.Name) is not int price)continue;
             // Each anchor must identify the roll on its own. Cheap items still veto
             // inconsistent results. Repeated stacks of one base count only once.
-            int first=0,last=0;
-            for(int roll=80;roll<=120;roll++){
-                if(TraderRoundedBid(price,snapshot.Rank,roll)!=bid)continue;
-                if(first==0)first=roll;
-                last=roll;
-            }
+            var (first,last)=TraderBidRange(price,snapshot.Rank,bid);
             low=Math.Max(low,first);
             high=Math.Min(high,last);
             if(low>high)return null;

@@ -65,6 +65,41 @@ partial class Loot {
         }
         Check(pair.CompareItem(one with {Source="Screen"},item,now).Length==0 &&
             pair.CompareItem(one,item with {Name="Bronze Key"},now).Length==0,"unverified shop or item");
+        // A scrolled bag may retain an equipment quote above the viewport.
+        // Each price can be real at this rank while the pair is impossible.
+        var temp=Directory.CreateTempSubdirectory("buddy-small-bag-").FullName;
+        try{
+            var journal=new TraderJournal(temp);
+            var tonic=new TraderQuote("Items",1,"Empusa's Tonic",1,4340);
+            var pocket=new TraderQuote("Equipment",4,"Silver Pocket",null,70680);
+            var first=other with {Inventory=[tonic,pocket]};
+            var rivalBid=tonic with {Copper=4492};
+            var second=first with {Vendor="Louis",Inventory=[rivalBid]};
+            var bids=new TraderRates();
+            void Scan(TraderSnapshot visit,int scroll=0){
+                journal.Observe(visit,new Point(1340,770-scroll),scroll);
+                if(journal.Saved is {} saved)bids.Add(saved);
+            }
+            Scan(first);
+            Check(journal.Saved==null,"premature first shop");
+            Scan(first);
+            bids.Add(second);
+            Check(bids.CompareItem(first,tonic,now) is [{Vendor:"Louis"},{Copper:4340}] &&
+                bids.Compare(first,now).Length==0,"first shop with two matching bids");
+            var changed=first with {Seen=now.AddSeconds(-5),Inventory=[tonic with {Copper=4568}]};
+            Scan(changed,478);
+            Check(journal.Saved==null && journal.Display.Inventory[0]==tonic,"single scrolled read");
+            Scan(changed,478);
+            var mixedBag=journal.Saved;
+            Check(mixedBag.Inventory.SequenceEqual([changed.Inventory[0],pocket]) &&
+                bids.CompareItem(mixedBag,changed.Inventory[0],now).Length==0 &&
+                bids.CompareItem(second,rivalBid,now) is [{Vendor:"Louis"}],"incompatible scrolled prices");
+            var loaded=new TraderRates();
+            foreach(var s in TraderJournal.Load(temp,out _))loaded.Add(s);
+            Check(loaded.CompareItem(second,rivalBid,now) is [{Vendor:"Louis"}],"conflict after reload");
+            Scan(first with {Seen=now});Scan(first with {Seen=now});
+            Check(bids.CompareItem(second,rivalBid,now).Length==2,"clear prices after scrolling back");
+        }finally{Directory.Delete(temp,true);}
         var cheap=new TraderQuote("Items",1,"Burlap",1,4);
         var single=other with {Inventory=[cheap]};
         Check(pair.CompareItem(single,cheap,now) is [{Band:null,Copper:4}],"ambiguous rounded price gets no arrow");

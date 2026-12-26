@@ -114,6 +114,9 @@ partial class Loot
                     TraderSingleBadge(frame, x + width - 32, top + 77) ??
                     ScaledTraderBadge(frame, x + width - 32, top + 77, product) : null;
             }
+            // Downsampling a 4K frame also softens the space beside the bag grid.
+            if (!badge.HasValue && scale>1 && product.max<=1)
+                badge=ScaledTraderBadge(frame, x + width - 32, top + 77, product);
             bids.Add(new TraderBid(section, slot, product.name, badge, price));
         }
 
@@ -174,7 +177,7 @@ partial class Loot
 
     // At 720p a bag or key badge can occupy the left of the counter. Try the
     // whole counter first. Only isolate a trailing digit after a clear gap.
-    static int? SmallBadge(Bitmap frame,int left,int top)
+    static int? SmallBadge(Bitmap frame,int left,int top,bool bagGlyph=false)
     {
         Span<Point> points = stackalloc Point[26 * 23];
         for(int start=0;start<=11;start+=11){
@@ -192,7 +195,9 @@ partial class Loot
                 if(digit<=0 || (start==0 ? digit<10 : digit>9))continue;
                 if(start!=0){
                     int x=points[0].X;
-                    if(x<12)continue;
+                    // A broad single digit next to a verified bag emblem can
+                    // reach column 11. Still require the full four-pixel gap.
+                    if(x<(bagGlyph?11:12))continue;
                     bool clear=true;
                     for(int i=x-4;i<x;i++)
                         for(int j=0;j<23;j++)

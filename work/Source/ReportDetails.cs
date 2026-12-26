@@ -22,6 +22,9 @@ partial class Loot
     string lastMap,lastFooterMap;
     static readonly byte[] bridgeFooter=Convert.FromBase64String(
         "CAAAAAANCAIAAgAAAEACgACAGOcWM5CcOJ4hRSXlARwlSfIICUkJA0lIkgRSQlKCQBKSGIE8t7Q70Mx8zyEAIAAAAABABggACAAAAACQwQEAAgAAAAA8AA==");
+    // Native 16:10 failed XP. Different letter spacing spans both words.
+    static readonly byte[] tallBridgeFooter=Convert.FromBase64String(
+        "CAAAAABoYAgACAAAAABIAAgACMM4jRFoLs4ziKJoyQs4Lkl7CCJkSRhIImkJiCNkSRBIIskJiOdoyxtoJu1xCABgAAAAAEADCAAgAAAAACACDgAgAAAAAGAB");
     static string FooterMap(Bitmap tile,bool death){
         if(MatchesEndText(tile,tallForestFooter,38,0,70,10,2,!death))return Forest;
         if(MatchesEndText(tile,tallFarm,60,0,58,10,2,!death) ||
@@ -30,6 +33,19 @@ partial class Loot
             if(MatchesEndText(tile,farmMask,x,0,52,10,2,!death))return Farm;
         foreach(int x in new[]{22,36})
             if(MatchesEndText(tile,bridgeFooter,x,0,70,10,2,!death))return Bridge;
+        // A resampled failed XP footer can retain its original kerning. Do not
+        // change a normal match or apply these light-on-dark checks to wins.
+        if(death && tile.Tag is Size size){
+            if(size.Width*10==size.Height*16){
+                if(MatchesEndText(tile,footer1050,60,0,58,10,2,false) &&
+                   TextCorrelation(tile,footer1050,60,0,58,10,2)>=.80)return Farm;
+                if(MatchesEndText(tile,tallBridgeFooter,33,0,72,10,2,false) &&
+                   TextCorrelation(tile,tallBridgeFooter,33,0,72,10,2)>=.80)return Bridge;
+            }
+            // Thin strokes disappear at the fixed ink threshold in downscaled
+            // wide footage. Check the full greyscale word at its right anchor.
+            if(size.Width*9==size.Height*32 && TextCorrelation(tile,bridgeFooter,22,0,70,10,2)>=.78)return Bridge;
+        }
         return null;
     }
     static readonly byte[] waifMask=Convert.FromBase64String("AAAAAHB3IBoAEYEZAJgJwACALE4OAGRZMwDgD5MBADaUDAAw8WQAgAi9AwAAAAAAAA==");

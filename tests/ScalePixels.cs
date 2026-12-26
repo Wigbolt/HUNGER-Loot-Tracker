@@ -12,6 +12,7 @@ partial class Loot
         CheckWorkerCounters();
         CheckStackCover();
         CheckCoveredDigits();
+        CheckRealStacks(Environment.GetEnvironmentVariable("HB_STACK_FRAMES"));
         Console.WriteLine($"PASS stack checks {CheckScalePixels()}");
         return 0;
     }
@@ -81,11 +82,55 @@ partial class Loot
                 throw new Exception("Duplicate native stack cache");
             if(CachedAmount(frame,100,100,true)!=-1 || !counters.ContainsKey((100,100,true)))
                 throw new Exception("Coin cache changed");
+            CheckCoinMasks(frame);
         } finally {
             cachedFrame=null;
             scanPixels=null;
             counters=null;
         }
+    }
+
+    static void CheckCoinMasks(Bitmap frame)
+    {
+        const int x=2560-47,y=1440-29,start=y*2560+x;
+        Span<uint> rows=stackalloc uint[58];
+        var random=new Random(191);
+        for(int j=0;j<29;j++)for(int i=0;i<47;i++)
+            scanPixels[start+j*2560+i]=random.Next(0x1000000);
+        CoinMask(scanPixels,start,rows);
+        for(int j=0;j<29;j++)for(int i=0;i<47;i++)
+            if(((rows[2*j+i/32]>>(i%32)&1)!=0)!=Ink(frame,x+i,y+j))
+                throw new Exception($"Coin mask {i},{j}");
+
+        for(int j=0;j<29;j++)Array.Clear(scanPixels,start+j*2560,47);
+        foreach(var p in glyphs[101])scanPixels[start+(p.Y+2)*2560+4+p.X]=0xffffff;
+        void Expect(int n){
+            if(CachedAmount(frame,x,y,true)!=n || ReadAmount(frame,x,y,true,158,default)!=n)
+                throw new Exception("Coin cache expected "+n);
+        }
+        foreach(var tag in new object[]{null,new Size(1920,1080),new Size(3840,2160)}){
+            frame.Tag=tag;
+            foreach(int shift in new[]{0,8,16}){
+                scanPixels[^1]=0x9f9f9f^(1<<shift);
+                Expect(1);
+                scanPixels[^1]=0x9f9f9f;
+                Expect(-1);
+            }
+            scanPixels[^1]=0;
+            Expect(1);
+        }
+        // Reload the digit templates without changing the pixels.
+        var one=glyphs[101];
+        var zero=glyphs[100];
+        try{
+            glyphs[100]=one; glyphs[101]=zero;
+            PrepareDigits();
+            Expect(0);
+        }finally{
+            glyphs[100]=zero; glyphs[101]=one;
+            PrepareDigits();
+        }
+        Expect(1);
     }
 
     static int CheckScalePixels()

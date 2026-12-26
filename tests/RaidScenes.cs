@@ -86,6 +86,27 @@ partial class Loot {
             Verify(run.results==1 && run.detectedOutcome==DialogResult.No,"1680 no duplicate report");
             Verify(run.ReadDetail(PartyArea,ReadParty)==1,"1680 solo");
             Verify(run.ReadDetail(FooterArea,b=>FooterMap(b,true))==Farm,"1680 fallback map");
+            // The compact footer survives a full 16:10 resize, including the bottom anchor.
+            using(var scaledXp=new Bitmap(1920,1200)){
+                using(var g=Graphics.FromImage(scaledXp)){
+                    g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode=PixelOffsetMode.Half;
+                    g.DrawImage(xp,new Rectangle(Point.Empty,scaledXp.Size));
+                }
+                Frame(scaledXp);
+                using var result=Session();
+                result.start=new();
+                for(int i=0;i<16 && !result.reported;i++){
+                    sceneTime=sceneTime.AddMilliseconds(200);
+                    result.ProbeResult();
+                }
+                Verify(result.results==1 && result.detectedOutcome==DialogResult.No && result.party==1 &&
+                    result.raidLocation==Farm,"1920x1200 compact failed XP with Solo and Sarlat Farm");
+                using(var g=Graphics.FromImage(scaledXp))g.FillRectangle(Brushes.Black,PhysicalBounds(
+                    FooterArea,scale,RaidOrigin(scaledXp.Size,FooterArea,2)));
+                Verify(result.ReadDetail(FooterArea,b=>FooterMap(b,true))==null,"1920x1200 hidden map stays unknown");
+                Frame(xp);
+            }
             // Preserve the top-right XP row when fitting a 16:10 HUD to a 4:3 display.
             using(var resized=new Bitmap(1600,1200)){
                 using(var g=Graphics.FromImage(resized)){
@@ -253,6 +274,20 @@ partial class Loot {
             using var xp=Open("failed2-2304x1440");
             CheckWideXp(xp,Forest,1,true);
         }
+        if(Environment.GetEnvironmentVariable("LOOT_BRIDGE_XP") is string bridgeResult){
+            using var card=new Bitmap(bridgeResult);
+            if(card.Size!=new Size(2304,1440))throw new Exception("Wrong Bridge XP fixture");
+            Frame(card);
+            using var result=Session();
+            result.start=new();
+            for(int i=0;i<16 && !result.reported;i++){
+                sceneTime=sceneTime.AddMilliseconds(200);
+                result.ProbeResult();
+            }
+            Verify(result.results==1 && result.detectedOutcome==DialogResult.No &&
+                result.raidLocation==Bridge && result.party==1 && result.confirmedMinutes==0,
+                $"Native 2304x1440 failed Bridge Solo 0m, read {result.raidLocation} {result.party} {result.confirmedMinutes}m");
+        }
         if(Environment.GetEnvironmentVariable("LOOT_WIDE_RESULTS") is string wideFolder){
             int verified=0;
             foreach(string path in Directory.GetFiles(wideFolder,"x??.jpg")){
@@ -271,6 +306,17 @@ partial class Loot {
             }
             Verify(verified==15,"Native 32:9 extraction, Jacques Bridge, solo, 22m (15 frames)");
         }
+        if(Environment.GetEnvironmentVariable("LOOT_WIDE_ENTRY") is string entry){
+            // Extracting at 90s returns home. Loading in Game at 43s enters a raid.
+            foreach(var (file,expected,view) in new[]{
+                ("E90.bmp",new Arrival(ArrivalKind.Chateau),QueueView.Chateau),
+                ("L43.bmp",new Arrival(ArrivalKind.Loading,Bridge),QueueView.Match),
+                ("L52.bmp",new Arrival(ArrivalKind.Spawn,Bridge),QueueView.Match)}){
+                using var wide=new Bitmap(Path.Combine(entry,file));
+                Verify(wide.Size==new Size(5120,1440) && WindowArrival(wide)==expected &&
+                    BackgroundScene(wide)==view,"Native 32:9 entry "+file);
+            }
+        }
         if(Environment.GetEnvironmentVariable("LOOT_WIDE_SEQUENCE") is string clips){
             int complete=0;
             for(int i=148;i<=163;i++){
@@ -283,6 +329,24 @@ partial class Loot {
                    app.party==1 && app.confirmedMinutes==22)complete++;
             }
             Verify(complete==16,$"native decoded extraction, Jacques Bridge solo 22m ({complete}/16)");
+            // Use the loss-screen palette. The same label is dark on a successful extraction.
+            foreach(int i in new[]{31,34,37,40,49}){
+                using var original=new Bitmap(Path.Combine(clips,"death",$"D{i}.bmp"));
+                using var reduced=new Bitmap(2560,720);
+                using(var g=Graphics.FromImage(reduced)){
+                    g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode=PixelOffsetMode.Half;
+                    g.DrawImage(original,new Rectangle(Point.Empty,reduced.Size));
+                }
+                Frame(reduced);
+                using var reader=Session();
+                string Map(bool death)=>reader.ReadDetail(FooterArea,b=>FooterMap(b,death));
+                Verify(reader.ReadDetail(ExtractionArea,FailedBanner) && Map(true)==Bridge && Map(false)==null,
+                    $"32:9 reduced failed XP D{i}, Jacques Bridge");
+                using(var g=Graphics.FromImage(reduced))g.FillRectangle(Brushes.Black,PhysicalBounds(
+                    FooterArea,scale,RaidOrigin(reduced.Size,FooterArea,2)));
+                Verify(Map(true)==null,$"32:9 covered map D{i}");
+            }
             // A death is saved before the XP screen is visible. The same row
             // must gain its metadata later, even when the party row is covered.
             foreach(bool hidden in new[]{false,true}){

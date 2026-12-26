@@ -70,6 +70,74 @@ partial class Loot {
         Run("lost-high",[15,3],[3,15],[3,15],[3,3]);
         Run("lost-with-third",[3,15,15],[15,3,15],[15,3,15],[15,15,15]);
         Run("lost-reopen",[3,15],[15,3],[15,3],[15,15],null);
+        // Same destination reads whether the distant stack moved or both are now equal.
+        foreach(bool cached in new[]{false,true})
+        foreach(bool reverse in new[]{false,true})
+        foreach(bool swap in new[]{false,true}){
+            cases++;
+            app.storage=new();
+            var scan=new StorageScan();
+            Stock left=new("Saffron Flower",reverse?15:3,price),right=left with {Units=18-left.Units};
+            var top=new Shelf(5,255,new(){[9]=left});
+            var end=new Shelf(5,255,new(){[241]=new("A",1,10),[242]=new("B",1,10),[243]=new("A",1,10),[255]=right});
+            bool Feed(Shelf page){
+                if(!scan.Merge(page))return false;
+                app.RecordStorage(scan.Current);
+                app.hubPerf.Drain();
+                if(app.hubPerf.Failed)throw new IOException("Storage write failed");
+                return true;
+            }
+            Feed(top);Feed(top);Feed(end);Feed(end);
+            var prior=Storage.Load();
+            if(cached){
+                scan=new StorageScan(saved:prior);
+                Feed(end);Feed(end);
+                if(!scan.Current.Cached.SetEquals(new[]{9}))throw new Exception("Destination not restored");
+            }
+            var changed=top with {Read=new(){[9]=right}};
+            var remote=end with {Read=new(end.Read){[255]=swap?left:right}};
+            bool accepted=!Feed(changed) && Feed(changed);
+            var estimate=Storage.Load();
+            bool resolved=!Feed(remote) && Feed(remote);
+            var final=Storage.Load();
+            bool ok=accepted && estimate.Slots[9]==right && estimate.Cached.SetEquals(new[]{255}) &&
+                estimate.FromCompleteScan==false && estimate.History.Last().Vendor==prior.Vendor &&
+                resolved && final.Complete && final.Cached.Count==0 && final.Slots[9]==right &&
+                final.Slots[255]==remote.Read[255] && final.Vendor==30+price*(right.Units+remote.Read[255].Units) &&
+                final.History.Last().Vendor==final.Vendor && !Feed(changed) && !Feed(remote);
+            if(!ok)failed++;
+            Console.WriteLine($"{(ok?"PASS":"FAIL")} remote cached={cached} reverse={reverse} swap={swap} day={estimate.History.Last().Vendor} final={final.Vendor}");
+        }
+        // Many full stacks do not identify a source. Ordinary changes must not require another scroll.
+        {
+            cases++;
+            var scan=new StorageScan();
+            Stock ammo=new("Heavy Ammunition",20,10);
+            var top=new Shelf(41,255,new(){[9]=ammo with {Units=7}});
+            var end=new Shelf(41,255,Enumerable.Range(216,40).ToDictionary(id=>id,id=>ammo));
+            scan.Merge(top);scan.Merge(top);scan.Merge(end);scan.Merge(end);
+            var filled=top with {Read=new(){[9]=ammo}};
+            bool ok=!scan.Merge(filled) && scan.Merge(filled) && scan.Current.Complete &&
+                scan.Current.Cached.Count==0 && scan.Current.Vendor==8200 && !scan.Merge(end);
+            if(!ok)failed++;
+            Console.WriteLine($"{(ok?"PASS":"FAIL")} repeated full ammo stacks");
+        }
+        // Returning the original count closes a swap, while a third distinct
+        // count really can implicate a third page.
+        foreach(bool cycle in new[]{false,true}){
+            cases++;
+            var scan=new StorageScan();
+            Shelf At(int id,int units)=>new(3,255,new(){[id]=new("Saffron Flower",units,price)});
+            void Twice(Shelf shelf){scan.Merge(shelf);scan.Merge(shelf);}
+            Twice(At(9,3));Twice(At(125,cycle?7:3));Twice(At(255,15));
+            long total=scan.Current.Vendor;
+            Twice(At(9,15));Twice(At(255,cycle?7:3));
+            bool ok=cycle?scan.Current.Cached.SetEquals(new[]{125}):scan.Current.Cached.Count==0;
+            if(cycle)Twice(At(125,3));
+            ok&=scan.Current.Complete && scan.Current.Cached.Count==0 && scan.Current.Vendor==total;
+            if(!ok)failed++;
+            Console.WriteLine($"{(ok?"PASS":"FAIL")} third page cycle={cycle}");
+        }
         Console.WriteLine($"StorageAtomic passed={cases-failed}/{cases} failed={failed}");
         return failed==0?0:1;
     }

@@ -6,8 +6,143 @@ using System.Linq;
 partial class Loot {
     public static void BoxMoveChecks(){Init();CheckBoxMove();}
 
+    // Two distinct titles with identical artwork. Moving the first ordinary
+    // item to the lockbox compacts the bag and reuses the first title's slot.
+    static void CheckTitleShift(){
+        using var app=new Loot();
+        app.showGain.Checked=false;
+        var errors=new System.Collections.Generic.List<string>();
+        var recipes=new[]{TestItem("Gunsmith Recipe - Longboy",1,1).item,TestItem("Metallurgist Recipe - Club",2,1).item};
+        var variants=products.Where(p=>p.name=="The Erosion of Conscience").OrderBy(p=>p.price).ToArray();
+        foreach(var pair in new[]{recipes,variants,variants.Reverse().ToArray()}){
+            var family=sharedArt[pair[0]];
+            if(pair.Length!=2 || family!=sharedArt[pair[1]] || pair[0].price==pair[1].price)
+                throw new Exception("Invalid title-shift fixture");
+            Entry Roll(int i)=>new(){slot=i,count=1,sharedIcon=family,
+                bounds=new Rectangle(i==100?107:107+(i-1)*112,i==100?896:224,106,106)};
+            Reading Scan(bool boxed){
+                var r=new Reading{valid=true,full=true,capacity=21,lockboxVisible=true,slingVisible=true};
+                int i=boxed?1:2;
+                if(!boxed)r.slots.Add(TestItem("Apple Pie",1,1));
+                r.slots.AddRange([Roll(i),Roll(i+1),TestItem("Crude Ammunition",i+2,8)]);
+                if(boxed)r.slots.Add(TestItem("Apple Pie",100,1));
+                return r;
+            }
+            void Accept(Reading old,Reading next){
+                if(app.ResolveSlotNames(old,next,app.pendingTitleLoot,null))app.pendingTitleLoot=null;
+                // Live reads the equipped slots only after title resolution.
+                next.equipped.Add(TestItem("Silver Pocket",9,1));
+                app.Sections(next);
+            }
+            void Check(Reading r,string label,params Product[] expected){
+                var actual=r.slots.Where(e=>e.sharedIcon==family).Select(e=>e.item).ToArray();
+                if(!actual.SequenceEqual(expected))
+                    errors.Add($"{label} {pair[0].price}/{pair[1].price} got {string.Join("/",actual.Select(p=>p?.price.ToString()??"?"))}");
+            }
+            foreach(bool boxed in new[]{false,true}){
+                app.CheckReading("empty",true,0,0,Array.Empty<Entry>());
+                var old=Scan(boxed);
+                for(int i=0;i<2;i++){
+                    var source=old.slots.Where(e=>e.sharedIcon==family).ElementAt(i);
+                    app.RememberTitleLoot(new Entry{slot=-1,count=1,item=pair[i],bounds=source.bounds},false);
+                    var next=Scan(boxed);
+                    Accept(old,next);
+                    old=next;
+                }
+                Check(old,"verified",pair);
+                var previous=old.slots.First(e=>e.slot==2);
+                app.RememberTitleLoot(new Entry{slot=-1,count=1,item=previous.item,bounds=previous.bounds},false);
+                var moved=Scan(!boxed);
+                Accept(old,moved);
+                Check(moved,boxed?"withdraw":"deposit",pair);
+                var repeat=Scan(!boxed);
+                Accept(moved,repeat);
+                Check(repeat,"repeat after hover",pair);
+                var changed=Scan(!boxed);
+                changed.slots.Single(e=>e.item?.name=="Crude Ammunition").count--;
+                Accept(old,changed);
+                Check(changed,"changed stack",null,null);
+                var incomplete=Scan(!boxed);
+                incomplete.lockboxVisible=false;
+                Accept(old,incomplete);
+                Check(incomplete,"unverified box",null,null);
+                void Pending(Product item,int slot)=>app.RememberTitleLoot(
+                    new Entry{slot=-1,count=1,item=item,bounds=Roll(slot).bounds},false);
+                // A verified, conflicting title at a newly occupied coordinate
+                // disproves the assumed order even if the remaining bag matches.
+                Pending(pair[boxed?0:1],boxed?3:1);
+                var conflict=Scan(!boxed);
+                Accept(old,conflict);
+                Check(conflict,"contradictory hover",null,null);
+                var hole=Scan(!boxed);
+                hole.slots.Single(e=>e.slot==(boxed?3:1)).sharedIcon=null;
+                Pending(previous.item,2);
+                Accept(old,hole);
+                Check(hole,"obscured neighbour",(Product)null);
+                if(!boxed){
+                    var multiple=Scan(true);
+                    multiple.slots[3]=Roll(100);
+                    Accept(old,multiple);
+                    Check(multiple,"different item in box",null,null,null);
+                    var reordered=Scan(false);
+                    reordered.slots[2]=TestItem("Crude Ammunition",3,8);
+                    reordered.slots[3]=Roll(4);
+                    Accept(old,reordered);
+                    Check(reordered,"middle reorder",null,null);
+                }
+                if(boxed){
+                    old.slots.RemoveAt(3); // Start with an empty box and two adjacent rolls.
+                    var lost=Scan(true);
+                    lost.slots.Clear();
+                    lost.slots.AddRange([Roll(1),TestItem("Crude Ammunition",2,8)]);
+                    Pending(pair[0],1); // The other roll may have compacted into slot 1.
+                    Accept(old,lost);
+                    Check(lost,"drop with stale hover",(Product)null);
+                    var separated=Scan(false);
+                    separated.slots[0]=old.slots[0];
+                    separated.slots[1]=TestItem("Apple Pie",2,1);
+                    separated.slots[2].item=pair[1];
+                    var kept=Scan(false);
+                    kept.slots.Clear();
+                    kept.slots.AddRange([Roll(1),TestItem("Apple Pie",2,1),TestItem("Crude Ammunition",3,8)]);
+                    Accept(separated,kept);
+                    Check(kept,"anchored survivor",pair[0]);
+                    var withBox=Scan(true);
+                    withBox.slots.Clear();
+                    withBox.slots.AddRange([old.slots[0],TestItem("Crude Ammunition",2,8),Roll(100)]);
+                    withBox.slots[2].item=pair[1];
+                    var added=Scan(true);
+                    added.slots[3]=Roll(100);
+                    added.slots[3].item=pair[1]; // A confirmed box cannot identify either bag roll.
+                    Accept(withBox,added);
+                    Check(added,"insertion beside same-art box",null,null,pair[1]);
+                    var more=Scan(true);
+                    more.slots.Clear();
+                    more.slots.AddRange([Roll(1),Roll(2),Roll(3),TestItem("Crude Ammunition",4,8)]);
+                    Accept(old,more);
+                    Check(more,"ambiguous insertion",null,null,null);
+                    var ambiguous=Scan(true);
+                    ambiguous.slots.Clear();
+                    ambiguous.slots.AddRange([Roll(1),TestItem("Crude Ammunition",2,8),Roll(100)]);
+                    Accept(old,ambiguous);
+                    Check(ambiguous,"ambiguous deposit",null,null);
+                }
+                app.RememberTitleLoot(new Entry{slot=-1,count=1,item=pair[0],bounds=Roll(boxed?2:1).bounds},false);
+                app.reported=true;
+                app.ResetRun();
+                app.CheckReading("new raid",true,0,0,Array.Empty<Entry>());
+                var fresh=Scan(!boxed);
+                Accept(data,fresh);
+                Check(fresh,"reset",null,null);
+            }
+        }
+        if(errors.Count!=0)throw new Exception(string.Join(", ",errors));
+        Console.WriteLine("PASS shared recipes and missive variants, lockbox compaction, changed anchors, ambiguity and reset");
+    }
+
     // Synthetic accepted readings. No player screenshots, paths or account data.
     static void CheckBoxMove(){
+        CheckTitleShift();
         using var app=new Loot();
         app.showGain.Checked=false;
         app.CheckReading("empty",true,0,0,Array.Empty<Entry>());

@@ -79,21 +79,26 @@ partial class Loot {
 
     // A sorted pickup can insert an envelope before another one. Match the
     // entire bag with one gap. Two possible gaps mean the names are ambiguous.
-    static int DocumentGap(Reading longer,Reading shorter,Product[] family,bool equal=false,bool removal=false){
+    static int DocumentGap(Reading longer,Reading shorter,Product[] family,bool equal=false,bool removal=false,Entry transfer=null){
         if(!longer.valid || !shorter.valid || longer.capacity!=shorter.capacity)return -1;
         var a=longer.slots.FindAll(e=>e.slot<100);
         var b=shorter.slots.FindAll(e=>e.slot<100);
         if(a.Count!=b.Count+(equal?0:1) || !b.Exists(e=>e.item!=null && e.sharedIcon==null))return -1;
         int gap=-1;
         for(int i=0;i<=(equal?0:b.Count);i++){
-            if(!equal && (a[i].sharedIcon!=family || a[i].slot!=i+1))continue;
+            if(!equal && (a[i].slot!=i+1 || (transfer==null ? a[i].sharedIcon!=family :
+                a[i].item!=transfer.item || a[i].count!=transfer.count)))continue;
             int j=0,anchors=0;
             bool shiftedAnchor=false;
             for(;j<b.Count;j++){
                 int k=equal || j<i?j:j+1;
                 var x=a[k];var y=b[j];
                 if(x.slot!=k+1 || y.slot!=j+1)break;
-                if(x.sharedIcon==family && y.sharedIcon==family)continue;
+                if(x.sharedIcon==family && y.sharedIcon==family){
+                    if(transfer!=null && (x.count!=1 || y.count!=1 ||
+                        (x.item!=null && y.item!=null && x.item!=y.item)))break;
+                    continue;
+                }
                 if(x.item==null || x.item!=y.item || x.count<1)break;
                 // The pointer can mask the count of the item sliding into the dropped slot.
                 if(removal && j==i && y.count<1)continue;
@@ -107,6 +112,21 @@ partial class Loot {
             gap=i+1;
         }
         return gap;
+    }
+
+    // A compacting bag can put the second scroll on top of the first one's
+    // old coordinates. Preserve order only for a proven, unrelated box move.
+    static bool ConfirmTitleShift(Reading old,Reading current,Product[] family){
+        static bool Complete(Reading r)=>r.valid && r.full && r.lockboxVisible && r.slingVisible &&
+            !r.ambiguous && !r.provisional && !r.cachedBox && !r.cachedSling;
+        // The current gear scan runs later. Only compare already visible storage.
+        if(!Complete(old) || !Complete(current) || old.slots.Count!=current.slots.Count ||
+            old.slots.Exists(p=>p.slot>100 && !current.slots.Exists(e=>e.slot==p.slot &&
+                e.item==p.item && e.count==p.count && p.item!=null && p.count>0)))return false;
+        if(old.slots.Exists(e=>e.slot==100))(old,current)=(current,old);
+        var box=current.slots.Find(e=>e.slot==100);
+        return box?.item!=null && box.count>0 && box.sharedIcon==null && !sharedArt.ContainsKey(box.item) &&
+            !old.slots.Exists(e=>e.slot==100) && DocumentGap(old,current,family,transfer:box)>0;
     }
 
     bool ResolveSlotNames(Reading old,Reading current,TitleLoot hint,Bitmap frame){
@@ -132,6 +152,20 @@ partial class Loot {
         foreach(var group in current.slots.Where(e=>e.sharedIcon!=null).GroupBy(e=>e.sharedIcon)){
             var prior=old.slots.FindAll(e=>e.sharedIcon==group.Key);
             var slots=group.ToList();
+            if(prior.Count>1 && slots.Count==prior.Count &&
+               prior.Where((e,i)=>e.slot!=slots[i].slot).Any()){
+                // The tooltip must agree with either the previous or projected
+                // occupant. A third possibility invalidates the assumed order.
+                bool agrees=hint?.Family!=group.Key || hint.Container || prior.Where((p,i)=>
+                    p.item==hint.Item && (p.bounds==hint.Source || slots[i].bounds==hint.Source)).Any();
+                if(agrees && !startingIcons.Contains(group.Key) && ConfirmTitleShift(old,current,group.Key)){
+                    for(int i=0;i<slots.Count;i++)
+                        if(slots[i].item==null && prior[i].item!=null)NameSlot(slots[i],prior[i].item);
+                }
+                // A pending hover still points at the old coordinate.
+                if(hint?.Family==group.Key && !hint.Container)used=true;
+                continue;
+            }
             // A hidden box carries a value, but no visible icon to match. Rejoin
             // only its own verified title when the same single box slot returns.
             if(old.cachedBox && old.valid && !old.provisional && !old.ambiguous &&
@@ -147,6 +181,12 @@ partial class Loot {
                slots.TrueForAll(e=>e.slot<100)){
                 bool pickup=slots.Count>prior.Count;
                 int gap=pickup?DocumentGap(current,old,group.Key):DocumentGap(old,current,group.Key,removal:true);
+                // An additional identical roll can sort before or after a known
+                // one. Without a unique gap, neither coordinate proves identity.
+                if(pickup && gap<0){
+                    if(hint?.Family==group.Key)used=true;
+                    continue;
+                }
                 if(gap>0){
                     foreach(var dest in slots){
                         if(pickup && dest.slot==gap){
@@ -165,6 +205,14 @@ partial class Loot {
                     if(hint?.Container!=false)continue;
                 }
             }
+            // A drag may briefly show the source and its copy in the box.
+            // A second change or an existing same-art box makes bag order ambiguous.
+            if(prior.Count>0 && slots.Count>prior.Count && (slots.Count>prior.Count+1 ||
+               (prior.Count>1 && prior.Exists(p=>p.slot==100)) ||
+               prior.Exists(p=>!slots.Exists(s=>s.slot==p.slot)))){
+                if(hint?.Family==group.Key)used=true;
+                continue;
+            }
             // The icon alone cannot say which of two envelopes disappeared.
             if(slots.Count==1 && prior.Count==2 && pressedDocument!=null && hint==null){
                 var kept=prior[0]==pressedDocument?prior[1]:prior[0];
@@ -182,6 +230,9 @@ partial class Loot {
             }
             if(hint==null || hint.Family!=group.Key)continue;
             if(!hint.Container){
+                // The hovered roll can have disappeared while its neighbour
+                // compacted into exactly the same location.
+                if(prior.Count>slots.Count){used=true;continue;}
                 var inspected=slots.Find(e=>e.bounds==hint.Source);
                 if(inspected!=null && !startingIcons.Contains(group.Key)){
                     NameSlot(inspected,hint.Item);

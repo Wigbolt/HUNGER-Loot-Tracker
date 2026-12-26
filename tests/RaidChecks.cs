@@ -18,7 +18,7 @@ class RaidChecks
             else Loot.CheckGridHud(scenery,loot);
             return 0;
         }
-        if(args.Length==1 && args[0]=="--raid-fixtures"){Loot.CheckRaidFixtures();return 0;}
+        if(args.Length==1 && args[0]=="--raid-fixtures"){Loot.CheckRaidFixtures();Loot.CheckGridFallback();return 0;}
         if(args.Length==1 && args[0]=="--storage-atomic")return Loot.CheckStorageAtomicity();
         if(args.Length==1 && args[0]=="--community-offline"){Loot.CheckCommunityOffline();return 0;}
         if(args.Length==1 && args[0]=="--trader-offline"){Loot.CheckTraderOffline();return 0;}

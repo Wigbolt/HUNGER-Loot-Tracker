@@ -52,14 +52,14 @@ partial class Loot {
             var read=scanner.Read(frame,false,++version).GetAwaiter().GetResult();
             if(!Header(frame,icon.X,icon.Y) || read==null || read.FromPouch ||
                ContainerStartGrid(frame,read.Reading)!=real)throw new Exception("Unexpected grid fixture");
-            bool shown=early || (wait && ConfirmGridHud(true,read) && Visible(true));
+            bool shown=early || (wait && ConfirmGridHud(true,read,frame) && Visible(true));
             var tags=Inspect(frame,cursor:new Point(-1,-1));
             if(tags.Count!=(real?1:0))throw new Exception("Lost first price");
             if(early!=(real && !cover) || shown!=real || !Visible(false,0) || Visible(true,2) ||
                Visible(shown,1,false) || Visible(false))failures++;
             Console.WriteLine($"dx={dx} covered={cover} early={early} sameScan={shown} labels={tags.Count}");
         }
-        if(DeferGridHud(null,0,1,false) || !ConfirmGridHud(false,null) || ConfirmGridHud(true,null))
+        if(DeferGridHud(null,0,1,false) || !ConfirmGridHud(false,null,frame) || ConfirmGridHud(true,null,frame))
             throw new Exception("Fallback or pouch-only decision changed");
         foreach(var dx in new[]{-8,-7,0})foreach(bool cover in new[]{false,true})Check(dx,cover);
         if(failures!=0)throw new Exception($"Unexpected HUD decisions: {failures}");

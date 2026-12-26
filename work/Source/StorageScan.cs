@@ -179,6 +179,20 @@ partial class Loot {
                 if(Match(id))return true;
             return false;
         }
+        // A straight swap explains the return quantity. Do not send the player
+        // to a third page that happens to contain another copy of that stack.
+        readonly Dictionary<int,(int target,Stock prior)> possibleReturns=new();
+        // A matching stack on another page could have moved. A visible match
+        // or several identical stacks do not identify a unique source.
+        int RemoteSource(Shelf frame,Stock incoming){
+            int source=0;
+            foreach(var (id,item) in Current.Slots){
+                if(item!=incoming)continue;
+                if(source!=0 || frame.Read.ContainsKey(id))return 0;
+                source=id;
+            }
+            return source;
+        }
         public string ResetReason {get;private set;}
         // Require independent evidence for a new layout. No overlap is normal
         // after a fast scroll. A lone contradictory icon isn't a reorder.
@@ -233,6 +247,7 @@ partial class Loot {
                 }
                 if(Current.Capacity>0)ResetReason=header?"occupancy":confirmed>=2?"multiple replacements":"displaced slots";
                 previous.Clear();
+                possibleReturns.Clear();
                 foreach(var p in pending.Read)previous[p.Key]=p.Value;
             }
             pending=null;
@@ -258,6 +273,19 @@ partial class Loot {
             foreach(var p in additions){
                 if(next.FromCompleteScan==true && (!Current.Slots.TryGetValue(p.Key,out var prior) || prior!=p.Value))
                     next.FromCompleteScan=false;
+                possibleReturns.Remove(p.Key,out var move);
+                if(!reset && Current.Slots.TryGetValue(p.Key,out var old) &&
+                    old.Name==p.Value.Name && old.Units!=p.Value.Units &&
+                    !(move.prior==p.Value && Current.Slots.GetValueOrDefault(move.target)==old)){
+                    int source=RemoteSource(frame,p.Value);
+                    if(source!=0){
+                        // Keep the estimate but require two new reads before publishing history.
+                        next.Cached.Add(source);
+                        next.FromCompleteScan=false;
+                        previous.Remove(source);
+                        possibleReturns[source]=(p.Key,old);
+                    }
+                }
                 next.Slots[p.Key]=p.Value;
                 next.Cached.Remove(p.Key);
             }

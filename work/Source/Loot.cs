@@ -3369,7 +3369,7 @@ partial class Loot : Form
                 }
                 if(captureIssues.Checked && GetForegroundWindow()!=gameWindow) return;
                 // Keep the first prices in this scan, after the focus and generation guards.
-                if(pendingHud && ConfirmGridHud(grid,ready))SyncOverlay(true,false,true);
+                if(pendingHud && ConfirmGridHud(grid,ready,frame))SyncOverlay(true,false,true);
                 currentPanel=captureIssues.Checked && (!full || Header(frame,88,168));
                 panelMeter.Switch(Stage.Other);
                 using(new Measure(Stage.Pixels))CachePixels(frame);

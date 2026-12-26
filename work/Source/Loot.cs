@@ -1862,6 +1862,7 @@ partial class Loot : Form
     }
     void EndContainer()
     {
+        scrolledRecipe=null;
         pressedDocument=null;
         if(inContainer && start==null){firstBag=null;candidate="";}
         if(inContainer && pendingTitleLoot is {Container:true})
@@ -3397,6 +3398,7 @@ partial class Loot : Form
                     long priceBytes=GC.GetAllocatedBytesForCurrentThread();
                     long pricesStart=System.Diagnostics.Stopwatch.GetTimestamp();
                     using(new Measure(Stage.Prices))UpdatePrices(frame);
+                    ObserveScrolledRecipe(frame,pointer);
                     cost.Prices=GC.GetAllocatedBytesForCurrentThread()-priceBytes;
                     sample.Prices=System.Diagnostics.Stopwatch.GetElapsedTime(pricesStart).TotalMilliseconds;
                 }
@@ -3880,6 +3882,7 @@ partial class Loot : Form
         }
         bool usedTitle;
         using(new Measure(Stage.Resolve))usedTitle=ResolveTitleLoot(frame,old,data);
+        CheckScrolledRecipe(frame,old,data);
         if(start!=null && RetryTitleReplacement(old,data)){
             HoldReading();
             Notice("HOLD  Checking title replacement");
@@ -4142,6 +4145,7 @@ partial class Loot : Form
         ForgetBoxMove();
         pressedDocument=null;
         pendingTitleLoot=null;
+        scrolledRecipe=null;
         startingIcons.Clear();
         sawEmptyBox = inferredBox = false;
         lastQuantity.Clear();

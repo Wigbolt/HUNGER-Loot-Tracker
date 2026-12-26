@@ -7,6 +7,8 @@ Windows x64 · Unsigned local candidate · LootTracker-1.0.0-rc.192.exe
 - Inventory price labels stay visible for more items, including Wool and Saffron Threads. Buddy checks the exposed artwork again before showing a price.
 - With hover prices enabled, Buddy can follow a recipe from a scrolled loot panel into your bag, even after a long hover or when the original slot empties. If the title or transfer is unclear, hover over the scroll in your bag.
 - Weapon Storage recognizes more Sabres, including the highlighted slot.
+- The stash bar and F8 can recover after a manual New run or with Auto raid start off. Opening storage leaves your active raid and loot intact.
+- Buddy reads another shape of the digit 8 on stash capacity badges. If English OCR is missing, it can use an installed Latin-script recognizer for the numbers.
 - Buddy clears old price labels if the game window moves or changes size during a scan. Return to borderless fullscreen on the primary display to resume scanning.
 - A second check helps locate inventory and loot panels when their icons sit near the edge of the search area.
 - Loot notifications use the confirmed rarity for items that share a name and icon. An ambiguous variant can leave the individual amount blank.

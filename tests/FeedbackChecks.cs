@@ -44,8 +44,9 @@ partial class Loot {
         string scroll=ScanFeedback.ReadHint("Uncover scrollbar","digits");
         Check(f.Update(s,true,7500,blocked:scroll) && f.Hint=="Check scrollbar");
         Check(!f.Update(s,true,7600,blocked:scroll));
-        Check(f.Update(s,true,7700,blocked:ScanFeedback.ReadHint("Check capacity badge","OCR unavailable")) &&
-            f.Hint=="OCR unavailable");
+        var noOcr=ScanFeedback.ReadHint("Check capacity badge","OCR unavailable");
+        Check(noOcr=="Can't read badge · No OCR");
+        Check(f.Update(s,true,7700,blocked:noOcr) && f.Hint=="OCR unavailable");
         Check(ScanFeedback.ReadHint("Check capacity badge","Windows OCR")=="Check capacity badge" &&
             ScanFeedback.ReadHint("Check storage tab","OCR unavailable")=="Check storage tab");
         Check(f.Update(s,true,7750,blocked:"Check capacity badge") && f.Hint=="Check badge");

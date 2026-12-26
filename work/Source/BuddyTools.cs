@@ -203,27 +203,34 @@ partial class Loot {
             DashText(g,"Offers",R(493,0,56,60),(int)Math.Round(17*z),AtlasPaper);
         }
     }
-    int pendingShortcut;
+    Action pendingShortcut;
     void ClickShortcut(int id){
         // ScanTick clears stashVisible before awaiting the capture worker.
         // Recheck the completed frame before acting on a click during that gap.
-        if(scanning){pendingShortcut=id;return;}
-        if(setup.Shortcuts && stashTools?.Visible==true && stashVisible && HubOnly)
+        if(scanning){pendingShortcut=()=>ClickShortcut(id);return;}
+        if(setup.Shortcuts && stashTools?.Visible==true && stashVisible && HubTools)
             OpenShortcut(id);
     }
     void OpenShortcut(int id){
+        // WM_HOTKEY can arrive during the same capture gap as a bar click.
+        // Repeat all focus and visibility checks after the scan, including with shortcuts hidden.
+        if(id==StorageKeyId && scanning && storageKey){
+            pendingShortcut=()=>OpenShortcut(id);
+            return;
+        }
         if(!overlayEnabled || !automatic.Checked || !hud.locked || busy || ending || !Enabled ||
            displayDirty || recipeBook!=null || Control.MouseButtons!=MouseButtons.None ||
            gameWindow==0 || GetForegroundWindow()!=gameWindow || !HungerFocused(gameWindow))return;
         if(id==RecipeKeyId && recipeKey)OpenRecipeBook();
         else if(id==TradeKeyId && setup.Market && setup.TradeKey && tradeKey && TradeContext)
             OpenBook(null,new TradePanel(this,TradeSelection(),true));
-        else if(id==StorageKeyId && storageKey && setup.MyStash && stashVisible && HubOnly)
+        else if(id==StorageKeyId && storageKey && StorageAvailable)
             OpenBook(null,new TradePanel(this,null,true,true));
     }
     void CloseBuddyTools(){
+        stashEvidence=default;
         ResetBidProbe();
-        pendingShortcut=0;
+        pendingShortcut=null;
         HideStorage();
         stashTools?.Hide();
         market?.Hide();
@@ -232,7 +239,7 @@ partial class Loot {
     }
     // The right inventory remains usable after the last left-hand price disappears.
     PanelState ActivePanels=>new(inventoryOpen,inContainer && lostFrames==0 && panelMode!="");
-    bool TradeContext=>ActivePanels.SupportsTrade(HubOnly)||traderPanel?.Visible==true;
+    bool TradeContext=>ActivePanels.SupportsTrade(HubTools)||traderPanel?.Visible==true;
     string TradeSelection(){
         if(traderPanel?.Visible==true)return traderPanel.SelectedName;
         var p=GridCursor;

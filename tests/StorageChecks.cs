@@ -6,6 +6,30 @@ using System.Drawing;
 using System.IO;
 
 partial class Loot {
+    // Read the original pixels. A clipped right/bottom edge must not rescale the badge.
+    public static int CheckNativeStorage(string path){
+        Init();
+        using var image=new Bitmap(path);
+        using var page=image.Clone(NativeStash,System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        var digits=StorageBadge.Read(page);
+        Console.WriteLine($"Storage badge {digits}, selected tab {StashWidth(page,50,201)}");
+        if(digits!=(287,328))throw new Exception("Native storage digits");
+        using(var tabs=page.Clone(PanelRecognition.Stash,page.PixelFormat))
+            if(RecoveryTab(tabs)!=106 || Header(image,88,168) || Header(image,1098,674) || PouchAnchor(image,1314,139))
+                throw new Exception("Expected a distinct stash, no inventory, loot grid or pouch");
+        CheckStashRecovery(page);
+        var scan=new StorageScan();
+        for(int pass=0;pass<2;pass++){
+            var frame=scan.Analyze(page,false)??throw new Exception(scan.Blocked);
+            if(scan.CapacitySource!="digits" || scan.Merge(frame)!=(pass==1))
+                throw new Exception("Expected two matching pages without OCR");
+        }
+        var s=scan.Current;
+        if(s.Used!=287 || s.Capacity!=328 || s.Slots.Count!=90)throw new Exception("Missing first page");
+        Console.WriteLine($"PASS storage page {s.Slots.Count} slots, {s.Used}/{s.Capacity}, {scan.CapacitySource}");
+        return 0;
+    }
+
     // Native 2560x1440 weapon tab, with the fifth slot highlighted. Keep the capture private.
     public static int WeaponSabres(string file){
         Init();
@@ -190,6 +214,13 @@ partial class Loot {
             if(!ok)throw new Exception("Stash: "+message);
         }
         Expect(Path.GetFullPath(Storage.FileName).StartsWith(AppContext.BaseDirectory,StringComparison.OrdinalIgnoreCase),"fixture profile");
+        var languages=StorageScan.LocalBadgeLanguages([new("en-US"),new("ar-SA"),new("fr-FR")]);
+        Expect(languages.Single().LanguageTag=="fr-FR" && !StorageScan.LocalBadgeLanguages([]).Any(),
+            "fallback language for numeric badges only");
+        Expect(StorageScan.ParseBadge("287 / 328")==(287,328) && StorageScan.ParseBadge("0/30")==(0,30),
+            "numeric badge");
+        foreach(string value in new[]{"","28B/328","287 328","287//328","-1/30","+2/30","2/0","30/29","01/28","1/1234"})
+            Expect(StorageScan.ParseBadge(value)==default,"invalid capacity "+value);
         using(var tile=new Bitmap(222,110)){
             foreach(var name in new[]{"Short Sword","Sabre","Fresh Baguette"}){
                 var art=iconProducts.First(p=>p.name==name).variants[0];
@@ -255,6 +286,23 @@ partial class Loot {
             Expect(StorageBadge.Read(badge)==(110,215),"clear leading one");
             using(var g=Graphics.FromImage(badge))g.FillRectangle(Brushes.Black,1098,216,7,16);
             Expect(StorageBadge.Read(badge)==default,"covered digit");
+            using(var g=Graphics.FromImage(badge))g.Clear(Color.White);
+            int[] two={32796,57374,63495,56835,51139,49663,49278};
+            int[] three={12300,61454,49287,49347,57799,32766,15932};
+            int[] eight={15932,32766,57831,49347,57831,32766,15932};
+            Glyph(1053,two);
+            Glyph(1062,eight);
+            Glyph(1071,32771,61443,65027,8131,511,63,7);
+            for(int y=0;y<16;y++)badge.SetPixel(1091-(y+2)*10/22,216+y,Color.Black);
+            Glyph(1098,three);
+            Glyph(1107,two);
+            Glyph(1116,eight);
+            Expect(StorageBadge.Read(badge)==(287,328),"closed eight in both values");
+            using(var g=Graphics.FromImage(badge))g.FillRectangle(Brushes.White,1062,216,7,16);
+            Glyph(1062,three);
+            Expect(StorageBadge.Read(badge)==(237,328),"three mistaken for eight");
+            using(var g=Graphics.FromImage(badge))g.FillRectangle(Brushes.Black,1118,216,3,16);
+            Expect(StorageBadge.Read(badge)==default,"covered eight");
         }
         var weaponScan=new StorageScan(weapons:true);
         var sword=new Stock("Longsword",1,525);

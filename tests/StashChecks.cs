@@ -21,8 +21,76 @@ partial class Loot {
             }
         }
     }
+    static void CheckStashRecovery(Bitmap native=null){
+        static void Expect(bool ok,string message){
+            if(!ok)throw new Exception("Stash recovery: "+message);
+        }
+        var saved=(scale,viewLeft,setup.MyStash);
+        try{
+            scale=1;
+            viewLeft=0;
+            setup.MyStash=true;
+            using var wide=new WideFrame(new(2560,1440),CaptureMode.Raid);
+            using var app=new Loot{preparedDisplay=wide.Size,wideFrame=wide};
+            void Draw(bool general,bool icon){
+                using var g=Graphics.FromImage(wide.Image);
+                g.Clear(Color.Black);
+                g.FillRectangle(general?Brushes.White:Brushes.Gray,53,202,41,42);
+                g.FillRectangle(general?Brushes.Gray:Brushes.White,117,202,41,42);
+                if(icon)foreach(var (x,y) in new[]{(13,12),(22,12),(31,12),(22,21),(13,30)})
+                    g.FillRectangle(Brushes.Black,50+x-3,201+y-3,7,7);
+            }
+            long now=1000;
+            bool Tick(bool reuse=false,bool raid=false,int delay=150){
+                now+=delay;
+                app.stashVisible=false;
+                if(!reuse)wide.Select(CaptureMode.Raid,wide.NextPlan(CaptureMode.Raid,true));
+                app.hubPerf.Source=reuse?"reuse":"regions";
+                return app.RecoverStash(raid,now);
+            }
+            app.autoStart=false;
+            Draw(true,false);
+            Expect(!Tick() && !Tick() && !Tick(delay:500) && !app.HubTools,"plain bright rims");
+            Draw(false,true);
+            Expect(!Tick(delay:500) && !Tick(reuse:true),"single or reused frame");
+            Expect(Tick() && !app.storageGeneral && app.StorageAvailable && app.TradeContext &&
+                !app.autoStart && !app.readyForBag && app.start==null,"auto start off, weapons");
+            app.scanning=app.storageKey=true;
+            app.OpenShortcut(StorageKeyId);
+            app.scanning=app.storageKey=false;
+            Expect(app.pendingShortcut!=null,"F8 lost during capture");
+            Expect(!Tick(raid:true) && !app.StorageAvailable && !app.HubTools,"raid panel wins");
+            app.autoStart=true;
+            app.ResetRun();
+            if(native==null)Draw(true,true);
+            else using(var g=Graphics.FromImage(wide.Image))g.DrawImageUnscaled(native,0,0);
+            Expect(!Tick() && !Tick() && !Tick(delay:900) && Tick() && app.storageGeneral &&
+                app.readyForBag && app.start==null && !app.HubOnly && app.StorageAvailable,"manual New run");
+            app.CloseBuddyTools();
+            Expect(!app.StorageAvailable && !app.HubTools && app.pendingShortcut==null,"lost focus");
+            Expect(RecipeBook.FocusAllowed(1,1,2,3) && RecipeBook.FocusAllowed(2,1,2,3) &&
+                RecipeBook.FocusAllowed(3,1,2,3) && !RecipeBook.FocusAllowed(4,1,2,3) &&
+                !RecipeBook.FocusAllowed(0,1,2,0),"F8 foreground ownership");
+            app.CheckReading("empty",true,0,0,Array.Empty<Entry>());
+            app.CheckReading("loot",true,0,40,new[]{TestItem("Woodchips",1,20)});
+            var before=(app.start,app.previous,app.loot,data,app.journal.Count,app.readyForBag);
+            Expect(!Tick() && Tick() && app.StorageAvailable && !app.HubOnly,"live baseline");
+            Draw(false,true);
+            Expect(!Tick() && Tick() && !app.storageGeneral,"tab change must reconfirm");
+            setup.MyStash=false;
+            Expect(!Tick() && !app.StorageAvailable,"user setting");
+            setup.MyStash=true;
+            Draw(true,false);
+            Expect(!Tick() && !app.HubTools && !app.reported && !app.hubPaused &&
+                before==(app.start,app.previous,app.loot,data,app.journal.Count,app.readyForBag),"raid mutated");
+            Expect(app.hubPerf.Calls==0,"unexpected desktop capture");
+            Console.WriteLine("PASS stash recovery, manual New run, auto start off, active loot and focus loss");
+        }finally{(scale,viewLeft,setup.MyStash)=saved;}
+    }
+
     static void CheckStash(){
         CheckStorageTabs();
+        CheckStashRecovery();
         using var app=new Loot();
         using var panel=new PriceLayer();
         var flour=TestItem("Flour",1,10);

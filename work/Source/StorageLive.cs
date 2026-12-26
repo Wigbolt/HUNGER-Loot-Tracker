@@ -53,7 +53,7 @@ partial class Loot {
     void ManageStorageReserve(){
         if(!storagePrepared && hubLooks<3 && storagePixels==null)return;
         if(storageReserve!=null && Environment.TickCount64>=reserveUntil)storageReserve=null;
-        if(!setup.MyStash || !HubOnly){
+        if(!setup.MyStash || !HubTools){
             storagePrepared=false;
             storageReserve=null;
             if(storageBitmap==null)storagePixels=null;
@@ -142,7 +142,7 @@ partial class Loot {
         long now=Environment.TickCount64;
         if(work!=storageWork || workEpoch!=storageEpoch || scanning || IsDisposed || Disposing ||
            !IsHandleCreated || now-lastStorage>=90 || storageScan==null ||
-           storageScan.Weapons==storageGeneral || !stashVisible || !setup.MyStash || !HubOnly ||
+           storageScan.Weapons==storageGeneral || !StorageAvailable ||
            stashTools?.ShortcutPressed==true || Control.MouseButtons!=MouseButtons.None || BuddyToolsBlocked)return;
         try{
             ConsumeStorage(now);
@@ -186,18 +186,19 @@ partial class Loot {
     }
     void SyncStorage(){
         long now=Environment.TickCount64;
-        if(!stashVisible && storageKey && hubPerf.Source=="waiting" && now-lastStorage<750 && HubOnly && setup.MyStash){
+        if(!stashVisible && storageKey && hubPerf.Source=="waiting" && now-lastStorage<750 &&
+           (HubOnly || stashEvidence.Confirmed) && setup.MyStash){
             stashVisible=true;
             return;
         }
-        if(!stashVisible || !setup.MyStash || !HubOnly){
+        if(!StorageAvailable){
             HideStorage();
             if(recipeBook==null && now-lastStorage>750){
                 if(storageScan!=null)RestartStorage();
                 if(storageWork?.IsCompleted!=false && storageBitmap!=null){
                     storageBitmap.Dispose();storageBitmap=null;
                 }
-                if(storageBitmap==null && (!setup.MyStash || !HubOnly || now-lastStorage>30000))storagePixels=null;
+                if(storageBitmap==null && (!setup.MyStash || !HubTools || now-lastStorage>30000))storagePixels=null;
             }
             return;
         }

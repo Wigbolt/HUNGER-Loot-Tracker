@@ -9,7 +9,7 @@ partial class Loot {
     Entry lastHubItem;
     long lastHubRead;
     bool HubOnly => reported || hubPaused || AwaitingSpawn;
-    bool CanPriceInHub => HubOnly && hoverEnabled.Checked && overlayEnabled &&
+    bool CanPriceInHub => HubTools && hoverEnabled.Checked && overlayEnabled &&
         automatic.Checked && hud.locked && Enabled && !ending && !busy;
 
     // Capture a pair in the bag grid so a two-column sling can be verified too.

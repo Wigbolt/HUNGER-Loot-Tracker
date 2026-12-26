@@ -15,7 +15,7 @@ partial class Loot {
         int width=(int)Math.Round(RecipeWidth*zoom);
         return new Rectangle(bar.Right-width,bar.Top,width,bar.Height);
     }
-    bool BookAvailable=>HubOnly && automatic.Checked && overlayEnabled && hud.locked && Enabled &&
+    bool BookAvailable=>HubTools && automatic.Checked && overlayEnabled && hud.locked && Enabled &&
         !ending && !busy && setup.BookEnabled && !displayDirty && recipeBook==null &&
         Catalog.Recipes.Values.Any(r=>!setup.Hidden.Contains(r.Job)) && gameWindow!=0 && GetForegroundWindow()==gameWindow &&
         hoverReason!="focus-lost";
@@ -35,7 +35,7 @@ partial class Loot {
         if(!BookAvailable || !HungerFocused(gameWindow) || Control.MouseButtons!=MouseButtons.None)return;
         OpenBook(hover.RecipeSource,null);
     }
-    void OpenBook(Product source,TradePanel panel){
+    async void OpenBook(Product source,TradePanel panel){
         var game=gameWindow;
         GetWindowThreadProcessId(game,out var pid);
         ReleaseRecipeKey();
@@ -67,7 +67,17 @@ partial class Loot {
             }
             veil.Show();
             book.Show(veil);
-            if(!book.TakeFocus(game)){
+            bool focused=book.TakeFocus(game);
+            if(!focused && panel?.StorageMode==true && book.CanFocusFrom(game,GetForegroundWindow())){
+                // Give Windows one message-loop turn to finish activating My Stash.
+                // Never retry across an Alt-Tab, a closed book or a display change.
+                book.PendingGame=game;
+                await System.Threading.Tasks.Task.Delay(50);
+                if(recipeBook!=book || IsDisposed || book.IsDisposed)return;
+                book.PendingGame=0;
+                focused=!displayDirty && overlayEnabled && gameWindow==game && book.TakeFocus(game);
+            }
+            if(!focused){
                 WriteLog("BOOK focus unavailable, dismissing");
                 book.Close();
                 return;
@@ -134,10 +144,15 @@ partial class Loot {
         public string CloseReasonText {get;private set;}="focus lost";
         Keys closingKey;
         bool filtering;
+        public IntPtr PendingGame;
+        public bool ShouldDismiss=>!OwnsKeyboard && (PendingGame==0 || !CanFocusFrom(PendingGame,GetForegroundWindow()));
+        public static bool FocusAllowed(IntPtr foreground,IntPtr game,IntPtr book,IntPtr veil)=>
+            foreground!=0 && (foreground==game || foreground==book || foreground==veil);
+        public bool CanFocusFrom(IntPtr game,IntPtr foreground)=>Visible && !IsDisposed && IsHandleCreated &&
+            FocusAllowed(foreground,game,Handle,Owner?.Handle??0);
         public bool TakeFocus(IntPtr game){
-            if(!Visible || IsDisposed)return false;
             var foreground=GetForegroundWindow();
-            if(foreground!=Handle && foreground!=game && foreground!=Owner?.Handle)return false;
+            if(!CanFocusFrom(game,foreground))return false;
             if(foreground!=Handle)SetForegroundWindow(Handle);
             Activate();
             if(marketView!=null)marketView.FocusSearch();else search.Focus();
@@ -328,7 +343,7 @@ partial class Loot {
         }
         protected override void OnDeactivate(EventArgs e){
             base.OnDeactivate(e);
-            if(Visible && !Disposing && !ReturnFocus)BeginInvoke(new Action(()=>{if(!IsDisposed && Visible && !OwnsKeyboard)Close();}));
+            if(Visible && !Disposing && !ReturnFocus)BeginInvoke(new Action(()=>{if(!IsDisposed && Visible && ShouldDismiss)Close();}));
         }
         protected override bool ProcessCmdKey(ref Message msg,Keys key){
             if(marketView!=null)return base.ProcessCmdKey(ref msg,key);

@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Linq;
 using System.IO;
 using System.Runtime.InteropServices.WindowsRuntime;
+using Windows.Globalization;
 using Windows.Graphics.Imaging;
 using Windows.Media.Ocr;
 
@@ -319,7 +320,34 @@ partial class Loot {
 
         public string Blocked {get;private set;}
         public string CapacitySource {get;private set;}
-        OcrEngine engine;
+        // Only a numeric badge can use a different local language. Item titles
+        // still need English. Resolve the optional Windows engine once per scan.
+        readonly Lazy<OcrEngine> badgeEngine=new(FindBadgeEngine);
+        static bool MissingOcr(Exception e)=>e is System.Runtime.InteropServices.COMException
+            or ArgumentException or InvalidOperationException or UnauthorizedAccessException or NotSupportedException;
+        internal static IEnumerable<Language> LocalBadgeLanguages(IEnumerable<Language> installed)=>
+            installed.Where(l=>l.Script=="Latn" && !l.LanguageTag.Equals("en-US",StringComparison.OrdinalIgnoreCase));
+        static OcrEngine FindBadgeEngine(){
+            static OcrEngine Try(Language language){
+                try{return OcrEngine.TryCreateFromLanguage(language);}
+                catch(Exception e) when(MissingOcr(e)){return null;}
+            }
+            try{
+                var english=Try(new Language("en-US"));
+                if(english!=null)return english;
+                foreach(var language in LocalBadgeLanguages(OcrEngine.AvailableRecognizerLanguages))
+                    if(Try(language) is OcrEngine local)return local;
+            }catch(Exception e) when(MissingOcr(e)){}
+            return null;
+        }
+        internal static (int used,int capacity) ParseBadge(string value){
+            static bool Digits(string s)=>s.Length is >=1 and <=3 && (s.Length==1 || s[0]!='0') &&
+                s.All(char.IsAsciiDigit);
+            var words=value.Replace(" ","").Split('/');
+            if(words.Length!=2 || !Digits(words[0]) || !Digits(words[1]))return default;
+            int used=int.Parse(words[0]),cap=int.Parse(words[1]);
+            return cap>0 && used<=cap?(used,cap):default;
+        }
         byte[] last,badgePixels,ocrPixels;
         (int used,int capacity) text;
         (int used,int capacity) Capacity(Bitmap b){
@@ -341,8 +369,8 @@ partial class Loot {
                 (last,badgePixels)=(sample,last);
                 return text=digits;
             }
-            engine??=OcrEngine.TryCreateFromLanguage(new Windows.Globalization.Language("en-US"));
-            CapacitySource=engine==null?"OCR unavailable":"Windows OCR";
+            var engine=badgeEngine.Value;
+            CapacitySource=engine==null?"OCR unavailable":"Windows OCR "+engine.RecognizerLanguage.LanguageTag;
             if(engine==null)return default;
             var bytes=ocrPixels??=new byte[w*h];
             for(int y=0;y<44;y++)for(int x=0;x<100;x++){
@@ -351,15 +379,17 @@ partial class Loot {
             }
             using var image=new SoftwareBitmap(BitmapPixelFormat.Gray8,w,h);
             (int used,int capacity) ReadBadge(){
-                image.CopyFromBuffer(bytes.AsBuffer());
-                var words=engine.RecognizeAsync(image).AsTask().GetAwaiter().GetResult().Text.Replace(" ","").Split('/');
-                if(words.Length!=2 || !int.TryParse(words[0],out int used) || !int.TryParse(words[1],out int cap) ||
-                    used<0 || cap<1 || used>cap || cap>int.MaxValue/112)return default;
-                return (used,cap);
+                try{
+                    image.CopyFromBuffer(bytes.AsBuffer());
+                    return ParseBadge(engine.RecognizeAsync(image).AsTask().GetAwaiter().GetResult().Text);
+                }catch(Exception e) when(MissingOcr(e)){
+                    CapacitySource="OCR unavailable";
+                    return default;
+                }
             }
             var result=ReadBadge();
             // Resampling can erase the slash or a digit. Retry only invalid scaled reads.
-            if(result.capacity==0 && ScaledInput(b)){
+            if(result.capacity==0 && CapacitySource!="OCR unavailable" && ScaledInput(b)){
                 for(int i=0;i<bytes.Length;i++)bytes[i]=bytes[i]<160?(byte)0:(byte)255;
                 result=ReadBadge();
             }

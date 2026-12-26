@@ -31,7 +31,8 @@ partial class Loot {
             HideBagPrices();
         // Explicit launcher previews and unlocked positioning work outside the game.
         bool tracking=focused && overlayEnabled && hud.locked && !HubOnly && (readyForBag || start!=null);
-        bool visible=OverlayPolicy.Visible(new(inventory,container),hud.style.mode,focused,
+        bool visible=!(focused && hud.locked && stashVisible && !HubOnly) &&
+            OverlayPolicy.Visible(new(inventory,container),hud.style.mode,focused,
             overlayEnabled,hud.locked,!focused && gain.IsDemo,tracking);
         if(visible && !hud.Visible && Bench!="F") hud.Show();
         if(!visible && hud.Visible) {

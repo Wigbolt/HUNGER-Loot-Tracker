@@ -23,7 +23,7 @@ partial class Loot {
         public static string ReadHint(string blocked,string source)=>blocked switch{
             // A missing thumb alone doesn't prove that a tooltip is covering it.
             "Uncover scrollbar"=>"Check scrollbar",
-            "Check capacity badge" when source=="OCR unavailable"=>"OCR unavailable",
+            "Check capacity badge" when source=="OCR unavailable"=>"Can't read badge · No OCR",
             _=>blocked
         };
         public bool Update(Storage s,bool verifying,long now,bool marked=false,bool weapons=false,bool reviewReady=false,bool conflict=false,string blocked=null){
@@ -38,6 +38,7 @@ partial class Loot {
                 conflict?"Price uncertain":!reviewReady?"Scroll to auto-scan":!marked?"Find red ! slots":
                 weapons?"Uncover red ! slots":"Hover red ! only");
             if(hint=="Check capacity badge")hint="Check badge";
+            if(hint=="Can't read badge · No OCR")hint="OCR unavailable";
             bool changed=reset || count!=confirmed || paused!=verifying || cached!=Cached || complete!=done || Hint!=hint;
             float target=s.Used>0?(float)count/s.Used:0;
             if(verifying || (reset && !complete)){

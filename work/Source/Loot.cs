@@ -2290,7 +2290,7 @@ partial class Loot : Form
         if(recipeBook!=null){
             ClearTrader();
             hubPerf.Stop();
-            if(!recipeBook.OwnsKeyboard || displayDirty || !overlayEnabled)recipeBook.Close();
+            if(recipeBook.ShouldDismiss || displayDirty || !overlayEnabled)recipeBook.Close();
             return;
         }
         if(scanning||traderPanel?.Searching==true)return;
@@ -2381,10 +2381,9 @@ partial class Loot : Form
             currentPanelMeter=null;
             wideFrame=null;
             scanning=false;
-            if(pendingShortcut!=0){
-                int id=pendingShortcut;
-                pendingShortcut=0;
-                if(!IsDisposed && !Disposing)ClickShortcut(id);
+            if(pendingShortcut is Action pending){
+                pendingShortcut=null;
+                if(!IsDisposed && !Disposing)pending();
             }
             if(deferredMark && !IsDisposed && !Disposing){deferredMark=false;MarkIssue();}
         }
@@ -3253,7 +3252,9 @@ partial class Loot : Form
         try
         {
             if(wideFrame==null && !PrepareDisplay()) { SyncOverlay(true); return; }
+            if(HubOnly)stashEvidence=default;
             if(overlayEnabled && (HubOnly || (!autoStart && start==null)) && TryTrader()){
+                stashEvidence=default;
                 pulse.Interval=145;
                 SyncOverlay(true);
                 return;
@@ -3298,6 +3299,12 @@ partial class Loot : Form
             bool pouch = !grid && (!full || inContainer) && ProbePouch(!full && KnownBagCapacity>=5);
             if (pouch)
                 full = false;
+            if(RecoverStash(grid || full || pouch || inContainer,Environment.TickCount64)){
+                pulse.Interval=145;
+                resultSequence.Clear();
+                SyncOverlay(true);
+                return;
+            }
             if(grid || full || pouch) resultSequence.Clear();
             if(inventoryLayer?.Visible==true && (!(grid || full || pouch) || inventoryLayer.Full!=full))
                 HideBagPrices();
@@ -4170,6 +4177,7 @@ partial class Loot : Form
         cycle=new RaidCycle();
         InterruptLocation();
         readyForBag=true;
+        stashEvidence=default;
         queueHits=0;
         nextQueueCheck=DateTime.UtcNow.AddSeconds(3);
         hubPaused=false;

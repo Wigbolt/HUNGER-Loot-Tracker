@@ -15,6 +15,61 @@ partial class Loot {
     // Selected storage tab has an ivory rim, the other a muted grey one.
     static int StashWidth(Bitmap tabs,int dx=0,int dy=0)=>Math.Max(0,StashSelection(tabs,dx,dy));
     const int SwitchingStorage=-2;
+    // Outside the normal Château path the tab rims alone can match scenery.
+    // The grid icon has five dark centres and four lighter ones, even on the inactive tab.
+    static int RecoveryTab(Bitmap tabs){
+        int width=StashWidth(tabs);
+        if(width==0)return 0;
+        int light=G(tabs,13,21)+G(tabs,31,21)+G(tabs,22,30)+G(tabs,31,30);
+        int dark=G(tabs,13,12)+G(tabs,22,12)+G(tabs,31,12)+G(tabs,22,21)+G(tabs,13,30);
+        int rim=G(tabs,22,5)+G(tabs,22,38);
+        return rim>=100 && light*3>=rim*4 && dark<light?width:0;
+    }
+
+    struct StashEvidence {
+        int tab;
+        long seen;
+        public bool Confirmed {get;private set;}
+        public bool Observe(int width,long now,bool reused){
+            bool same=width>0 && width==tab && now-seen<750;
+            if(!same)this=default;
+            if(!reused && width>0){
+                Confirmed=same;
+                tab=width;
+                seen=now;
+            }
+            return Confirmed;
+        }
+    }
+    StashEvidence stashEvidence;
+    long nextStashCheck;
+    // This grants access to the Château tools only. Never change the raid lifecycle.
+    bool HubTools=>HubOnly || (stashVisible && stashEvidence.Confirmed);
+    bool StorageAvailable=>stashVisible && setup.MyStash && HubTools;
+    bool RecoverStash(bool raidPanel,long now){
+        if(raidPanel || !setup.MyStash || !overlayEnabled){
+            stashEvidence=default;
+            return false;
+        }
+        if(now<nextStashCheck)return false;
+        // Request only the small tab strip on an idle raid probe. No desktop
+        // fallback or stale pixels if DXGI hasn't committed that crop yet.
+        if(wideFrame!=null && !wideFrame.Request(PanelRecognition.Stash,new Point(viewLeft,0))){
+            stashEvidence=default;
+            return false;
+        }
+        ReadStashTabs();
+        int width=RecoveryTab(stashTabs);
+        nextStashCheck=width==0?now+350:0;
+        if(!stashEvidence.Observe(width,now,hubPerf.Source=="reuse"))return false;
+        stashVisible=true;
+        return ProbeStashHover(width);
+    }
+    void ReadStashTabs(){
+        stashTabs??=new Bitmap(112,44);
+        using var g=Graphics.FromImage(stashTabs);
+        CaptureRegion(g,50,201,112,44,true);
+    }
     static int StashSelection(Bitmap tabs,int dx=0,int dy=0){
         int At(int x,int y)=>G(tabs,x+dx,y+dy);
         int Rim(int x){
@@ -157,10 +212,9 @@ partial class Loot {
         var p=GridCursor;
         bool tall=TallHud(preparedDisplay);
         bool pricesEnabled=CanPriceInHub && hud.style.ShowIn(true,false);
-        if(!pricesEnabled && (!setup.MyStash || !overlayEnabled || !HubOnly || ending))return false;
+        if(!pricesEnabled && (!setup.MyStash || !overlayEnabled || !HubTools || ending))return false;
         if(width==-1){
-            stashTabs??=new Bitmap(112,44);
-            using(var g=Graphics.FromImage(stashTabs))CaptureRegion(g,50,201,112,44,true);
+            ReadStashTabs();
             width=StashSelection(stashTabs);
         }
         // Stay in Château during the fade, without capturing either grid.

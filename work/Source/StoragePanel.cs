@@ -79,10 +79,9 @@ partial class Loot {
         }
         void ViewBids(Holding h){
             focusedItem=h.Name;
-            stockLimit=h.Units;
+            stashQuantity=null;
             side="buy";above=false;levelOffset=0;
             query.Hide();Focus();Reload();
-            if(h.Profit.units>0)SetQuantity(h.Profit.units);
         }
         static Valuation[] HistoryDays(Storage store,DateTime today,int days){
             var slots=new Valuation[days];

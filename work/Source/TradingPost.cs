@@ -82,6 +82,8 @@ partial class Loot {
         int TotalH=>StackAction?111:Spacious?Math.Clamp(Height/10,76,106):86;
         int TotalY=>BottomY-TotalH;
         long quantity=1,available;
+        long? stashQuantity;
+        int stashVendor;
         bool dragging;
         int SliderH=>available>1?(Spacious?48:36):0;
         Rectangle SliderRow=>new(Split+Gutter,TotalY-SliderH,Width-Pad-Split-Gutter,SliderH);
@@ -94,12 +96,19 @@ partial class Loot {
         }
         void UpdateRange(bool reset){
             available=levels.Where(o=>o.Side==chosen?.Side && o.Price>0).Sum(o=>(long)o.Quantity);
-            if(StorageMode && chosen?.Side=="buy")available=Math.Min(available,stockLimit);
-            quantity=reset?(StorageMode?Math.Max(1,available):1):Math.Clamp(quantity,1,Math.Max(1,available));
+            if(StorageMode && chosen?.Side=="buy"){
+                available=Math.Min(available,stockLimit);
+                // Follow profitable demand until the user picks a quantity. A partial
+                // rescan can cap that choice temporarily, including at zero.
+                long preferred=stashQuantity ?? levels.Where(b=>b.Side=="buy" && b.Price>stashVendor).Sum(b=>(long)b.Quantity);
+                quantity=preferred>0?Math.Min(available,preferred):available;
+            }else quantity=reset?(StorageMode?Math.Max(1,available):1):Math.Clamp(quantity,1,Math.Max(1,available));
             if(dragging && (reset || available<2)){dragging=false;Capture=false;}
         }
         void SetQuantity(long n){
+            if(StorageMode && chosen?.Side=="buy" && available==0)return;
             quantity=Math.Clamp(n,1,Math.Max(1,available));
+            if(StorageMode && chosen?.Side=="buy")stashQuantity=quantity;
             Invalidate();
         }
         void DragTo(int x){
@@ -167,7 +176,12 @@ partial class Loot {
         protected override void OnResize(EventArgs e){
             base.OnResize(e);
             if(query==null || Width<350)return;
-            if(StorageMode){if(SideDetails)compactDetails=false;LayoutStorageSearch();return;}
+            if(StorageMode){
+                if(SideDetails)compactDetails=false;
+                LayoutStorageSearch();
+                if(!StorageList)ClampOffsets();
+                return;
+            }
             query.SetBounds(Pad+38,TopY+10+(SearchH-query.PreferredHeight)/2,Split-Pad-Gutter-75,query.PreferredHeight);
             ClampOffsets();
         }
@@ -184,6 +198,14 @@ partial class Loot {
             byName=data.ToLookup(b=>b.Name);
             if(StorageMode && focusedItem==null){RefreshStorage();return;}
             if(focusedItem!=null){
+                if(StorageMode){
+                    stockLimit=0;
+                    foreach(var entry in Store.Slots.Values){
+                        if(entry.Name!=focusedItem)continue;
+                        if(stockLimit==0)stashVendor=entry.Price;
+                        stockLimit+=entry.Units;
+                    }
+                }
                 names=new[]{focusedItem};
                 selected=focusedItem;
                 SetLevels(false);
@@ -591,7 +613,8 @@ partial class Loot {
             int right=StackAction?x+w:button.Left-margin;
             int height=StackAction?button.Top-TotalY:TotalH;
             if(quote.units==0){
-                Caption(g,available>0?"Total too large":"No listed price",new(x+margin,TotalY,right-x-margin,height),fsRow,soft);
+                string message=StorageMode && sell && stockLimit==0?"None in stash":available>0?"Total too large":"No listed price";
+                Caption(g,message,new(x+margin,TotalY,right-x-margin,height),fsRow,soft);
             }else{
                 long? extra=quote.total-vendor*quote.units;
                 int middle=x+(right-x)/2;

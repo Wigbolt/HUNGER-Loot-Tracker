@@ -170,6 +170,18 @@ partial class Loot
             } catch(InvalidOperationException) { /* Launcher already closed. */ }
         });
     }
+    bool UpdateInRaid=>start!=null && !reported;
+    bool CanInstallUpdate(bool busy)=>!busy && !checking && available!=null && !UpdateInRaid && ValidDigest(zipDigest);
+
+    static void PostUpdateProgress(Form dialog,Action show){
+        // A closing owner may destroy the handle between the post and delivery.
+        try {
+            dialog.BeginInvoke(new Action(delegate {
+                if(!dialog.IsDisposed && !dialog.Disposing)show();
+            }));
+        } catch(InvalidOperationException) { /* No dialog handle remains. */ }
+    }
+
     void ShowUpdates(bool offer=false)
     {
         pendingOffer=false;
@@ -201,14 +213,20 @@ partial class Loot
             dialog.CancelButton=close;
             string notice="",progress="";
             bool busyUpdate=false;
-            bool inRaid=start!=null && !reported;
+            bool shownRaid=false;
             Action refresh=delegate {
                 check.Enabled=!checking && !busyUpdate;
                 open.Enabled=automaticCheck.Enabled=close.Enabled=!busyUpdate;
                 install.Visible=available!=null;
-                install.Enabled=!busyUpdate && !checking && !inRaid && ValidDigest(zipDigest);
+                shownRaid=UpdateInRaid;
+                install.Enabled=CanInstallUpdate(busyUpdate);
                 dialog.Invalidate();
             };
+            // Raid transitions do not raise UpdateChanged. Refresh only on a
+            // transition while the modal dialog is open, and recheck on click.
+            using var raidWatch=new System.Windows.Forms.Timer { Interval=250 };
+            raidWatch.Tick+=delegate { if(shownRaid!=UpdateInRaid)refresh(); };
+            raidWatch.Start();
             dialog.FormClosing+=delegate(object sender,FormClosingEventArgs e) {
                 if(busyUpdate && e.CloseReason==CloseReason.UserClosing) e.Cancel=true;
             };
@@ -220,6 +238,7 @@ partial class Loot
                 if(offer) {
                     AtlasText(g,"Installed   "+Application.ProductVersion+"      /      New   "+available,new(26,55,560,28),16,AtlasGold);
                     string message=busyUpdate?progress:notice!=""?notice:
+                        UpdateInRaid?"Finish your current raid before updating.":
                         !ValidDigest(zipDigest)?"No checksum available. Open the release notes to download manually.":
                         Brand+" will restart. Your settings and raid history stay here.";
                     DashText(g,message,new(26,92,560,28),15,notice==""?AtlasSoft:AtlasGold);
@@ -228,7 +247,7 @@ partial class Loot
                 DashText(g,"Installed   /   "+Application.ProductVersion,new(26,51,560,24),15,AtlasSoft);
                 AtlasText(g,busyUpdate?progress:checkMessage,new(26,82,560,30),17,AtlasGold);
                 string hint=available==null?"Includes release candidates. Updates require your approval.":
-                    inRaid?"Finish your current raid before updating.":
+                    UpdateInRaid?"Finish your current raid before updating.":
                     !ValidDigest(zipDigest)?"No GitHub checksum available. Use Open GitHub.":
                     "Updates replace this EXE and keep a backup in the same folder.";
                 DashText(g,hint,new(26,159,560,24),14,AtlasSoft);
@@ -257,7 +276,7 @@ partial class Loot
             };
             check.Click+=delegate { notice=""; CheckUpdates(); };
             install.Click+=delegate {
-                if(busyUpdate || checking || available==null || (start!=null && !reported)) return;
+                if(!CanInstallUpdate(busyUpdate))return;
                 busyUpdate=true;
                 notice="";
                 progress="Downloading "+available+"…";
@@ -269,7 +288,7 @@ partial class Loot
                     string error=null, failure=null;
                     try {
                         InstallUpdate(tag,digest,uri,exe,delegate(string message) {
-                            dialog.BeginInvoke(new Action(delegate { progress=message; dialog.Invalidate(); }));
+                            PostUpdateProgress(dialog,delegate { progress=message; dialog.Invalidate(); });
                         });
                     } catch(Exception ex) {
                         error=ex is LauncherSwap.RollbackFailure?"Restore failed. See the log for the backup filename.":

@@ -64,7 +64,8 @@ class RaidChecks
         if(args.Length==2 && args[0]=="--empty-hover")return Loot.CheckEmptyHover(args[1]);
         if(args.Length==1 && args[0]=="--connector")return Loot.ConnectorChecks();
         if(args.Length==1 && args[0]=="--paint-check")return Loot.CheckPaintTiming();
-        if(args.Length==1 && args[0]=="--box-move"){Loot.BoxMoveChecks();return 0;}
+        if(args.Length==1 && args[0]=="--box-move"){Loot.BoxMoveChecks();Loot.CheckContainerKeys();return 0;}
+        if(args.Length==1 && args[0]=="--update-recovery"){Loot.CheckUpdateRecovery();Loot.CheckUpdateGuards();return 0;}
         if(args.Length==1 && args[0]=="--pickup-move"){Loot.CheckPickupMove();return 0;}
         if(args.Length==1 && args[0]=="--empty-slot")return Loot.CheckEmptySlot();
         if(args.Length==1 && args[0]=="--slide")return Loot.MotionBench(true);

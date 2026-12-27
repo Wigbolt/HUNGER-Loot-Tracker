@@ -92,10 +92,9 @@ partial class Loot
             FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None,65536,FileOptions.DeleteOnClose)) {
             DownloadPackage(uri,zip,progress);
             progress("Checking SHA-256 and executable version…");
-            using(var file=new FileStream(staged,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
-                try { VerifyPackage(zip,digest,number,file); }
-                catch { file.Close(); File.Delete(staged); throw; }
-            }
+            var file=new FileStream(staged,FileMode.CreateNew,FileAccess.Write,FileShare.None);
+            try { using(file) VerifyPackage(zip,digest,number,file); }
+            catch { LauncherSwap.DiscardStaged(staged); throw; }
         }
         try {
             var info=FileVersionInfo.GetVersionInfo(staged);
@@ -105,7 +104,7 @@ partial class Loot
             CheckRuntime(staged);
             progress("Starting "+tag+"…");
             LauncherSwap.ReplaceAndStart(exe,staged,StartUpdated);
-        } finally { if(File.Exists(staged)) File.Delete(staged); }
+        } finally { LauncherSwap.DiscardStaged(staged); }
     }
     // Invoke only on a verified, staged candidate before swapping either file.
     static void CheckRuntime(string path)
@@ -130,15 +129,33 @@ partial class Loot
         string token=Guid.NewGuid().ToString("N");
         using(var ready=new EventWaitHandle(false,EventResetMode.ManualReset,ReadyPrefix+token))
         using(var child=Process.Start(new ProcessStartInfo(exe,"--updated "+token) {
-            UseShellExecute=true, WorkingDirectory=Path.GetDirectoryName(exe)
+            UseShellExecute=false, CreateNoWindow=true, WorkingDirectory=Path.GetDirectoryName(exe)
         })) {
             if(child==null) throw new InvalidOperationException();
-            for(int i=0;i<150;i++) {
-                if(ready.WaitOne(200)) return;
-                if(child.HasExited) break;
-            }
-            throw new InvalidOperationException("Updated launcher did not start.");
+            AwaitUpdated(child,ready,150);
         }
+    }
+    static void AwaitUpdated(Process child,EventWaitHandle ready,int polls)
+    {
+        try {
+            for(int i=0;i<polls;i++) {
+                if(ready.WaitOne(200))return;
+                if(child.HasExited)throw new InvalidOperationException("Updated launcher did not start.");
+            }
+            // The parent owns the UI until it accepts readiness. After the last
+            // check the attempt is cancelled, even if a late signal follows.
+            if(!child.HasExited) {
+                if(ready.WaitOne(0))return;
+                child.Kill();
+            }
+            if(!child.WaitForExit(5000))throw new TimeoutException("Updated launcher is still running.");
+        } catch(Exception) when(child.HasExited) {
+            // A failed exit-status query also fails this filter, blocking rollback.
+            throw;
+        } catch(Exception failure) {
+            throw new LauncherSwap.ExitUnconfirmed(failure);
+        }
+        throw new TimeoutException("Updated launcher did not signal readiness.");
     }
     static bool RestartRequested(string[] args)
     {

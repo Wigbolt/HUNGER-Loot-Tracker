@@ -4,6 +4,8 @@ Windows x64 · Unsigned local test build · LootTracker-1.0.0-rc.193.exe
 
 ## Inventory and raid reports
 
+- Moving a stack that includes supplies you brought into the raid no longer counts those pickups twice after a brief gap in the lockbox scan. Unidentified Epic Key labels stay visible when the container reshuffles.
+
 - At 5120 × 2160, Buddy now recognizes matchmaking, the Sarlat Farm spawn and the solo extraction report. The recording covered one successful raid on this map.
 - A Club in the toolbelt now gets the same detail check as a stowed Club. A round ammunition symbol can extend into the stack count. Buddy checks the gap and the digit twice before showing the quantity.
 - Dragging a split stack into or out of your lockbox can briefly show the same stack twice. Buddy now checks the next scan before counting that extra stack. It also checks a brief gap when moving a stack back to your bag.
@@ -16,6 +18,7 @@ Windows x64 · Unsigned local test build · LootTracker-1.0.0-rc.193.exe
 
 ## Stash and traders
 
+- Moving the pointer from the shop to a bag slot with no price no longer interrupts the trader panel or replaces the shop comparison.
 - Switch to Stash at a trader to compare sell prices. Scroll slowly to add confirmed stacks to the list. Prices are per unit. Switching back to Inventory clears the stash list.
 
 - The shortcut bar and highest bid card now compensate for extra text scaling. The stash scanner can read three-digit capacity badges with the wider spacing seen at 5120 × 2160 without Windows OCR.
@@ -33,6 +36,7 @@ Windows x64 · Unsigned local test build · LootTracker-1.0.0-rc.193.exe
 
 ## Settings
 
+- The update button follows raid starts and ends while the window is open. If a replacement launcher hangs before confirming startup, Buddy waits for it to stop before restoring the backup. A locked temporary file no longer hides the original error.
 - If Buddy cannot read your preferences at startup, it tries again twice. Choose **Retry** once the file is available or **Cancel** to exit safely. An unattended update stops before confirming the new installation if the file stays locked.
 
 ## Previous releases

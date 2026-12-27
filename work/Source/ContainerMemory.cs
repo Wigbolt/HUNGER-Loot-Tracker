@@ -8,7 +8,13 @@ partial class Loot
     // Display confirmation only. No screenshots, inferred pickups or inventory state.
     sealed class ContainerMemory
     {
-        // Average keys can be represented by a fresh Product on each scan.
+        // Keep catalog reference identity. Only the anonymous estimate is
+        // reconstructed per scan, and a changed valuation must not be reused.
+        static (Product catalog,int? estimate) Identity(Product product) =>
+            product?.name==KeyLabel ? (null,product.price) : (product,null);
+        static bool SameProduct(Product a,Product b) => a==b ||
+            (a?.name==KeyLabel && Identity(a)==Identity(b));
+
         readonly record struct Slot(int X,int Y,int Width,int Offset,string Name,int Qty)
         {
             public Slot(TagPrice tag):this(tag.x,tag.y,tag.width,tag.panelOffset,tag.product.name,tag.qty) {}
@@ -78,11 +84,11 @@ partial class Loot
             for(int i=0;i<tags.Count;i++){
                 var t=tags[i];
                 var p=before[i+skip];
-                if(p.product!=t.product || p.qty!=t.qty || p.width!=t.width){
+                if(!SameProduct(p.product,t.product) || p.qty!=t.qty || p.width!=t.width){
                     if(skip!=0)return false;
                     skip=1;
                     p=before[i+1];
-                    if(p.product!=t.product || p.qty!=t.qty || p.width!=t.width)return false;
+                    if(!SameProduct(p.product,t.product) || p.qty!=t.qty || p.width!=t.width)return false;
                 }
                 if(p.panelOffset!=t.panelOffset || Order(t,p)>0)return false;
                 if(Order(t,p)<0)moved++;
@@ -99,14 +105,14 @@ partial class Loot
                 if(t.held || t.behindTooltip || t.qty<=0)return false;
                 TagPrice match=null;
                 foreach(var p in old){
-                    if(p.product!=t.product || p.width!=t.width || p.qty!=t.qty || p.panelOffset!=t.panelOffset)continue;
+                    if(!SameProduct(p.product,t.product) || p.width!=t.width || p.qty!=t.qty || p.panelOffset!=t.panelOffset)continue;
                     if(match!=null)return false;
                     match=p;
                 }
                 if(match==null)return false;
                 foreach(var other in tags){
                     if(other==t)break;
-                    if(other.product==t.product && other.qty==t.qty && other.width==t.width)return false;
+                    if(SameProduct(other.product,t.product) && other.qty==t.qty && other.width==t.width)return false;
                 }
                 if(match.x!=t.x || match.y!=t.y)moved++;
             }
@@ -120,13 +126,13 @@ partial class Loot
             if(displayed==null || t.held || t.behindTooltip || t.qty<=0 || t.detail==null)return false;
             TagPrice match=null;
             foreach(var p in displayed){
-                if(p.product!=t.product || p.qty!=t.qty || p.width!=t.width || p.panelOffset!=t.panelOffset)continue;
+                if(!SameProduct(p.product,t.product) || p.qty!=t.qty || p.width!=t.width || p.panelOffset!=t.panelOffset)continue;
                 if(match!=null)return false;
                 match=p;
             }
             if(match==null || match.detail==null || (match.held && !match.behindTooltip) || !previous.Contains(new Slot(match)))return false;
             foreach(var other in tags)
-                if(other!=t && other.product==t.product && other.qty==t.qty && other.width==t.width)return false;
+                if(other!=t && SameProduct(other.product,t.product) && other.qty==t.qty && other.width==t.width)return false;
             int dy=match.y-t.y,dx=match.x-t.x;
             if(top!=origin){
                 if(dx!=0 || Math.Abs(dy)>112 || (dy+top-origin)%112!=0)return false;
@@ -152,7 +158,7 @@ partial class Loot
 
         // An item that scrolls out and back in can be validated on the first
         // fresh scan. History supplies reference contours, never a price or count.
-        readonly Dictionary<(Product,int,int,int),(short[] art,long seen)> references=new();
+        readonly Dictionary<((Product,int?),int,int,int),(short[] art,long seen)> references=new();
         long pruneAt;
 
         void RecoverVisible(Bitmap frame,List<TagPrice> raw,List<TagPrice> confirmed,long now,ref List<TagPrice> output){
@@ -164,7 +170,7 @@ partial class Loot
             }
             foreach(var t in raw){
                 if(t.qty<=0 || t.held || t.behindTooltip || t.detail==null)continue;
-                var key=(t.product,t.qty,t.width,t.panelOffset);
+                var key=(Identity(t.product),t.qty,t.width,t.panelOffset);
                 if(confirmed.Contains(t)){
                     references[key]=(t.detail,now);
                     continue;
@@ -211,7 +217,7 @@ partial class Loot
             if(pointer.HasValue && !new Rectangle(old.x+36,old.y+22,70,84).Contains(pointer.Value))return false;
             var at=raw.Find(t=>t.y==old.y && t.x<old.x+106 && t.x+t.width>old.x);
             if(at!=null){
-                if(at.behindTooltip || at.x!=old.x || at.width!=106 || at.product!=old.product ||
+                if(at.behindTooltip || at.x!=old.x || at.width!=106 || !SameProduct(at.product,old.product) ||
                    at.panelOffset!=old.panelOffset || at.qty>0)return false;
             }else if(!Misses.Contains(new Rectangle(old.x,old.y,106,106)))return false;
             if(EmptyCorners(frame,old.x,old.y,106) || ConfirmedEye(frame,old.x+53,old.y+53))return false;
@@ -282,8 +288,8 @@ partial class Loot
                 wideRead=old;
                 wideMiss=true;
                 if((SameInlineArt(frame,old) || HoverDetail(frame,old,pointer,true)) &&
-                   Identify(frame,old.x,old.y,SampleIcon(frame,old.x,old.y,true),
-                     wide:true,container:true,priorIcon:old.product)==old.product)
+                   SameProduct(Identify(frame,old.x,old.y,SampleIcon(frame,old.x,old.y,true),
+                     wide:true,container:true,priorIcon:old.product),old.product))
                     return new(){old};
             }
             return view;
@@ -308,7 +314,7 @@ partial class Loot
                    read.panelOffset!=old.panelOffset || read.behindTooltip || read.qty>0 && read.qty!=old.qty))continue;
                 // A covered digit resets normal confirmation. On its return the
                 // fresh item and count can immediately replace the painted row.
-                if(!trayPending && read!=null && !read.held && read.product==old.product && read.qty==old.qty){
+                if(!trayPending && read!=null && !read.held && SameProduct(read.product,old.product) && read.qty==old.qty){
                     if(result==view)result=new List<TagPrice>(view);
                     result.Add(read);
                     continue;
@@ -319,13 +325,13 @@ partial class Loot
                 // counter. Never promote a competing product during reveal.
                 bool sameCount=old.product.max!=1 && SameCounter(frame,old);
                 if(trayPending && (!pointed || !glow || read!=null || !sameCount))continue;
-                if(read!=null && read.product!=old.product && (!sameCount || !SameInlineArt(frame,old)))continue;
+                if(read!=null && !SameProduct(read.product,old.product) && (!sameCount || !SameInlineArt(frame,old)))continue;
                 if(!glow && !pointed && read==null && !sameCount)continue;
                 if(!TrayArtwork(frame,old,pointer))continue;
                 // A bag's capacity badge is not a stack count.
                 if(old.product.max!=1 && !sameCount &&
                    !(pointed && CoveredCounter(frame,old,pointer.Value)) &&
-                   !(read!=null && read.product==old.product && read.qty<1 && SameInlineArt(frame,old)))continue;
+                   !(read!=null && SameProduct(read.product,old.product) && read.qty<1 && SameInlineArt(frame,old)))continue;
                 if(result==view)result=new List<TagPrice>(view);
                 result.Add(old);
             }
@@ -343,10 +349,10 @@ partial class Loot
                 if(t.width!=106 || t.y!=533+t.panelOffset || t.held || t.behindTooltip ||
                    t.qty<1 || t.detail==null || confirmed.Contains(t))continue;
                 var source=prior.Find(p=>p.x==t.x+112 && p.y==t.y && p.width==106);
-                if(source==null || source.product!=t.product || source.qty!=t.qty ||
+                if(source==null || !SameProduct(source.product,t.product) || source.qty!=t.qty ||
                    source.panelOffset!=t.panelOffset || source.detail==null ||
-                   !prior.Exists(p=>p.x==t.x && p.y==t.y && p.width==106 && p.product!=t.product) ||
-                   raw.Exists(p=>p!=t && p.product==t.product) ||
+                   !prior.Exists(p=>p.x==t.x && p.y==t.y && p.width==106 && !SameProduct(p.product,t.product)) ||
+                   raw.Exists(p=>p!=t && SameProduct(p.product,t.product)) ||
                    !InlineContours(source.detail,t.detail,recognized:true))continue;
                 if(view==confirmed)view=new List<TagPrice>(confirmed);
                 view.Add(t);
@@ -412,10 +418,10 @@ partial class Loot
                 // During reveal the bag can shrink by one wide weapon before
                 // the next icon appears. Confirm a unique, freshly read survivor.
                 if(t.detail!=null && prior.Count==raw.Count+1 && confirmed.Count>0 &&
-                   !raw.Exists(p=>p!=t && p.product==t.product)){
+                   !raw.Exists(p=>p!=t && SameProduct(p.product,t.product))){
                     TagPrice source=null;
                     foreach(var p in prior){
-                        if(p.product!=t.product)continue;
+                        if(!SameProduct(p.product,t.product))continue;
                         if(source!=null)return confirmed;
                         source=p;
                     }
@@ -485,7 +491,7 @@ partial class Loot
                 if(now<entry.seen || now-entry.seen>HoldMs)continue;
                 if(entry.painted && top==displayTop && old.width==106 && old.product.max>1){
                     var changed=raw.Find(t=>t.x==old.x && t.y==old.y && t.width==old.width &&
-                        t.product==old.product && t.panelOffset==old.panelOffset && t.qty>0 && t.qty!=old.qty);
+                        SameProduct(t.product,old.product) && t.panelOffset==old.panelOffset && t.qty>0 && t.qty!=old.qty);
                     if(changed!=null && !changed.held && !changed.behindTooltip && changed.detail!=null &&
                         !output.Contains(changed) && SameCounter(frame,changed) && MatchesArt(frame,old,changed.y)){
                         if(output==confirmed)output=new List<TagPrice>(confirmed);
@@ -510,7 +516,7 @@ partial class Loot
                 bool ambiguous=false;
                 foreach(var t in raw){
                     if(t.x!=old.x || t.panelOffset!=old.panelOffset || t.width!=old.width ||
-                        t.product!=old.product || t.qty!=old.qty || !Aligned(t.y))continue;
+                        !SameProduct(t.product,old.product) || t.qty!=old.qty || !Aligned(t.y))continue;
                     if(match!=null){ambiguous=true;break;}
                     match=t;
                 }

@@ -123,6 +123,7 @@ partial class Loot {
         TraderFilters filters;
         public bool Equipment {get;private set;}
         public bool Toolbelt {get;private set;}
+        bool CanExpandSell=>bag?.InventorySeen==true&&bag.Source!="Screen";
         public TraderView CoveredShop=>Visible&&expanded&&!buying&&!folded?view:null;
         public int? CurrentScroll=>view?.ScrollY;
         static bool Includes(string section,bool equipment,bool toolbelt)=>section=="Items" ||
@@ -362,7 +363,7 @@ partial class Loot {
                 menu=0;
                 int n=pick==1?(y-Tabs)/31:pick==2?(y-Details)/31:(y-(HeightNeeded-Footer-(buying?4:3)*31))/31;
                 if(pick==1&&x>=412&&y>=Tabs&&n is >=0 and <4){
-                    if(n==0&&bag?.InventorySeen==true&&bag.Source!="Screen"){
+                    if(n==0&&CanExpandSell){
                         expanded=!expanded;
                         if(!buying){folded=comparing=false;RefreshRows();}
                     }
@@ -501,6 +502,8 @@ partial class Loot {
             orderBook=market;
             marketTime=now;
             bag=saved;
+            // A covered shop cannot finish the reads needed to enable docking.
+            if(!CanExpandSell)expanded=false;
             awaitingRestock=waiting;
             TraderRate[] current=waiting?[]:quotes?.Rates.Compare(bag,now,prices,next.Shop.Remaining==TimeSpan.Zero,InStash)??[];
             string source=current.Length>1&&current[0].Vendor!=bag.Vendor?current[0].SourceLabel(now):null;

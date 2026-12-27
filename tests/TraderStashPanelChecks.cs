@@ -31,6 +31,31 @@ partial class Loot {
                 if(!ok)throw new Exception("Stash panel: "+label);
             }
             Show(null,bag);
+            void ToggleLarge(){
+                p.HandleClick(580,12);
+                p.HandleClick(450,Tabs+10);
+            }
+            ToggleLarge();
+            Require(p.expanded&&p.TopY==316,"large Sell not open");
+            Show(list,saved);
+            Show(null,null);
+            Require(!p.expanded&&p.TopY>=494&&p.bag==null,"empty inventory still covered after stash");
+            Show(null,bag);
+            Require(p.Selection?.Name=="Copper","inventory did not recover");
+            ToggleLarge();
+            Show(list,saved);
+            Show(list with {Visible=new()},saved);
+            Require(p.expanded,"stash scrolling closed large Sell");
+            Show(null,bag with {Source="Screen"});
+            Require(!p.expanded,"provisional inventory still covered");
+            Show(null,bag);
+            ToggleLarge();
+            p.HandleClick(200,12);
+            Show(list,saved);
+            Show(null,bag with {InventorySeen=false});
+            Require(p.buying&&p.SelectedName==ask.Name&&!p.expanded,"Buy lost during Sell recovery");
+            p.HandleClick(50,12);
+            Show(null,bag);
             p.ApplySearch("Copper");
             Show(list,saved);
             Require(!p.buying&&p.search==""&&p.sell.Length==2&&p.Selection==gold,"inventory to stash");

@@ -23,6 +23,7 @@ class RaidChecks
         }
         if(args.Length==1 && args[0]=="--raid-fixtures"){
             Loot.CheckRaidFixtures();
+            Loot.CheckPouchRecipe();
             Loot.CheckGridFallback();
             Loot.CheckRaidTransitions();
             Console.WriteLine("PASS panel interruptions, named arrivals and repeated result signals");
@@ -979,6 +980,44 @@ partial class Loot
             }
             Console.WriteLine($"PASS {tests} shifted heavy ammunition reads in both inventories");
         }finally{scale=saved;cachedFrame=null;scanPixels=null;}
+    }
+
+    public static void CheckPouchRecipe(){
+        using var app=new Loot();
+        const string recipe="Gunsmith Recipe - Longboy";
+        var known=TestItem(recipe,1,1);
+        known.sharedIcon=sharedArt[known.item];
+        using var frame=PriceTile(recipe,106);
+        using var wrong=PriceTile("Heavy Ammunition",106);
+        var prior=new Reading{valid=true,capacity=22,coins=[0,0,0],
+            slots={known,TestItem("Journeyman Tongs",3,1),TestItem("Crude Ammunition",4,29)}};
+        Reading Current()=>new(){valid=true,capacity=22,coins=[0,0,0],
+            slots={new(){slot=1,count=1,bounds=known.bounds},TestItem("Intact Leather Gasket",2,3),
+                TestItem("Journeyman Tongs",3,1),TestItem("Crude Ammunition",4,29)}};
+        var next=Current();
+        if(!app.ContinuesPouch(frame,prior,next) || next.slots[0].item!=null || next.slots[0].sharedIcon!=null)
+            throw new Exception("Pouch pickup beside known recipe lost or named before acceptance");
+        void Reject(Action<Reading> change){
+            var sample=Current();
+            change(sample);
+            if(app.ContinuesPouch(frame,prior,sample))throw new Exception("Unsafe pouch pickup "+change.Method.Name);
+        }
+        Reject(r=>r.slots[0].slot=5);
+        Reject(r=>r.slots[0].bounds=new Rectangle(1,0,106,106));
+        Reject(r=>r.slots[1].item=null);
+        Reject(r=>r.slots[1].slot=1);
+        Reject(r=>r.slots[1].slot=5);
+        Reject(r=>r.slots[2].slot=6);
+        Reject(r=>r.slots[1].item=known.item);
+        Reject(r=>r.slots[1].count=-1);
+        Reject(r=>r.slots[3].count--);
+        Reject(r=>r.coins[2]++);
+        Reject(r=>r.ambiguous=true);
+        Reject(r=>r.provisional=true);
+        if(app.ContinuesPouch(wrong,prior,next))throw new Exception("Different icon accepted as recipe");
+        app.pendingTitleLoot=new(known.item,known.sharedIcon,known.bounds,false,Environment.TickCount64);
+        Reject(_=>{});
+        Console.WriteLine("PASS pouch pickup beside one stable recipe, no premature title or conflicting transfers");
     }
 
     static void CheckCoveredInventory(){

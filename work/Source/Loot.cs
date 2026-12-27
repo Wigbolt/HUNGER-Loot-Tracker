@@ -3463,7 +3463,7 @@ partial class Loot : Form
                     sample.Prices=System.Diagnostics.Stopwatch.GetElapsedTime(pricesStart).TotalMilliseconds;
                 }
                 if (full || grid || (ready!=null && (ready.FromPouch
-                    ? ContinuesBag(data,ready.Reading) : RecoveredBag(frame,ready.Reading))))
+                    ? ContinuesPouch(frame,data,ready.Reading) : RecoveredBag(frame,ready.Reading))))
                 {
                     var prev=previous;
                     long liveBytes=GC.GetAllocatedBytesForCurrentThread();
@@ -3809,6 +3809,40 @@ partial class Loot : Form
             Array.IndexOf(next.coins,-1)<0 && ContinuesBag(data,next) &&
             !next.slots.Exists(e=>sharedArt.ContainsKey(e.item)) &&
             Header(frame,1098,674) && ExposedBag(frame,capacity) && ContainerStartGrid(frame,next);
+    }
+    bool ContinuesPouch(Bitmap frame,Reading prior,Reading next){
+        if(ContinuesBag(prior,next))return true;
+        // A pickup can paint its count before its icon. The next frame may have
+        // all the slot rims but a covered heading. Live resolves titles later.
+        if(pendingTitleLoot!=null || pressedDocument!=null ||
+           prior is not {valid:true,full:false,ambiguous:false,provisional:false} ||
+           next is not {valid:true,full:false,ambiguous:false,provisional:false} ||
+           prior.capacity!=next.capacity || next.slots.Count!=prior.slots.Count+1 ||
+           Array.IndexOf(next.coins,-1)>=0 || !prior.coins.AsSpan().SequenceEqual(next.coins))return false;
+        Entry recipe=null;
+        int at=0,last=0;
+        bool added=false;
+        foreach(var cell in next.slots){
+            if(cell.count<1 || cell.slot<=last || cell.slot>next.capacity || at==prior.slots.Count)return false;
+            last=cell.slot;
+            var old=prior.slots[at];
+            // The one additional stack must fill a hole between retained slots.
+            if(cell.slot!=old.slot){
+                if(added || at==0 || cell.slot>old.slot || cell.item==null || sharedArt.ContainsKey(cell.item))return false;
+                added=true;
+                continue;
+            }
+            at++;
+            if(cell.item==null){
+                if(recipe!=null || cell.count!=1 || old is not {item:{max:1},count:1,sharedIcon:not null} ||
+                   old.bounds!=cell.bounds || !old.item.name.Contains(" Recipe - ") ||
+                   !sharedArt.TryGetValue(old.item,out var family) || family!=old.sharedIcon)return false;
+                recipe=old;
+            }else if(old.item!=cell.item || old.count!=cell.count || sharedArt.ContainsKey(cell.item))return false;
+        }
+        // Check the family without naming the item or confirming the gain.
+        return recipe!=null && added &&
+            TitleFamily(frame,recipe.bounds.X,recipe.bounds.Y)==recipe.sharedIcon;
     }
     static bool ContinuesBag(Reading prior,Reading next){
         if(prior==null || !prior.valid || prior.capacity!=next.capacity ||

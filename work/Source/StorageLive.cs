@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Drawing;
@@ -117,7 +118,28 @@ partial class Loot {
 
     // The writer reports recovery or failure. Only the UI can enqueue a retry, and
     // a newer save for the same tab replaces the job before the next tick.
-    sealed class StorageSave(string file,Storage snapshot,bool fresh){
+    sealed class StorageSave{
+        readonly string file;
+        readonly Storage snapshot;
+        readonly Dictionary<int,Stock> observed;
+        public StorageSave(string file,Storage snapshot,bool fresh,StorageSave previous){
+            this.file=file;
+            this.snapshot=snapshot;
+            // Until the first successful read, a tab change may drop earlier pages
+            // from the live grid. Keep their evidence only for checking the old file.
+            // A rescan or a changed grid rules out restoring that file altogether.
+            if(!snapshot.HistoryPending || fresh)return;
+            if(previous==null)observed=snapshot.Slots;
+            else if(previous.observed!=null && previous.snapshot.Used==snapshot.Used &&
+                previous.snapshot.Capacity==snapshot.Capacity){
+                var combined=new Dictionary<int,Stock>(previous.observed);
+                foreach(var (id,item) in snapshot.Slots){
+                    if(combined.TryGetValue(id,out var old) && old!=item)return;
+                    combined[id]=item;
+                }
+                observed=combined;
+            }
+        }
         volatile bool retry;
         volatile Storage recovered;
         bool retain;
@@ -125,7 +147,7 @@ partial class Loot {
         long next;
         public void Write(){
             try{
-                var (saved,keep)=snapshot.ForSave(file,fresh);
+                var (saved,keep)=snapshot.ForSave(file,observed);
                 if(!keep)UserData.SaveJson(file,saved);
                 retain=keep;
                 if(saved!=snapshot)recovered=saved;
@@ -175,8 +197,6 @@ partial class Loot {
         ref var fresh=ref (weapons?ref forceFreshWeapons:ref forceFreshStorage);
         var prior=retained??(weapons?weaponStorage:storage);
         retained=!fresh && prior.CanRetain(current)?prior:null;
-        bool requestedFresh=fresh;
-        fresh=false;
         current.HistoryPending=prior.HistoryPending;
         current.History=new(prior.History);
         if(weapons)weaponStorage=current;else storage=current;
@@ -191,10 +211,11 @@ partial class Loot {
         }
         // Published scans are immutable. Reuse the ordered writer drained on exit.
         if(retained==null){
-            var save=new StorageSave(weapons?Storage.WeaponFile:Storage.FileName,current,requestedFresh);
-            if(weapons)weaponSave=save;else generalSave=save;
-            hubPerf.Enqueue(save.Write);
+            ref var job=ref (weapons?ref weaponSave:ref generalSave);
+            job=new StorageSave(weapons?Storage.WeaponFile:Storage.FileName,current,fresh,job);
+            hubPerf.Enqueue(job.Write);
         }
+        fresh=false;
         WriteLog($"STASH slots={current.Slots.Count}/{current.Used} capacity={current.Capacity} subtotal={current.Vendor} cached={current.Cached.Count} tab={(weapons?"weapons":"general")}");
         RefreshStorageViews();
     }

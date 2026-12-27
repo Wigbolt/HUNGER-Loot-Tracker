@@ -405,9 +405,9 @@ partial class Loot {
                 if(!ok)failed++;
                 Console.WriteLine($"{(ok?"PASS":"FAIL")} inaccessible prior weapons={weapons}");
             }
-            // The lock clears before the first write. Recover the same complete
-            // stash a normal startup would retain behind compatible partial pages.
-            foreach(string action in new[]{"close","switch","changed","fresh"}){
+            // Release before the first or second partial write. Honour an explicit
+            // rescan even when the first page could not reach disk.
+            foreach(string action in new[]{"close","switch","changed","fresh","late","late-fresh","late-match","late-conflict"}){
                 cases++;
                 var file=weapons?Storage.WeaponFile:Storage.FileName;
                 var other=weapons?Storage.FileName:Storage.WeaponFile;
@@ -423,12 +423,14 @@ partial class Loot {
                 Storage Live()=>weapons?owner.weaponStorage:owner.storage;
                 Storage Disk()=>weapons?Storage.LoadWeapons():Storage.Load();
                 bool ok=Live().HistoryPending;
-                locked.Dispose();
-                owner.RestartStorage(fresh:action=="fresh",weapons:weapons);
+                bool lateUnlock=action.StartsWith("late",StringComparison.Ordinal);
+                bool disjoint=action is "late-match" or "late-conflict";
+                bool fresh=action is "fresh" or "late-fresh";
+                owner.RestartStorage(fresh:fresh,weapons:weapons);
                 owner.storageScan=owner.StartStorageScan(weapons);
                 owner.lastStorage=long.MaxValue; // Keep the scan open during the writer handoff.
-                void Partial(bool changed){
-                    var page=new Shelf(overflow,cap,new(original.Slots.Take(cap)));
+                void Partial(bool changed,int count,int skip=0){
+                    var page=new Shelf(overflow,cap,new(original.Slots.Skip(skip).Take(count)));
                     if(changed)page.Read[1]=new("Replacement",1,price);
                     var gate=new TaskCompletionSource();
                     if(action=="switch")owner.hubPerf.Enqueue(()=>gate.Task.GetAwaiter().GetResult());
@@ -443,15 +445,29 @@ partial class Loot {
                     owner.hubPerf.Drain();
                     owner.SyncStorage();
                 }
-                Partial(false);
+                if(lateUnlock){
+                    int count=disjoint?overflow-cap:cap-1;
+                    Partial(action=="late-conflict",count);
+                    ok&=owner.hubPerf.Failed && Live().Slots.Count==count;
+                    if(disjoint){
+                        owner.RestartStorage();
+                        owner.storageScan=owner.StartStorageScan(!weapons);
+                        owner.RestartStorage();
+                        owner.storageScan=owner.StartStorageScan(weapons);
+                    }
+                }
+                locked.Dispose();
+                Partial(false,cap,disjoint?overflow-cap:0);
                 bool held=File.ReadAllText(file)==before;
-                ok&=held==(action!="fresh") && Live().Missing==(action=="switch"?0:overflow-cap) && Live().History.SequenceEqual(original.History);
-                if(action=="changed")Partial(true);
+                bool retain=!fresh && action!="late-conflict";
+                ok&=held==retain && Live().Missing==(action=="switch"?0:overflow-cap) && Live().History.SequenceEqual(original.History);
+                if(action=="changed")Partial(true,cap);
                 owner.RestartStorage();
                 var saved=Disk();
-                ok&=new[]{Live(),saved}.All(s=>s.Missing==(action is "close" or "switch"?0:overflow-cap) &&
-                    s.History.SequenceEqual(original.History) && s.Slots[1].Name==(action=="changed"?"Replacement":original.Slots[1].Name)) &&
-                    !owner.hubPerf.Failed && File.ReadAllText(other)==untouched;
+                ok&=new[]{Live(),saved}.All(s=>s.Missing==(retain && action!="changed"?0:overflow-cap) &&
+                    s.History.SequenceEqual(original.History) && (action=="late-conflict"?!s.Slots.ContainsKey(1):
+                        s.Slots[1].Name==(action=="changed"?"Replacement":original.Slots[1].Name))) &&
+                    owner.hubPerf.Failed==lateUnlock && File.ReadAllText(other)==untouched;
                 if(!ok)failed++;
                 Console.WriteLine($"{(ok?"PASS":"FAIL")} startup partial weapons={weapons} action={action} held={held} disk={saved.Slots.Count} memory={Live().Slots.Count}");
             }

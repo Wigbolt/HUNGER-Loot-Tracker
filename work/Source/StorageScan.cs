@@ -50,14 +50,15 @@ partial class Loot {
             }
             return current;
         }
-        public bool CanRetain(Storage current)=>Complete && current.Missing>0 && Used==current.Used &&
-            Capacity==current.Capacity && current.Slots.All(p=>Slots.TryGetValue(p.Key,out var old) && old==p.Value);
+        public bool CanRetain(Storage current,Dictionary<int,Stock> observed=null)=>Complete && current.Missing>0 &&
+            Used==current.Used && Capacity==current.Capacity &&
+            (observed??current.Slots).All(p=>Slots.TryGetValue(p.Key,out var old) && old==p.Value);
         // Only a failed startup read needs recovery. A second lock must reach the
         // existing retry handler rather than being interpreted as an empty history.
-        public (Storage saved,bool retain) ForSave(string path,bool fresh){
+        public (Storage saved,bool retain) ForSave(string path,Dictionary<int,Stock> observed){
             if(!HistoryPending)return (this,false);
             var prior=Read(path,recovering:true);
-            if(!fresh && prior.CanRetain(this))return (prior,true);
+            if(observed!=null && prior.CanRetain(this,observed))return (prior,true);
             var copy=(Storage)MemberwiseClone();
             copy.History=History.Concat(prior.History).DistinctBy(v=>v.Seen.Date)
                 .OrderBy(v=>v.Seen).TakeLast(365).ToList();

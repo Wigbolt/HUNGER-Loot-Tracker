@@ -65,6 +65,12 @@ class RaidChecks
         if(args.Length==1 && args[0]=="--connector")return Loot.ConnectorChecks();
         if(args.Length==1 && args[0]=="--paint-check")return Loot.CheckPaintTiming();
         if(args.Length==1 && args[0]=="--box-move"){Loot.BoxMoveChecks();Loot.CheckContainerKeys();return 0;}
+        if(args.Length==1 && args[0]=="--panel-recovery"){
+            Loot.CheckWishlistPanel();
+            Loot.CheckStashBid();
+            Loot.CheckDashboardMenu();
+            return 0;
+        }
         if(args.Length==1 && args[0]=="--update-recovery"){Loot.CheckUpdateRecovery();Loot.CheckUpdateGuards();return 0;}
         if(args.Length==1 && args[0]=="--pickup-move"){Loot.CheckPickupMove();return 0;}
         if(args.Length==1 && args[0]=="--empty-slot")return Loot.CheckEmptySlot();
@@ -114,7 +120,7 @@ partial class Loot
     {
         var args=Environment.GetCommandLineArgs();
         string subdir=args.ElementAtOrDefault(1) switch {
-            "--storage-atomic"=>"atomic", "--market-cache"=>"orders", "--trader-reload"=>"reload",
+            "--storage-atomic"=>"atomic", "--market-cache"=>"orders", "--panel-recovery"=>"panels", "--trader-reload"=>"reload",
             "--trader-schedule"=>"schedule", _=>""
         };
         positionFile=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,subdir,"position.txt");

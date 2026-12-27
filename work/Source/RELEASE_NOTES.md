@@ -2,6 +2,12 @@
 
 Windows x64 · Unsigned local test build · LootTracker-1.0.0-rc.193.exe
 
+## Stability and panels
+
+- If window capture fails to start, Buddy now releases temporary capture resources before shutting down the capture session. Closing the dashboard with a menu open also cleans up the menu safely.
+- You can pin a material from an empty Wishlist or Materials tab. The Materials count in the wide Recipe Book updates as soon as you change the wishlist.
+- In My Stash, **View all bids** now updates the quantity after a scan and keeps the order list in bounds when you resize the window. If stock reaches zero, bids stay visible without a sale total.
+
 ## Inventory and raid reports
 
 - Moving a stack that includes supplies you brought into the raid no longer counts those pickups twice after a brief gap in the lockbox scan. Unidentified Epic Key labels stay visible when the container reshuffles.

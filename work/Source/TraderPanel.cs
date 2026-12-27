@@ -269,8 +269,12 @@ partial class Loot {
                     match=-1;
                     if(name!=null && bag?.Restock>marketTime){
                         bool Same(TraderQuote q)=>q.Name==name && q.Badge==badge;
-                        if(bag.Stock.Count(Same)==1 && stock.Count(Same)==1)
-                            match=Array.FindIndex(visibleRows,Same);
+                        if(bag.Stock.Count(Same)==1 && stock.Count(Same)==1){
+                            int candidate=Array.FindIndex(visibleRows,Same);
+                            // A second screen offer may not be in the confirmed stock yet.
+                            if(candidate>=0 && !view.Rows.Any(r=>r.Name==name && r.Quantity==badge &&
+                                r.Position+1!=visibleRows[candidate].Slot))match=candidate;
+                        }
                     }
                 }else if(match>=0 && (visibleRows[match].Badge!=badge ||
                     name!=null && visibleRows[match].Name!=null && visibleRows[match].Name!=name))match=-1;

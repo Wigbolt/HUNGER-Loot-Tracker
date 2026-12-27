@@ -132,9 +132,9 @@ partial class Loot {
             panel.RefreshRows();
         }
         public Action<TraderPanel> Bookmark(){
-            var tabs=(sellTab,buyTab,buying);
+            var tabs=(sellTab,buyTab,buying,discounts);
             return panel=>{
-                (panel.sellTab,panel.buyTab,panel.buying)=tabs;
+                (panel.sellTab,panel.buyTab,panel.buying,panel.discounts)=tabs;
                 panel.RefreshRows();
             };
         }

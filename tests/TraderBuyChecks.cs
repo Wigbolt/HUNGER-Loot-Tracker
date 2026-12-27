@@ -88,13 +88,52 @@ partial class Loot {
             Expect(null);
             Show(Frame(900,a,other,moved),Snapshot(duplicate,now,"Live"));
             Expect(null);
-            Show(Frame(900,a,other,moved));
+            var single=Frame(900,a,other,moved);
+            var savedSingle=Snapshot(single,now,"Live");
+            Show(duplicate,savedSingle); // The second screen offer is not in the journal yet.
+            Expect(null);
+            Show(Frame(900,a,other,moved,moved with {Position=10,Copper=null}),savedSingle);
+            Expect(null);
+            Show(single,savedSingle);
             Expect(moved);
             Show(Frame(900,a,other));
             p.HandleClick(100,First+3);
             Show(Frame(900,a,other,moved));
             Expect(a);
             Console.WriteLine("PASS Buy selection, covered prices, search, discounts, restock, ambiguity and manual override");
+        }
+
+        public static void CheckBuyBookmark(){
+            using var p=new TraderPanel();
+            var now=DateTimeOffset.UnixEpoch.AddDays(1);
+            TraderRow deal=new(0,"Bronze Key",5,200,false), other=new(3,"Silver Key",5,300,false);
+            var view=new TraderView(new("Louis",2,TimeSpan.FromMinutes(5),[]),[deal,other],[]);
+            var saved=Snapshot(view,now,"Live");
+            var history=new BestQuotes();
+            history.Add(saved with {Seen=now.AddHours(-2),Restock=now.AddHours(-1),
+                Stock=[saved.Stock[0] with {Copper=400}]});
+            void Read()=>p.Prepare(view,0,1,saved,history,null,null,now);
+            Read();
+            p.HandleClick(200,12);
+            p.ApplySearch("Key");
+            p.HandleClick(100,40);
+            void Check(string step){
+                if(!p.buying || p.search!="Key" || !p.discounts || p.visibleRows.Length!=1 || p.SelectedName!=deal.Name)
+                    throw new Exception($"{step}: Buy={p.buying}, search={p.search}, discounts={p.discounts}, rows={p.visibleRows.Length}");
+            }
+            Check("Before gap");
+            var restore=p.Bookmark();
+            p.OnVisibleChanged(EventArgs.Empty); // Hidden panel, no live windows.
+            Read();
+            restore(p);
+            Check("After bookmark");
+            p.HandleClick(100,40);
+            if(p.discounts || p.visibleRows.Length!=2)throw new Exception("Cannot clear restored discount filter");
+            p.HandleClick(100,40);
+            p.OnVisibleChanged(EventArgs.Empty);
+            Read();
+            if(p.buying || p.discounts || p.buyTab.Search!="")throw new Exception("New visit inherited Buy filters");
+            Console.WriteLine("PASS Buy bookmark preserves search and discounts only on resume");
         }
     }
 
@@ -194,6 +233,7 @@ partial class Loot {
             "Clean restock restores comparison");
         Init();
         TraderPanel.CheckBuyRecovery();
+        TraderPanel.CheckBuyBookmark();
         var louis=new PilotResult("Louis",2,now.AddHours(1).ToUnixTimeSeconds(),115,2,[]);
         var eloise=louis with {Vendor="Eloise",Rank=4,Roll=105};
         foreach(var order in new[]{new[]{louis,eloise},new[]{eloise,louis}}){

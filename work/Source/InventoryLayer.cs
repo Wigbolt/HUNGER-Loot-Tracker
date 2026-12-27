@@ -104,13 +104,15 @@ partial class Loot
                 hovered.count==e.count && !EmptyCorners(frame,x,y,106);
             if(!fromHover && (Edge(frame,x,y,106)<18 || CachedMatch(frame,x,y,(full?1200:1000)+e.slot-1,
                 priceStrip:(labels & ((UInt128)1<<(e.slot-1)))!=0)!=e.item))continue;
-            // A held hover can still say one when a faint ammunition counter has changed.
-            if(e.item.max!=1 && (!fromHover || e.item.name=="Heavy Ammunition") &&
-                CheckedCount(e.item,RaidAmount(frame,e.item,x+74,y+77))!=e.count)continue;
+            // A held hover can verify the icon while its stack changes underneath.
+            if(!PriceCountMatches(frame,e))continue;
             view.slots.Add(e);
         }
         return view;
     }
+
+    static bool PriceCountMatches(Bitmap frame,Entry e)=>e.item.max==1 ||
+        CheckedCount(e.item,RaidAmount(frame,e.item,e.bounds.X+74,e.bounds.Y+77))==e.count;
 
     void RefreshExposedPrices(Bitmap frame,Reading prior,bool full,Entry hovered=null)
     {
@@ -249,13 +251,17 @@ partial class Loot
                     cell.Width!=106 || cell.Height!=106 || !new Rectangle(Point.Empty,frame.Size).Contains(cell) ||
                     cell.X!=left+(e.slot-1)%columns*112 || cell.Y!=top+(e.slot-1)/columns*112 ||
                     (pressing && cell.Contains(pointer)))continue;
+                // PointerQuantity may still hold the previous count over an unreadable digit.
+                if(e!=slot && !PriceCountMatches(frame,e))continue;
                 var (amount,each)=PriceLayer.LabelPrice(e.count,e.item.UnitPrice);
                 bool estimate=e.item.name==KeyLabel;
-                // Fixed anchor and dimensions, independent of the icon and currency count.
                 var dims=Dimensions(size);
                 // Round in the same grid as the captured slot before converting to panel pixels.
                 int height=Px(dims.Height);
                 var box=new Rectangle(Px(cell.Left+4)-panelX,Px(cell.Bottom-4)-panelY-height,Px(dims.Width),height);
+                // Both cartridge reads need the cap from x=74-12 onwards. Allow for the fade's 3px bleed.
+                if(e.item.name=="Heavy Ammunition")
+                    box.Width=Math.Min(box.Width,Px(cell.Left+62)-panelX-box.X-3);
                 var screen=box;
                 screen.Offset(bounds.Location);
                 if(!hoverBox.IsEmpty && screen.IntersectsWith(hoverBox))continue;
@@ -398,7 +404,7 @@ partial class Loot
                 string silver=value/100%100>0?(value/100%100).ToString():"";
                 string copper=value%100>0?(value%100).ToString():"";
                 float digits=Measure(prefix)+Measure(suffix)+Measure(gold)+Measure(silver)+Measure(copper);
-                float space=span-units*(dot+pad);
+                float space=Math.Min(span,r.Width-(4+extra)*zoom)-units*(dot+pad);
                 float gap=units<=1?0:Math.Clamp(space-digits*normal,minGap,(split?5:3)*zoom);
                 float fit=Math.Min(normal,(space-gap)/digits);
                 float width=digits*fit+units*(dot+pad)+(units-1)*gap;

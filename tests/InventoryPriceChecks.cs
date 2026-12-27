@@ -33,6 +33,79 @@ partial class Loot {
         if(CachedMatch(tile,0,0,1000,priceStrip:true)!=null)throw new Exception("Held a removed Bezoar");
         Console.WriteLine("PASS exposed inventory artwork, rarity, label changes and removal");
         CheckAmmunitionPrices();
+        CheckInventoryHoverPrices();
+    }
+
+    static void DrawPriceStack(Bitmap frame,Bitmap tile,Rectangle box,int n,int light,bool cartridge){
+        int x=box.X+74,y=box.Y+77;
+        using(var g=Graphics.FromImage(frame)){
+            g.DrawImageUnscaled(tile,box.Location);
+            g.DrawRectangle(Pens.LightGray,box.X,box.Y,105,105);
+            g.FillRectangle(Brushes.Black,x-14,y,41,23);
+        }
+        var ink=Color.FromArgb(light,light,light);
+        if(n<10){
+            if(cartridge)for(int i=-14;i<=5;i++)for(int j=7;j<=12;j++)frame.SetPixel(x+i,y+j,ink);
+        }else foreach(var p in glyphs[1])frame.SetPixel(x+6+p.X,y+4+p.Y,ink);
+        foreach(var p in glyphs[n%10])frame.SetPixel(x+(n==1?17:14)+p.X,y+4+p.Y,ink);
+    }
+
+    static void CheckInventoryHoverPrices(){
+        using var frame=new Bitmap(2560,1440);
+        using var layer=new InventoryLayer();
+        using var ammo=PriceTile("Heavy Ammunition",106);
+        using var bezoar=PriceTile("Bezoar",106);
+        var box=new Rectangle(1116,731,106,106);
+        int x=box.X+74,y=box.Y+77;
+        var pointer=new Point(x+15,y+6);
+        var saved=(setup.InventoryPriceStyle,cachedFrame,scanPixels,localMatches,counters);
+        try{
+            scanPixels=null;localMatches=new();counters=new();
+            // The desktop capture includes the previous label, even when the stack has just changed.
+            Reading Read(Bitmap tile,int n,bool paint){
+                DrawPriceStack(frame,tile,box,n,tile==ammo?137:255,tile==ammo);
+                if(paint)using(var g=Graphics.FromImage(frame)){
+                    g.TranslateTransform(layer.Left,layer.Top);
+                    layer.PaintLabels(g);
+                }
+                CachePixels(frame);
+                var bag=new Reading{capacity=10};
+                ReadItems(frame,box.X,box.Y,10,1,bag,new bool[]{true},paint?layer.PriceSlots:0);
+                return bag;
+            }
+            int lost=0,stale=0;
+            for(int style=0;style<InventoryLayer.Styles.Length;style++)
+            for(int size=0;size<=2;size++){
+                setup.InventoryPriceStyle=style;
+                var first=Read(ammo,1,false);
+                var old=first.slots.Single();
+                if(old.item?.name!="Heavy Ammunition" || old.count!=1)throw new Exception("Missing first cartridge");
+                layer.Present(frame,first,Point.Empty,1,size,pointer,false,Rectangle.Empty,true);
+                if(layer.PriceSlots!=1)throw new Exception("Missing first price");
+                foreach(int n in new[]{7,7,1,17,7}){
+                    var bag=Read(ammo,n,true);
+                    var current=bag.slots.Single();
+                    var hover=PointerQuantity(frame,current,old,pointer);
+                    layer.Present(frame,bag,Point.Empty,1,size,pointer,false,Rectangle.Empty,true,hover);
+                    if(current.item!=old.item)throw new Exception("Lost cartridge identity");
+                    if(n==17){
+                        if(current.count!=-1 || hover!=old || layer.PriceSlots!=0)stale++;
+                    }else if(n==1){
+                        if(current.count!=1 || layer.PriceSlots!=1)throw new Exception("Lost single cartridge");
+                        old=current;
+                    }else if(current.count!=7 || layer.PriceSlots!=1)lost++;
+                }
+            }
+            var prior=Read(bezoar,1,false);
+            var held=prior.slots.Single();
+            if(held.item?.name!="Bezoar" || held.count!=1 ||
+                ExposedPrices(frame,prior,false,held,pointer).slots.Count!=1)throw new Exception("Missing initial Bezoar");
+            var changed=Read(bezoar,3,false).slots.Single();
+            if(changed.item!=held.item || changed.count!=3)throw new Exception("Invalid Bezoar fixture");
+            int retained=ExposedPrices(frame,prior,false,held,pointer).slots.Count;
+            Console.WriteLine($"Inventory labels: missed x7={lost}, stale x1 on x17={stale}, stale Bezoar={retained}");
+            if(lost+stale+retained!=0)throw new Exception("Inventory hover prices");
+        }finally{(setup.InventoryPriceStyle,cachedFrame,scanPixels,localMatches,counters)=saved;}
     }
 
     static void CheckAmmunitionPrices(){
@@ -50,16 +123,7 @@ partial class Loot {
             // Reuse one bitmap and slot. The dim counters all have the same empty high-threshold mask.
             foreach(var (n,light,label,expected) in new[]{(1,137,false,1),(7,137,false,7),
                 (17,137,false,-1),(7,137,true,-1),(1,137,true,1),(17,255,false,17),(7,137,false,7)}){
-                using(var g=Graphics.FromImage(frame)){
-                    g.DrawImageUnscaled(tile,box.Location);
-                    g.DrawRectangle(Pens.LightGray,box.X,box.Y,105,105);
-                    g.FillRectangle(Brushes.Black,x-14,y,41,23);
-                }
-                var ink=Color.FromArgb(light,light,light);
-                if(n<10){
-                    for(int i=-14;i<=5;i++)for(int j=7;j<=12;j++)frame.SetPixel(x+i,y+j,ink);
-                }else foreach(var p in glyphs[1])frame.SetPixel(x+6+p.X,y+4+p.Y,ink);
-                foreach(var p in glyphs[n%10])frame.SetPixel(x+(n==1?17:14)+p.X,y+4+p.Y,ink);
+                DrawPriceStack(frame,tile,box,n,light,true);
                 if(label)using(var g=Graphics.FromImage(frame))InventoryLayer.Example(g,0,0,box,n*ammo.UnitPrice,true);
                 bool Shows(int count,bool hover){
                     entry.count=count;

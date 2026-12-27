@@ -45,12 +45,17 @@ function Test-Reader($name,$action){
     & "$stage/$name/bin/Loot.ProfileProbe.exe" $action
     if($LASTEXITCODE){throw "$name $action failed"}
 }
+function Get-ProfileHashes($name){
+    $dir="$stage/$name/bin/HungerLootTracker"
+    foreach($file in Get-ChildItem -LiteralPath $dir -File -Recurse -Force){
+        "$([IO.Path]::GetRelativePath($dir,$file.FullName)) $((Get-FileHash -LiteralPath $file.FullName).Hash)"
+    }
+}
 try{
     Build-Reader candidate $Candidate
-    if(!$PSBoundParameters.ContainsKey('Clients')){
-        $target=[Diagnostics.FileVersionInfo]::GetVersionInfo("$stage/candidate/bin/Loot.ProfileProbe.exe").ProductVersion
-        if($target -eq '1.0.0' -or ($target -match '^1\.0\.0-rc\.(\d+)$' -and [int]$Matches[1] -gt 192)){$Clients+=192}
-    }
+    $target=[Diagnostics.FileVersionInfo]::GetVersionInfo("$stage/candidate/bin/Loot.ProfileProbe.exe").ProductVersion
+    $after192=$target -eq '1.0.0' -or ($target -match '^1\.0\.0-rc\.(\d+)$' -and [int]$Matches[1] -gt 192)
+    if(!$PSBoundParameters.ContainsKey('Clients') -and $after192){$Clients+=192}
     foreach($n in ($Clients | Select-Object -Unique)){
         $old="old-$n"
         $new="new-$n"
@@ -63,9 +68,26 @@ try{
         Copy-Item "$stage/$old/bin/HungerLootTracker" "$stage/$new/bin" -Recurse
         Test-Reader $old check
         Test-Reader $new check
+        $overflow=$n -eq 192 -and $after192
+        if($overflow){
+            Test-Reader $new seed-overflow
+            $before=@(Get-ProfileHashes $new)
+        }
         Get-ChildItem "$stage/$old/bin" -File | Copy-Item -Destination "$stage/$rollback/bin"
         Copy-Item "$stage/$new/bin/HungerLootTracker" "$stage/$rollback/bin" -Recurse
         Test-Reader $rollback reopen
+        if($overflow){
+            Test-Reader $rollback interrupt
+            if(Compare-Object $before @(Get-ProfileHashes $rollback) -CaseSensitive){throw 'Profile changed during rollback'}
+            # Use only the files that actually survived RC192, never the seed.
+            $back="return-$n"
+            $null=New-Item -ItemType Directory -Path "$stage/$back/bin"
+            Get-ChildItem "$stage/candidate/bin" -File | Copy-Item -Destination "$stage/$back/bin"
+            Copy-Item "$stage/$rollback/bin/HungerLootTracker" "$stage/$back/bin" -Recurse
+            Test-Reader $back return
+            if(Compare-Object $before @(Get-ProfileHashes $back) -CaseSensitive){throw 'Profile changed on return'}
+            Write-Host "PASS $($before.Count) profile files byte-identical across rollback and return"
+        }
     }
 }finally{
     if($stage.Parent.FullName -eq (Resolve-Path $env:TEMP).Path -and $stage.Name -match '^hb-profile-[0-9a-f]{32}$' -and !$stage.LinkType){

@@ -55,6 +55,45 @@ partial class Loot {
             }
             Console.WriteLine("PASS reopened settings, opt-outs, appends and 2 Main / 3 Second visits");
         }
+        static void Overflow(bool seed){
+            foreach(bool weapons in new[]{false,true}){
+                int used=weapons?56:290,capacity=weapons?30:264;
+                var expected=new Storage{Used=used,Capacity=capacity,Seen=Now.UtcDateTime,
+                    Slots=Enumerable.Range(1,used).ToDictionary(i=>i,i=>weapons?
+                        new Stock("Sabre",1,3800):new Stock("Flour",1+i%3,20))};
+                expected.History.Add(new(expected.Seen,expected.Vendor,null,used,capacity));
+                string path=weapons?Storage.WeaponFile:Storage.FileName;
+                Check(Path.GetDirectoryName(path)==Root,"Unisolated storage");
+                if(seed)UserData.SaveJson(path,expected);
+                var actual=weapons?Storage.LoadWeapons():Storage.Load();
+                Check(actual.Complete && actual.Used==used && actual.Capacity==capacity &&
+                    actual.Seen==expected.Seen && actual.Cached.Count==0 && actual.Vendor==expected.Vendor &&
+                    expected.Slots.All(p=>actual.Slots.TryGetValue(p.Key,out var item) && item==p.Value) &&
+                    actual.History.SequenceEqual(expected.History),
+                    $"{Path.GetFileName(path)} expected {used}/{capacity}, read {actual.Used}/{actual.Capacity}");
+                Console.WriteLine($"PASS {Path.GetFileName(path)} {used}/{capacity}, all slots and history");
+            }
+        }
+        static void InterruptedUpgrade(){
+            // Exercise the real swap on inert files only. No process is launched.
+            string current=Path.Combine(AppContext.BaseDirectory,"launcher.test"),next=current+".next";
+            File.WriteAllText(current,"192");
+            File.WriteAllText(next,"193");
+            var failure=new TimeoutException("Simulated startup failure");
+            try{
+                LauncherSwap.ReplaceAndStart(current,next,path=>{
+                    Check(File.ReadAllText(path)=="193","Missing replacement");
+                    throw failure;
+                });
+                throw new Exception("Startup failure swallowed");
+            }catch(TimeoutException e)when(e==failure){}
+            Check(File.ReadAllText(current)=="192","Launcher not restored");
+            // RC192 rejects over-capacity saves. A passive reopen must leave them recoverable.
+            foreach(var stock in new[]{Storage.Load(),Storage.LoadWeapons()})
+                Check(stock.Used==0 && stock.Capacity==0 && stock.Slots.Count==0 &&
+                    stock.History.Count==0,"Unexpected RC192 overflow view");
+            Console.WriteLine("PASS failed start restored launcher, RC192 shows both stores empty");
+        }
         static void Verify(){
             var originals=Directory.GetFiles(Root,"*",SearchOption.AllDirectories).ToDictionary(p=>p,File.ReadAllBytes);
             Init();
@@ -137,6 +176,9 @@ partial class Loot {
                 if(args is ["seed"])Seed();
                 else if(args is ["check"])Verify();
                 else if(args is ["reopen"])Reopen();
+                else if(args is ["seed-overflow"])Overflow(true);
+                else if(args is ["interrupt"])InterruptedUpgrade();
+                else if(args is ["return"]){Reopen();Overflow(false);}
                 else throw new ArgumentException();
                 return 0;
             }catch(Exception e){Console.Error.WriteLine(e);return 1;}

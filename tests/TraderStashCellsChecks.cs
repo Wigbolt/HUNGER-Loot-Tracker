@@ -4,7 +4,39 @@ using System.Drawing;
 using System.Linq;
 
 partial class Loot {
+    static void CheckSplitStashTab(){
+        var saved=(scale,viewLeft,cachedFrame,scanPixels);
+        try{
+            var size=new Size(2560,720);
+            scale=DisplayScale(size);
+            viewLeft=ViewLeft(size,scale);
+            using var screen=new WideFrame(size,CaptureMode.Hub);
+            screen.Select(CaptureMode.Hub,[new Rectangle(Point.Empty,size)]);
+            using var app=new Loot{preparedDisplay=size,wideFrame=screen};
+            app.CaptureTrader(0,false,Point.Empty); // Allocate the normal pinned frame on a blank fixture.
+            cachedFrame=app.traderFrame;
+            scanPixels=app.traderPixels;
+            var view=new TraderView(new("Eloise",3,TimeSpan.FromMinutes(5),[]),[],[]);
+            using(var g=Graphics.FromImage(screen.Image)){
+                g.Clear(Color.FromArgb(48,48,48));
+                using var rim=new SolidBrush(Color.FromArgb(170,170,170));
+                g.FillRectangle(rim,viewLeft-34+673,50,18,5);
+                g.FillRectangle(rim,viewLeft-34+673,50,5,15);
+            }
+            if(app.ReadShopStash(view,0,false,false)!=null)throw new Exception("Uncorrected dim tab");
+            foreach(bool full in new[]{false,true}){
+                if(app.ReadShopStash(view,0,full,true)?.Stash==null ||
+                   G(app.traderFrame,1367,105)!=dimGrid[170] || G(app.traderFrame,1367,114)!=dimGrid[48] ||
+                   G(app.traderFrame,2475,250)!=dimGrid[48])
+                    throw new Exception("Split stash tab, grid and scrollbar must use one dim correction");
+            }
+            if(app.ReadShopStash(view,0,false,false)!=null || app.InTraderStash)
+                throw new Exception("Retained corrected tab after switching back to raw input");
+            app.wideFrame=null;
+        }finally{(scale,viewLeft,cachedFrame,scanPixels)=saved;}
+    }
     static void CheckTraderStashCells(){
+        CheckSplitStashTab();
         using var frame=new Bitmap(2560,1600);
         // A wide slot consumes two columns. The adjacent square has all four
         // empty corner marks. An unframed dark cell proves neither state.

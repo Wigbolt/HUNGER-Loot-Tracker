@@ -43,10 +43,18 @@ partial class Loot {
         // Both captured wide layouts have a 1280 px gutter. Their right-hand
         // grid starts 34 physical pixels left of the centered viewport's grid.
         int dx=split?gap/2-34-origin:0;
+        bool tall=preparedDisplay.Width*10==preparedDisplay.Height*16;
+        void Read(Graphics g,int x,int y,int width,int height,int offset){
+            // Re-read raw pixels for every dim crop, including the tab probe.
+            // Never apply the LUT to the already corrected header or grid.
+            if(dim)g.TranslateTransform(x,y);
+            var raw=CaptureRegion(g,x,y,width,height,local:dim,origin:new Point(origin+offset,0),skipGrid:true,extended:tall);
+            if(dim){BrightenTrader(g,raw,false);g.ResetTransform();}
+        }
         if(split){
             // The gear and stash tabs follow the grid. The scrollbar hugs the display edge.
             using var g=Graphics.FromImage(traderFrame);
-            CaptureRegion(g,1260,80,150,80,origin:new Point(origin+dx,0),skipGrid:true);
+            Read(g,1260,80,150,80,dx);
         }
         if(!TraderStashTab(traderFrame)){
             LeaveTraderStash();
@@ -67,21 +75,14 @@ partial class Loot {
         stashRestock??=end;
         nextTraderInventory=0;
         lastInventoryOffset=dx;
-        bool tall=preparedDisplay.Width*10==preparedDisplay.Height*16;
         var frame=tall?tallShop:traderFrame;
         if(split || !full || tall){
             using var g=Graphics.FromImage(frame);
-            void Read(int x,int y,int width,int height,int offset){
-                // The direct panel scaler has no raw tile. Request a local crop for dim frames.
-                if(dim)g.TranslateTransform(x,y);
-                var raw=CaptureRegion(g,x,y,width,height,local:dim,origin:new Point(origin+offset,0),skipGrid:true,extended:tall);
-                if(dim){BrightenTrader(g,raw,false);g.ResetTransform();}
-            }
             if(split){
-                Read(1240,0,1220,1440,dx);
-                Read(2460,0,48,1440,gap-origin);
-            }else if(!full)Read(1240,0,1320,frame.Height,0);
-            else Read(1240,1440,1320,160,0);
+                Read(g,1240,0,1220,1440,dx);
+                Read(g,2460,0,48,1440,gap-origin);
+            }else if(!full)Read(g,1240,0,1320,frame.Height,0);
+            else Read(g,1240,1440,1320,160,0);
         }
         var prior=cachedFrame;
         try{

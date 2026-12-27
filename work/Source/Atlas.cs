@@ -49,13 +49,13 @@ partial class Loot {
             x+=widths[i]+spacing;
         }
     }
-    static void AtlasMoney(Graphics g,long amount,Rectangle area,int px,bool right=false,Color? tint=null,bool bold=false,bool compact=false,bool gain=false){
+    static void AtlasMoney(Graphics g,long amount,Rectangle area,int px,bool right=false,Color? tint=null,bool bold=false,bool compact=false,bool gain=false,float textScale=1){
         long[] parts={amount/10000,amount/100%100,amount%100};
         int[] widths=new int[3];
         int first=amount>=10000?0:amount>=100?1:2;
         string Part(int i)=>(gain && amount>0 && i==first?"+ ":"")+parts[i];
         for(;;px--){
-            using var font=new Font(bold?"Segoe UI":"Segoe UI Semibold",px,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+            using var font=new Font(bold?"Segoe UI":"Segoe UI Semibold",px*textScale,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
             bool tight=tint.HasValue && area.Width<135;
             int coin=Math.Min(px,tight?11:bold?19:16),gap=tight?4:Math.Min(12,px/2+3),width=-gap,pad=tight?2:5;
             if(compact){coin=Math.Max(10,px*9/10);gap=Math.Max(3,px/4);width=-gap;pad=2;}
@@ -67,7 +67,7 @@ partial class Loot {
             if(width>area.Width && px>11)continue;
             int x=right?area.Right-width:area.X;
             if(width>area.Width){
-                AtlasText(g,FormatMoney(amount),area,px,tint??AtlasPaper);
+                AtlasText(g,FormatMoney(amount),area,Math.Max(1,(int)Math.Round(px*textScale)),tint??AtlasPaper);
                 return;
             }
             g.InterpolationMode=InterpolationMode.HighQualityBicubic;

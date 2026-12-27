@@ -25,6 +25,12 @@ partial class Loot
     // Native 16:10 failed XP. Different letter spacing spans both words.
     static readonly byte[] tallBridgeFooter=Convert.FromBase64String(
         "CAAAAABoYAgACAAAAABIAAgACMM4jRFoLs4ziKJoyQs4Lkl7CCJkSRhIImkJiCNkSRBIIskJiOdoyxtoJu1xCABgAAAAAEADCAAgAAAAACACDgAgAAAAAGAB");
+    // At 5120x2160 the XP footer and party label retain different kerning
+    // after normalization. These masks contain only the printed UI glyphs.
+    static bool WideXp(Bitmap tile)=>tile.Tag is Size {Width:5120,Height:2160};
+    static readonly byte[] wideFarm=Convert.FromBase64String("AAAGAAAAANAAEAAgAwBAAEAAgAIAAMM5OQfOeT84JIQAKEQogZyQEyAYoWR6Qs6AcMQSR5krAsc6awAAAAAAAAAAAAAAAAAAAA==");
+    static readonly byte[] wideParty=Convert.FromBase64String("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAsJSTBBBSQMiKhJYokeSRiICCCAiEIEEKShBIkEgEgIBEBEKQIAWFCCRIlCJCABICI0mQlFIFkiQCACAAOQBApAlAAyAAEg==");
+    static readonly byte[] wideSolo=Convert.FromBase64String("AAAAAAAAAAAAAAAAAAOADwA8AHAAwAEABwAMADgA4ADAAwAfABgAAAA=");
     static string FooterMap(Bitmap tile,bool death){
         if(MatchesEndText(tile,tallForestFooter,38,0,70,10,2,!death))return Forest;
         if(MatchesEndText(tile,tallFarm,60,0,58,10,2,!death) ||
@@ -33,6 +39,8 @@ partial class Loot
             if(MatchesEndText(tile,farmMask,x,0,52,10,2,!death))return Farm;
         foreach(int x in new[]{22,36})
             if(MatchesEndText(tile,bridgeFooter,x,0,70,10,2,!death))return Bridge;
+        if(!death && WideXp(tile) && MatchesEndText(tile,wideFarm,60,0,58,10,2,true) &&
+            TextCorrelation(tile,wideFarm,60,0,58,10,2)<=-.80)return Farm;
         // A resampled failed XP footer can retain its original kerning. Do not
         // change a normal match or apply these light-on-dark checks to wins.
         if(death && tile.Tag is Size size){
@@ -70,6 +78,10 @@ partial class Loot
     static readonly byte[] duoMask=Convert.FromBase64String("AAAAAAAAAAAAAAAAAAAeAAD8AACQAwAADgAAOAAAcAAA4AAAwAAAgDkAAH8AAPwBAAAAAAAAAAAAAAA=");
     static int ReadParty(Bitmap b)
     {
+        if(WideXp(b) && MatchesEndText(b,tallPartyIcon,271,0,15,12,2,false) &&
+            MatchesEndText(b,wideParty,0,0,111,10,2,false) &&
+            MatchesEndText(b,wideSolo,300,0,18,18,1,false) &&
+            TextCorrelation(b,wideSolo,300,0,18,18)>=.81)return 1;
         // A rescaled result can retain its original kerning. Match the label and
         // icon on this tile before using the corresponding Solo glyph.
         bool icon=MatchesEndText(b,tallPartyIcon,268,0,15,12,2,false);

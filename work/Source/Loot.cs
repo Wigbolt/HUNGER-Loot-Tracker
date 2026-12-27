@@ -921,10 +921,23 @@ partial class Loot : Form
         }
     }
     static Reading data;
+    // A scaled round shot can overlap the tens cell by one pixel. Require its
+    // bright rim, dark centre and a clear gap before retrying the units digit.
+    static int RoundAmmoCount(Bitmap b,int x,int y){
+        if(x<7 || y<0 || x+28>b.Width || y+23>b.Height)return -1;
+        if(!Ink(b,x-4,y+9) || !Ink(b,x+5,y+9) || !Ink(b,x,y+5) || !Ink(b,x,y+12) ||
+           G(b,x,y+8)>90 || G(b,x+1,y+9)>90)return -1;
+        for(int i=7;i<=11;i++)
+            for(int j=0;j<23;j++)
+                if(G(b,x+i,y+j)>95)return -1;
+        int n=Amount(b,x+1,y,false);
+        return n is >=2 and <=9 && Amount(b,x+2,y,false)==n?n:-1;
+    }
     static int RaidAmount(Bitmap b,Product item,int x,int y)
     {
         if(item?.max==1)return 1;
         int n=CachedAmount(b,x,y,false);
+        if(n<0 && item?.name=="Crude Ammunition" && ScaledInput(b))return RoundAmmoCount(b,x,y);
         if(n==1 && item?.name=="Heavy Ammunition")return CheckSingleCartridge(b,x,y);
         if(n>=0 || item?.name!="Heavy Ammunition")return n;
         // A shifted cartridge can put its bright cap inside the tens column.
@@ -1537,7 +1550,8 @@ partial class Loot : Form
                         if(G(b,x+u,y+v)>125) bright++;
                 if(bright<3) continue;
             }
-            var p=framed?CachedMatch(b,x,y,(i<2?5100:1800)+i):null;
+            // The two wide toolbelt slots share the sling's Club artwork and detail check.
+            var p=framed?CachedMatch(b,x,y,(i<2?5100:1800)+i,stowed:i<2):null;
             // Capacity, durability and loaded ammo are not extra copies of equipped gear.
             int n=1;
             if(p!=null && i>=2 && i<6 && p.max>1) {

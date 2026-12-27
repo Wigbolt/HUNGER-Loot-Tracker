@@ -458,6 +458,37 @@ partial class Loot {
             Expect(StorageBadge.Read(badge)==(23,30),"dim native weapon capacity");
             badge.SetPixel(1080,238,Color.Black);
             Expect(StorageBadge.Read(badge)==default,"broken native bottom margin");
+            // Independent 2160p observations, one row lower with ten-pixel pitch.
+            void HighBadge(bool cached){
+                using(var g=Graphics.FromImage(badge))g.Clear(Color.White);
+                for(int y=0;y<16;y++)badge.SetPixel(1087-(y+2)*10/22,217+y,Color.Black);
+                void Digit(int x,params int[] columns){
+                    for(int i=0;i<columns.Length;i++)
+                        for(int y=0;y<16;y++)
+                            if((columns[i]&(1<<y))!=0)badge.SetPixel(x+i,217+y,Color.Black);
+                }
+                Digit(1045,two);
+                if(cached){
+                    Digit(1055,1920,2016,1656,1550,32767,65535,1536);
+                    Digit(1065,0,3,3,65535,32767,0,0);
+                }else{
+                    Digit(1055,16384,49276,49279,57443,29155,16323,8067);
+                    Digit(1065,two);
+                }
+                Digit(1096,49182,61471,64515,52995,50151,49407,16412);
+                Digit(1106,24576,49279,49279,24803,32739,16323,3840);
+                if(cached)Digit(1116,49182,61471,64515,52995,50151,49407,16412);
+                else Digit(1116,16384,49279,49279,24803,32739,16323,3841);
+            }
+            badge.Tag=new Size(5120,2160);
+            HighBadge(true);
+            Expect(StorageBadge.Read(badge)==(241,252),"2160p three-digit capacity");
+            badge.SetPixel(1053,222,Color.Black);
+            Expect(StorageBadge.Read(badge)==default,"2160p covered gutter");
+            HighBadge(false);
+            Expect(StorageBadge.Read(badge)==(252,255),"2160p second layout");
+            badge.SetPixel(1087,217,Color.White);
+            Expect(StorageBadge.Read(badge)==default,"2160p broken slash");
             var sample=new byte[100*44];
             Array.Fill(sample,(byte)181);
             Expect(StorageScan.BadgeStart(sample)==8,"preserve wide badge");

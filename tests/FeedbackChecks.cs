@@ -2,9 +2,35 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Windows.Forms;
 
 partial class Loot {
+    static void CheckPanelText(){
+        using var sample=new Bitmap(900,90);
+        using var g=Graphics.FromImage(sample);
+        const TextFormatFlags flags=TextFormatFlags.NoPadding;
+        using var reference=new Font("Segoe UI",48,GraphicsUnit.Pixel);
+        foreach(float extra in new[]{1f,1.25f,1.5f,2f}){
+            using var enlarged=new Font("Segoe UI",48*extra,GraphicsUnit.Pixel);
+            int height=TextRenderer.MeasureText(g,"Hg",enlarged,Size.Empty,flags).Height;
+            float scale=FitPanelText(reference.GetHeight(96),height);
+            if(scale>1 || Math.Abs(scale*height-reference.GetHeight(96))>2)
+                throw new Exception($"Panel font correction {extra}");
+            foreach(var (label,px,width,bold) in new[]{
+                ("HUNGER Buddy",19,155,true),("Crafting Assistant",16,154,false),
+                ("Trading Post",16,112,false),("Scroll to auto-scan",15,150,false),
+                ("83/241  ·  158 left",15,150,false),("Highest bid · each",17,160,true),
+                ("HUNGER Companion",14,146,false),("↗ +122%",18,105,true),("Offers",17,56,false)}){
+                using var font=new Font("Segoe UI",(float)Math.Round(px*1.5*scale)*extra,
+                    bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+                if(TextRenderer.MeasureText(g,label,font,Size.Empty,flags).Width>width*1.5)
+                    throw new Exception($"Clipped panel text at {extra}: {label}");
+            }
+        }
+    }
+
     public static int CheckScanFeedback(string folder){
+        CheckPanelText();
         var s=new Storage{Used=195,Capacity=255};
         for(int i=1;i<=195;i++)s.Slots[i]=new Stock("Test",1,2476);
         for(int i=1;i<=109;i++)s.Cached.Add(i);

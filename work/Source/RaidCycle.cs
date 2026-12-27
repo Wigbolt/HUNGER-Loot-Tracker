@@ -45,7 +45,7 @@ partial class Loot
         if(now<nextQueueCheck) return null;
         int i=(int)EntrySignal.Queue;
         var a=EntryArea(preparedDisplay,QueueArea);
-        string signal=ReadEntry(a,EntryTile(i,a),IsQueue)?"Plotting Approach":null;
+        string signal=ReadEntry(a,EntryTile(i,a),QueueBanner)?"Plotting Approach":null;
         if(signal==null && TallHud(preparedDisplay)){
             // The Château titles are anchored to the bottom left and top center.
             bool Check(Rectangle r,Point origin,Func<Bitmap,bool> match,int index){
@@ -159,9 +159,9 @@ partial class Loot
         var area=EntryArea(preparedDisplay,signal==EntrySignal.Queue?QueueArea:signal==EntrySignal.Loading?LoadingArea:SpawnArea);
         int index=(int)signal;
         var tile=EntryTile(index,area);
-        string map=signal==EntrySignal.Loading?ReadEntry(area,tile,LoadingMap):
-            signal==EntrySignal.Spawn?ReadEntry(area,tile,SpawnMap):null;
-        bool match=signal==EntrySignal.Queue?ReadEntry(area,tile,IsQueue):map!=null;
+        string map=signal==EntrySignal.Loading?ReadEntry(area,tile,EntryLoadingMap):
+            signal==EntrySignal.Spawn?ReadEntry(area,tile,EntrySpawnMap):null;
+        bool match=signal==EntrySignal.Queue?ReadEntry(area,tile,QueueBanner):map!=null;
         nextEntryCheck=now.AddMilliseconds(match || signal==EntrySignal.Queue?120:290);
         if(GetForegroundWindow()!=gameWindow) { cycle.Interrupt(); return; }
         bool spawn=cycle.Observe(signal,match,now,map);

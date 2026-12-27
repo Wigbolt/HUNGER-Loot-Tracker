@@ -4,7 +4,36 @@ using System.IO;
 using System.Drawing;
 using System.Runtime.InteropServices;
 partial class Loot {
+    static void CheckToolbeltClub(){
+        var club=TestItem("Club",0,1).item.variants[1];
+        var sword=TestItem("Longsword",0,1).item.variants[0];
+        using var frame=new Bitmap(2560,1440);
+        foreach(bool full in new[]{false,true}){
+            void Draw(int slot,float[] icon,bool ambiguous){
+                var r=GearBounds(full,slot);
+                using var g=Graphics.FromImage(frame);
+                g.DrawRectangle(Pens.White,r.X,r.Y,217,105);
+                // Blend in a competing silhouette to exercise the narrow-margin detail check.
+                for(int j=0;j<400;j++){
+                    float value=ambiguous ? .75f*icon[j]+.25f*sword[j] : icon[j];
+                    int level=Math.Clamp((int)Math.Round(60+900*value),0,255);
+                    using var brush=new SolidBrush(Color.FromArgb(level,level,level));
+                    g.FillRectangle(brush,r.X+j%20*218/20+4,r.Y+j/20*106/20+2,3,3);
+                }
+            }
+            int target=full?1:0;
+            Draw(target,club,true);
+            Draw(1-target,sword,false);
+            var box=GearBounds(full,target);
+            if(Match(frame,box.X,box.Y,true)!=null)throw new Exception("Expected ambiguous toolbelt icon");
+            var gear=InspectGear(frame,full);
+            if(!Array.Exists(gear.Visible,e=>e.slot==target && e.item.name=="Club" && e.count==1) ||
+               !Array.Exists(gear.Visible,e=>e.slot==1-target && e.item.name=="Longsword"))
+                throw new Exception("Toolbelt Club or adjacent Longsword");
+        }
+    }
     static void CheckStowedClub(){
+        CheckToolbeltClub();
         var club=TestItem("Club",101,1).item;
         using var tile=new Bitmap(240,130);
         foreach(var name in new[]{"Spear","Longsword","Longboy","Volcan","Rapier"}){

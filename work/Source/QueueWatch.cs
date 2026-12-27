@@ -30,19 +30,31 @@ partial class Loot
     static readonly byte[] launchTitle=Convert.FromBase64String(
         "AAAAAAAAAEAAAOAAAAAAAAAYCCMDEhNiQAISCUUiIUrERiQwABgMRAiDACgYFIWIQBARk0ABwBDwIRAy4GBwHCKCQURUAoQEhESEgIiAgEEQiAgGEZF5Ng4SHhtHwgMejcPzcRiOQgQ=");
     static readonly Rectangle LaunchArea=new(1064,264,432,40), BarArea=new(918,1348,724,54);
+    // Native 2160p glyph spacing survives normalization differently from a
+    // resized 1440p frame. Restrict the extra masks to the verified display.
+    static readonly byte[] queue2160=Convert.FromBase64String(
+        "RojnJDGAM0MAswAUCICIEjCkSBIBARiACBECQMyMRIIDECAQIkgBgCAJJCQBgAAAAAEAAAAAAgA=");
+    static readonly byte[] launch2160=Convert.FromBase64String(
+        "AAAAAAAAAAAAAAAAAAAAAAAMhJEZiRljQgIKjWTxIEqEhxwQAAwEJAyJAAgcEoGEIBAhRqAAUAjwECgC4CA4HDKCQIQogUJAQkDCwIiAgiFQSAgCMSItGA8JiwkDYgISjUEjIRiEhAg=");
+    static bool QueueBanner(Bitmap tile)=>IsQueue(tile) ||
+        (WideEntry(tile,QueueArea) && StartTitle(tile,queue2160,16,17,89,5,3,118));
+
     static QueueView QueueScene(Func<Rectangle,Bitmap> crop)
     {
         using var launch=crop(LaunchArea);
+        if(WideEntry(launch,LaunchArea) && StartTitle(launch,launch2160,10,9,138,6,3,140))
+            return QueueView.Launch;
         if(Native1050(launch) && StartTitle(launch,launch1050,10,9,138,6,3,140))return QueueView.Launch;
         if(launch.Height==LaunchArea.Height+ExtraRows?BandTitle(launch,launchTitle,10,9,138,6,3,140):
             StartTitle(launch,launchTitle,10,9,138,6,3,140))return QueueView.Launch;
         using var loading=crop(LoadingArea);
         if(EnteringTitle(loading))return LoadingChateau(loading)?QueueView.Chateau:QueueView.Match;
+        if(WideEntry(loading,LoadingArea) && EntryLoadingMap(loading)!=null)return QueueView.Match;
         using var spawn=crop(SpawnArea);
         if(ArrivingChateau(spawn))return QueueView.Chateau;
-        if(SpawnMap(spawn)!=null)return QueueView.Match;
+        if(EntrySpawnMap(spawn)!=null)return QueueView.Match;
         using var queue=crop(QueueArea);
-        if(IsQueue(queue))return QueueView.Searching;
+        if(QueueBanner(queue))return QueueView.Searching;
 
         // A partly legible banner still blocks cancellation. A missing title alone
         // is inconclusive during menus, loading, capture loss and HUD transitions.
@@ -265,11 +277,11 @@ partial class Loot
                 using var tile=crop(area,area==r?origin:Point.Empty);
                 if(r==SpawnArea){
                     if(ArrivingChateau(tile))return new(ArrivalKind.Chateau);
-                    if(SpawnMap(tile) is string map)return new(ArrivalKind.Spawn,map);
+                    if(EntrySpawnMap(tile) is string map)return new(ArrivalKind.Spawn,map);
                 }else if(r==LoadingArea){
                     if(EnteringTitle(tile) && LoadingChateau(tile))return new(ArrivalKind.Chateau);
-                    if(LoadingMap(tile) is string map)return new(ArrivalKind.Loading,map);
-                }else if(IsQueue(tile))return new(ArrivalKind.Queue);
+                    if(EntryLoadingMap(tile) is string map)return new(ArrivalKind.Loading,map);
+                }else if(QueueBanner(tile))return new(ArrivalKind.Queue);
                 if(area!=r)break;
             }
         }

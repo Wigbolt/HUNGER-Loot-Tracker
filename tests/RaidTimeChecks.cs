@@ -4,8 +4,60 @@ using System.Drawing;
 
 partial class Loot
 {
+    // Optional native XP fixture. Read the actual tiles without starting the live loop.
+    static void CheckWideFarmResult(string path)
+    {
+        FixtureInput.GuardBenchmark();
+        using var bitmap=new Bitmap(path);
+        var size=bitmap.Size;
+        if(size!=new Size(5120,2160))throw new Exception("Expected native 5120x2160 Farm extraction");
+        var oldScale=scale;
+        var oldLeft=viewLeft;
+        using var app=new Loot();
+        const CaptureMode mode=CaptureMode.Report|CaptureMode.Death|CaptureMode.Extraction;
+        using var frame=new WideFrame(size,mode);
+        try {
+            scale=DisplayScale(size);
+            viewLeft=ViewLeft(size,scale);
+            app.preparedDisplay=size;
+            frame.Select(mode,[new Rectangle(Point.Empty,size)]);
+            using(var g=Graphics.FromImage(frame.Image))g.DrawImageUnscaled(bitmap,0,0);
+            app.wideFrame=frame;
+            bool win=app.ReadDetail(ExtractionArea,IsExtractionScreen);
+            bool failed=app.ReadDetail(ExtractionArea,FailedBanner)||app.ReadDetail(DeathArea,IsDeathScreen);
+            using var tile=new Bitmap(TimeArea.Width,TimeArea.Height);
+            int minutes=app.ReadRaidTile(TimeArea,tile,b=>ReadMinutes(b,false),-1);
+            string map=app.ReadDetail(FooterArea,b=>FooterMap(b,false));
+            int sizeRead=app.ReadDetail(PartyArea,ReadParty);
+            if(!RaidDisplay(size)||!win||failed||minutes!=5||map!=Farm||sizeRead!=1)
+                throw new Exception($"Wide XP enabled={RaidDisplay(size)} win={win} failed={failed} minutes={minutes} map={map??"unknown"} party={sizeRead}");
+            foreach(var region in new[]{new Rectangle(0,0,222,24),new Rectangle(268,0,32,24),new Rectangle(300,0,18,24)}){
+                int masked=app.ReadDetail(PartyArea,b=>{
+                    using var copy=new Bitmap(b){Tag=b.Tag};
+                    using(var g=Graphics.FromImage(copy))g.FillRectangle(Brushes.Black,region);
+                    return ReadParty(copy);
+                });
+                if(masked!=0)throw new Exception($"Party accepted without {region}");
+            }
+            if(app.ReadDetail(FooterArea,b=>FooterMap(b,true))!=null)
+                throw new Exception("Win map accepted as failed XP");
+            string incomplete=app.ReadDetail(FooterArea,b=>{
+                using var copy=new Bitmap(b){Tag=b.Tag};
+                using(var g=Graphics.FromImage(copy))g.FillRectangle(Brushes.White,60,0,60,20);
+                return FooterMap(copy,false);
+            });
+            if(incomplete!=null)throw new Exception("Partial map title accepted");
+            Console.WriteLine("PASS 5120x2160 solo Farm extraction, 5 minutes");
+        } finally {
+            app.wideFrame=null;
+            scale=oldScale;
+            viewLeft=oldLeft;
+        }
+    }
+
     static void CheckMinuteReading()
     {
+        if(Environment.GetEnvironmentVariable("HUNGER_WIDE_FARM_XP") is string path)CheckWideFarmResult(path);
         // A 5120x1440 recording has R=74..76 across the failed XP footer.
         using(var banner=new Bitmap(ExtractionArea.Width,ExtractionArea.Height)){
             using var g=Graphics.FromImage(banner);

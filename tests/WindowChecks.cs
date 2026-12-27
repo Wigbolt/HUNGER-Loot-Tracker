@@ -58,8 +58,31 @@ partial class Loot
         if(GameplayHud(bar,compass)!=ArrivalKind.None)throw new Exception("Missing compass");
         Console.WriteLine("PASS low health, missing borders, stray red and missing compass");
     }
+    static void CheckWideQueue(){
+        var display=new Size(5120,2160);
+        bool showLaunch=false;
+        Bitmap Crop(Rectangle area){
+            var tile=new Bitmap(area.Width,area.Height){Tag=display};
+            if(area!=QueueArea && !(showLaunch && area==LaunchArea))return tile;
+            bool queue=area==QueueArea;
+            var mask=queue?queue2160:launch2160;
+            int width=queue?89:138;
+            for(int i=1;i<width*(queue?5:6);i++)
+                if(i%11!=0 && (mask[i>>3]&(1<<(i%8)))!=0)
+                    tile.SetPixel((queue?16:10)+3*(i%width),(queue?17:9)+3*(i/width),Color.White);
+            return tile;
+        }
+        if(QueueScene(Crop)!=QueueView.Searching || ReadArrival(display,(r,p)=>Crop(r)).Kind!=ArrivalKind.Queue)
+            throw new Exception("2160p search missed");
+        showLaunch=true;
+        if(QueueScene(Crop)!=QueueView.Launch)throw new Exception("2160p launch lost to queue");
+        display=new Size(2560,1440);
+        if(QueueScene(Crop)!=QueueView.Unknown)throw new Exception("2160p masks applied to 1440p");
+    }
+
     static void CheckMatchEvidence()
     {
+        CheckWideQueue();
         CheckLowHealth();
         using(var app=new Loot{preparedDisplay=new Size(5120,1440),autoStart=true}){
             app.readyForBag=false;

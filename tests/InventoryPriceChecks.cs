@@ -35,6 +35,35 @@ partial class Loot {
         CheckAmmunitionPrices();
         CheckInventoryHoverPrices();
         CheckBodyLootPrices();
+        CheckRoundAmmo();
+    }
+
+    static void CheckRoundAmmo(){
+        var ammo=products.Single(p=>p.name=="Crude Ammunition");
+        using var tile=new Bitmap(106,106);
+        const int x=74,y=77;
+        foreach(var size in new[]{new Size(3440,1440),new Size(3840,2160),new Size(5120,2160)}){
+            tile.Tag=size;
+            foreach(int n in new[]{3,7}){
+                using(var g=Graphics.FromImage(tile)){
+                    g.Clear(Color.Black);
+                    g.FillEllipse(Brushes.White,x-7,y+3,13,14);
+                    g.FillEllipse(Brushes.Black,x-1,y+6,4,5);
+                }
+                foreach(var p in glyphs[n])tile.SetPixel(x+14+p.X,y+4+p.Y,Color.White);
+                if(Amount(tile,x,y,false)!=-1 || RaidAmount(tile,ammo,x,y)!=n)
+                    throw new Exception($"Round ammunition x{n} at {size}");
+                tile.SetPixel(x+9,y+10,Color.White);
+                if(RaidAmount(tile,ammo,x,y)!=-1)throw new Exception("Damaged separator");
+                tile.SetPixel(x+9,y+10,Color.Black);
+                tile.SetPixel(x,y+8,Color.White);
+                if(RaidAmount(tile,ammo,x,y)!=-1)throw new Exception("Missing round ammunition centre");
+                tile.SetPixel(x,y+8,Color.Black);
+                foreach(var p in glyphs[1])tile.SetPixel(x+6+p.X,y+4+p.Y,Color.White);
+                if(RaidAmount(tile,ammo,x,y)==n)throw new Exception("Dropped tens digit on ammunition");
+            }
+        }
+        Console.WriteLine("PASS round ammunition counts and damaged markers");
     }
 
     static void CheckBodyLootPrices(){

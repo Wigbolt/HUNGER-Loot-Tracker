@@ -136,9 +136,10 @@ partial class Loot {
                 g.Clear(AtlasRail);
                 using var trim=new Pen(Color.FromArgb(78,73,62));
                 g.DrawRectangle(trim,0,0,Width-1,Height-1);
-                using var brand=new Font("Segoe UI",19*z,FontStyle.Bold,GraphicsUnit.Pixel);
-                using var text=new Font("Segoe UI Semibold",16*z,GraphicsUnit.Pixel);
-                using var shortcut=new Font("Segoe UI Semibold",15*z,GraphicsUnit.Pixel);
+                float correction=PanelTextScale(g),label=z*correction;
+                using var brand=new Font("Segoe UI",19*label,FontStyle.Bold,GraphicsUnit.Pixel);
+                using var text=new Font("Segoe UI Semibold",16*label,GraphicsUnit.Pixel);
+                using var shortcut=new Font("Segoe UI Semibold",15*label,GraphicsUnit.Pixel);
                 int start=(int)(16*z);
                 int len=TextRenderer.MeasureText(g,"HUNGER",brand,Size.Empty,TextFormatFlags.NoPadding).Width;
                 TextRenderer.DrawText(g,"HUNGER",brand,new Rectangle(start,0,len+2,Height),AtlasPaper,AtlasFlags);
@@ -163,7 +164,7 @@ partial class Loot {
                     Rectangle Box(int dx,int w)=>new((int)((x+dx)*z),0,(int)(w*z),Height);
                     string caption=scan.Cached?(weapons?"≈ Weapons":"Est. value"):z<.65f?"Value":weapons?"Weapons":"Stash value";
                     TextRenderer.DrawText(g,caption,text,Box(0,100),AtlasPaper,AtlasFlags);
-                    if(subtotal>=0)AtlasMoney(g,subtotal,Box(105,166),Math.Max(11,(int)(18*z)));
+                    if(subtotal>=0)AtlasMoney(g,subtotal,Box(105,166),Math.Max(11,(int)(18*z)),textScale:correction);
                     if(subtotal<0)TextRenderer.DrawText(g,progress,shortcut,Box(108,290),AtlasGold,AtlasFlags);
                     else scan.Draw(g,Box(271,150),shortcut,z);
                 }
@@ -172,12 +173,22 @@ partial class Loot {
             DrawBid(g,ClientRectangle,bid,count,vendor,trade);
         }
     }
+    // Both overlays already use physical pixels. Correct extra GDI text scaling
+    // on this surface only, allowing two pixels for line metric rounding.
+    static float FitPanelText(float expected,int actual)=>actual>expected+2?expected/actual:1f;
+    static float PanelTextScale(Graphics g){
+        using var probe=new Font("Segoe UI",48,GraphicsUnit.Pixel);
+        int height=TextRenderer.MeasureText(g,"Hg",probe,Size.Empty,TextFormatFlags.NoPadding).Height;
+        return FitPanelText(probe.GetHeight(96),height);
+    }
     static string BidPremium(int price,int vendor){
         double gain=100d*(price-vendor)/vendor;
         return gain<=.5?"<1%":"+"+Math.Round(gain)+"%";
     }
     static void DrawBid(Graphics g,Rectangle bounds,Bid bid,int count,int vendor,bool trade){
         float z=Math.Min(bounds.Height/60f,bounds.Width/552f);
+        float correction=PanelTextScale(g);
+        int Px(int size)=>Math.Max(1,(int)Math.Round(size*z*correction));
         float surplus=bounds.Width-552*z;
         Rectangle R(int x,int y,int w,int h)=>new((int)(x*z+surplus*(x>=454?1:x>=333?.64f:x>=184?.32f:0)),
             (int)(y*z+(bounds.Height-60*z)/2),(int)(w*z+(x==341?.36f*surplus:0)),(int)(h*z));
@@ -187,20 +198,20 @@ partial class Loot {
         using var rim=new Pen(Color.FromArgb(97,133,107));
         g.FillRectangle(wash,bounds);
         g.DrawRectangle(rim,0,0,bounds.Width-1,bounds.Height-1);
-        DashText(g,"Highest bid · each",R(16,5,160,26),(int)Math.Round(17*z),mint,true);
+        DashText(g,"Highest bid · each",R(16,5,160,26),Px(17),mint,true);
         DashText(g,count+(count==1?" offer":" offers")+" · "+bid.Captured.ToLocalTime().ToString("dd MMM HH:mm"),
-            R(16,30,163,24),(int)Math.Round(14*z),AtlasSoft);
-        AtlasMoney(g,bid.Price,R(184,3,142,30),(int)Math.Round(23*z));
-        DashText(g,"HUNGER Companion",R(184,30,146,24),(int)Math.Round(14*z),AtlasSoft);
+            R(16,30,163,24),Px(14),AtlasSoft);
+        AtlasMoney(g,bid.Price,R(184,3,142,30),(int)Math.Round(23*z),textScale:correction);
+        DashText(g,"HUNGER Companion",R(184,30,146,24),Px(14),AtlasSoft);
         using var divider=new SolidBrush(Color.FromArgb(75,85,78));
         g.FillRectangle(divider,R(333,17,2,26));
         string premium=BidPremium(bid.Price,vendor);
-        DashText(g,"↗ "+premium,R(341,0,trade?105:201,60),(int)Math.Round(premium.Length>6?15*z:18*z),mint,true,true);
+        DashText(g,"↗ "+premium,R(341,0,trade?105:201,60),Px(premium.Length>6?15:18),mint,true,true);
         if(trade){
             var key=R(454,17,32,26);
             DashBox(g,key,Color.FromArgb(48,49,47),Color.FromArgb(137,109,72),3);
-            DashText(g,"F7",key,(int)Math.Round(15*z),Color.FromArgb(234,195,131),true,true);
-            DashText(g,"Offers",R(493,0,56,60),(int)Math.Round(17*z),AtlasPaper);
+            DashText(g,"F7",key,Px(15),Color.FromArgb(234,195,131),true,true);
+            DashText(g,"Offers",R(493,0,56,60),Px(17),AtlasPaper);
         }
     }
     Action pendingShortcut;

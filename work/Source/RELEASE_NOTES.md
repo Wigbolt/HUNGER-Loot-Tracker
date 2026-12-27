@@ -4,6 +4,8 @@ Windows x64 · Unsigned local test build · LootTracker-1.0.0-rc.193.exe
 
 ## Inventory and raid reports
 
+- At 5120 × 2160, Buddy now recognizes matchmaking, the Sarlat Farm spawn and the solo extraction report. The recording covered one successful raid on this map.
+- A Club in the toolbelt now gets the same detail check as a stowed Club. A round ammunition symbol can extend into the stack count. Buddy checks the gap and the digit twice before showing the quantity.
 - Dragging a split stack into or out of your lockbox can briefly show the same stack twice. Buddy now checks the next scan before counting that extra stack. It also checks a brief gap when moving a stack back to your bag.
 - Heavy Ammunition price labels leave the cartridge counter visible in your bag and on player loot. When the amount is unclear, the price can stay blank until Buddy can read it again.
 - When a tooltip covers the inventory heading, Buddy can still pick up a newly visible stack between items beside a previously identified recipe. The gain still needs confirmation.
@@ -14,6 +16,8 @@ Windows x64 · Unsigned local test build · LootTracker-1.0.0-rc.193.exe
 
 ## Stash and traders
 
+- The shortcut bar and highest bid card now compensate for extra text scaling. The stash scanner can read three-digit capacity badges with the wider spacing seen at 5120 × 2160 without Windows OCR.
+- Trader tooltips stay readable when you move from an item onto its price. Buddy also checks for empty backpack slots behind its markers and for a separated leading 1 on stacks such as 16 rounds.
 - Crafting can leave General Storage or Weapon Storage over capacity. Buddy now counts the extra slots and lets you review them in F8.
 - A partial scan shows live progress. After you close or switch tabs, Buddy restores the last full scan if all readable slots and the capacity badge still agree. Choosing **Rescan stash** starts fresh.
 - If another program briefly locks your stash file, Buddy retries a fully verified save up to three times. It checks for saved history again if the file was locked at startup.

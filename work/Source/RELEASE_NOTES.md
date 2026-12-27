@@ -11,9 +11,10 @@ Windows x64 · Unsigned local test build · LootTracker-1.0.0-rc.193.exe
 
 ## Stash and traders
 
-- A partial scan keeps the last full stash save when all readable slots and the capacity badge still agree. The live scan keeps showing its progress.
+- Crafting can leave General Storage or Weapon Storage over capacity. Buddy now counts the extra slots and lets you review them in F8.
+- A partial scan shows live progress. After you close or switch tabs, Buddy restores the last full scan if all readable slots and the capacity badge still agree. Choosing **Rescan stash** starts fresh.
 - Buddy reads more scaled or dim capacity badges and narrow digits in trader prices. A stray number below an empty shop slot should no longer create an offer.
-- When the community price file is locked, Buddy keeps confirmed withdrawals in a separate local file if it can write to the folder.
+- Turning Community Prices off clears saved prices. If the price file is locked, Buddy records the reset or any confirmed withdrawals in a separate local file when the folder is writable.
 
 ## Previous releases
 

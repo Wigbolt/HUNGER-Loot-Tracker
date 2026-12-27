@@ -102,8 +102,15 @@ partial class Loot
             await Settled(app);
             var run=app.detailRun;
             Require(run is {result:"Extracted",value:45,seconds:220},"Wrong extraction");
-            app.ApplyGameTime(4);
+            // The late XP clock updates only the minutes file. A concurrent history lock
+            // must not empty Atlas or drop the saved raids from the session totals.
+            string savedRows=File.ReadAllText(file);
+            using(var held=File.Open(file,FileMode.Open,FileAccess.Read,FileShare.None))
+                app.ApplyGameTime(4);
             app.FlushPng();
+            Console.WriteLine($"Late clock under lock: rows={app.journal.Count}, wins={app.allStats.wins}, minutes={app.journal.FirstOrDefault()?.minutes}");
+            Require(!app.journalError && app.journal.Count==3 && app.journal[0].id==run.id &&
+                app.journal[0].minutes==4 && File.ReadAllText(file)==savedRows,"Locked history lost raids after late clock");
             AppendRun(file,run);
             var conflict=SnapshotReport(run);
             conflict.result="Died";
@@ -113,6 +120,10 @@ partial class Loot
             fresh.RefreshJournal();
             Require(File.ReadAllLines(file).Length==3 && fresh.allStats.count==3 && fresh.allStats.wins==1 &&
                 fresh.journal[0].minutes==4,"History duplicate after details or repeated append");
+            Require(app.journal.Select(r=>r.Record()).SequenceEqual(fresh.journal.Select(r=>r.Record())) &&
+                app.allStats.wins==fresh.allStats.wins && app.allStats.seconds==fresh.allStats.seconds &&
+                app.sessionStats.seconds==fresh.sessionStats.seconds && app.lifetime.perMinute==fresh.lifetime.perMinute,
+                "Late clock stats differ from reloaded history");
             Require(fresh.LoadLoot(first,fresh.journal[2])?.Items.Single() is {Name:"Copper Ore",Final:3,Value:45},"Changed item snapshot");
             Console.WriteLine("PASS locked extraction, exact duplicate, conflicting outcome and late clock");
 

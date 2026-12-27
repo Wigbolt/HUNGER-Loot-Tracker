@@ -197,8 +197,10 @@ partial class Loot
     {
         clockAttempts--;
         retryClock=null;
-        if(run==null || !reported || run.id!=Path.GetFileNameWithoutExtension(lastReport) ||
-           !journal.Exists(r=>r.Record()==run.Record())) return;
+        if(run==null || !reported || run.id!=Path.GetFileNameWithoutExtension(lastReport))return;
+        var record=run.Record();
+        var row=journal.Find(r=>r.Record()==record);
+        if(row==null)return;
         string sidecar=TimeFile(reportFolder,run.id);
         string temp=sidecar+"."+Guid.NewGuid().ToString("N")+".tmp";
         try {
@@ -215,11 +217,13 @@ partial class Loot
             try{File.Delete(temp);}catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){}
         }
         try {
-            run.minutes=minutes;
+            // Only the minutes file changed. Reloading a locked history would empty Atlas.
+            row.minutes=run.minutes=minutes;
+            lifetime=new ExtractionStats(System.Linq.Enumerable.Reverse(journal));
+            RefreshStats();
             var prior=journal.FindAll(r=>r.id!=run.id);
             prior.Reverse();
             QueuePng(lastReport,run,prior);
-            RefreshJournal();
             WriteLog("GAME TIME  "+run.id+" "+minutes+"m");
             if(raidReport!=null && !raidReport.IsDisposed) raidReport.ReplaceCard(LastOverlayCard());
         } catch(Exception ex) { WriteLog("GAME TIME ERROR  "+ex.Message); }

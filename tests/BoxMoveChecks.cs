@@ -285,6 +285,14 @@ partial class Loot {
         app.replacementUntil=Environment.TickCount64-1;
         if(app.RetryTitleReplacement(known,slingGhost))throw new Exception("Expired drag delayed a real addition");
         app.ForgetBoxMove();
+        // A dragged stack can cover a named recipe rather than an empty bag slot.
+        var boxedStack=new Entry{slot=100,item=stack,count=3,bounds=new Rectangle(107,896,106,106)};
+        var dragging=Frame(Slot(6,recipe,true),boxedStack);
+        var covered=Frame(new Entry{slot=6,item=other,count=1},boxedStack);
+        app.BeginBoxDrag(dragging,boxedStack.bounds,stack,Environment.TickCount64);
+        if(!app.RetryTitleReplacement(dragging,covered) || app.RetryTitleReplacement(dragging,covered))
+            throw new Exception("Lockbox withdrawal bypassed the recipe check");
+        app.ForgetBoxMove();
         var original=Frame(Slot(6,recipe,true),new Entry{slot=7,item=other,count=1});
         var swapped=Frame(new Entry{slot=6,item=other,count=1},Slot(7,recipe,true));
         if(app.RetryTitleReplacement(original,swapped))throw new Exception("Two-slot swap delayed");

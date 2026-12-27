@@ -18,6 +18,7 @@ partial class Loot {
     long replacementUntil;
     Entry draggedStack;
     long stackDragUntil;
+    bool heldWithdrawalGap,heldWithdrawalCopy;
 
     // Dragging a named recipe can paint an unrelated sprite over the empty
     // lockbox before the source slot changes. Arm once from the previous hover.
@@ -25,10 +26,11 @@ partial class Loot {
         draggedStack=null;
         if(prior is {valid:true,full:true,lockboxVisible:true,slingVisible:true,gearPartial:false,
                      ambiguous:false,provisional:false} && !hovered.IsEmpty && item is {max:>1} &&
-           !prior.slots.Exists(e=>e.slot==100 || e.item==null || e.count<1 || e.item==item && e.slot>100) &&
+           !prior.slots.Exists(e=>e.item==null || e.count<1 || e.item==item && e.slot>100 ||
+               e.slot==100 && e.bounds!=hovered) &&
            !prior.equipped.Exists(e=>e.item==item)){
-            // The hover selects one split stack. ExtraStorageIcon checks that every bag slot stayed put.
-            draggedStack=prior.slots.Find(e=>e.slot is >0 and <100 && e.bounds==hovered && e.item==item && e.count>1);
+            heldWithdrawalGap=heldWithdrawalCopy=false;
+            draggedStack=prior.slots.Find(e=>e.slot is >0 and <=100 && e.bounds==hovered && e.item==item && e.count>1);
             stackDragUntil=now+BoxMoveWindowMs;
         }
         if(prior is not {valid:true,full:true,lockboxVisible:true,slingVisible:true} ||
@@ -57,16 +59,43 @@ partial class Loot {
         }
         return extras==1;
     }
+    // A withdrawn stack can briefly appear at both ends (including a merge),
+    // then at neither. Hold each state once, only while every other slot agrees.
+    bool RetryStackWithdrawal(Reading before,Reading after,Entry box){
+        if(!after.full || !after.lockboxVisible || !after.slingVisible || after.capacity!=before.capacity)return false;
+        int delta=after.slots.Count-before.slots.Count;
+        if(delta is < -1 or > 1)return false;
+        bool gap=delta==-1;
+        if(gap){
+            if(heldWithdrawalGap || after.slots.Exists(e=>e.slot==100))return false;
+        }else if(heldWithdrawalCopy)return false;
+        bool copy=false;
+        foreach(var current in after.slots){
+            var prior=before.slots.Find(e=>e.slot==current.slot);
+            if(prior!=null && current.item==prior.item && current.count==prior.count)continue;
+            if(gap || copy || current.slot<1 || current.slot>after.capacity || current.sharedIcon!=null ||
+               current.item!=box.item || current.count!=(prior?.count??0)+box.count ||
+               (delta==1 ? prior!=null : prior?.item!=box.item))return false;
+            copy=true;
+        }
+        if(gap)heldWithdrawalGap=true;
+        else if(copy)heldWithdrawalCopy=true;
+        return gap || copy;
+    }
     bool RetryTitleReplacement(Reading before,Reading after){
         // A drag sprite can show the complete stack at both ends for one frame.
-        // Hold only this unchanged bag plus its exact copy. A second copy wins on repeat.
+        // A repeated copy or removal is real. Unrelated changes still need the title checks.
         if(draggedStack!=null){
             if(before==null || !before.slots.Contains(draggedStack) || Environment.TickCount64>stackDragUntil)
                 draggedStack=null;
             else if(after.valid && !after.provisional && !after.ambiguous && !after.gearPartial &&
-                    before.coins.AsSpan().SequenceEqual(after.coins) && ExtraStorageIcon(before,after,draggedStack)){
-                draggedStack=null;
-                return true;
+                    before.coins.AsSpan().SequenceEqual(after.coins)){
+                if(draggedStack.slot==100){
+                    if(RetryStackWithdrawal(before,after,draggedStack))return true;
+                }else if(ExtraStorageIcon(before,after,draggedStack)){
+                    draggedStack=null;
+                    return true;
+                }
             }
         }
         if(replacementUntil!=0 && Environment.TickCount64<replacementUntil &&

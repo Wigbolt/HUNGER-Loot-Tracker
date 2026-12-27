@@ -44,6 +44,7 @@ partial class Loot {
         CheckBoxWithdrawal();
         CheckStackDrag();
         CheckSplitStackDrag();
+        CheckSplitWithdrawal();
     }
 
     // A single drag can show the selected part in both the bag and the lockbox.
@@ -162,6 +163,66 @@ partial class Loot {
             if(!ok)failures++;
         }
         if(failures>0)throw new Exception("Stack drag failures "+failures);
+    }
+
+    // The box and bag can update on different scans. Exercise the reverse drag
+    // through Live, including the first HUD value and the final pickup count.
+    static void CheckSplitWithdrawal(){
+        const string item="Heavy Ammunition";
+        int unit=TestItem(item,1,1).item.price,failures=0;
+        using var frame=new Bitmap(2560,1440);
+        using(var g=Graphics.FromImage(frame))DrawPanelAnchor(g,88,168,2);
+        foreach(string variant in new[]{"copy","cancel","gap","copy-gap","merge","persistent","drop",
+                                        "no press","expired","reset","different count","changed bag"}){
+            using var app=new Loot();
+            app.showGain.Checked=false;
+            app.CheckReading("start",true,0,0,[]);
+            void Scan(int first,int second,int box,int repeat=1){
+                for(int n=0;n<repeat;n++){
+                    var r=new Reading{valid=true,full=true,capacity=21,coins=[0,0,0],lockboxVisible=true,slingVisible=true};
+                    r.slots.Add(TestItem(item,1,first));
+                    if(second>0)r.slots.Add(TestItem(item,2,second));
+                    if(box>0){
+                        var e=TestItem(item,100,box);
+                        e.bounds=new Rectangle(107,784,106,106);
+                        r.slots.Add(e);
+                    }
+                    app.Live(frame,new PanelResult(true,"Full",r,new GearScan([],0,0)));
+                }
+            }
+            Scan(7,3,0,2);
+            Scan(7,0,3,2);
+            if(app.confirmedLoot!=10*unit || app.pickupCounts[item].Added!=10)throw new Exception("Withdrawal baseline");
+            var source=data.slots.Single(e=>e.slot==100);
+            if(variant!="no press")app.BeginBoxDrag(data,source.bounds,source.item,
+                Environment.TickCount64-(variant=="expired"?2500:0));
+            if(variant=="reset")app.ForgetBoxMove();
+
+            int a=variant=="changed bag"?6:7,b=variant=="different count"?2:3;
+            bool extra=variant is "persistent" or "no press" or "expired" or "reset" or "different count" or "changed bag";
+            if(variant=="merge")Scan(10,0,3);
+            else if(variant is not ("gap" or "drop"))Scan(a,b,3);
+            long first=app.hud.value;
+            if(variant is "gap" or "copy-gap" or "drop")Scan(7,0,0);
+            long second=app.hud.value;
+            if(extra)Scan(a,b,3,2);
+            else if(variant=="cancel")Scan(7,0,3,2);
+            else if(variant=="drop")Scan(7,0,0,2);
+            else if(variant=="merge")Scan(10,0,0,2);
+            else Scan(7,3,0,2);
+
+            var run=new Expedition{result="Extracted",value=app.loot};
+            run.finds.AddRange(app.netFinds.Values);
+            var row=BuildLootList(run,item,LockboxValue(data,app.start,run),false,app.pickupCounts).Items.Single(e=>e.Name==item);
+            int final=extra?a+b+3:variant=="drop"?7:10;
+            int initial=extra && variant!="persistent"?final:10;
+            bool ok=first==initial*unit && second==initial*unit && app.hud.value==final*unit &&
+                app.confirmedLoot==final*unit && row.Picked==Math.Max(10,final) && row.Final==final &&
+                row.Box==(extra || variant=="cancel"?3:0) && row.Value==final*unit;
+            Console.WriteLine($"{(ok?"PASS":"FAIL")} box drag {variant} HUD={first}/{second}/{app.hud.value} picked={row.Picked} final={row.Final} box={row.Box}");
+            if(!ok)failures++;
+        }
+        if(failures!=0)throw new Exception($"{failures} split stack withdrawal failures");
     }
 
     // Synthetic scanner results through Live, including its HOLD and repeat frames.

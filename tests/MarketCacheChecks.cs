@@ -121,6 +121,92 @@ partial class Loot {
         check("fresh window near date limit",TrackFresh(current with {Captured=next.AddMinutes(-1),Expires=next},
             next.AddSeconds(-1),ref next) && next==DateTimeOffset.MaxValue);
     }
+    sealed partial class ActionHost {
+        public void CheckRelease(Action<string,bool> check){
+            int releases=0;
+            var button=new ActionButtonView{MouseUp=(_,e)=>{if(e.Button==MouseButtons.Left)releases++;}};
+            Attach(button);
+            pressed=button;
+            OnMouseUp(new(MouseButtons.Right,1,0,0,0));
+            check("right release preserves left press",pressed==button && releases==0);
+            OnMouseUp(new(MouseButtons.Left,1,0,0,0));
+            check("left release reaches original target",pressed==null && releases==1);
+        }
+    }
+    sealed partial class TradePanel {
+        public void CheckStockClicks(Graphics canvas,Action<string,bool> check){
+            int visits=0;
+            navigate=_=>visits++;
+            Action Link(){
+                CachePaint(canvas);
+                return hits.First(h=>h.rect.Top>=StockStart && h.rect.Left>SX(50) && h.rect.Left<TableRight).click;
+            }
+            Link()();
+            check("current stash link",visits==1);
+            var queued=Link();
+            stockFilter=3;
+            RefreshStorage();
+            queued();
+            check("filter drops queued link",visits==1 && hits.Count==0);
+            stockFilter=2;
+            RefreshStorage();
+            queued=Link();
+            SelectStorage(true);
+            queued();
+            check("tab drops queued link",visits==1 && hits.Count==0);
+            SelectStorage(false);
+            queued=Link();
+            var detached=owner.marketSnapshot;
+            owner.marketSnapshot=new();
+            queued();
+            check("withdrawn live order blocked before refresh",visits==1);
+            owner.marketSnapshot=detached;
+            Reload();
+            queued=Link();
+            owner.marketSnapshot.Clear();
+            Reload();
+            queued();
+            check("stash refresh retires all actions",visits==1 && hits.Count==0);
+        }
+    }
+    static void CheckMarketInput(Action<string,bool> check){
+        const string item="Heavy Ammunition";
+        var now=DateTimeOffset.UtcNow;
+        var order=new Bid(item.ToLowerInvariant(),777,3,now.AddMinutes(5),now,ItemId:"round");
+        string row=JsonSerializer.Serialize(order);
+        using var owner=new PreviewLauncher{storage=new(){Capacity=80},weaponStorage=new(){Capacity=30}};
+        void Publish(string rows){
+            using var http=new HttpClient(new OrderReply("["+rows+"]"));
+            owner.marketSnapshot=MarketClient.Download(http,default,marketNames.Value).GetAwaiter().GetResult();
+        }
+        const string side="\"Side\":\"buy\"";
+        Publish(row.Replace(side,"\"Side\":\"sell\""));
+        var product=products.First(p=>p.name==item);
+        var previous=owner.marketSnapshot;
+        foreach(string invalid in new[]{row.Replace(side+",",""),row.Replace(side,"\"side\":\"sell\""),
+            row.Replace(side,"\"Side\":\"other\""),row.Replace(side,side+",\"side\":\"sell\""),
+            row.Replace(side,side+",\"Side\":\"sell\""),row+","+JsonSerializer.Serialize(order with {Name=item,ItemId="other"})}){
+            try{Publish(invalid);throw new Exception("Invalid market snapshot accepted");}
+            catch(JsonException){}
+        }
+        check("malformed direction and ID conflicts preserve sell snapshot",previous==owner.marketSnapshot &&
+            previous[item].Single().Side=="sell" && owner.HoverBid(product).best==null);
+        Publish(row);
+        using var post=new TradePanel(owner,item,true);
+        using var assistant=new CraftAssistant(owner,()=>{});
+        assistant.Toggle();
+        check("canonical hover, F7 and craft",owner.HoverBid(product).best?.Price==777 &&
+            post.CacheChoice is {Name:item,ItemId:"round"} && assistant.Quote(item,1).Output==777);
+        owner.RecordStorage(new(){Capacity=80,Used=1,Seen=DateTime.Now,Slots={[1]=new(item,2,200)}});
+        owner.hubPerf.Drain();
+        check("canonical stash history",Storage.Load().History.Last().Premium==1154);
+        using var stash=new TradePanel(owner,null,true,true){Size=new Size(1200,760)};
+        using var image=new Bitmap(stash.Width,stash.Height);
+        using var canvas=Graphics.FromImage(image);
+        stash.CheckStockClicks(canvas,check);
+        using var host=new ActionHost();
+        host.CheckRelease(check);
+    }
     public static int CheckCachedOrders(){
         string file=Path.Combine(AppContext.BaseDirectory,"buddy-bids.local.json");
         FixtureInput.GuardBenchmark();
@@ -188,6 +274,7 @@ partial class Loot {
         Check("decoder accepts open listing",MarketClient.Download(valid,default).GetAwaiter().GetResult()[open.Name].Single()==open);
         CheckOrderClock(Check);
         CheckOrderReload(Check);
+        CheckMarketInput(Check);
         return failed==0?0:1;
     }
 }

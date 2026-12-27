@@ -21,11 +21,27 @@ partial class Loot {
             if(minutes>=60)return $"{minutes/60}h {minutes%60}m";
             return minutes+"m";
         }
+        Action StockAction(Holding row,Action<Holding> action){
+            var store=Store;
+            int version=hitVersion;
+            return ()=>{
+                if(version!=hitVersion || store!=Store || !StorageList || stockPage!=0)return;
+                var current=shownStock.FirstOrDefault(h=>h.Name==row.Name);
+                if(current==null)return;
+                Bid best=null;
+                if(setup.Market && (owner.marketSnapshot??owner.localBids.Value).TryGetValue(current.Name,out var orders)){
+                    var now=DateTimeOffset.UtcNow;
+                    best=orders.Where(b=>Fresh(b,now) && b.Side=="buy").MaxBy(b=>b.Price);
+                }
+                if(best!=row.Best){Reload();return;}
+                action(current);
+            };
+        }
         void OpenStockLink(Holding h){
-            if(h.Best!=null && !Fresh(h.Best,DateTimeOffset.UtcNow)){Reload();return;}
-            Visit(CompanionLink(h.Best)??TradeUrl);
+            if(setup.Market)Visit(CompanionLink(h.Best)??TradeUrl);
         }
         void PickStock(Holding h){
+            ClearHits();
             pickedName=h.Name;
             compactDetails=!SideDetails;
             LayoutStorageSearch();
@@ -102,11 +118,11 @@ partial class Loot {
                 else Caption(g,"—",Cell(5),px,AtlasSoft,right:true);
                 if(setup.Market){
                     var go=Cell(6);
-                    hits.Add((go,()=>OpenStockLink(h)));
+                    hits.Add((go,StockAction(h,OpenStockLink)));
                     bool direct=CompanionLink(h.Best)!=null;
                     Caption(g,direct?"↗":"Market ↗",go,direct?px+5:cap,go.Contains(mouse)?AtlasPaper:AtlasGold,center:true);
                 }
-                hits.Add((target,()=>PickStock(h)));
+                hits.Add((target,StockAction(h,PickStock)));
             }
             using var separator=new Pen(Color.FromArgb(79,71,59));
             for(int k=1;k<7;k++)g.DrawLine(k==5?separator:rule,Edge(k),head,Edge(k),active==null?StockStart:bottom);
@@ -187,8 +203,8 @@ partial class Loot {
             Field("Extra total",extra>0?extra:null,true);
             if(setup.Market){
                 ActionBox(CompanionLink(h.Best)==null?"Open market  ↗":"View on Companion  ↗",
-                    new(split,actions,right-split,button),()=>OpenStockLink(h),true);
-                ActionBox("View all bids   ›",new(split,actions+button,right-split,button),()=>ViewBids(h),false);
+                    new(split,actions,right-split,button),StockAction(h,OpenStockLink),true);
+                ActionBox("View all bids   ›",new(split,actions+button,right-split,button),StockAction(h,ViewBids),false);
                 if(compact && error!=null)Caption(g,error,new(left,r.Bottom-28,centerWidth,24),12,AtlasGold,center:true);
             }else Caption(g,"Market off",new(split,actions,right-split,button),px,AtlasSoft,center:true);
         }

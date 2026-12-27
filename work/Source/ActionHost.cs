@@ -29,7 +29,7 @@ partial class Loot {
         }
     }
 
-    sealed class ActionHost : RaidAction {
+    sealed partial class ActionHost : RaidAction {
         ActionButtonView[] buttons;
         ActionButtonView hot,pressed;
         public Action<string> TracePaint;
@@ -62,6 +62,7 @@ partial class Loot {
             pressed?.MouseDown?.Invoke(pressed,e);
         }
         protected override void OnMouseUp(MouseEventArgs e){
+            if(e.Button!=MouseButtons.Left){base.OnMouseUp(e);return;}
             var b=pressed;
             pressed=null;
             base.OnMouseUp(e);

@@ -211,7 +211,7 @@ partial class Loot {
         if(weapons)weaponStorage=current;else storage=current;
         if(current.Complete && current.Cached.Count==0){
             var now=DateTimeOffset.UtcNow;
-            var bids=(marketSnapshot??localBids.Value).Values.SelectMany(v=>v).Where(b=>Fresh(b,now)).ToLookup(b=>b.Name);
+            var bids=(marketSnapshot??localBids.Value).Values.SelectMany(v=>v).Where(b=>Fresh(b,now)).ToLookup(b=>b.Name,StringComparer.OrdinalIgnoreCase);
             long? gain=setup.Market && bids.Count>0?Holdings(current,bids).Sum(x=>x.Profit.extra):null;
             var history=current.History;
             if(history.LastOrDefault()?.Seen.Date==current.Seen.Date)history.RemoveAt(history.Count-1);

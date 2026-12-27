@@ -2,12 +2,16 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
 partial class Loot {
+    static readonly Lazy<Dictionary<string,string>> marketNames=new(()=>products
+        .GroupBy(p=>p.name,StringComparer.OrdinalIgnoreCase)
+        .ToDictionary(g=>g.Key,g=>g.Key,StringComparer.OrdinalIgnoreCase));
     Dictionary<string,List<Bid>> marketSnapshot;
     CancellationTokenSource marketStop;
 
@@ -26,7 +30,7 @@ partial class Loot {
         using var http=MarketClient.CreateClient();
         while(!cancel.IsCancellationRequested){
             try{
-                var next=await MarketClient.Download(http,cancel);
+                var next=await MarketClient.Download(http,cancel,marketNames.Value);
                 if(cancel.IsCancellationRequested)return;
                 marketSnapshot=next;
                 RefreshTrading();

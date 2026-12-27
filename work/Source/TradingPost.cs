@@ -50,6 +50,11 @@ partial class Loot {
         public Action Dismiss;
         string side="",selected,error;
         string focusedItem;
+        int hitVersion;
+        void ClearHits(){
+            hitVersion++;
+            hits?.Clear();
+        }
         ILookup<string,Bid> byName;
         bool wishlist,above;
         int offset,levelOffset;
@@ -174,6 +179,7 @@ partial class Loot {
             base.Dispose(disposing);
         }
         protected override void OnResize(EventArgs e){
+            ClearHits();
             base.OnResize(e);
             if(query==null || Width<350)return;
             if(StorageMode){
@@ -191,11 +197,12 @@ partial class Loot {
         }
         public void Reload()=>Reload(DateTimeOffset.UtcNow);
         void Reload(DateTimeOffset now){
+            ClearHits();
             var next=DateTimeOffset.MaxValue;
             data=setup.Market?(owner.marketSnapshot??owner.localBids.Value).Values.SelectMany(v=>v)
                 .Where(b=>TrackFresh(b,now,ref next)).ToArray():Array.Empty<Bid>();
             clock.Interval=(int)Math.Clamp(Math.Ceiling((next-now).TotalMilliseconds),1,15000);
-            byName=data.ToLookup(b=>b.Name);
+            byName=data.ToLookup(b=>b.Name,StringComparer.OrdinalIgnoreCase);
             if(StorageMode && focusedItem==null){RefreshStorage();return;}
             if(focusedItem!=null){
                 if(StorageMode){
@@ -214,16 +221,16 @@ partial class Loot {
             string q=query.Text.Trim();
             var results=data.Where(b=>(side==""||side==b.Side) && (!wishlist || Wanted(b.Name)) &&
                 (!above || Premium(b)) && b.Name.Contains(q,StringComparison.OrdinalIgnoreCase)).ToArray();
-            byName=results.ToLookup(b=>b.Name);
+            byName=results.ToLookup(b=>b.Name,StringComparer.OrdinalIgnoreCase);
             orderCount=OrderCount(results);
-            names=results.GroupBy(b=>b.Name).OrderByDescending(g=>g.Key.Equals(q,StringComparison.OrdinalIgnoreCase))
+            names=results.GroupBy(b=>b.Name,StringComparer.OrdinalIgnoreCase).OrderByDescending(g=>g.Key.Equals(q,StringComparison.OrdinalIgnoreCase))
                 .ThenByDescending(g=>OrderCount(g)).ThenBy(g=>g.Key).Select(g=>g.Key).ToArray();
             if(!names.Contains(selected)){selected=names.FirstOrDefault();offset=0;}
             SetLevels(false);
         }
         void SetLevels(bool reset){
             // A queued click could restore an old order before OnPaint rebuilds the row handlers.
-            hits.Clear();
+            ClearHits();
             var old=chosen;
             levels=(selected==null?Enumerable.Empty<Bid>():byName[selected]).Where(b=>(side==""||side==b.Side) && (!above||Premium(b)))
                 .OrderBy(b=>b.Side=="buy"?0:1).ThenBy(b=>b.Price==0)
@@ -249,9 +256,10 @@ partial class Loot {
             if(url==null || !Fresh(chosen,DateTimeOffset.UtcNow)){Reload();return;}
             Visit(url);
         }
+        Action<string> navigate=url=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url){UseShellExecute=true});
         void Visit(string url){
             try{
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url){UseShellExecute=true});
+                navigate(url);
             }catch(Exception e) when(e is System.ComponentModel.Win32Exception or InvalidOperationException){
                 error="Could not open your browser.";Invalidate();
             }
@@ -331,7 +339,7 @@ partial class Loot {
         static string CountLabel(long n,string label)=>n+" "+label+(n==1?"":"s");
         protected override void OnPaint(PaintEventArgs e){
             var g=e.Graphics;
-            hits.Clear();
+            ClearHits();
             if(Width<400 || Height<320)return;
             DrawPanel(g);
             if(overlay)OverlayFrame(g,ClientRectangle);

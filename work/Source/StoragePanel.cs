@@ -36,6 +36,7 @@ partial class Loot {
         }
         void ScrollStock(int delta){
             if(compactDetails)return;
+            ClearHits();
             stockOffset=Math.Clamp(stockOffset+delta,0,stockEnd);
             Invalidate();
         }
@@ -54,6 +55,7 @@ partial class Loot {
             Reload();
         }
         void RefreshStorage(){
+            ClearHits();
             stock=Holdings(Store,byName);
             if(!selectedFilter)stockFilter=!setup.Market || data.Length==0 || !stock.Any(h=>h.Demand>0)?2:0;
             string q=query.Text.Trim();
@@ -68,7 +70,7 @@ partial class Loot {
         }
         public bool BackToStorage(){
             if(StorageList && compactDetails){
-                compactDetails=false;LayoutStorageSearch();Invalidate();return true;
+                ClearHits();compactDetails=false;LayoutStorageSearch();Invalidate();return true;
             }
             if(!StorageMode || focusedItem==null)return false;
             focusedItem=selected=null;
@@ -211,7 +213,7 @@ partial class Loot {
                 if(on && !border)g.DrawLine(Pens.Wheat,r.Left,r.Bottom-2,r.Right,r.Bottom-2);
                 Caption(g,str,r,px-1,on || hot?AtlasGold:soft,true,false,true);
             }
-            void Page(int p){compactDetails=false;stockPage=p;stockOffset=reviewId=0;LayoutStorageSearch();Focus();Invalidate();}
+            void Page(int p){ClearHits();compactDetails=false;stockPage=p;stockOffset=reviewId=0;LayoutStorageSearch();Focus();Invalidate();}
             int step=Math.Min(Inner/5,px*8),end=RightEdge-(overlay?Small?75:112:0);
             int start=end-3*step;
             string[] tabs={"Items","Value history","Scan review"};

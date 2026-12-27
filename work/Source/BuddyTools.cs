@@ -4,6 +4,7 @@ using static MarketRules;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Windows.Forms;
 
@@ -20,11 +21,8 @@ partial class Loot {
         try{
             var file=new FileInfo(Path.Combine(AppContext.BaseDirectory,"buddy-bids.local.json"));
             if(!file.Exists || file.Length>1000000)return result;
-            foreach(var b in JsonSerializer.Deserialize<Bid[]>(File.ReadAllBytes(file.FullName))??Array.Empty<Bid>()){
-                if(!ValidOrder(b))continue;
-                if(!result.TryGetValue(b.Name,out var list))result[b.Name]=list=new();
-                list.Add(b);
-            }
+            var rows=JsonSerializer.Deserialize<Bid[]>(File.ReadAllBytes(file.FullName))??Array.Empty<Bid>();
+            return MarketClient.Index(rows.Where(ValidOrder),marketNames.Value);
         }catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException){
             result.Clear();
         }

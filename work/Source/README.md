@@ -259,6 +259,8 @@ If two game accounts use this PC, choose **Main** or **Second** under **Settings
 
 When you choose sharing, Buddy creates a random installation ID. The ID stays on your PC. Each report includes a code derived from that ID and the trader name, so repeat reports for that trader can be linked and counted once. This is pseudonymous. Cloudflare processes network information such as your IP address. The reporting database does not store IP addresses. The feature never sends screenshots, searches, inventory lists, individual inventory bids or visits from before you opted in.
 
+Each time you enable sharing, Buddy saves a new local ID in `TraderCommunity/sharing-session.id` to prevent older queued reports from being sent. This ID stays on your PC.
+
 Buddy queues one eligible report per trader and reputation rank in `TraderCommunity/pending.json` before sending. If the connection fails, Buddy retries while running, including after a restart. A more complete scan can add missing shop prices or a price factor for the same restock. Buddy sends reports separately and stops retrying 10 seconds before the trader restocks. Reports queued by an older build keep their original 30-minute limit. Switching to read-only or Off cancels retries and clears the queue. If local storage is unavailable, queued reports may be lost when Buddy closes.
 
 Buddy keeps the latest confirmed prices in `TraderCommunity/quotes.json` until each trader restocks. An outage, an empty reply or a restart leaves still-valid prices available. New observations update the matching trader, rank and item. Conflicting reports withdraw the affected estimate. Off clears the cache. Local trader comparisons stay available.

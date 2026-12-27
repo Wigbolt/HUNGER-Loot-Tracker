@@ -41,6 +41,7 @@ Windows x64 · Unsigned local test build · LootTracker-1.0.0-rc.193.exe
 - The Trading Post ignores clicks on an old order while the list refreshes. This also fixes a crash when the last order disappears.
 - Buddy reads more scaled or dim capacity badges and narrow digits in trader prices. A stray number below an empty shop slot should no longer create an offer.
 - Turning Community Prices off clears saved prices. If the price file is locked, Buddy records the reset or any confirmed withdrawals in a separate local file when the folder is writable. It can finish the correction offline once the file is available.
+- If you turn price sharing off and back on while the upload queue is locked, Buddy discards reports from the earlier session.
 - If another program locks the upload queue at startup, Buddy waits to recover queued reports and the server's retry time before uploading. Keep Buddy open while the file is busy so new visits can be saved.
 
 ## Settings

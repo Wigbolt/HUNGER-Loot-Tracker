@@ -139,6 +139,7 @@ partial class Loot {
         string InstallationFile=>Path.Combine(folder,"installation.id");
         public bool Configured=>File.Exists(Preference);
         string Preference=>Path.Combine(folder,"participation.txt");
+        string ConsentFile=>Path.Combine(folder,"sharing-session.id");
         string Paused=>Path.Combine(folder,"sharing-paused");
         public TraderPilot(string directory,HttpClient client,TimeProvider time=null){
             folder=directory;
@@ -165,6 +166,8 @@ partial class Loot {
             }
             if(save && (mode!=Mode || !Configured || mode==0)){
                 try{
+                    // Invalidate any locked outbox before publishing the new sharing choice.
+                    if(mode==2)UserData.Write(ConsentFile,Guid.NewGuid().ToString("N"));
                     UserData.Write(Preference,mode.ToString());
                     if(File.Exists(Paused))File.Delete(Paused);
                 }
@@ -175,8 +178,7 @@ partial class Loot {
                     throw;
                 }
             }
-            // A new opt-in cannot revive an old file left behind by a failed deletion.
-            string key=mode==2?PilotItem(id+":"+File.GetLastWriteTimeUtc(Preference).Ticks):null;
+            string key=mode==2?QueueConsent(id):null;
             bool resume=Mode==2 && mode==2 && key==consent;
             installation=id;
             if(save && Mode==0 && mode!=0 && File.Exists(CacheUpdate))cachePending=true;
@@ -205,6 +207,15 @@ partial class Loot {
                 if(mode==2 && !save)RestoreQueue();
                 else PersistQueue();
             }
+        }
+        string QueueConsent(string id){
+            // Preserve queues from older clients. Timestamps alone can repeat across opt-ins.
+            string seed=id+":"+File.GetLastWriteTimeUtc(Preference).Ticks;
+            string session;
+            try{session=File.ReadAllText(ConsentFile);}
+            catch(FileNotFoundException){return PilotItem(seed);}
+            if(!Guid.TryParseExact(session,"N",out var value) || value==Guid.Empty)throw new InvalidDataException();
+            return PilotItem(seed+":"+session);
         }
         public void ResetProfile(){
             // Consent, installation identity and submission cooldowns belong to the PC.

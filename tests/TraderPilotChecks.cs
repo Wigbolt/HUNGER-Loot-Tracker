@@ -158,6 +158,8 @@ partial class Loot {
                     start.Offer(Visit("Louis")).GetAwaiter().GetResult();
                 }
                 Check(wire.Attempts==1 && File.Exists(path),"missing initial 429");
+                string preference=Path.Combine(tmp,"participation.txt");
+                var originalTime=File.GetLastWriteTimeUtc(preference);
                 wire.Failure=null;
                 var writing=scenario is "write" or "dispose";
                 using(var locked=File.Open(path,FileMode.Open,FileAccess.Read,writing?FileShare.Read:
@@ -169,6 +171,8 @@ partial class Loot {
                     if(scenario=="revoke"){
                         client.Configure(1);
                         client.Configure(2);
+                        // Windows can give both opt-ins the same file timestamp.
+                        File.SetLastWriteTimeUtc(preference,originalTime);
                     }else locked.Dispose();
                     clock.Advance(60);
                     if(scenario!="dispose")client.Retry().GetAwaiter().GetResult();
@@ -182,7 +186,7 @@ partial class Loot {
                     clock.Advance(1);
                     recovered.Retry().GetAwaiter().GetResult();
                     if(scenario=="revoke"){
-                        Check(wire.Writes==0 && !File.Exists(path),"revived old consent");
+                        Check(wire.Attempts==1 && wire.Writes==0 && !File.Exists(path),"revived old consent");
                         continue;
                     }
                     if(scenario!="expired"){
@@ -213,6 +217,10 @@ partial class Loot {
                     start.Offer(old).GetAwaiter().GetResult();
                 }
                 var legacy=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path));
+                // RC192 queues predate the separate sharing session ID.
+                File.Delete(Path.Combine(tmp,"sharing-session.id"));
+                string id=File.ReadAllText(Path.Combine(tmp,"installation.id"));
+                legacy["Consent"]=PilotItem(id+":"+File.GetLastWriteTimeUtc(Path.Combine(tmp,"participation.txt")).Ticks);
                 var entry=legacy["Entries"][0];
                 entry.AsObject().Remove("UntilRestock");
                 entry["Seen"]=clock.GetUtcNow().AddMinutes(-29);

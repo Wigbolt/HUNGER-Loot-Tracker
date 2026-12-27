@@ -34,6 +34,38 @@ partial class Loot {
         Console.WriteLine("PASS exposed inventory artwork, rarity, label changes and removal");
         CheckAmmunitionPrices();
         CheckInventoryHoverPrices();
+        CheckBodyLootPrices();
+    }
+
+    static void CheckBodyLootPrices(){
+        var saved=(setup.InventoryPriceStyle,setup.InventoryPriceSize,cachedFrame,scanPixels);
+        using var tile=PriceTile("Heavy Ammunition",106);
+        using var frame=new Bitmap(620,680);
+        var box=new Rectangle(451,533,106,106);
+        var ammo=products.Single(p=>p.name=="Heavy Ammunition");
+        var tag=new TagPrice{x=box.X,y=box.Y,width=box.Width,qty=7,product=ammo};
+        int lost=0,total=0;
+        try{
+            cachedFrame=null;
+            scanPixels=null;
+            for(int style=0;style<InventoryLayer.Styles.Length;style++)
+            for(int size=0;size<=2;size++){
+                setup.InventoryPriceStyle=style;
+                setup.InventoryPriceSize=size;
+                DrawPriceStack(frame,tile,box,7,137,true);
+                int Read()=>ContainerAmount(frame,ammo,box.X+74,box.Y+77);
+                if(Read()!=7)throw new Exception("Invalid body loot fixture");
+                var area=new Rectangle(box.X+4,box.Bottom-24,54,20);
+                using var before=frame.Clone(area,frame.PixelFormat);
+                using(var g=Graphics.FromImage(frame))InventoryLayer.DrawLoot(g,[tag]);
+                if(!Enumerable.Range(0,area.Width).Any(x=>before.GetPixel(x,10)!=frame.GetPixel(area.X+x,area.Y+10)))
+                    throw new Exception("Missing body loot label");
+                if(Read()!=7)lost++;
+                total++;
+            }
+        }finally{(setup.InventoryPriceStyle,setup.InventoryPriceSize,cachedFrame,scanPixels)=saved;}
+        Console.WriteLine($"Body loot labels: missed x7={lost}/{total}");
+        if(lost!=0)throw new Exception("Body loot label obscured Heavy Ammunition");
     }
 
     static void DrawPriceStack(Bitmap frame,Bitmap tile,Rectangle box,int n,int light,bool cartridge){

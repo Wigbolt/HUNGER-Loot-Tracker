@@ -227,6 +227,17 @@ partial class Loot
         enum Look { Classic,Fade,Engraved,Tinted,Split,Pennant,TintedFade }
         static Size Dimensions(int size)=>new(Math.Min(71,64+size*4),20+size*3);
 
+        static Rectangle PriceBox(int x,int y,Product item,Size dims,float ratio){
+            int Px(int v)=>(int)Math.Round(v*ratio);
+            int height=Px(dims.Height);
+            var box=new Rectangle(Px(x+4),Px(y+102)-height,Px(dims.Width),height);
+            // Both the bag and body-loot readers use the cartridge cap from
+            // x=74-12 onwards. Reserve three physical pixels for the fade.
+            if(item.name=="Heavy Ammunition")
+                box.Width=Math.Min(box.Width,Px(x+62)-box.X-3);
+            return box;
+        }
+
         // Display precision only. Leave valuation, hover and stack totals in copper.
         internal static long LabelAmount(long amount)=>amount>=10000 ? amount-amount%100 : amount;
 
@@ -255,13 +266,9 @@ partial class Loot
                 if(e!=slot && !PriceCountMatches(frame,e))continue;
                 var (amount,each)=PriceLayer.LabelPrice(e.count,e.item.UnitPrice);
                 bool estimate=e.item.name==KeyLabel;
-                var dims=Dimensions(size);
                 // Round in the same grid as the captured slot before converting to panel pixels.
-                int height=Px(dims.Height);
-                var box=new Rectangle(Px(cell.Left+4)-panelX,Px(cell.Bottom-4)-panelY-height,Px(dims.Width),height);
-                // Both cartridge reads need the cap from x=74-12 onwards. Allow for the fade's 3px bleed.
-                if(e.item.name=="Heavy Ammunition")
-                    box.Width=Math.Min(box.Width,Px(cell.Left+62)-panelX-box.X-3);
+                var box=PriceBox(cell.Left,cell.Top,e.item,Dimensions(size),ratio);
+                box.Offset(-panelX,-panelY);
                 var screen=box;
                 screen.Offset(bounds.Location);
                 if(!hoverBox.IsEmpty && screen.IntersectsWith(hoverBox))continue;
@@ -273,12 +280,11 @@ partial class Loot
 
         static void LootLabels(List<Label> result,List<TagPrice> tags,int size,float ratio,int top)
         {
-            int Px(int v)=>(int)Math.Round(v*ratio);
             var dims=Dimensions(size);
             foreach(var t in tags) {
                 if(t.behindTooltip || t.qty==0 || t.UnitPrice<=0)continue;
                 var (amount,each)=PriceLayer.LabelPrice(t.qty,t.UnitPrice);
-                var box=new Rectangle(Px(t.x+4),Px(t.y-top+102)-Px(dims.Height),Px(dims.Width),Px(dims.Height));
+                var box=PriceBox(t.x,t.y-top,t.product,dims,ratio);
                 result.Add(new(box,LabelAmount(amount),each,t.product.name==KeyLabel,Wanted:MarkedMaterial(t.product.name)));
             }
         }

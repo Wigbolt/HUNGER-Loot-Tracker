@@ -162,6 +162,7 @@ partial class Loot {
                 snapshot=wishes;
                 drafts.Remove(key);
                 if(saved)Reload(true);
+                else targets=needed; // ChangeWish refreshed the totals. Keep the current recipe list intact.
             }
             Invalidate();
         }

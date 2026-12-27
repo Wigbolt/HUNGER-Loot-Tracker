@@ -61,7 +61,7 @@ partial class Loot {
             var next=old==null || (button && !pin && old!=plan)?plan:null;
             savingFailed=!ChangeWish(savePath,key,next);
             if(!savingFailed && (scope==Saved || scope==Materials)){
-                string prior=names[selected];
+                string prior=names.ElementAtOrDefault(selected);
                 int index=selected;
                 Filter();
                 int keep=Array.IndexOf(names,prior);

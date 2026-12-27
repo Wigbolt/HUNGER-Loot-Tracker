@@ -66,10 +66,16 @@ partial class Loot {
                 using var frame=NormalizeShot(raw);
                 var p=new Point(x+53,y+53);
                 if(!HighlightRim(frame,x,y))continue;
-                var area=StashCrop(p,106,true);
+                float ratio=DisplayScale(raw.Size);
+                var area=StashCrop(p,106,TallHud(raw.Size),StorageViewport(raw.Size));
                 if(area.IsEmpty)throw new Exception("outside "+name);
-                using var tile=frame.Clone(area,frame.PixelFormat);
-                tile.Tag=raw.Size;
+                // The live hover crop can extend below the 1440-line normalized frame.
+                var pixels=PhysicalBounds(area,ratio,Point.Empty);
+                using var sample=raw.Clone(pixels,raw.PixelFormat);
+                using var tile=new Bitmap(area.Width,area.Height){Tag=raw.Size};
+                using(var g=Graphics.FromImage(tile))
+                    Resample(g,sample,new RectangleF(pixels.X/ratio-area.X,pixels.Y/ratio-area.Y,
+                        pixels.Width/ratio,pixels.Height/ratio));
                 var e=StashRead(tile,area,p);
                 seen++;
                 if(first==63 || first==33){

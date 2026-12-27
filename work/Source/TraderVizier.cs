@@ -10,7 +10,8 @@ partial class Loot {
         bool SelectionOffscreen=>view.ScrollY is int scroll && !VisibleBid(BidSlot(ActiveTab.Choice,scroll).Y);
         string PendingSellText=>!buying && ActiveTab.Pending && bag!=null ?
             (SelectionOffscreen?"Selected item out of view":"Checking selected item…"):null;
-        string ItemStatus()=>PendingSellText==null?EmptyListStatus(buying,bag,view.ScrollY,buying?stock.Length:sell.Length):
+        string ItemStatus()=>buying&&buyTab.Pending?"Selected offer unavailable. Wait or choose another item.":
+            PendingSellText==null?EmptyListStatus(buying,bag,view.ScrollY,buying?stock.Length:sell.Length):
             SelectionOffscreen?"Scroll back to the selected item or choose another row.":
             "Waiting for a second scan to confirm this item.";
         static string EmptyListStatus(bool buying,TraderSnapshot bag,int? scrollY,int count){

@@ -3,6 +3,101 @@ using System;
 using System.IO;
 
 partial class Loot {
+    sealed partial class TraderPanel {
+        public static void CheckBuyRecovery(){
+            using var p=new TraderPanel();
+            var now=DateTimeOffset.UnixEpoch.AddDays(1);
+            var history=new BestQuotes();
+            TraderRow a=new(0,"A",null,100,false), b=new(3,"B",1,200,false), c=new(6,"C",null,300,false);
+            TraderView Frame(int seconds,params TraderRow[] rows)=>
+                new(new("Voyant the Rifleman",2,TimeSpan.FromSeconds(seconds),[]),rows,[]);
+            void Show(TraderView view,TraderSnapshot saved=null)=>
+                p.Prepare(view,0,1,saved??Snapshot(view,now,"Live"),history,null,null,now);
+            void Expect(TraderRow expected){
+                var q=p.Selection;
+                if(!p.buying || (expected==null ? q!=null :
+                    q?.Slot!=expected.Position+1 || q.Name!=expected.Name || q.Copper!=expected.Copper))
+                    throw new Exception($"Buy expected {expected?.Name??"pending"}, got {q}");
+            }
+            var first=Frame(60,a,b,c);
+            var confirmed=Snapshot(first,now,"Live");
+            history.Add(confirmed with {Seen=now.AddHours(-2),Restock=now.AddHours(-1),
+                Stock=[new("Stock",4,"B",1,400)]});
+            Show(first,confirmed);
+            p.HandleClick(200,12);
+            p.HandleClick(100,First+Line+3);
+            Expect(b);
+            var covered=Frame(60,a with {Hovered=true},c);
+            Show(covered,confirmed); // The journal retains the last complete visit during hover.
+            Expect(null);
+            if(Array.Exists(p.stock,q=>q.Slot==4 && q.Copper!=null))throw new Exception("Stale Buy price");
+            Show(Frame(60),confirmed);
+            Expect(null);
+            if(p.stock.Length!=0)throw new Exception("Stale Buy stock");
+            Show(Frame(60) with {Bids=null},confirmed);
+            Expect(null);
+            Show(Frame(60,a,b with {Copper=null},c),confirmed);
+            Expect(null);
+            Show(Frame(60,a,b with {Copper=225},c),confirmed);
+            Expect(null);
+            Show(Frame(60,a,b with {Quantity=2},c));
+            Expect(null);
+            Show(first,confirmed);
+            Expect(b);
+            Show(covered);
+            Expect(null);
+            Show(Frame(60,b,c));
+            Expect(b);
+            Show(first,confirmed);
+            p.ApplySearch("B");
+            Expect(b);
+            Show(covered,confirmed);
+            Expect(null);
+            Show(first,confirmed);
+            Expect(b);
+            Show(covered,confirmed);
+            p.ApplySearch("C");
+            Expect(c);
+            Show(first,confirmed);
+            Expect(c);
+            p.ApplySearch("");
+            p.HandleClick(100,40);
+            Expect(b);
+            if(!p.discounts)throw new Exception("Expected discount filter");
+            Show(covered,confirmed);
+            Expect(null);
+            Show(first,confirmed);
+            Expect(b);
+            if(!p.discounts||p.visibleRows.Length!=1)throw new Exception("Lost discount filter on hover");
+            Show(covered,confirmed);
+            if(p.visibleRows.Length!=0)throw new Exception("Unfiltered rows during hover");
+            p.HandleClick(100,40);
+            Expect(a);
+            Show(first,confirmed);
+            Expect(a);
+            p.HandleClick(100,First+Line+3);
+            Expect(b);
+            Show(Frame(0,a,b,c));
+            Expect(null);
+            var other=c with {Position=b.Position};
+            Show(Frame(900,a,other));
+            Expect(null);
+            var moved=b with {Position=8,Copper=250};
+            var duplicate=Frame(900,a,other,moved,moved with {Position=10});
+            Show(duplicate);
+            Expect(null);
+            Show(Frame(900,a,other,moved),Snapshot(duplicate,now,"Live"));
+            Expect(null);
+            Show(Frame(900,a,other,moved));
+            Expect(moved);
+            Show(Frame(900,a,other));
+            p.HandleClick(100,First+3);
+            Show(Frame(900,a,other,moved));
+            Expect(a);
+            Console.WriteLine("PASS Buy selection, covered prices, search, discounts, restock, ambiguity and manual override");
+        }
+    }
+
     public static int CheckTraderBuy(){
         var now=DateTimeOffset.UnixEpoch.AddDays(1);
         var item=new TraderQuote("Stock",1,"Copper",5,750);
@@ -98,6 +193,7 @@ partial class Loot {
         Require(Advice(past,conflict,fresh,visit)?.Previous==900&&Advice(visit,fresh,conflict,past)?.Previous==900,
             "Clean restock restores comparison");
         Init();
+        TraderPanel.CheckBuyRecovery();
         var louis=new PilotResult("Louis",2,now.AddHours(1).ToUnixTimeSeconds(),115,2,[]);
         var eloise=louis with {Vendor="Eloise",Rank=4,Roll=105};
         foreach(var order in new[]{new[]{louis,eloise},new[]{eloise,louis}}){

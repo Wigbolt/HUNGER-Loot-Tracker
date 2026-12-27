@@ -19,9 +19,11 @@ partial class Loot {
             public bool Pending;
             public string Search="";
             public (string Section,int Slot) Choice;
+            public (string Name,int? Badge,DateTimeOffset? End) Buy;
             public bool Matches(TraderQuote q)=>Choice==(q.Section,q.Slot);
         }
         TabState sellTab=new(),buyTab=new();
+        bool hasShopGrid;
         TabState ActiveTab=>buying?buyTab:sellTab;
         int selected{get=>ActiveTab.Selected;set=>ActiveTab.Selected=value;}
         int anchor,rankOffset,menu,grip;
@@ -244,10 +246,7 @@ partial class Loot {
             if(!buying && bag==null){visibleRows=[];players.Clear();DirectOffers=[];return;}
             var items=buying?stock:sell;
             var rows=items.Where(q=>ItemLabel(q).Contains(search,StringComparison.OrdinalIgnoreCase));
-            if(buying&&discounts){
-                if(stock.Any(q=>Saving(q)>=threshold))rows=rows.Where(q=>Saving(q)>=threshold);
-                else discounts=false;
-            }
+            if(buying&&discounts)rows=rows.Where(q=>Saving(q)>=threshold);
             if(!buying){
                 CheckPlayers(rows);
                 if(PlayerCount==0)playersOnly=false;
@@ -260,6 +259,22 @@ partial class Loot {
             var tab=ActiveTab;
             int page=folded?Math.Max(1,tab.Page):Math.Max(1,(HeightNeeded-Footer-First)/Line);
             int match=Array.FindIndex(visibleRows,tab.Matches);
+            bool keepBuy=buying&&!reset&&tab.Choice.Section=="Stock";
+            if(keepBuy){
+                // Slot numbers survive a tooltip but can be reused after restock.
+                // Follow a named offer across cycles only when it is unique.
+                var (name,badge,end)=tab.Buy;
+                if(end.HasValue && (end<=marketTime || bag?.Restock is DateTimeOffset until &&
+                    (until-end.Value).Duration()>TimeSpan.FromSeconds(5))){
+                    match=-1;
+                    if(name!=null && bag?.Restock>marketTime){
+                        bool Same(TraderQuote q)=>q.Name==name && q.Badge==badge;
+                        if(bag.Stock.Count(Same)==1 && stock.Count(Same)==1)
+                            match=Array.FindIndex(visibleRows,Same);
+                    }
+                }else if(match>=0 && (visibleRows[match].Badge!=badge ||
+                    name!=null && visibleRows[match].Name!=null && visibleRows[match].Name!=name))match=-1;
+            }
             // A late tooltip title can move the selected slot in a sorted list.
             // Test visibility before the reorder so a deliberate scroll stays put.
             if(match>=0&&tab.Selected>=tab.Offset&&tab.Selected<tab.Offset+tab.Page)
@@ -268,7 +283,9 @@ partial class Loot {
             tab.Offset=reset?0:Math.Clamp(tab.Offset,0,Math.Max(0,visibleRows.Length-page));
             // A title change also needs two matching screen reads. Preserve the
             // slot and page while pending, never a quote or a filtered-out row.
-            if(!reset&&match<0&&!buying&&Includes(tab.Choice.Section)&&view.ScrollY!=null&&
+            if(keepBuy && (match<0 || visibleRows[match].Copper is not >0 ||
+               tab.Buy.Name!=null && visibleRows[match].Name==null))SelectRow(-1);
+            else if(!reset&&match<0&&!buying&&Includes(tab.Choice.Section)&&view.ScrollY!=null&&
                 (SelectionOffscreen||
                  bag.Source=="Screen"&&!Array.Exists(sell,tab.Matches)&&HasSellSlot(openingBids)))SelectRow(-1);
             else SelectRow(reset||match<0?tab.Offset:match);
@@ -280,6 +297,7 @@ partial class Loot {
             if(!ActiveTab.Pending){
                 selected=i;
                 ActiveTab.Choice=q==null?default:(q.Section,q.Slot);
+                if(buying)buyTab.Buy=(q?.Name,q?.Badge,bag?.Restock??marketTime+view.Shop.Remaining);
             }
             DirectOffers=ItemOffers(q);
             if(ranks.Length<2)RateSource=ItemSource;
@@ -315,7 +333,7 @@ partial class Loot {
                     playersOnly=!playersOnly;folded=false;RefreshRows(true);
                 }
                 else if(buying&&x>=550){folded=false;menu=2;}
-                else if(buying&&stock.Any(q=>Saving(q)>=threshold)){discounts=!discounts;RefreshRows(true);}
+                else if(buying&&(discounts||stock.Any(q=>Saving(q)>=threshold))){discounts=!discounts;RefreshRows(true);}
                 else return;
             }else if(folded)return;
             else if(y>=StartY&&y<BottomY){
@@ -374,6 +392,11 @@ partial class Loot {
             Bitmap capture,PilotResult[] prices,DateTimeOffset now,Dictionary<string,List<Bid>> market=null){
             bool newShop=view==null||next.Shop.Vendor!=view.Shop.Vendor;
             bool changed=newShop||next.Shop.Rank!=view.Shop.Rank;
+            // Snapshot-only views have no capture, bids or shop grid. Once a grid
+            // is available, even an empty read must supersede the saved prices.
+            if(newShop)hasShopGrid=false;
+            bool firstGrid=!hasShopGrid && (capture!=null || next.Bids!=null || next.Rows.Length>0);
+            hasShopGrid|=firstGrid;
             if(newShop){
                 sellTab=new();buyTab=new();menu=rankOffset=0;
                 expanded=buying=comparing=dragging=discounts=playersOnly=false;
@@ -403,6 +426,7 @@ partial class Loot {
             // The timer can reach zero before the next confirmed inventory capture.
             bool waiting=saved!=null&&!AtReset(saved)&&(next.Shop.Remaining==TimeSpan.Zero||saved.Restock<=now);
             bool rebuild=waiting!=awaitingRestock||changed||!ReferenceEquals(saved,bag)||index!=quotes||remote!=prices||market!=orderBook||
+                firstGrid||saved!=null&&!view.Rows.SequenceEqual(next.Rows)||
                 now>=nextCapture||
                 market is {Count:0}&&PlayerCount!=0|| // MarketSync clears the existing book on rejection.
                 sameCycle&&stock.Any(q=>q.Name==null && WithTitle(q).Name!=null)||
@@ -430,7 +454,14 @@ partial class Loot {
             }
             RateSource=source;
             ranks=current;
-            stock=bag?.Stock.Select(WithTitle).ToArray()??next.Rows.Select(r=>new TraderQuote("Stock",r.Position+1,r.Name,r.Quantity,r.Copper)).ToArray();
+            // The journal can retain a complete visit while a tooltip covers current prices.
+            // Do not display a prior quote for an absent or changed screen offer.
+            bool Current(TraderQuote q)=>!hasShopGrid || Array.Exists(next.Rows,r=>
+                r.Position+1==q.Slot && r.Copper==q.Copper && r.Quantity==q.Badge &&
+                (r.Name==null || q.Name==null || r.Name==q.Name));
+            stock=Restocking||next.Shop.Remaining==TimeSpan.Zero?[]:
+                bag?.Stock.Where(Current).Select(WithTitle).ToArray()??
+                next.Rows.Select(r=>new TraderQuote("Stock",r.Position+1,r.Name,r.Quantity,r.Copper)).ToArray();
             if(bag!=null&&quotes!=null)stock=stock.Select(q=>quotes.DisplayOffer(bag,q)).ToArray();
             if(changed)ClearIcons();
             CacheIcons(capture);

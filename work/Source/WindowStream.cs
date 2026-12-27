@@ -43,6 +43,13 @@ internal sealed unsafe partial class Duplication
             size=expected;
             Check(RoInitialize(1));
             initialized=true;
+            // Release temporary COM references before Dispose uninitializes WinRT.
+            try { InitializeCapture(window); }
+            catch { Dispose(); throw; }
+        }
+
+        void InitializeCapture(nint window)
+        {
             nint interop=0,statics=0,dxgi=0,wrapper=0;
             try {
                 interop=Factory("GraphicsCaptureItem",new("3628e81b-3cac-4c60-b7f4-23ce0e0c3356"));
@@ -74,7 +81,7 @@ internal sealed unsafe partial class Duplication
                     Drop(ref pacing);
                 }
                 Check(((delegate* unmanaged[Stdcall]<nint,int>)Method(h,6))(h));
-            } catch { Dispose(); throw; }
+            }
             finally { Drop(ref statics); Drop(ref wrapper); Drop(ref dxgi); Drop(ref interop); }
         }
 

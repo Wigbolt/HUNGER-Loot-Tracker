@@ -200,6 +200,8 @@ partial class Loot {
             SetLevels(false);
         }
         void SetLevels(bool reset){
+            // A queued click could restore an old order before OnPaint rebuilds the row handlers.
+            hits.Clear();
             var old=chosen;
             levels=(selected==null?Enumerable.Empty<Bid>():byName[selected]).Where(b=>(side==""||side==b.Side) && (!above||Premium(b)))
                 .OrderBy(b=>b.Side=="buy"?0:1).ThenBy(b=>b.Price==0)

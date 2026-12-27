@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -7,6 +8,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Forms;
 using static MarketRules;
 
 partial class Loot {
@@ -19,6 +21,58 @@ partial class Loot {
         public int CacheTick=>clock.Interval;
         public Bid CacheTop=>levels.FirstOrDefault();
         public void CacheReload(DateTimeOffset now)=>Reload(now);
+        public void CachePaint(Graphics canvas){
+            using var paint=new PaintEventArgs(canvas,ClientRectangle);
+            OnPaint(paint);
+        }
+        public void CacheClick(int row)=>OnMouseClick(new MouseEventArgs(MouseButtons.Left,1,
+            Split+Gutter+10,LevelY+row*LevelH+5,0));
+    }
+    static void CheckOrderReload(Action<string,bool> check){
+        const string input="Fresh Gunpowder",output="Heavy Ammunition";
+        var start=DateTimeOffset.UnixEpoch.AddDays(20000);
+        var bid=new Bid(output,700,1,start.AddMinutes(5),start,ItemId:"round");
+        var ask=bid with {Name=input,Side="sell",ItemId="powder",Price=40,Quantity=5};
+        var end=start.AddSeconds(1);
+        using var owner=new PreviewLauncher{storage=new(){Capacity=80},marketSnapshot=new()};
+        using var post=new TradePanel(owner,output,true){Size=new Size(1100,760)};
+        using var image=new Bitmap(post.Width,post.Height);
+        using var canvas=Graphics.FromImage(image);
+        using var craft=new CraftAssistant(owner,()=>{});
+        craft.Toggle();
+        void Reload(DateTimeOffset now){
+            post.CacheReload(now);
+            craft.Sync(now);
+        }
+        owner.marketSnapshot=new(){[output]=[bid,bid with {Price=900,Expires=end}],
+            [input]=[ask,ask with {Price=50,Quantity=1,Expires=end}]};
+        Reload(start);
+        post.CachePaint(canvas);
+        post.CacheClick(1);
+        check("F7 live row and full craft depth",post.CacheChoice==bid &&
+            craft.Quote(output,1) is {Buy:250,Output:900,Advantage:650});
+
+        // A queued click can arrive after Reload invalidates the view but before its next paint.
+        Reload(end);
+        post.CacheClick(0);
+        check($"F7 after expiry chose {post.CacheChoice?.Price}",post.CacheChoice==bid);
+        check("five of six ingredients give no profit estimate",craft.Quote(output,1) is
+            {Buy:null,Output:700,Advantage:null,Parts:[{Listed:5,Short:6}]});
+        post.CachePaint(canvas);
+        owner.marketSnapshot=new(){[output]=[bid with {Price=650},bid with {Price=600}],
+            [input]=[ask with {Price=45,Quantity=6}]};
+        Reload(end);
+        post.CacheClick(0);
+        check($"F7 replacement chose {post.CacheChoice?.Price}",post.CacheChoice?.Price==650);
+        check("replacement restores full craft depth",craft.Quote(output,1) is {Buy:270,Output:650,Advantage:380});
+        post.CachePaint(canvas);
+        post.CacheClick(1);
+        check("repainted row accepts clicks",post.CacheChoice?.Price==600);
+        owner.marketSnapshot.Clear();
+        Reload(end);
+        post.CacheClick(0);
+        check("cleared feed stays empty",post.CacheChoice==null && craft.Quote(output,1).Buy==null);
+        post.CachePaint(canvas);
     }
     static void CheckOrderClock(Action<string,bool> check){
         const string item="Heavy Ammunition";
@@ -133,6 +187,7 @@ partial class Loot {
         using var valid=new HttpClient(new OrderReply(JsonSerializer.Serialize(new[]{open})));
         Check("decoder accepts open listing",MarketClient.Download(valid,default).GetAwaiter().GetResult()[open.Name].Single()==open);
         CheckOrderClock(Check);
+        CheckOrderReload(Check);
         return failed==0?0:1;
     }
 }

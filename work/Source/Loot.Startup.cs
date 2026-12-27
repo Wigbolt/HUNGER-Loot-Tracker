@@ -39,16 +39,8 @@ partial class Loot {
         bool restarting=RestartRequested(args);
         if (args.Length > 0 && !restarting)
         {
-            using (var t = new Loot())
-            {
-                foreach (string f in args)
-                {
-                    t.Open(f);
-                    Console.WriteLine(t.summary.Text + " " + t.totals.Text + " " + t.status.Text);
-                    if (t.start == null)
-                        t.SetBase();
-                }
-            }
+            using var t=new Loot();
+            t.RunScreenshots(args);
             return;
         }
         if(restarting) {
@@ -60,6 +52,18 @@ partial class Loot {
                 RunSingle(next);
             }
         } else RunSingle(null);
+    }
+    void RunScreenshots(string[] files){
+        try{
+            foreach(string file in files){
+                Open(file);
+                Console.WriteLine(summary.Text+" "+totals.Text+" "+status.Text);
+                if(start==null)SetBase();
+            }
+        }finally{
+            // The CLI never shows the form, so FormClosed will not drain the writer.
+            hubPerf.Drain();
+        }
     }
     static void RunSingle(Loot next)
     {

@@ -159,6 +159,13 @@ partial class Loot {
             if(bar.first!=bar.total-bar.capacity)throw new Exception("Last item unreachable");
             bar.scroll(-1);
             if(bar.first!=0)throw new Exception("First item unreachable");
+            var shortSheet=shortView.Controls.OfType<LootSheet>().Single();
+            var hidden=(RaidScroll)typeof(LootSheet).GetField("bar",System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Instance).GetValue(shortSheet);
+            if(hidden.IsHandleCreated || !bar.IsHandleCreated)throw new Exception("Loot scrollbar handles");
+            shortView.Dispose();
+            holder.Dispose();
+            if(!hidden.IsDisposed || !bar.IsDisposed)throw new Exception("Loot scrollbar disposal");
         }
         run.finds.Clear();
         var legacy=Path.ChangeExtension(path,".fixture");

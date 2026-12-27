@@ -7411,7 +7411,10 @@ partial class Loot : Form
             fallbacks.Flush(true);
             FlushTimings(timingMode);
             WriteLog("END  Tracker closed");
-            hubPerf.Drain();
+            try{hubPerf.Drain();}
+            finally{ReleaseClosedResources();}
+        };
+        void ReleaseClosedResources(){
             recipeBook?.Close();
             ReleaseRecipeKey();
             UnregisterHotKey(Handle, 4);
@@ -7454,7 +7457,7 @@ partial class Loot : Form
             hud.Close();
             if (last != null)
                 last.Dispose();
-        };
+        }
     }
     protected override void WndProc(ref Message m)
     {

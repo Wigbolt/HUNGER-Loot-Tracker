@@ -28,7 +28,8 @@ partial class Loot {
             string message=DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss.fff zzz")+"  "+line+Environment.NewLine;
             hubPerf.Enqueue(()=>File.AppendAllText(path,message));
             if(hubPerf.Failed){
-                logLabel.Text="Some log entries could not be saved.";
+                logLabel.Text=generalSave?.Status==StorageSave.State.Failed || weaponSave?.Status==StorageSave.State.Failed ?
+                    "Could not save stash data." : "Some log entries could not be saved.";
                 logLabel.ForeColor=Color.Salmon;
             }
         } finally { if(scanning)cost.Io+=System.Diagnostics.Stopwatch.GetElapsedTime(tick).TotalMilliseconds; }

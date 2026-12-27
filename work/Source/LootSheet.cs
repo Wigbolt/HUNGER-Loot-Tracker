@@ -62,7 +62,10 @@ partial class Loot {
             return true;
         }
         protected override void Dispose(bool disposing){
-            if(disposing)foreach(var image in icons.Values)image?.Dispose();
+            if(disposing){
+                if(bar.Parent==null && !bar.IsDisposed)bar.Dispose();
+                foreach(var image in icons.Values)image?.Dispose();
+            }
             base.Dispose(disposing);
         }
         Bitmap IconFor(string name){

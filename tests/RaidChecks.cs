@@ -29,6 +29,7 @@ class RaidChecks
             Console.WriteLine("PASS panel interruptions, named arrivals and repeated result signals");
             return 0;
         }
+        if(args is ["--writer-checks"]){Loot.CheckWriters();return 0;}
         if(args.Length==1 && args[0]=="--storage-atomic")return Loot.CheckStorageAtomicity();
         if(args.Length==1 && args[0]=="--setup-startup"){Loot.CheckPreferenceStartup();return 0;}
         if(args.Length==2 && args[0]=="--storage-native")return Loot.CheckNativeStorage(args[1]);
@@ -120,7 +121,7 @@ partial class Loot
     {
         var args=Environment.GetCommandLineArgs();
         string subdir=args.ElementAtOrDefault(1) switch {
-            "--storage-atomic"=>"atomic", "--market-cache"=>"orders", "--panel-recovery"=>"panels", "--trader-reload"=>"reload",
+            "--writer-checks"=>"writers", "--storage-atomic"=>"atomic", "--market-cache"=>"orders", "--panel-recovery"=>"panels", "--trader-reload"=>"reload",
             "--trader-schedule"=>"schedule", _=>""
         };
         positionFile=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,subdir,"position.txt");

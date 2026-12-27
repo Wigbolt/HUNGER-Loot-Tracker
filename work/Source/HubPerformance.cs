@@ -28,33 +28,64 @@ partial class Loot
         long bytes;
         static string profile=>Bench;
         public static string TraceName(string type)=>profile==null?$"Overlay-{type}.txt":$"Overlay-{type}-{profile}.txt";
-        readonly Queue<Action> pending=new();
+        readonly Queue<(Action log,string file)> pending=new();
+        // One queue entry per tab. Replacing its payload keeps the latest scan
+        // eligible even when all diagnostic slots are taken.
+        readonly Dictionary<string,StorageSave> saves=new();
         Task writer=Task.CompletedTask;
         bool active;
         public volatile bool Failed;
         public void Enqueue(Action save){
             lock(pending){
-                if(pending.Count>=2048){Failed=true;return;}
-                pending.Enqueue(save);
-                if(active)return;
-                active=true;
-                writer=Task.Run(WritePending);
+                if(pending.Count-saves.Count>=2048){Failed=true;return;}
+                pending.Enqueue((save,null));
+                StartWriter();
             }
         }
+        public void SaveStorage(string file,StorageSave job){
+            lock(pending){
+                if(!saves.ContainsKey(file))pending.Enqueue((null,file));
+                else saves[file].Status=StorageSave.State.Superseded;
+                saves[file]=job;
+                StartWriter();
+            }
+        }
+        void StartWriter(){
+            if(active)return;
+            writer=Task.Run(WritePending);
+            active=true;
+        }
         void WritePending(){
-            while(true){
-                Action save;
-                lock(pending){
-                    if(!pending.TryDequeue(out save)){active=false;return;}
+            try{
+                while(true){
+                    Action save;
+                    lock(pending){
+                        if(!pending.TryDequeue(out var entry))return;
+                        save=entry.log;
+                        if(entry.file!=null){
+                            saves.Remove(entry.file,out var job);
+                            save=job.Write;
+                        }
+                    }
+                    try{save();}
+                    catch(Exception){Failed=true;}
                 }
-                try{save();}
-                catch(Exception e) when(e is IOException or UnauthorizedAccessException){Failed=true;}
+            }finally{
+                lock(pending){
+                    active=false;
+                    if(pending.Count>0)StartWriter();
+                }
             }
         }
         public void Drain(){
-            Task last;
-            lock(pending)last=writer;
-            last.GetAwaiter().GetResult();
+            while(true){
+                Task last;
+                lock(pending){
+                    if(!active)return;
+                    last=writer;
+                }
+                last.GetAwaiter().GetResult();
+            }
         }
         public double Milliseconds,FlushMs;
         public void Begin(){ Calls=Maps=Bytes=0; Milliseconds=DxgiMs=FlushMs=0; Source=null; }
@@ -100,13 +131,13 @@ partial class Loot
                 Enqueue(()=>{
                     Directory.CreateDirectory(folder);
                     bool reset=File.Exists(path) && new FileInfo(path).Length>=256*1024;
-                    var session=Path.Combine(sessionDir.Value,Path.GetFileName(path));
-                    bool rotate=!File.Exists(session) || new FileInfo(session).Length>=256*1024;
-                    string header=started && !reset && !rotate?"":$"--- {stamp} build={BuildIdentity} {DisplayTiming()} slowMs={SlowMs} profile={profile??"normal"} timings=Buddy-only ---\n";
-                    if(reset)File.WriteAllText(path,header+body);
-                    else File.AppendAllText(path,header+body);
+                    string header=null;
+                    string Header()=>header??=$"--- {stamp} build={BuildIdentity} {DisplayTiming()} slowMs={SlowMs} profile={profile??"normal"} timings=Buddy-only ---\n";
+                    if(reset)File.WriteAllText(path,Header()+body);
+                    else File.AppendAllText(path,(started?"":Header())+body);
                     started=true;
-                    if(rotate)File.WriteAllText(session,header+body);
+                    var session=Path.Combine(sessionDir.Value,Path.GetFileName(path));
+                    if(!File.Exists(session) || new FileInfo(session).Length>=256*1024)File.WriteAllText(session,Header()+body);
                     else File.AppendAllText(session,body);
                 });
             } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) { }

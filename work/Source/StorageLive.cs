@@ -145,18 +145,27 @@ partial class Loot {
         bool retain;
         int retries;
         long next;
+        public enum State { Pending, Saved, Retained, Failed, Superseded }
+        public volatile State Status;
+        public void Queue(HubPerformance writer){
+            Status=State.Pending;
+            writer.SaveStorage(file,this);
+        }
         public void Write(){
             try{
                 var (saved,keep)=snapshot.ForSave(file,observed);
                 if(!keep)UserData.SaveJson(file,saved);
                 retain=keep;
                 if(saved!=snapshot)recovered=saved;
+                Status=keep?State.Retained:State.Saved;
             }
             // Replacing a file opened without delete sharing can also return access denied.
-            catch(Exception e) when((e is IOException or UnauthorizedAccessException) && (e.HResult&0xffff) is 5 or 32 or 33){
+            catch(Exception e){
+                Status=State.Failed;
                 // A lock may have hidden the existing file at startup. Never replay
                 // a partial or cached estimate over a potentially complete save.
-                retry=snapshot.Complete && snapshot.Cached.Count==0;
+                retry=snapshot.Complete && snapshot.Cached.Count==0 &&
+                    (e is IOException or UnauthorizedAccessException) && (e.HResult&0xffff) is 5 or 32 or 33;
                 throw;
             }
         }
@@ -172,7 +181,7 @@ partial class Loot {
             if(!retry || retries>=3 || now<next)return;
             retry=false;
             next=now+(3000L<<retries++);
-            writer.Enqueue(Write);
+            Queue(writer);
         }
     }
     StorageSave generalSave,weaponSave;
@@ -213,7 +222,7 @@ partial class Loot {
         if(retained==null){
             ref var job=ref (weapons?ref weaponSave:ref generalSave);
             job=new StorageSave(weapons?Storage.WeaponFile:Storage.FileName,current,fresh,job);
-            hubPerf.Enqueue(job.Write);
+            job.Queue(hubPerf);
         }
         fresh=false;
         WriteLog($"STASH slots={current.Slots.Count}/{current.Used} capacity={current.Capacity} subtotal={current.Vendor} cached={current.Cached.Count} tab={(weapons?"weapons":"general")}");

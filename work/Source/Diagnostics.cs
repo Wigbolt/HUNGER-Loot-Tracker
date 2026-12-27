@@ -141,6 +141,7 @@ partial class Loot
         try {
             // The UI can rotate or clear the buffer while the writer encodes PNGs.
             var copy=(Bitmap)shot.image.Clone();
+            // Keep accepted PNGs alive through process shutdown without blocking the UI.
             var writer=new Thread(new ThreadStart(delegate {
                 try {
                     Directory.CreateDirectory(folder);
@@ -158,7 +159,7 @@ partial class Loot
                     copy.Dispose();
                     Interlocked.Decrement(ref pendingShots);
                 }
-            }));
+            })){IsBackground=false};
             Interlocked.Increment(ref pendingShots);
             try { writer.Start(); }
             catch { Interlocked.Decrement(ref pendingShots); copy.Dispose(); throw; }

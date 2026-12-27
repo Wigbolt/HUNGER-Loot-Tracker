@@ -5,7 +5,17 @@ using System.Linq;
 
 partial class Loot {
     // Writers only. Keep the existing latest files for support scripts.
-    static readonly Lazy<string> sessionDir=new(()=>{
+    static readonly SessionDirectory sessionDir=new();
+    sealed class SessionDirectory {
+        string path;
+        public string Value {
+            get {
+                // One attempt per request. A failed initialization leaves no cached error.
+                lock(this)return path??=CreateSession();
+            }
+        }
+    }
+    static string CreateSession(){
         var root=Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(positionFile),"Logs","Sessions"));
         string name=DateTime.UtcNow.ToString("yyyyMMdd-HHmmssfff")+"-"+Environment.ProcessId;
         var current=root.CreateSubdirectory(name);
@@ -19,7 +29,7 @@ partial class Loot {
             }catch(Exception e) when(e is IOException or UnauthorizedAccessException){}
         }
         return current.FullName;
-    });
+    }
     static void ArchiveLog(string path){
         File.Copy(path,Path.Combine(sessionDir.Value,Path.GetFileName(path)),true);
     }

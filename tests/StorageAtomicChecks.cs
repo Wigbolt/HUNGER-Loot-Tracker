@@ -11,6 +11,7 @@ partial class Loot {
         if(Storage.FileName!=Path.Combine(AppContext.BaseDirectory,"atomic","general-storage.json") ||
            File.Exists(Storage.FileName) || File.Exists(Storage.WeaponFile))
             throw new InvalidOperationException("Expected a fresh storage test directory.");
+        CheckWriterExit();
         Init();
         using var app=new PreviewLauncher{marketSnapshot=new()};
         int cases=0,failed=0;
@@ -495,13 +496,14 @@ partial class Loot {
                 if(!retry)locked.Dispose();
                 owner.RecordStorage(Snapshot(cap),weapons);
                 owner.hubPerf.Drain();
-                ok&=owner.hubPerf.Failed==retry;
+                var job=weapons?owner.weaponSave:owner.generalSave;
+                ok&=owner.hubPerf.Failed==retry && job.Status==(retry?StorageSave.State.Failed:StorageSave.State.Saved);
                 locked.Dispose();
                 owner.SyncStorage();
                 owner.hubPerf.Drain();
                 owner.SyncStorage();
                 var first=Disk();
-                ok&=Matches(first,cap) && Matches(Live(),cap);
+                ok&=job.Status==StorageSave.State.Saved && Matches(first,cap) && Matches(Live(),cap);
                 owner.RecordStorage(Snapshot(cap-1),weapons);
                 owner.hubPerf.Drain();
                 ok&=Matches(Disk(),cap-1) && Matches(Live(),cap-1) && File.ReadAllText(other)==untouched;

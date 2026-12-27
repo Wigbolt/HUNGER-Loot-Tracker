@@ -50,6 +50,7 @@ partial class Loot {
         string consent;
         string CacheFile=>Path.Combine(folder,"quotes.json");
         string CacheUpdate=>CacheFile+".next";
+        bool cachePending;
         string PendingFile=>Path.Combine(folder,"pending.json");
         readonly Dictionary<(string Vendor,int Rank),Pending> sent=new();
         readonly Dictionary<string,TraderRates.LocalVisit> visits=new();
@@ -176,14 +177,21 @@ partial class Loot {
             string key=mode==2?PilotItem(id+":"+File.GetLastWriteTimeUtc(Preference).Ticks):null;
             bool resume=Mode==2 && mode==2 && key==consent;
             installation=id;
+            if(save && Mode==0 && mode!=0 && File.Exists(CacheUpdate))cachePending=true;
             Mode=mode;
             ResetSession();
             if(mode==0){
                 prices=[];
                 StorePrices(withdrawal:File.Exists(CacheFile));
-            }else if(!save && Load<Snapshot>(File.Exists(CacheUpdate)?CacheUpdate:CacheFile) is {} cached &&
-                cached.Received<=Now &&
-                ValidPrices(cached.Rows,cached.Received))SetPrices(cached.Rows,cached.Received);
+            }else if(!save){
+                bool staged=File.Exists(CacheUpdate);
+                if(Load<Snapshot>(staged?CacheUpdate:CacheFile) is {} cached &&
+                    cached.Received<=Now && ValidPrices(cached.Rows,cached.Received)){
+                    SetPrices(cached.Rows,cached.Received);
+                    cachePending=staged;
+                }
+            }
+            if(mode!=0)RetryCacheUpdate();
             if(resume)return;
             queue.Clear();
             sent.Clear();
@@ -213,7 +221,7 @@ partial class Loot {
             nextRead=default;
             Status=Mode==0?"Off":"Ready";
         }
-        public void Dispose(){stop.Cancel();stop.Dispose();http.Dispose();}
+        public void Dispose(){stop.Cancel();stop.Dispose();http.Dispose();RetryCacheUpdate();}
         async Task<HttpResponseMessage> Send(byte[] body,CancellationToken cancel,string vendor=null){
             using var request=new HttpRequestMessage(body==null?HttpMethod.Get:HttpMethod.Post,body==null?Endpoint+"?changes=1":Endpoint);
             if(body!=null){
@@ -240,17 +248,24 @@ partial class Loot {
                 Status="Local storage unavailable";
             }
         }
+        // On startup, mode changes, scheduled refresh or shutdown, retry from
+        // validated memory. The staged file may have changed since a failed rename.
+        void RetryCacheUpdate(){
+            if(cachePending)StorePrices(withdrawal:true);
+        }
         void StorePrices(bool withdrawal=false){
             var snapshot=new Snapshot(received,prices);
-            if(!withdrawal && !File.Exists(CacheUpdate)){
+            if(!withdrawal && !cachePending && !File.Exists(CacheUpdate)){
                 Store(CacheFile,prices.Length==0?null:snapshot);
                 return;
             }
             // Until the rename succeeds, this complete snapshot (even an empty one)
             // supersedes the locked cache on restart. Never reuse withdrawn rows.
+            cachePending=true;
             try{
                 UserData.SaveJson(CacheUpdate,snapshot);
                 File.Move(CacheUpdate,CacheFile,true);
+                cachePending=false;
                 if(prices.Length==0)File.Delete(CacheFile);
             }catch(Exception e)when(StorageError(e)){
                 Status="Local storage unavailable";
@@ -299,6 +314,7 @@ partial class Loot {
         public async Task Refresh(){
             var now=Now;
             if(Mode==0 || fetching || now<nextRead)return;
+            RetryCacheUpdate();
             fetching=true;
             nextRead=now.AddMinutes(5);
             var cancel=stop.Token;

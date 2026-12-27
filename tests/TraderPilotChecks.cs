@@ -280,6 +280,15 @@ partial class Loot {
             TraderPilot Open()=>new(tmp,new HttpClient(wire,false),clock);
             var row=new PilotResult("Louis",1,clock.GetUtcNow().AddHours(1).ToUnixTimeSeconds(),102,2,
                 partial?[new(PilotItem("Gold Key"),5,321,2)]:[]);
+            string cache=Path.Combine(tmp,"quotes.json");
+            void Committed(bool stock,string step){
+                if(File.Exists(cache+".next") || File.Exists(cache)!=stock)
+                    throw new Exception($"Unfinished quote correction after {step}");
+                if(stock){
+                    using var disk=Open();
+                    Check(disk,step);
+                }
+            }
             void Reply(PilotResult update)=>wire.Response=JsonSerializer.Serialize(new[]{update},JsonSerializerOptions.Web);
             void Check(TraderPilot client,string step){
                 if(partial?client.Prices is not [{Roll:null,Stock:[{Copper:321}]}]:client.Prices.Length!=0)
@@ -292,10 +301,23 @@ partial class Loot {
                 if(client.Prices is not [{Roll:102}])throw new Exception("Missing original rate");
                 clock.Advance(301);
                 Reply(row with {Roll=null,Votes=0,Stock=[],Withdrawn=["roll"]});
-                using(var held=File.Open(Path.Combine(tmp,"quotes.json"),FileMode.Open,FileAccess.Read,FileShare.Read))
+                using(var held=File.Open(cache,FileMode.Open,FileAccess.Read,FileShare.Read)){
                     client.Refresh().GetAwaiter().GetResult();
-                Check(client,"locked");
+                    Check(client,"locked");
+                    if(!File.Exists(cache+".next"))throw new Exception("Missing durable correction");
+                    wire.Offline=true;
+                    using var stillLocked=Open();
+                    Check(stillLocked,"restart during lock");
+                }
+                // Retry from memory after unlocking, even if the network is down.
+                if(partial){
+                    clock.Advance(301);
+                    File.WriteAllText(cache+".next","{");
+                    client.Refresh().GetAwaiter().GetResult();
+                    Committed(true,"offline refresh");
+                }
             }
+            Committed(partial,"shutdown");
             wire.Offline=true;
             using(var offline=Open()){
                 offline.Refresh().GetAwaiter().GetResult();
@@ -316,10 +338,11 @@ partial class Loot {
                 recovered.Refresh().GetAwaiter().GetResult();
                 if(recovered.Prices is not [{Roll:97}] || recovered.Prices[0].Stock.Length!=(partial?1:0))
                     throw new Exception("Offline restart lost a confirmed update after withdrawal");
-                using(var held=File.Open(Path.Combine(tmp,"quotes.json"),FileMode.Open,FileAccess.Read,FileShare.Read))
+                using(var held=File.Open(cache,FileMode.Open,FileAccess.Read,FileShare.Read))
                     recovered.Configure(0);
                 if(recovered.Mode!=0 || recovered.Prices.Length!=0)throw new Exception("Off kept live prices");
                 recovered.Configure(1);
+                Committed(false,"re-enabling Read");
             }
             using(var restart=Open()){
                 restart.Refresh().GetAwaiter().GetResult();
@@ -331,10 +354,30 @@ partial class Loot {
             }
             using(var updated=Open()){
                 if(updated.Prices is not [{Roll:102}])throw new Exception("Off suppressed new prices after re-enabling");
+                string original=File.ReadAllText(cache);
+                File.WriteAllText(cache+".next","{");
+                using(var damaged=Open())
+                    if(damaged.Prices.Length!=0)throw new Exception("Broken correction exposed older prices");
+                if(File.ReadAllText(cache)!=original || !File.Exists(cache+".next"))
+                    throw new Exception("Promoted an invalid correction");
+                // Simulate exit while locked, including a failed last retry at shutdown.
+                using(var held=File.Open(cache,FileMode.Open,FileAccess.Read,FileShare.Read))
+                using(var last=Open()){
+                    last.Configure(0);
+                    if(partial)last.Configure(1);
+                }
+                if(!File.Exists(cache+".next"))throw new Exception("Shutdown lost the pending reset");
+                using var fresh=Open();
+                if(!partial){
+                    if(fresh.Mode!=0)throw new Exception("Restart re-enabled Community Prices");
+                    fresh.Configure(1);
+                }
+                if(fresh.Prices.Length!=0)throw new Exception("Startup revived withdrawn prices");
+                Committed(false,"startup before any request");
             }
             Directory.Delete(tmp,true);
         }
-        Console.WriteLine("PASS locked cache, full and partial withdrawals, offline and 429 restarts, refresh and reuse");
+        Console.WriteLine("PASS locked cache, damaged recovery, withdrawals, offline and 429 restarts, shutdown and reuse");
     }
     static void CheckSyncRecovery(TraderSnapshot visit){
         void Check(bool success,string detail){if(!success)throw new Exception("Recovery: "+detail);}

@@ -263,6 +263,50 @@ partial class Loot {
                 if(!ok)failed++;
                 Console.WriteLine($"{(ok?"PASS":"FAIL")} reopen weapons={weapons} change={change} held={held.Slots.Count}/{used} final={final.Slots.Count}/{final.Used} capacity={final.Capacity}");
             }
+            // Reopen without reloading the saved file. F6 and F8 use this session's stock.
+            foreach(string action in new[]{"close","resume","fresh"}){
+                cases++;
+                app.RestartStorage();
+                app.storageGeneral=!weapons;
+                int size=weapons?26:5;
+                var stock=Enumerable.Range(1,size).ToDictionary(id=>id,id=>full.Read[1]);
+                stock[size]=new(weapons?"Sabre":"Flour",1,price);
+                app.RecordStorage(new(){Seen=DateTime.Now.AddHours(-1),Capacity=capacity,Used=size,Slots=stock},weapons);
+                var original=Live();
+                void PartialScan(int hidden){
+                    app.storageScan=app.StartStorageScan(weapons);
+                    var page=new Shelf(size,capacity,new(stock));
+                    page.Read.Remove(hidden);
+                    app.workEpoch=app.storageEpoch;
+                    for(int i=0;i<6;i++){
+                        app.storageWork=Task.FromResult(page);
+                        app.ConsumeStorage(1000+i);
+                    }
+                    app.hubPerf.Drain();
+                    if(app.hubPerf.Failed || app.storageScan.Verifying || app.storageScan.Current.Capacity!=capacity)
+                        throw new Exception("Expected a stable scan");
+                }
+                PartialScan(size); // Identical icons cannot prove that the layout still matches.
+                bool ok=Live().Missing==1 && Disk().Complete;
+                if(action=="fresh"){
+                    app.RestartStorage(fresh:true,weapons:weapons);
+                    PartialScan(size-1);
+                    app.RestartStorage();
+                    ok&=Live().Missing==1 && Disk().Missing==1 && !Live().Slots.ContainsKey(size-1) &&
+                        Disk().History.Last().Vendor==size*price;
+                }else{
+                    app.stashVisible=false;
+                    app.lastStorage=Environment.TickCount64-1000;
+                    app.SyncStorage();
+                    ok&=app.storageScan==null && Live().Complete && Live().Vendor==size*price && Live().Seen==original.Seen;
+                    PartialScan(action=="resume"?size-1:size);
+                    ok&=action=="resume"?Live().SavedScan && Live().Cached.SetEquals([size-1]):Live().Missing==1;
+                    app.RestartStorage();
+                    ok&=Live().Complete && stock.All(p=>Live().Slots.GetValueOrDefault(p.Key)==p.Value);
+                }
+                if(!ok)failed++;
+                Console.WriteLine($"{(ok?"PASS":"FAIL")} same session weapons={weapons} action={action} memory={Live().Slots.Count} disk={Disk().Slots.Count}");
+            }
             // A capture finishing after a tab switch must not even seed the new tab's pending layout.
             var late=new TaskCompletionSource<Shelf>();
             app.storageWork=late.Task;

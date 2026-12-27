@@ -27,6 +27,14 @@ partial class Loot {
         storageEpoch++;
         badStorage=0;
         storagePaused=true;
+        // A compatible partial scan describes only the open grid. On close or
+        // tab change, restore the same snapshot an app restart would load.
+        if(retainedGeneral!=null || retainedWeapons!=null){
+            storage=retainedGeneral??storage;
+            weaponStorage=retainedWeapons??weaponStorage;
+            retainedGeneral=retainedWeapons=null;
+            RefreshStorageViews();
+        }
     }
     StorageScan storageScan;
     Bitmap storageBitmap;
@@ -109,10 +117,12 @@ partial class Loot {
         // Keep showing live progress, but compare every partial page with the last
         // complete save until a confirmed slot or the occupancy badge contradicts it.
         ref var retained=ref (weapons?ref retainedWeapons:ref retainedGeneral);
+        ref var fresh=ref (weapons?ref forceFreshWeapons:ref forceFreshStorage);
         var prior=retained??(weapons?weaponStorage:storage);
-        retained=prior.Complete && current.Missing>0 && prior.Used==current.Used &&
+        retained=!fresh && prior.Complete && current.Missing>0 && prior.Used==current.Used &&
             prior.Capacity==current.Capacity && current.Slots.All(p=>prior.Slots.TryGetValue(p.Key,out var old) && old==p.Value)
             ?prior:null;
+        fresh=false;
         current.History=new(prior.History);
         if(weapons)weaponStorage=current;else storage=current;
         if(current.Complete && current.Cached.Count==0){
@@ -128,6 +138,9 @@ partial class Loot {
         string file=weapons?Storage.WeaponFile:Storage.FileName;
         if(retained==null)hubPerf.Enqueue(()=>UserData.SaveJson(file,current));
         WriteLog($"STASH slots={current.Slots.Count}/{current.Used} capacity={current.Capacity} subtotal={current.Vendor} cached={current.Cached.Count} tab={(weapons?"weapons":"general")}");
+        RefreshStorageViews();
+    }
+    void RefreshStorageViews(){
         if(atlasStorage?.Visible==true)atlasStorage.Reload();
         if(atlasBook?.Visible==true)atlasBook.Sync();
     }
@@ -177,7 +190,6 @@ partial class Loot {
                 if(frame!=null && storageScan.Merge(frame)){
                     if(storageScan.ResetReason!=null)WriteLog("STASH new layout "+storageScan.ResetReason);
                     if(frame.Titled>0)WriteLog($"STASH title verified slot={frame.Titled}");
-                    if(storageScan.Weapons)forceFreshWeapons=false;else forceFreshStorage=false;
                     RecordStorage(storageScan.Current,storageScan.Weapons);
                 }
                 UpdateStorageMarks(frame);
@@ -190,6 +202,11 @@ partial class Loot {
                 storagePaused=badStorage>=3 || storageScan.Verifying || storageScan.Current.Capacity==0;
             }
         }
+    }
+    StorageScan StartStorageScan(bool weapons){
+        var saved=weapons?weaponStorage:storage;
+        bool fresh=weapons?forceFreshWeapons:forceFreshStorage;
+        return new StorageScan(storagePixels,fresh?null:saved,weapons);
     }
     void SyncStorage(){
         long now=Environment.TickCount64;
@@ -265,10 +282,7 @@ partial class Loot {
                     using(var g=Graphics.FromImage(image))CaptureRegion(g,0,0,image.Width,height,true,extended:true);
                     if(storageScan==null)WriteLog($"STASH capture source={hubPerf.Source} origin={viewLeft} size={preparedDisplay} gdiCalls={hubPerf.Calls} buffer={buffer}");
                     if(storageScan==null)storagePaused=true;
-                    var saved=storageGeneral?storage:weaponStorage;
-                    bool fresh=storageGeneral?forceFreshStorage:forceFreshWeapons;
-                    var scan=storageScan??=new StorageScan(storagePixels,
-                        fresh?null:saved,weapons:weapons);
+                    var scan=storageScan??=StartStorageScan(weapons);
                     workEpoch=storageEpoch;
                     priorityAfter=now+80;
                     if(marked!=0)scan.CapturedTitle(marked);

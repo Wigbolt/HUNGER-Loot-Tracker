@@ -15,6 +15,10 @@ partial class Loot {
     sealed class Storage {
         public int Used {get;set;}
         public int Capacity {get;set;}
+        // Crafting can exceed the unlocked capacity. Keep the badge limit for
+        // display and history, but include every occupied slot in the grid.
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int GridSize=>Math.Max(Used,Capacity);
         public DateTime Seen {get;set;}
         public Dictionary<int,Stock> Slots {get;set;}=new();
         public HashSet<int> Cached {get;set;}=new();
@@ -51,8 +55,8 @@ partial class Loot {
             try{
                 if(File.Exists(path) && new FileInfo(path).Length<4000000){
                     var s=UserData.ReadJson<Storage>(path);
-                    if(s is {Capacity:>0,Used:>=0,Slots:not null,History:not null} && s.Used<=s.Capacity &&
-                        s.Missing>=0 && s.Cached!=null && s.Cached.All(s.Slots.ContainsKey) && s.Slots.All(p=>p.Key>=1 && p.Key<=s.Capacity &&
+                    if(s is {Capacity:>0,Used:>=0,Slots:not null,History:not null} &&
+                        s.Missing>=0 && s.Cached!=null && s.Cached.All(s.Slots.ContainsKey) && s.Slots.All(p=>p.Key>=1 && p.Key<=s.GridSize &&
                         p.Value is {Name:not null,Units:>0,Price:>0}) && s.History.All(v=>v!=null)){
                         // Older files only recorded completed scans in daily history.
                         if(s.FromCompleteScan==null && s.Complete && s.Cached.Count>0)
@@ -67,6 +71,8 @@ partial class Loot {
         }
     }
     record Shelf(int Used,int Capacity,Dictionary<int,Stock> Read){
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int GridSize=>Math.Max(Used,Capacity);
         public int Titled {get;init;}
         public bool Partial {get;init;}
         public Dictionary<int,Point> Unread {get;}=new();
@@ -171,7 +177,7 @@ partial class Loot {
             int first=(frame.Read.Keys.Min()-1)/Columns,last=(frame.Read.Keys.Max()-1)/Columns;
             // An unread slot also anchors its row, even if the source rim is missing.
             foreach(int id in frame.Unread.Keys){
-                if(id<1 || id>frame.Capacity)continue;
+                if(id<1 || id>frame.GridSize)continue;
                 int row=(id-1)/Columns;
                 first=Math.Min(first,row);
                 last=Math.Max(last,row);
@@ -200,8 +206,8 @@ partial class Loot {
         public bool Merge(Shelf frame){
             ResetReason=null;
             if(frame.Partial && frame.Titled==0)return false;
-            if(frame.Capacity<=0 || frame.Used<0 || frame.Used>frame.Capacity || frame.Read.Count>frame.Used ||
-                frame.Read.Any(p=>Weapons && p.Value.Units!=1 || p.Key<1 || p.Key>frame.Capacity || p.Value.Units<=0))return false;
+            if(frame.Capacity<=0 || frame.Used<0 || frame.Read.Count>frame.Used ||
+                frame.Read.Any(p=>Weapons && p.Value.Units!=1 || p.Key<1 || p.Key>frame.GridSize || p.Value.Units<=0))return false;
             bool header=Current.Capacity!=frame.Capacity || Current.Used!=frame.Used;
             bool repeated=pending!=null && SameHeader(pending,frame);
             bool hiddenQuantitySwap=false;
@@ -350,7 +356,7 @@ partial class Loot {
             var words=value.Replace(" ","").Replace("\u00a0","").Replace("\u202f","").Split('/');
             if(words.Length!=2 || !Digits(words[0]) || !Digits(words[1]))return default;
             int used=int.Parse(words[0]),cap=int.Parse(words[1]);
-            return cap>0 && used<=cap?(used,cap):default;
+            return cap>0?(used,cap):default;
         }
         byte[] last,badgePixels,ocrPixels;
         (int used,int capacity) text;
@@ -489,13 +495,13 @@ partial class Loot {
         }
         public static int AnchorSlot(Storage current,Dictionary<int,Stock> neighbours,int col){
             int result=0;
-            for(int start=1;start+col<=current.Capacity;start+=10){
+            for(int start=1;start+col<=current.GridSize;start+=10){
                 int matches=0,firstRow=int.MinValue;
                 string firstName=null;
                 bool vertical=false,varied=false;
                 foreach(var (offset,item) in neighbours){
                     int id=start+offset;
-                    if(id<1 || id>current.Capacity){matches=0;break;}
+                    if(id<1 || id>current.GridSize){matches=0;break;}
                     if(!current.Slots.TryGetValue(id,out var old))continue;
                     if(item!=old){matches=0;break;}
                     firstName??=item.Name;
@@ -631,7 +637,8 @@ partial class Loot {
             if(capacity==0)return null;
             Blocked="Uncover scrollbar";
             if(used==0)return new(0,capacity,new());
-            int rows=(capacity+columns-1)/columns;
+            int gridSize=Math.Max(used,capacity);
+            int rows=(gridSize+columns-1)/columns;
             int edge=Math.Min(b.Height,275+height),lastTop=LastSlotTop(b,height);
             if(!TryStorageScroll(b,edge,height,rows,out int scroll))
                 return Weapons?null:ResolveCovered(b,used,capacity,height,verified);
@@ -658,7 +665,7 @@ partial class Loot {
                 int guess=275+r*112-scroll,valid=0,filled=0;
                 for(int col=0;col<columns;col++){
                     int id=r*columns+col+1,x=67+col*(width+6);
-                    if(id>capacity)break;
+                    if(id>gridSize)break;
                     int best=160,row=-1;
                     for(int y=Math.Max(275,guess-2);y<=Math.Min(guess+2,lastTop);y++){
                         int score=0;

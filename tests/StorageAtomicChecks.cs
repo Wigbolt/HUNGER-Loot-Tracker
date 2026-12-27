@@ -320,6 +320,30 @@ partial class Loot {
                 throw new Exception("Stale capture reached the opposite tab");
             Console.WriteLine($"PASS late capture dropped weapons={weapons}");
         }
+        foreach(var (weapons,used,cap) in new[]{(false,265,264),(false,290,264),(true,31,30),(true,56,30)}){
+            cases++;
+            var scan=new StorageScan(weapons:weapons);
+            Stock item=new(weapons?"Sabre":"Flour",1,price);
+            Shelf PageOf(int total,int first,int count)=>new(total,cap,Enumerable.Range(first,count).ToDictionary(id=>id,id=>item));
+            bool Publish(Shelf page){
+                if(scan.Merge(page) || !scan.Merge(page))return false;
+                app.RecordStorage(scan.Current,weapons);
+                app.hubPerf.Drain();
+                return !app.hubPerf.Failed;
+            }
+            Storage Reload()=>weapons?Storage.LoadWeapons():Storage.Load();
+            bool ok=Publish(PageOf(used,1,cap)) && Reload().Missing==used-cap &&
+                Publish(PageOf(used,cap+1,used-cap));
+            var saved=Reload();
+            ok&=saved.Complete && saved.Used==used && saved.Capacity==cap &&
+                saved.Slots.GetValueOrDefault(used)==item && saved.Vendor==used*price &&
+                saved.History.Last().Vendor==used*price;
+            var invalid=PageOf(used,used+1,1);
+            ok&=!scan.Merge(invalid) && !scan.Merge(invalid) && Publish(PageOf(cap,1,cap)) &&
+                Reload().Complete && Reload().Vendor==cap*price && !Reload().Slots.ContainsKey(used);
+            if(!ok)failed++;
+            Console.WriteLine($"{(ok?"PASS":"FAIL")} overflow weapons={weapons} {used}/{cap} saved={saved.Slots.Count}");
+        }
         Console.WriteLine($"StorageAtomic passed={cases-failed}/{cases} failed={failed}");
         return failed==0?0:1;
     }

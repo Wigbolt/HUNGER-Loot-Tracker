@@ -22,6 +22,8 @@ partial class Loot {
         // Alternate eights have a stronger centre stroke and rounded ends.
         static readonly int[] roundedEight={7704,32638,57831,49347,49347,32638,15900};
         static readonly int[] closedEight={15932,32766,57831,49347,57831,32766,15932};
+        // A rounded native six has a broader lower bowl than the narrow variant.
+        static readonly int[] roundedSix={16256,32752,57852,49359,57795,32704,16128};
         // At reduced scale the lower bowl of a 6 can cover both outer columns.
         static readonly int[] scaledSix={16256,65520,62462,49375,57799,65473,32640};
         static int Distance(ReadOnlySpan<int> ink,int[] mask){
@@ -33,7 +35,10 @@ partial class Loot {
             int best=1000,second=1000,result=-1;
             for(int d=0;d<digits.Length;d++){
                 int errors=Distance(ink,digits[d]);
-                if(scaled && d==6)errors=Math.Min(errors,Distance(ink,scaledSix));
+                if(d==6){
+                    int alternate=Distance(ink,scaled?scaledSix:roundedSix);
+                    if(scaled || alternate<=4)errors=Math.Min(errors,alternate);
+                }
                 if(errors<best){second=best;best=errors;result=d;}
                 else second=Math.Min(second,errors);
             }
@@ -123,7 +128,7 @@ partial class Loot {
                 if(hits is <1 or >3)return default;
             }
             int used=Number(ink,slash-5,scaled,out int begin);
-            if(used<0 || used>cap)return default;
+            if(used<0)return default;
             // A darker retry must not turn a faint leading 1 into whitespace
             // and silently convert a partially readable 110 to 10.
             if(threshold<125 && used<100)

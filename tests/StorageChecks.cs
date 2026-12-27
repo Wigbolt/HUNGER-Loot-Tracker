@@ -6,6 +6,25 @@ using System.Drawing;
 using System.IO;
 
 partial class Loot {
+    // A native screenshot can be clipped at the right/bottom. Replay the original grid twice.
+    public static int CheckStoragePage(string path,string expected,int? lastSlot){
+        Init();
+        using var image=new Bitmap(path);
+        using var page=image.Clone(NativeStash,System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        int width=StashWidth(page,50,201);
+        var scan=new StorageScan(weapons:width==218);
+        Console.WriteLine($"Badge {StorageBadge.Read(page)}, slot width {width}");
+        for(int pass=0;pass<2;pass++){
+            var frame=scan.Analyze(page,false)??throw new Exception(scan.Blocked);
+            if(scan.Merge(frame)!=(pass==1))throw new Exception("Expected two matching pages");
+        }
+        var s=scan.Current;
+        if(s.Slots.Count==0)throw new Exception("Expected a populated page");
+        Console.WriteLine($"{scan.CapacitySource} {s.Used}/{s.Capacity}, {s.Slots.Count} valued, slots {s.Slots.Keys.Min()}..{s.Slots.Keys.Max()}");
+        return $"{s.Used}/{s.Capacity}"==expected && s.Missing>=0 && scan.CapacitySource=="digits" &&
+            (lastSlot==null || s.Slots.Keys.Max()==lastSlot)?0:1;
+    }
+
     // Read the original pixels. A clipped right/bottom edge must not rescale the badge.
     public static int CheckNativeStorage(string path){
         Init();
@@ -277,7 +296,9 @@ partial class Loot {
                 StorageScan.ParseBadge("287 / З28")==default && StorageScan.ParseBadge("З0 / 30")==default,
                 "Russian-only badge OCR, including Cyrillic lookalikes");
         }finally{System.Globalization.CultureInfo.CurrentCulture=culture;}
-        foreach(string value in new[]{"","28B/328","287 328","287//328","-1/30","+2/30","2/0","30/29","01/28","1/1234"})
+        Expect(StorageScan.ParseBadge("30/29")==(30,29) && StorageScan.ParseBadge("290 / 264")==(290,264),
+            "crafting can put either storage tab over capacity");
+        foreach(string value in new[]{"","28B/328","287 328","287//328","-1/30","+2/30","2/0","1000/264","01/28","1/1234"})
             Expect(StorageScan.ParseBadge(value)==default,"invalid capacity "+value);
         using(var tile=new Bitmap(222,110)){
             foreach(var name in new[]{"Short Sword","Sabre","Fresh Baguette"}){
@@ -402,6 +423,17 @@ partial class Loot {
             Expect(StorageBadge.Read(badge)==(237,328),"three mistaken for eight");
             using(var g=Graphics.FromImage(badge))g.FillRectangle(Brushes.Black,1118,216,3,16);
             Expect(StorageBadge.Read(badge)==default,"covered eight");
+            // Native 265/264. Both sixes have the same closed lower bowl.
+            using(var g=Graphics.FromImage(badge))g.Clear(Color.White);
+            int[] six={16256,32752,57852,49359,57795,32704,16128};
+            Glyph(1053,two);Glyph(1062,six);
+            Glyph(1071,49152,49276,49279,49251,61923,32707,8067);
+            for(int y=0;y<16;y++)badge.SetPixel(1091-(y+2)*10/22,216+y,Color.Black);
+            Glyph(1098,two);Glyph(1107,six);
+            Glyph(1116,3840,4032,3184,3102,65535,65535,3072);
+            Expect(StorageBadge.Read(badge)==(265,264),"native overflow with rounded sixes");
+            using(var g=Graphics.FromImage(badge))g.FillRectangle(Brushes.Black,1064,216,3,16);
+            Expect(StorageBadge.Read(badge)==default,"covered native six");
             // Dim 1080p weapon storage. OCR can return 16/30 for this badge.
             badge.Tag=new Size(1920,1080);
             using(var g=Graphics.FromImage(badge))g.Clear(Color.FromArgb(181,181,181));
@@ -928,6 +960,22 @@ partial class Loot {
                 stockPage=page;
                 RefreshStorage();
                 DrawToBitmap(bmp,ClientRectangle);
+            }
+            query.Clear();
+            stockPage=2;
+            foreach(var (weapons,used,cap) in new[]{(false,290,264),(true,56,30)}){
+                var store=new Storage{Used=used,Capacity=cap,Slots=Enumerable.Range(1,used-1)
+                    .ToDictionary(i=>i,i=>new Stock(weapons?"Sabre":"Flour",1,10))};
+                if(weapons)owner.weaponStorage=store;else owner.storage=store;
+                SelectStorage(weapons);
+                reviewId=stockOffset=0;
+                Reload();
+                DrawToBitmap(bmp,ClientRectangle);
+                int cell=Math.Max(24,StockRow*2/3);
+                hits.Single(h=>h.rect.Contains(SX(65),StockControls+5*cell+2)).click();
+                int visible=Math.Max(1,(Height-StockControls-38)/cell);
+                if(reviewId!=used || (stockOffset+visible)*(weapons?5:10)<used)
+                    throw new Exception($"F8 cannot reach overflow slot {used}");
             }
         }
     }

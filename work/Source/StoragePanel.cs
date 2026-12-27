@@ -285,11 +285,11 @@ partial class Loot {
                 int columns=weaponView?5:10,percent=60/columns;
                 int cell=Math.Max(24,StockRow*2/3);
                 int visible=Math.Max(1,(Height-y-38)/cell);
-                stockEnd=Math.Max(0,(s.Capacity+columns-1)/columns-visible);
+                stockEnd=Math.Max(0,(s.GridSize+columns-1)/columns-visible);
                 stockOffset=Math.Min(stockEnd,stockOffset);
                 for(int r=0;r<visible;r++)for(int col=0;col<columns;col++){
                     int id=(r+stockOffset)*columns+col+1;
-                    if(id>s.Capacity)break;
+                    if(id>s.GridSize)break;
                     var rect=new Rectangle(SX(col*percent),y+cell*r,Inner*percent/100-3,cell-3);
                     bool ok=s.Slots.TryGetValue(id,out var slot);
                     bool cached=s.Cached.Contains(id);
@@ -304,8 +304,8 @@ partial class Loot {
                 string[] help={"Green = confirmed","Grey = unread or empty",s.Cached.Count>0?$"Gold = cached ({s.Cached.Count})":"Scroll through "+StoreName+".",s.SavedScan?"Saved scan · Rescan to refresh.":weaponView?"Keep weapon slots uncovered.":"Scroll first, then hover only red ! slots."};
                 for(int i=0;i<help.Length;i++)Label(help[i],new(SX(63),y+i*cell,Inner*36/100,cell),cap,i==0?green:soft);
                 if(toReview>0)Link("Next unverified slot",new(SX(63),y+cell*5,Inner*34/100,StockButton),()=>{
-                    for(int i=0;i<s.Capacity;i++){
-                        reviewId=reviewId%s.Capacity+1;
+                    for(int i=0;i<s.GridSize;i++){
+                        reviewId=reviewId%s.GridSize+1;
                         if(s.Cached.Contains(reviewId) || (ActiveScan?.Unresolved.Count>0?ActiveScan.Unresolved.Contains(reviewId):
                             !s.Slots.ContainsKey(reviewId)))break;
                     }

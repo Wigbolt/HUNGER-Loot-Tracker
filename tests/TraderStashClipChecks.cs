@@ -19,6 +19,8 @@ partial class Loot {
         var a=Visit("Reynauld",103);
         var b=Visit("Eloise",109);
         index.Compare(a,now,stash:true);
+        var bag=a with {Inventory=[a.Inventory[2] with {Section="Items"}]};
+        index.Add(bag);
         var order=index.Compare(b,now,stash:true);
         if(order.Length!=2 || order[0].Vendor!="Eloise" || order[1].Vendor!="Reynauld" ||
            order[0].Bid(b.Inventory[2])!=240 || order[1].Bid(a.Inventory[2])!=227)
@@ -27,6 +29,8 @@ partial class Loot {
            index.Compare(b with {Restock=null},now,stash:true).Length!=0 ||
            index.Compare(b with {Inventory=[b.Inventory[0]]},now,stash:true).Length!=0)
             throw new Exception("Stash rate leaked, expired or unconfirmed");
+        index.Add(bag with {Inventory=[bag.Inventory[0] with {Copper=240}]});
+        if(index.Compare(b,now,stash:true).Length!=1)throw new Exception("Contradictory bag did not veto stash evidence");
     }
 
     static void CheckTraderStashClips(){

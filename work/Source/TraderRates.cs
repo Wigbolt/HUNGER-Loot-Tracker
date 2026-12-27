@@ -82,12 +82,18 @@ partial class Loot {
                 }
             }
             if(!TimedLive(s)||latest.TryGetValue(s.Vendor,out var old)&&old.Seen>s.Seen)return;
-            if(stashRates.TryGetValue(s.Vendor,out var stash) && s.Seen>=stash.Observed)
+            // Returning to a small bag can leave too few bids to identify a rate.
+            // Retain stash evidence for its own tab only, unless this visit contradicts it.
+            if(stashRates.TryGetValue(s.Vendor,out var stash) && s.Seen>=stash.Observed &&
+               (s.Rank!=stash.Rank || (s.Restock.Value-stash.End).Duration()>TimeSpan.FromSeconds(5) ||
+                s.Inventory.Any(q=>EligibleBid(q) && stash.Bid(q,priceOf) is int bid && bid!=q.Copper)))
                 stashRates.Remove(s.Vendor);
             latest[s.Vendor]=new(s);
             var until=s.Restock.Value;
-            if(TraderRoll(s,priceOf) is int roll)
+            if(TraderRoll(s,priceOf) is int roll){
                 rates[s.Vendor]=new(s.Vendor,s.Rank,roll,until,Observed:s.Seen);
+                if(stash!=null && s.Seen>=stash.Observed)stashRates.Remove(s.Vendor);
+            }
             else if(!rates.TryGetValue(s.Vendor,out var known)||known.Rank!=s.Rank||
                 Math.Abs((known.End-until).TotalSeconds)>5||
                 s.Inventory.Any(q=>q.Copper!=null&&known.Bid(q,priceOf) is int price&&price!=q.Copper))

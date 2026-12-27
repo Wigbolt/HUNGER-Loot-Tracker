@@ -6,6 +6,8 @@ Previously HUNGER Loot Tracker. The download and executable still use the LootTr
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. Loot tracking runs locally and works offline.
 
+If startup reports that it cannot read your preferences, close any program using `quick-setup.json` and choose **Retry**. **Cancel** exits without replacing your settings. If the file contains damaged data, review your choices in the setup wizard before saving. Market access starts unchecked in this recovery screen.
+
 [☕ Support development on Ko-fi](https://ko-fi.com/wigbolt) · Tips are optional. All features are free.
 
 ## Trading Assistant
@@ -97,6 +99,7 @@ Open **General Storage** or **Weapon Storage** in the Château. Scroll slowly an
 
 - **Items** compares your stock with current buyer demand. **Extra total** uses the available quantities at each price above vendor. Select an item to view the calculation. **View all bids** opens Trading Post. The external arrow opens Companion.
 - **Scan review** shows which slots need attention. Hover items marked with a red ! to reveal their titles. Gold slots use cached values. Recheck shared icons after sorting or use **Rescan stash** in the overlay.
+- **Over capacity** is valid in both storage tabs. A badge such as 290/264 means Buddy needs to scan all 290 occupied slots. Back up your stash files before returning to RC192. It can show an overfull stash as empty and overwrite it on the next save.
 - **Value history** shows the last fully confirmed scan per day over 7 or 30 days. A subtotal or a scan that still uses cached slots does not replace that day's complete reading.
 
 The launcher keeps your last inventory reading when the game closes. With market data enabled, bids refresh about every five minutes while Buddy runs. A grouped bid shows the first expiry. Offers can be filled earlier. Check Companion before trading.

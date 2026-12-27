@@ -9,16 +9,25 @@ Windows x64 · Unsigned local test build · LootTracker-1.0.0-rc.193.exe
 - When a tooltip covers the inventory heading, Buddy can still pick up a newly visible stack between items beside a previously identified recipe. The gain still needs confirmation.
 - Repeated copies of the same captured HUD frame no longer confirm a raid start on their own.
 - If the history file is busy, confirming the same result again can recover the group size and game time. A late game timer can update the expedition without clearing the Atlas.
+- If Buddy saved a raid but could not read the history back, the Atlas keeps the known raids and the new result. Trying to delete a raid first refreshes the list. Select the raid again after the refresh to confirm deletion.
+- A late time, map or party update on an older raid now compares it only with raids that came before it.
 
 ## Stash and traders
 
 - Crafting can leave General Storage or Weapon Storage over capacity. Buddy now counts the extra slots and lets you review them in F8.
 - A partial scan shows live progress. After you close or switch tabs, Buddy restores the last full scan if all readable slots and the capacity badge still agree. Choosing **Rescan stash** starts fresh.
 - If another program briefly locks your stash file, Buddy retries a fully verified save up to three times. It checks for saved history again if the file was locked at startup.
+- After a startup lock, a matching partial page can preserve the full stash. A manual rescan or a conflicting item on an earlier page prevents the old full scan from coming back, even after a tab switch.
+- Reopening Buddy after selling items can keep your confirmed trader rate for that rank and restock. Conflicting bids with the same timestamp are withheld from the current comparison until you revisit the trader.
 - **Buy items** keeps your selection and discount filter through short interruptions. After a restock, Buddy follows the selected item only if it can match a single offer with the same quantity.
 - The Trading Post ignores clicks on an old order while the list refreshes. This also fixes a crash when the last order disappears.
 - Buddy reads more scaled or dim capacity badges and narrow digits in trader prices. A stray number below an empty shop slot should no longer create an offer.
 - Turning Community Prices off clears saved prices. If the price file is locked, Buddy records the reset or any confirmed withdrawals in a separate local file when the folder is writable. It can finish the correction offline once the file is available.
+- If another program locks the upload queue at startup, Buddy waits to recover queued reports and the server's retry time before uploading. Keep Buddy open while the file is busy so new visits can be saved.
+
+## Settings
+
+- If Buddy cannot read your preferences at startup, it tries again twice. Choose **Retry** once the file is available or **Cancel** to exit safely. An unattended update stops before confirming the new installation if the file stays locked.
 
 ## Previous releases
 

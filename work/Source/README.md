@@ -35,6 +35,8 @@ For a **whole-bag comparison**, let Buddy read three items with different base v
 
 **Buy items** shows how much you’d save or pay extra compared with your last matching price at the same shop and rank. A blue shop icon flags a higher **Trading Post** bid.
 
+If a tooltip covers the selected offer, move the pointer aside or choose another row. After a restock, Buddy waits if several offers could match your selection. If **Show deals** is active, click **Show all** to see offers outside the discount filter.
+
 **Buy items** and **Sell items** each remember your search, selection, sort order and scroll position while you stay at the same trader. Clearing the search or selecting **Slot order** lets you find an item by its position in the game.
 
 Several missives and recipes share an icon. If Buddy asks you to hover, point at the item in the game’s shop or inventory until its title appears. Buddy can reuse a confirmed shop title for the same offer until restock.

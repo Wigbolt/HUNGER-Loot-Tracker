@@ -4,17 +4,21 @@ Windows x64 · Unsigned local test build · LootTracker-1.0.0-rc.193.exe
 
 ## Inventory and raid reports
 
-- Moving a split stack into your lockbox no longer counts the stack twice when its icon briefly appears in both places. A second lasting stack still counts.
-- Buddy checks faint Heavy Ammunition counters in containers and on inventory price labels. An unclear count can leave the price blank.
-- After a focus or display change, Buddy waits for fresh HUD readings to confirm a raid start.
-- If the history file is busy, confirming the same result again can recover the group size and game time from the first save attempt.
+- Dragging a split stack into or out of your lockbox can briefly show the same stack twice. Buddy now checks the next scan before counting that extra stack. It also checks a brief gap when moving a stack back to your bag.
+- Heavy Ammunition price labels leave the cartridge counter visible in your bag and on player loot. When the amount is unclear, the price can stay blank until Buddy can read it again.
+- When a tooltip covers the inventory heading, Buddy can still pick up a newly visible stack between items beside a previously identified recipe. The gain still needs confirmation.
+- Repeated copies of the same captured HUD frame no longer confirm a raid start on their own.
+- If the history file is busy, confirming the same result again can recover the group size and game time. A late game timer can update the expedition without clearing the Atlas.
 
 ## Stash and traders
 
 - Crafting can leave General Storage or Weapon Storage over capacity. Buddy now counts the extra slots and lets you review them in F8.
 - A partial scan shows live progress. After you close or switch tabs, Buddy restores the last full scan if all readable slots and the capacity badge still agree. Choosing **Rescan stash** starts fresh.
+- If another program briefly locks your stash file, Buddy retries a fully verified save up to three times. It checks for saved history again if the file was locked at startup.
+- **Buy items** keeps your selection and discount filter through short interruptions. After a restock, Buddy follows the selected item only if it can match a single offer with the same quantity.
+- The Trading Post ignores clicks on an old order while the list refreshes. This also fixes a crash when the last order disappears.
 - Buddy reads more scaled or dim capacity badges and narrow digits in trader prices. A stray number below an empty shop slot should no longer create an offer.
-- Turning Community Prices off clears saved prices. If the price file is locked, Buddy records the reset or any confirmed withdrawals in a separate local file when the folder is writable.
+- Turning Community Prices off clears saved prices. If the price file is locked, Buddy records the reset or any confirmed withdrawals in a separate local file when the folder is writable. It can finish the correction offline once the file is available.
 
 ## Previous releases
 

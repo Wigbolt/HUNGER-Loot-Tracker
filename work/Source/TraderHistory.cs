@@ -501,12 +501,14 @@ partial class Loot {
             var index=historicalQuotes.Result;
             index.Add(saved);
             var ask=view.Rows.FirstOrDefault(r=>r.Hovered);
+            // The cursor can reach the bag after the shop hover was captured.
+            if(ask!=null)return index.Compare(true,ask.Name,ask.Quantity,ask.Copper)??traderJournal.Status??checking;
             var bid=saved.Inventory.FirstOrDefault(q=>(traderPanel?.Includes(q.Section)??q.Section=="Items") && OverBid(q,cursor,view.ScrollY.Value));
-            string comparison=ask!=null?index.Compare(true,ask.Name,ask.Quantity,ask.Copper):
-                bid!=null?index.Compare(false,bid.Name,bid.Badge,bid.Copper):null;
-            if(comparison!=null && bid!=null && pilot?.Hint(bid.Name) is string estimate)
-                return $"{bid.Name}   ·   Here {TraderPanel.Ask(bid.Copper.Value)}   /   Community   {estimate}";
-            if(comparison!=null)return comparison;
+            if(bid?.Copper is int copper && index.Compare(false,bid.Name,bid.Badge,copper) is string comparison){
+                if(pilot?.Hint(bid.Name) is string estimate)
+                    return $"{bid.Name}   ·   Here {TraderPanel.Ask(copper)}   /   Community   {estimate}";
+                return comparison;
+            }
         }
         return traderJournal.Status??checking;
     }

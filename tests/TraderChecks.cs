@@ -242,6 +242,7 @@ partial class Loot {
         CheckTraderStashMemory();
         CheckTraderStashRates();
         CheckTraderStashClips();
+        CheckTraderFeedbackHover();
         CheckTraderPricePrefix();
         CheckTraderTransitions();
         CheckSingleStockRim();

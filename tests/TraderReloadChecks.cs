@@ -54,6 +54,56 @@ partial class Loot {
         Console.WriteLine("PASS one lookup per exact name, aliases, epic keys, badges, rank and catalog reload");
     }
 
+    static void CheckRetainedRateOnReload(){
+        using var app=new PreviewLauncher();
+        app.traderProfile="Main";
+        var now=DateTimeOffset.UnixEpoch.AddDays(1);
+        var end=now.AddMinutes(30);
+        var gold=new TraderQuote("Items",1,"Gold Key",1,2560);
+        var full=new TraderSnapshot(now.AddMinutes(-2),"Live","Henriette",1,end,
+            [gold,new("Items",2,"Silver Key",1,1260),new("Items",3,"Bronze Key",1,460)],[]);
+        var sale=full with {Seen=now.AddMinutes(-1),Inventory=[gold]};
+        var visits=new[]{sale,full,
+            full with {Vendor="Mr Sweet"},sale with {Vendor="Mr Sweet",Inventory=[gold with {Copper=2048}]},
+            full with {Vendor="Jean Fondeur"},sale with {Vendor="Jean Fondeur",Restock=end.AddMinutes(1)},
+            full with {Vendor="Filthy François"},sale with {Vendor="Filthy François",Rank=2,Inventory=[]}};
+        UserData.SaveJson(Path.Combine(app.HistoryDirectory,"sales.json"),visits);
+        app.TraderFeedback(new(new("Henriette",1,null,[]),[],[]),Point.Empty);
+        var rates=app.historicalQuotes.GetAwaiter().GetResult().Rates;
+        if(rates.Compare(sale,now) is not [{Vendor:"Henriette",Roll:100,Community:false}])
+            throw new Exception("Reload changed a confirmed trader rate after a sale, conflicting bid, restock or rank change");
+        Console.WriteLine("PASS confirmed rate survives a sale and reload only within its rank and restock");
+    }
+
+    static void CheckTraderProfileUnlock(){
+        using var app=new PreviewLauncher();
+        if(ReadTraderProfile()!="Main")throw new Exception("Missing default trader profile");
+        UserData.Write(TraderProfileFile,"Second");
+        void RequireBlocked(){
+            try{_ = app.HistoryDirectory;}
+            catch(IOException){return;}
+            throw new Exception("Unavailable trader profile fell back to another history");
+        }
+        string selected;
+        using(File.Open(TraderProfileFile,FileMode.Open,FileAccess.Read,FileShare.None)){
+            selected=app.ActiveTraderProfile;
+            RequireBlocked();
+        }
+        File.Delete(TraderProfileFile);
+        RequireBlocked();
+        UserData.Write(TraderProfileFile,"invalid");
+        RequireBlocked();
+        UserData.Write(TraderProfileFile,"Second");
+        string second=Path.Combine(Path.GetDirectoryName(positionFile),"TraderHistory-2");
+        if(app.HistoryDirectory!=second)throw new Exception("Trader profile did not recover after unlock");
+        if(selected!=app.ActiveTraderProfile)app.SwitchTraderProfile(selected);
+        if(app.traderProfileVersion!=0 || ReadTraderProfile()!="Second")
+            throw new Exception("Saving unrelated settings changed the recovered profile");
+        using(File.Open(TraderProfileFile,FileMode.Open,FileAccess.Read,FileShare.None))
+            if(app.HistoryDirectory!=second)throw new Exception("Lost known trader profile during lock");
+        Console.WriteLine("PASS trader profile unlock, missing file after lock, invalid selection and cached profile");
+    }
+
     public static int CheckTraderReload(){
         FixtureInput.GuardBenchmark();
         if(positionFile!=Path.Combine(AppContext.BaseDirectory,"reload","position.txt"))
@@ -122,6 +172,8 @@ partial class Loot {
                 $"orphanRank={orphanRank??0} ranks={ranks.Length} panel={panel.RateSource??"none"} hint={hint??"none"} feedback={feedback}");
             if(!ok)failures++;
         }
+        CheckRetainedRateOnReload();
+        CheckTraderProfileUnlock();
         return failures==0?0:1;
     }
 }

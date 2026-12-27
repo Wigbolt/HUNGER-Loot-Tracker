@@ -20,21 +20,26 @@ partial class Loot {
     static string TraderProfileFile=>Path.Combine(Path.GetDirectoryName(positionFile),"TraderProfile.txt");
     string traderProfile;
     int traderProfileVersion;
-    static string ReadTraderProfile(){
+    static string ReadTraderProfile(bool allowDefault=true){
         try{
             string value=File.ReadAllText(TraderProfileFile).Trim();
             return value is "Main" or "Second"?value:"Choose profile";
-        }catch(FileNotFoundException){return "Main";}
-        catch(DirectoryNotFoundException){return "Main";}
+        }catch(FileNotFoundException)when(allowDefault){return "Main";}
+        catch(DirectoryNotFoundException)when(allowDefault){return "Main";}
         catch(Exception e)when(e is IOException or UnauthorizedAccessException){return "Choose profile";}
     }
-    string ActiveTraderProfile=>traderProfile??=ReadTraderProfile();
+    // Retry an unavailable selection. Only a first read may treat a missing
+    // file as Main. A temporarily missing profile could belong to Second.
+    string ActiveTraderProfile=>traderProfile is "Main" or "Second"?traderProfile:
+        traderProfile=ReadTraderProfile(allowDefault:traderProfile==null);
     string HistoryDirectory=>Path.Combine(Path.GetDirectoryName(positionFile),ActiveTraderProfile switch {
         "Main"=>"TraderHistory",
         "Second"=>"TraderHistory-2",
         _=>throw new IOException("Choose a trader profile in Settings / Trading Post.")
     });
     void SwitchTraderProfile(string selected){
+        // Settings may have opened while the file was locked and recovered before Save.
+        if(selected=="Choose profile" && traderProfile is "Main" or "Second")return;
         if(selected is not ("Main" or "Second"))throw new IOException("Choose a trader profile in Trading Post.");
         if(selected==ActiveTraderProfile)return;
         UserData.Write(TraderProfileFile,selected);
@@ -459,7 +464,10 @@ partial class Loot {
             var index=new BestQuotes();
             try{
                 var priceOf=HistoryPrices(TraderBaseCopper);
-                foreach(var snapshot in TraderJournal.Load(directory,out _,priceOf))index.Add(snapshot,priceOf);
+                // Replay oldest first, just like live scans. A sale can leave too few bids
+                // to infer a rate, but the remaining bids can still invalidate an earlier one.
+                var visits=TraderJournal.Load(directory,out _,priceOf);
+                for(int i=visits.Length-1;i>=0;i--)index.Add(visits[i],priceOf);
             }catch(Exception e)when(e is IOException or UnauthorizedAccessException){WarnOnce("Trader comparison",e);}
             return index;
         });

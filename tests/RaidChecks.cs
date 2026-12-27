@@ -30,6 +30,7 @@ class RaidChecks
             return 0;
         }
         if(args.Length==1 && args[0]=="--storage-atomic")return Loot.CheckStorageAtomicity();
+        if(args.Length==1 && args[0]=="--setup-startup"){Loot.CheckPreferenceStartup();return 0;}
         if(args.Length==2 && args[0]=="--storage-native")return Loot.CheckNativeStorage(args[1]);
         if(args.Length is 3 or 4 && args[0]=="--storage-page")
             return Loot.CheckStoragePage(args[1],args[2],args.Length==4?int.Parse(args[3]):null);

@@ -33,7 +33,11 @@ internal sealed class SetupOptions {
 
 internal static class SetupStore {
     internal static SetupOptions Load(string path){
-        if(!File.Exists(path))return new SetupOptions();
+        // File.Exists also returns false when access is denied.
+        try{return ReadExisting(path);}
+        catch(Exception e)when(e is FileNotFoundException or DirectoryNotFoundException){return new();}
+    }
+    internal static SetupOptions ReadExisting(string path){
         var value=UserData.ReadJson<SetupOptions>(path);
         if(value?.Hidden==null)throw new JsonException("Invalid hidden profession list");
         return value;

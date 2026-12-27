@@ -26,13 +26,26 @@ partial class Loot {
         }
         return result;
     }
-    static void LoadSetup(){
-        try{
-            setup=SetupStore.Load(SetupPath);
-        }catch(Exception e)when(e is IOException or UnauthorizedAccessException or JsonException){
-            WarnOnce("Setup preferences",e);
+    static bool LoadSetup(Func<bool> retry=null){
+        for(int attempt=0;;attempt++){
+            try{
+                setup=attempt==0?SetupStore.Load(SetupPath):SetupStore.ReadExisting(SetupPath);
+                break;
+            }catch(JsonException e){
+                // Preserve the existing setup wizard for damaged preferences.
+                WarnOnce("Setup preferences",e);
+                setup=new(){Market=false};
+                break;
+            }catch(Exception e)when(e is IOException or UnauthorizedAccessException){
+                // Never offer to save defaults over a file we couldn't read.
+                WarnOnce("Setup preferences",e);
+                setup=new(){Market=false};
+                if(attempt<2){System.Threading.Thread.Sleep(100);continue;}
+                if(retry?.Invoke()!=true)return false;
+            }
         }
         visibleRecipes=FilterRecipes(setup);
+        return true;
     }
     enum WelcomeKind { None,First,Returning }
     static WelcomeKind WelcomeFor(string seen,bool guide,int runs,bool configured)=>

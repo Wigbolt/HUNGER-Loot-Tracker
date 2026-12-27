@@ -30,7 +30,10 @@ partial class Loot {
             return;
         }
         LoadDigits();
-        LoadSetup();
+        // An update must finish its readiness handshake without a modal prompt.
+        bool RetrySetup()=>MessageBox.Show("Could not read your preferences. Close any program using quick-setup.json and try again. Cancel exits without changing your settings.",
+            Brand,MessageBoxButtons.RetryCancel,MessageBoxIcon.Warning)==DialogResult.Retry;
+        if(!LoadSetup(args.Length==0?RetrySetup:null)){Environment.ExitCode=1;return;}
         LoadWishlist(WishlistPath);
         Application.EnableVisualStyles();
         bool restarting=RestartRequested(args);

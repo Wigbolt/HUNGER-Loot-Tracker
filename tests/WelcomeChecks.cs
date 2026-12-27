@@ -45,7 +45,50 @@ partial class Loot {
             if(Directory.Exists(dir))Directory.Delete(dir);
         }
         CheckPreferenceSave();
+        CheckPreferenceStartup();
         Console.WriteLine("PASS RC84, clean setup, one-time offer, persistence and profession filters");
+    }
+    public static void CheckPreferenceStartup(){
+        if(SetupPath!=Path.Combine(AppContext.BaseDirectory,"quick-setup.json") || File.Exists(SetupPath))
+            throw new InvalidOperationException("Expected a fresh preferences fixture");
+        var old=setup;
+        var recipes=visibleRecipes;
+        try{
+            if(!LoadSetup() || !setup.Market || WelcomeFor(setup.Seen,false,0,false)!=WelcomeKind.First || File.Exists(SetupPath))
+                throw new Exception("Clean setup did not use first-install defaults");
+            SetupStore.Save(SetupPath,new(){Seen=Tour,Market=false,Hidden=["Cook"],Sound=false,AutoStart=false});
+            var before=File.ReadAllBytes(SetupPath);
+            using(var held=File.Open(SetupPath,FileMode.Open,FileAccess.Read,FileShare.None)){
+                if(LoadSetup() || setup.Market)throw new Exception("Locked preferences enabled market defaults");
+                int prompts=0;
+                if(LoadSetup(()=>{prompts++;return false;}) || setup.Market || prompts!=1)
+                    throw new Exception("Cancelled startup continued");
+                if(!LoadSetup(()=>{held.Dispose();prompts++;return true;}) || prompts!=2)
+                    throw new Exception("Unlock did not retry");
+            }
+            if(setup.Market || setup.Sound || setup.AutoStart!=false || setup.Hidden.Single()!="Cook" ||
+               WelcomeFor(setup.Seen,false,0,true)!=WelcomeKind.None || !File.ReadAllBytes(SetupPath).SequenceEqual(before))
+                throw new Exception("Unlock lost preferences");
+            // A file that disappears during a retry is not a new installation.
+            using(var held=File.Open(SetupPath,FileMode.Open,FileAccess.Read,FileShare.None)){
+                bool Retry(){
+                    if(!File.Exists(SetupPath))return false;
+                    held.Dispose();
+                    File.Delete(SetupPath);
+                    return true;
+                }
+                if(LoadSetup(Retry) || setup.Market)throw new Exception("Missing retry reopened onboarding");
+            }
+            const string damaged="{\"Hidden\":null}";
+            File.WriteAllText(SetupPath,damaged);
+            if(!LoadSetup() || setup.Market || WelcomeFor(setup.Seen,false,0,true)!=WelcomeKind.Returning ||
+                File.ReadAllText(SetupPath)!=damaged)throw new Exception("Damaged setup recovery");
+        }finally{
+            setup=old;
+            visibleRecipes=recipes;
+            File.Delete(SetupPath);
+        }
+        Console.WriteLine("PASS first install, unattended lock, cancel, retry, missing retry and damaged setup recovery");
     }
     static void CheckPreferenceSave(){
         var dir=Directory.CreateTempSubdirectory("buddy-setup-");

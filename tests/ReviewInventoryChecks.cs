@@ -65,6 +65,72 @@ static void CheckReviewInventory(){
         if(a.loot!=10000 || a.netFinds.ContainsKey("Gold Coin") || a.missing==0)
             throw new Exception("Simultaneous coin and pouch credit");
     }
+    using(var a=new Loot()){
+        Read(a,-1);Read(a,-1);
+        if(!a.waitingPouch)throw new Exception("Expected unreadable start");
+        a.money[0].Text="1";
+        a.money[2].Text="0";
+        if(a.waitingPouch || a.initialCash!=10000 || a.savedCash!=10000)
+            throw new Exception("Manual baseline did not synchronize the pouch");
+        Read(a,10000);Read(a,10000);
+        var now=DateTime.UtcNow.AddSeconds(1);
+        a.pickups.Observe(10,now);
+        a.pickups.Observe(10,now.AddMilliseconds(120));
+        a.SyncPickup();
+        if(a.hud.pickup!=10 || a.loot!=0 || a.hud.value!=0)
+            throw new Exception("Manual baseline suppressed a real coin preview");
+    }
+    foreach(string mode in new[]{"edit","same","image","settled image"}){
+        using var a=new Loot();
+        const string item="Heavy Ammunition";
+        void ScanAmmo(int n)=>Read(a,0,true,n==0?[]:[TestItem(item,1,n)]);
+        Expedition End()=>a.FinalInventory(System.Windows.Forms.DialogResult.Yes,DateTime.UtcNow);
+        ScanAmmo(0);ScanAmmo(0);ScanAmmo(7);
+        bool settled=mode=="settled image";
+        if(settled)ScanAmmo(7);
+        var live=data;
+        if(mode.Contains("image")){
+            var image=new Reading{valid=true,full=true,capacity=21,coins=[4,5,6],lockboxVisible=true,slingVisible=true};
+            image.slots.Add(TestItem(item,100,9));
+            a.ApplyShot(full,"FILE","File preview",image);
+            a.money[2].Text="7";
+            if(data!=live || a.savedBox!=null || a.savedCash!=0 || a.hud.value!=1400)
+                throw new Exception("Image modified the live raid");
+        }else a.money[2].Text="1";
+        var fast=End();
+        long correctedCoins=mode.Contains("image")?0:1;
+        if(fast.pouch!=correctedCoins || fast.value!=(settled?1400:correctedCoins) ||
+            fast.finds.Count!=(settled?1:0) || fast.partial==settled ||
+            (a.pickupCounts.GetValueOrDefault(item)?.Added??0)!=(settled?7:0))
+            throw new Exception("Unverified items reached immediate report: "+mode);
+        int expected=settled || mode=="same"?7:6;
+        ScanAmmo(expected);ScanAmmo(expected);
+        if(a.pickupCounts[item].Added!=expected || End().finds.Single().quantity!=expected)
+            throw new Exception("Lost or inflated confirmation: "+mode);
+        for(int i=0;i<4;i++)ScanAmmo(0);
+        var row=BuildLootList(End(),null,0,false,a.pickupCounts).Items.Single();
+        if(row.Picked!=expected || row.Final!=0)throw new Exception("Consumed pickup lost: "+mode);
+    }
+    using(var a=new Loot()){
+        Read(a,0);Read(a,0);
+        Read(a,0,true,TestItem("Heavy Ammunition",1,7));
+        a.lines.Single().Quantity="5";
+        a.Calculate();
+        if(a.pendingInventory || a.pickupCounts["Heavy Ammunition"].Added!=0 || a.settledValue!=1000)
+            throw new Exception("Edited item recorded as automatic pickup");
+    }
+    using(var a=new Loot()){
+        Read(a,0);Read(a,0);
+        var image=new Reading{valid=true,full=true,capacity=21,coins=[1,0,0],lockboxVisible=true,slingVisible=true};
+        image.slots.Add(TestItem("Heavy Ammunition",1,9));
+        a.ApplyShot(full,"FILE","File preview",image);
+        a.lines.Single().Quantity="8";
+        a.money[2].Text="5";
+        a.SetBase();
+        if(a.filePreview!=null || a.start["Heavy Ammunition"]!=8 || a.initialCash!=10005 ||
+            a.savedCash!=10005 || a.loot!=0 || a.pickupCounts.Count!=0)
+            throw new Exception("Explicit baseline ignored edited preview");
+    }
     foreach(var seq in new[]{new[]{50,5,50,50},[5,50,5,5],[-1,-1,50,50],[99,100,100,100]}){
         using var a=new Loot();
         foreach(var v in seq)Read(a,v);

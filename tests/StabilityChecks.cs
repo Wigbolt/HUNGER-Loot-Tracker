@@ -142,6 +142,19 @@ partial class Loot {
         Console.WriteLine($"Before {app.VerifyPendingPickup(before)} after {app.VerifyPendingPickup(after)} grid {Header(after,1098,674)} pouch {PouchAnchor(after,1314,139)} item {Match(after,1788,731)} count {Amount(after,1862,808,false)}");
         if(Header(after,1098,674) || app.VerifyPendingPickup(before) || !app.VerifyPendingPickup(after))
             throw new Exception("Pickup confirmation");
+        app.waitingPouch=true;
+        app.cash=10000;
+        if(app.VerifyPendingPickup(before) || !app.VerifyPendingPickup(after))
+            throw new Exception("Pending baseline blocked covered pickup");
+        app.waitingPouch=false;
+        if(app.VerifyPendingPickup(after))throw new Exception("Unconfirmed coin gain ignored");
+        app.cash=0;
+        var liveReading=data;
+        app.Open(Path.Combine(root,"before.png"));
+        var result=app.FinalInventory(System.Windows.Forms.DialogResult.Yes,DateTime.UtcNow);
+        if(app.filePreview==null || data!=liveReading || result.value!=180 ||
+            result.finds.Single().name!="Pitch" || result.finds.Single().quantity!=3)
+            throw new Exception("Opening an image replaced live loot");
         data.ambiguous=true;
         if(app.VerifyPendingPickup(after))throw new Exception("Ambiguous gain");
         data.ambiguous=false;

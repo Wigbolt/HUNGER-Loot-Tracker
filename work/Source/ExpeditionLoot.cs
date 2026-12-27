@@ -36,13 +36,13 @@ partial class Loot {
         tally.Previous=f.quantity;
         tally.Unit=tag.UnitPrice;
     }
-    void CommitInventory(int issues){
-        ObserveLoot(issues,pendingInventory?"AUTO":origin);
+    void CommitInventory(int issues,string sourceKind){
+        ObserveLoot(issues,sourceKind);
         pendingInventory=false;
-        if(start==null || origin=="FILE" || data.provisional || data.ambiguous)return;
+        if(start==null || sourceKind=="FILE" || data.provisional || data.ambiguous)return;
         settledInventory=data;
         settledValue=loot;
-        settledPouch=waitingPouch?0:ReportCalculations.Gain(cash,initialCash);
+        settledPouch=PouchGain;
         // Calculate replaces the FindValue objects on every scan.
         settledFinds.Clear();
         settledFinds.AddRange(netFinds.Values);

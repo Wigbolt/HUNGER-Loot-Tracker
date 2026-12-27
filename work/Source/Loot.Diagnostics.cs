@@ -78,7 +78,7 @@ partial class Loot {
                  "  loot=" + (start == null ? "pending" : loot.ToString()) + "  unresolved=" + issues +
                  (estimated ? "  estimated" : ""));
         s.AppendLine().Append("  POUCH  " + money[0].Text + "g " + money[1].Text + "s " + money[2].Text + "c");
-        long pouchGain = waitingPouch ? 0 : Math.Max(0, cash - initialCash);
+        long pouchGain = PouchGain;
         s.AppendLine().Append("  BREAKDOWN  items=" + (loot - pouchGain) + "c pouch=" + pouchGain + "c balance=" +
                               cash + "c baseline=" + (waitingPouch ? "pending" : initialCash + "c") + " sling=" +
                               (data.cachedSling    ? "cached"

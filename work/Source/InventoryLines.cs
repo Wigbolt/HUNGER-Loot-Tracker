@@ -11,10 +11,29 @@ partial class Loot {
         public readonly bool Key=key;
         public string Name=name,Quantity=quantity,Price=price,Value;
         public Color Ink,ValueInk;
+        public bool TryValue(out int count,out int unit,out long value){
+            bool ok=InventoryValuation.TryLine(Name,Quantity,Price,out count,out unit,out value);
+            Ink=ok?Color.WhiteSmoke:Color.Gold;
+            ValueInk=Name==KeyLabel?Color.Wheat:Color.WhiteSmoke;
+            Value=ok?(Name==KeyLabel?"~ ":"")+FormatMoney(value):"Check";
+            return ok;
+        }
     }
     readonly List<ItemLine> lines=new(48);
     bool rebuildGrid;
-    void PrepareLines(){
+    // A screenshot opened mid-raid shares the editor, never the live reading or its caches.
+    Reading filePreview;
+    void CalculatePreview(){
+        bool ok=InventoryValuation.TryPouch(money[0].Text,money[1].Text,money[2].Text,out long sum);
+        foreach(var row in lines){
+            if(row.TryValue(out _,out _,out long value))sum+=value;
+            else ok=false;
+        }
+        PresentLines();
+        totals.Text="Screenshot   "+FormatMoney(sum)+(ok?"":"  ~");
+        status.Text="Preview only. This image does not change your current raid.";
+    }
+    void PrepareLines(Reading data){
         lines.Clear();
         foreach(var e in data.AllItems()){
             string slot=data.equipped.Contains(e)?GearLabel(e.slot)+(e.bounds.IsEmpty?"*":"")

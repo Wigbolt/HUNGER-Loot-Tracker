@@ -56,7 +56,7 @@ partial class Loot {
     void RunScreenshots(string[] files){
         try{
             foreach(string file in files){
-                Open(file);
+                Open(file,compareFiles:true);
                 Console.WriteLine(summary.Text+" "+totals.Text+" "+status.Text);
                 if(start==null)SetBase();
             }

@@ -476,6 +476,7 @@ partial class Loot {
             }catch(Exception e)when(e is IOException or UnauthorizedAccessException){WarnOnce("Trader comparison",e);}
             return index;
         });
+        if(view.Stash!=null)return view.Stash.Status;
         // A missing clock can last for the entire visit. Only the on-screen
         // list may use these frames. Restart confirmation when the clock returns.
         if(view.Shop.Remaining==null){

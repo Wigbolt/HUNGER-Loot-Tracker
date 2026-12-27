@@ -56,14 +56,14 @@ partial class Loot {
         return (first,last);
     }
 
-    static int? TraderRoll(TraderSnapshot snapshot,Func<string,int?> priceOf=null){
+    static int? TraderRoll(TraderSnapshot snapshot,Func<string,int?> priceOf=null,bool stash=false){
         if(snapshot is not {InventorySeen:true, Inventory.Length:>=3, Rank:>=1 and <=4})return null;
         priceOf??=TraderBaseCopper;
         var slots=new HashSet<(string,int)>();
         var anchors=new HashSet<int>();
         int low=80,high=120;
         foreach(var q in snapshot.Inventory){
-            if(q==null || q.Section is not ("Items" or "Equipment" or "Toolbelt") ||
+            if(q==null || (stash?q.Section!="Stash":q.Section is not ("Items" or "Equipment" or "Toolbelt")) ||
                 q.Slot<1 || !slots.Add((q.Section,q.Slot)))return null;
             if(q.Copper is not int bid || priceOf(q.Name) is not int price)continue;
             // Each anchor must identify the roll on its own. Cheap items still veto

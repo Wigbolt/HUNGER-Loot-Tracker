@@ -52,18 +52,20 @@ partial class Loot {
     sealed class TraderMarkers:Glass {
         readonly TraderPanel owner;
         bool disabled;
+        int logicalHeight;
         public TraderMarkers(TraderPanel panel){owner=panel;AutoScaleMode=AutoScaleMode.None;}
-        public void UpdateLayer(int origin,float zoom,bool ready,int inventoryOffset){
+        public void UpdateLayer(int origin,float zoom,bool ready,int inventoryOffset,int height){
             if(!ready||disabled){if(Visible)Hide();return;}
             try{
-                PresentTraderLayer(this,new Rectangle(origin,0,inventoryOffset+(int)Math.Round(2560*zoom),(int)Math.Round(1440*zoom)));
+                logicalHeight=height;
+                PresentTraderLayer(this,new Rectangle(origin,0,inventoryOffset+(int)Math.Round(2560*zoom),(int)Math.Round(height*zoom)));
             }catch(Exception e){
                 disabled=true;Hide();
                 System.Diagnostics.Trace.WriteLine("Trader markers unavailable: "+e.Message);
             }
         }
         protected override void OnPaint(PaintEventArgs e){
-            e.Graphics.ScaleTransform(Height/1440f,Height/1440f);
+            e.Graphics.ScaleTransform(Height/(float)logicalHeight,Height/(float)logicalHeight);
             owner.DrawMarkers(e.Graphics);
         }
     }

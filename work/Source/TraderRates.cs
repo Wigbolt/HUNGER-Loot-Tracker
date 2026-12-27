@@ -45,6 +45,8 @@ partial class Loot {
     sealed class TraderRates {
         readonly Dictionary<string,LocalVisit> latest=new();
         readonly Dictionary<string,TraderRate> rates=new();
+        // Keep only verified multipliers, never the player's stash or a durable visit.
+        readonly Dictionary<string,TraderRate> stashRates=new();
         readonly record struct AskCycle(DateTimeOffset First,DateTimeOffset End,int? Price);
         readonly Dictionary<(string,int,string,int?),List<AskCycle>> asks=new();
         TraderSnapshot handled;
@@ -80,6 +82,8 @@ partial class Loot {
                 }
             }
             if(!TimedLive(s)||latest.TryGetValue(s.Vendor,out var old)&&old.Seen>s.Seen)return;
+            if(stashRates.TryGetValue(s.Vendor,out var stash) && s.Seen>=stash.Observed)
+                stashRates.Remove(s.Vendor);
             latest[s.Vendor]=new(s);
             var until=s.Restock.Value;
             if(TraderRoll(s,priceOf) is int roll)
@@ -193,12 +197,25 @@ partial class Loot {
             }
             return null;
         }
-        public TraderRate[] Compare(TraderSnapshot here,DateTimeOffset now,PilotResult[] remote=null,bool visibleReset=false){
+        public TraderRate[] Compare(TraderSnapshot here,DateTimeOffset now,PilotResult[] remote=null,bool visibleReset=false,bool stash=false){
             if(here==null||here.Source!="Live"||!here.InventorySeen||here.Restock==null)return [];
             var cutoff=now.AddSeconds(5);
             // A smaller bag may retain an earlier roll, but its latest timer still applies.
             var active=rates.Values.Where(r=>r.End>cutoff&&latest[r.Vendor].Snapshot.Restock>cutoff&&latest[r.Vendor].Seen<=now&&
                 latest[r.Vendor].Seen>=now.AddHours(-6)).ToDictionary(r=>r.Vendor);
+            if(stash){
+                if(!CurrentBids(here,now))return [];
+                if(TraderRoll(here,stash:true) is int estimate)
+                    stashRates[here.Vendor]=new(here.Vendor,here.Rank,estimate,here.Restock.Value,Observed:here.Seen);
+                else {
+                    stashRates.Remove(here.Vendor);
+                    if(!active.TryGetValue(here.Vendor,out var saved) ||
+                        here.Inventory.Any(q=>saved.Bid(q) is int bid && bid!=q.Copper))return [];
+                }
+                foreach(var rate in stashRates.Values)
+                    if(rate.End>cutoff && rate.Observed<=now && rate.Observed>=now.AddHours(-6))
+                        active[rate.Vendor]=rate;
+            }
             // Only the open shop may use the confirmed on-screen roll during a reset.
             // Do not extend the expired rate or add the temporary rate to the index.
             if(AtReset(here)){

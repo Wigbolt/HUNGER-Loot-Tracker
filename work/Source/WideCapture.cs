@@ -96,8 +96,8 @@ partial class Loot
             Add(PanelRecognition.Grid,mid); // loot hover is also available in the hub
             if((mode & CaptureMode.Hub)!=0)Add(PanelRecognition.Stash,mid);
             if((mode & CaptureMode.Hub)!=0){
-                Add(TraderProbe,Point.Empty);
-                if(left!=0)Add(TraderProbe,mid);
+                Add(ShopProbe(Size),Point.Empty);
+                if(left!=0)Add(ShopProbe(Size),mid);
             }
             if((mode & (CaptureMode.Queue|CaptureMode.Approach|CaptureMode.Death|CaptureMode.Extraction))!=0)Raid(QueueArea);
             if((mode & (CaptureMode.Queue|CaptureMode.Loading))!=0)Raid(LoadingArea);

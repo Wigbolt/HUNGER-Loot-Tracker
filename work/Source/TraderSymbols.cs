@@ -32,7 +32,7 @@ partial class Loot {
         MarkKind EffectiveFilter(int[] counts)=>counts[(int)markFilter]>0?markFilter:MarkKind.All;
 
         public void FilterClick(int x){
-            if(Symbols!=0||bag==null)return;
+            if(InStash||Symbols!=0||bag==null)return;
             var counts=MarkCounts();
             for(int i=0;i<markButtons.Length;i++){
                 if(!markButtons[i].Contains(x,28))continue;
@@ -42,7 +42,7 @@ partial class Loot {
         }
 
         public void DrawFilterBar(Graphics g){
-            if(Symbols!=0||bag==null)return;
+            if(InStash||Symbols!=0||bag==null)return;
             var state=g.Save();
             var counts=MarkCounts();
             var active=EffectiveFilter(counts);
@@ -80,13 +80,22 @@ partial class Loot {
             g.Restore(state);
         }
 
+        MarkKind StashMark(TraderQuote item){
+            // Only compare like-for-like unit prices with a verified local bid.
+            if(Restocking||ranks.Length<2||item.Name==null||item.Copper is not >0)return MarkKind.Listed;
+            var here=ranks.FirstOrDefault(r=>r.Vendor==view.Shop.Vendor);
+            if(here==null||here.Community||here.Bid(item)!=item.Copper)return MarkKind.Listed;
+            if(ranks[0].Bid(item) is not int best)return MarkKind.Listed;
+            return best>item.Copper?MarkKind.Excluded:MarkKind.Selected;
+        }
+
         public void DrawMarkers(Graphics g){
             if(Symbols==2||bag==null)return;
             var state=g.Save();
             if(!shopCard.IsEmpty)g.ExcludeClip(shopCard);
             var current=Selection;
-            var chosen=sell.FirstOrDefault(sellTab.Matches);
-            var filter=EffectiveFilter(MarkCounts());
+            var chosen=InStash?null:sell.FirstOrDefault(sellTab.Matches);
+            var filter=InStash?MarkKind.All:EffectiveFilter(MarkCounts());
             using var edge=new Pen(Color.FromArgb(255,230,165),4);
             using var pointer=new SolidBrush(Color.FromArgb(255,228,165));
             using var shade=new SolidBrush(Color.FromArgb(37,34,27));
@@ -95,8 +104,8 @@ partial class Loot {
             g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
             g.SmoothingMode=SmoothingMode.None;
 
-            void DrawSlot(TraderQuote item,string sign,MarkKind kind,bool lit=false,bool market=false){
-                var r=IconBox(item);
+            void DrawSlot(TraderQuote item,string sign,MarkKind kind,bool lit=false,bool market=false,Rectangle? bounds=null){
+                var r=bounds??IconBox(item);
                 if(item==current){
                     if(item.Section=="Stock"){
                         // Desktop capture sees our own marker. Keep the rim samples
@@ -130,7 +139,18 @@ partial class Loot {
             }
             var inventoryState=g.Save();
             if(view.InventoryOffset!=0)g.TranslateTransform(view.InventoryOffset/factor,0);
-            foreach(var item in bag.Inventory){
+            if(InStash){
+                var groups=new System.Collections.Generic.Dictionary<(string,int?),TraderQuote>();
+                foreach(var q in buying?sell:visibleRows)
+                    if(q.Name!=null)groups[(q.Name,q.Copper)]=q;
+                foreach(var slot in view.Stash.Slots??[]){
+                    if(!view.Stash.Visible.TryGetValue(slot.Slot,out var bounds)||bounds.IsEmpty)continue;
+                    if(!groups.TryGetValue((slot.Name,slot.Copper),out var group))continue;
+                    if(Symbols==1&&group!=current)continue;
+                    var kind=StashMark(group);
+                    DrawSlot(group,kind==MarkKind.Selected?"✓":kind==MarkKind.Excluded?"▼":"◆",kind,bounds:bounds);
+                }
+            }else foreach(var item in bag.Inventory){
                 if(view.ScrollY==null||!VisibleBid(IconBox(item).Y))continue;
                 var kind=InventoryMark(item,chosen);
                 bool show=filter==MarkKind.All||filter==kind;

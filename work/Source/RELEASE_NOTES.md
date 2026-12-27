@@ -16,6 +16,8 @@ Windows x64 · Unsigned local test build · LootTracker-1.0.0-rc.193.exe
 
 ## Stash and traders
 
+- Switch to Stash at a trader to compare sell prices. Scroll slowly to add confirmed stacks to the list. Prices are per unit. Switching back to Inventory clears the stash list.
+
 - The shortcut bar and highest bid card now compensate for extra text scaling. The stash scanner can read three-digit capacity badges with the wider spacing seen at 5120 × 2160 without Windows OCR.
 - Trader tooltips stay readable when you move from an item onto its price. Buddy also checks for empty backpack slots behind its markers and for a separated leading 1 on stacks such as 16 rounds.
 - Crafting can leave General Storage or Weapon Storage over capacity. Buddy now counts the extra slots and lets you review them in F8.

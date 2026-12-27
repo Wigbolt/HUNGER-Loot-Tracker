@@ -20,9 +20,12 @@ partial class Loot {
             public string Search="";
             public (string Section,int Slot) Choice;
             public (string Name,int? Badge,DateTimeOffset? End) Buy;
+            public bool ForStash;
+            public (string Name,int? Copper) StashChoice;
             public bool Matches(TraderQuote q)=>Choice==(q.Section,q.Slot);
         }
         TabState sellTab=new(),buyTab=new();
+        bool InStash=>view?.Stash!=null;
         bool hasShopGrid;
         TabState ActiveTab=>buying?buyTab:sellTab;
         int selected{get=>ActiveTab.Selected;set=>ActiveTab.Selected=value;}
@@ -124,7 +127,7 @@ partial class Loot {
         public int? CurrentScroll=>view?.ScrollY;
         static bool Includes(string section,bool equipment,bool toolbelt)=>section=="Items" ||
             (section=="Equipment" && equipment) || (section=="Toolbelt" && toolbelt);
-        public bool Includes(string section)=>Includes(section,Equipment,Toolbelt);
+        public bool Includes(string section)=>InStash?section=="Stash":Includes(section,Equipment,Toolbelt);
         public static TraderQuote[] SellRows(TraderSnapshot snapshot,bool equipment,bool toolbelt)=>
             snapshot?.Inventory.Where(q=>Includes(q.Section,equipment,toolbelt))
                 .OrderBy(q=>q.Section=="Items").ToArray()??[];
@@ -266,6 +269,7 @@ partial class Loot {
         }
         string ItemLabel(TraderQuote q){
             if(q.Name!=null)return q.Name;
+            if(q.Section=="Stash")return "Unidentified stash item";
             if(q.Section=="Items")return "Recipe · Hover in inventory";
             string kind=view?.Rows.FirstOrDefault(r=>r.Position+1==q.Slot&&r.Copper==q.Copper)?.Kind;
             return kind==null?"Hover in shop":kind+" · Hover in shop";
@@ -273,7 +277,9 @@ partial class Loot {
         void RefreshRows(bool reset=false){
             nextCapture=null;
             watchedOrders.Clear();
-            sell=SellRows(bag,Equipment,Toolbelt);
+            // A short-lived bookmark may restore the other inventory's tab.
+            if(sellTab.ForStash!=InStash)sellTab=new(){ForStash=InStash};
+            sell=InStash?(bag==null?[]:view.Stash.Items):SellRows(bag,Equipment,Toolbelt);
             // Keep only navigation state while the journal verifies a new reading.
             if(!buying && bag==null){visibleRows=[];players.Clear();DirectOffers=[];return;}
             var items=buying?stock:sell;
@@ -291,6 +297,13 @@ partial class Loot {
             var tab=ActiveTab;
             int page=folded?Math.Max(1,tab.Page):Math.Max(1,(HeightNeeded-Footer-First)/Line);
             int match=Array.FindIndex(visibleRows,tab.Matches);
+            bool keepStash=InStash&&!buying&&!reset&&tab.Choice.Section=="Stash";
+            if(keepStash){
+                // A stack can disappear or move when the stash is scrolled or sorted.
+                var (name,price)=tab.StashChoice;
+                match=Array.FindIndex(visibleRows,q=>q.Name==name && q.Copper==price &&
+                    (name!=null || tab.Matches(q)));
+            }
             bool keepBuy=buying&&!reset&&tab.Choice.Section=="Stock";
             if(keepBuy){
                 // Slot numbers survive a tooltip but can be reused after restock.
@@ -319,7 +332,8 @@ partial class Loot {
             tab.Offset=reset?0:Math.Clamp(tab.Offset,0,Math.Max(0,visibleRows.Length-page));
             // A title change also needs two matching screen reads. Preserve the
             // slot and page while pending, never a quote or a filtered-out row.
-            if(keepBuy && (match<0 || visibleRows[match].Copper is not >0 ||
+            if(keepStash && match<0)SelectRow(-1);
+            else if(keepBuy && (match<0 || visibleRows[match].Copper is not >0 ||
                tab.Buy.Name!=null && visibleRows[match].Name==null))SelectRow(-1);
             else if(!reset&&match<0&&!buying&&Includes(tab.Choice.Section)&&view.ScrollY!=null&&
                 (SelectionOffscreen||
@@ -334,6 +348,7 @@ partial class Loot {
                 selected=i;
                 ActiveTab.Choice=q==null?default:(q.Section,q.Slot);
                 if(buying)buyTab.Buy=(q?.Name,q?.Badge,bag?.Restock??marketTime+view.Shop.Remaining);
+                else if(InStash)sellTab.StashChoice=(q?.Name,q?.Copper);
             }
             DirectOffers=ItemOffers(q);
             if(ranks.Length<2)RateSource=ItemSource;
@@ -387,6 +402,7 @@ partial class Loot {
             }else if(!comparing&&y>=BottomY){
                 if(x>=525)menu=3;
                 else if(!buying&&x<215){
+                    if(InStash)return;
                     if(x<119)Equipment=!Equipment;else Toolbelt=!Toolbelt;
                     RefreshRows(!Includes(sellTab.Choice.Section));
                 }else if(Visible){
@@ -427,16 +443,21 @@ partial class Loot {
         public bool Prepare(TraderView next,int origin,float zoom,TraderSnapshot saved,BestQuotes index,
             Bitmap capture,PilotResult[] prices,DateTimeOffset now,Dictionary<string,List<Bid>> market=null){
             bool newShop=view==null||next.Shop.Vendor!=view.Shop.Vendor;
-            bool changed=newShop||next.Shop.Rank!=view.Shop.Rank;
+            bool switchList=InStash!=(next.Stash!=null);
+            bool changed=newShop||switchList||next.Shop.Rank!=view.Shop.Rank;
             // Snapshot-only views have no capture, bids or shop grid. Once a grid
             // is available, even an empty read must supersede the saved prices.
             if(newShop)hasShopGrid=false;
             bool firstGrid=!hasShopGrid && (capture!=null || next.Bids!=null || next.Rows.Length>0);
             hasShopGrid|=firstGrid;
-            if(newShop){
-                sellTab=new();buyTab=new();menu=rankOffset=0;
-                expanded=buying=comparing=dragging=discounts=playersOnly=false;
+            if(newShop||switchList){
+                if(newShop||!buying)CancelSearch();
+                sellTab=new(){ForStash=next.Stash!=null};
+                menu=rankOffset=0;
+                comparing=dragging=playersOnly=false;
+                players.Clear();
                 pressedBid=null;
+                if(newShop){buyTab=new();expanded=buying=discounts=false;}
             }
             if(saved?.Vendor!=next.Shop.Vendor||saved.Rank!=next.Shop.Rank)saved=null;
             if(saved!=null || changed || origin!=anchor || factor!=zoom || view.ScrollY!=next.ScrollY ||
@@ -461,7 +482,8 @@ partial class Loot {
             }
             // The timer can reach zero before the next confirmed inventory capture.
             bool waiting=saved!=null&&!AtReset(saved)&&(next.Shop.Remaining==TimeSpan.Zero||saved.Restock<=now);
-            bool rebuild=waiting!=awaitingRestock||changed||!ReferenceEquals(saved,bag)||index!=quotes||remote!=prices||market!=orderBook||
+            bool rebuild=waiting!=awaitingRestock||changed||!ReferenceEquals(next.Stash,view?.Stash)||
+                !ReferenceEquals(saved,bag)||index!=quotes||remote!=prices||market!=orderBook||
                 firstGrid||saved!=null&&!view.Rows.SequenceEqual(next.Rows)||
                 now>=nextCapture||
                 market is {Count:0}&&PlayerCount!=0|| // MarketSync clears the existing book on rejection.
@@ -480,7 +502,7 @@ partial class Loot {
             marketTime=now;
             bag=saved;
             awaitingRestock=waiting;
-            TraderRate[] current=waiting?[]:quotes?.Rates.Compare(bag,now,prices,next.Shop.Remaining==TimeSpan.Zero)??[];
+            TraderRate[] current=waiting?[]:quotes?.Rates.Compare(bag,now,prices,next.Shop.Remaining==TimeSpan.Zero,InStash)??[];
             string source=current.Length>1&&current[0].Vendor!=bag.Vendor?current[0].SourceLabel(now):null;
             if(!rebuild&&same&&!moved&&ranks.SequenceEqual(current)&&DirectOffers.SequenceEqual(ItemOffers(Selection))&&
                !OrdersChanged() && !players.Values.Any(b=>!MarketRules.Fresh(b,now)) && (ranks.Length>=2 || PlayerCount==0)){
@@ -497,10 +519,11 @@ partial class Loot {
                 r.Position+1==q.Slot && r.Copper==q.Copper && r.Quantity==q.Badge &&
                 (r.Name==null || q.Name==null || r.Name==q.Name));
             stock=Restocking||next.Shop.Remaining==TimeSpan.Zero?[]:
-                bag?.Stock.Where(Current).Select(WithTitle).ToArray()??
+                (InStash && bag?.Stock.Length==0?null:bag?.Stock.Where(Current).Select(WithTitle).ToArray())??
                 next.Rows.Select(r=>new TraderQuote("Stock",r.Position+1,r.Name,r.Quantity,r.Copper)).ToArray();
             if(bag!=null&&quotes!=null)stock=stock.Select(q=>quotes.DisplayOffer(bag,q)).ToArray();
             if(changed)ClearIcons();
+            markerHeight=InStash?capture?.Height??1440:1440;
             CacheIcons(capture);
             RefreshRows(newShop);
             if(comparing)rankOffset=Math.Clamp(rankOffset,0,MaxOffset);
@@ -515,10 +538,17 @@ partial class Loot {
                 icons[key].Dispose();
                 icons.Remove(key);
             }
+            var stashBoxes=InStash?VisibleStashBoxes(capture):null;
             foreach(var q in wanted){
                 if(icons.ContainsKey(q))continue;
-                var r=IconBox(q);
-                if(q.Section!="Stock"&&(view.ScrollY==null||!VisibleBid(r.Y)))continue;
+                Rectangle r;
+                if(q.Section=="Stash"){
+                    if(stashBoxes==null||q.Name==null||!stashBoxes.TryGetValue((q.Name,q.Copper),out r))continue;
+                }else{
+                    if(q.Section!="Stock"&&(InStash||view.ScrollY==null))continue;
+                    r=IconBox(q);
+                    if(q.Section!="Stock"&&!VisibleBid(r.Y))continue;
+                }
                 if(!shopCard.IsEmpty){
                     var screen=r;
                     if(q.Section!="Stock")screen.Offset((int)Math.Round(view.InventoryOffset/factor),0);
@@ -528,19 +558,30 @@ partial class Loot {
                 icons[q]=capture.Clone(r,capture.PixelFormat);
             }
         }
+        Dictionary<(string,int?),Rectangle> VisibleStashBoxes(Bitmap capture){
+            var boxes=new Dictionary<(string,int?),Rectangle>();
+            var bounds=new Rectangle(Point.Empty,capture.Size);
+            foreach(var slot in view.Stash.Slots??[]){
+                if(slot.Name==null||!view.Stash.Visible.TryGetValue(slot.Slot,out var r)||
+                    r.Height<=0||r.Width<r.Height||!bounds.Contains(r))continue;
+                boxes.TryAdd((slot.Name,slot.Copper),r);
+            }
+            return boxes;
+        }
         void ClearIcons(){
             foreach(var bitmap in icons.Values)bitmap.Dispose();
             icons.Clear();
         }
+        int markerHeight=1440;
         void LayoutPanel(){
             var bounds=new Rectangle(anchor+(int)(LeftX*factor),(int)(TopY*factor),
                 (int)Math.Round(PanelWidth*Unit*factor),(int)Math.Round(HeightNeeded*Unit*factor));
             try{
                 bool ready=bag!=null&&bag.InventorySeen;
                 markers??=new(this);
-                markers.UpdateLayer(anchor,factor,ready&&Symbols!=2,view.InventoryOffset);
+                markers.UpdateLayer(anchor,factor,ready&&Symbols!=2,view.InventoryOffset,markerHeight);
                 filters??=new(this);
-                filters.UpdateLayer(anchor+view.InventoryOffset,factor,markers.Visible&&Symbols==0,view.ScrollY);
+                filters.UpdateLayer(anchor+view.InventoryOffset,factor,!InStash&&markers.Visible&&Symbols==0,view.ScrollY);
                 PresentTraderLayer(this,bounds);
             }catch{
                 // The separate windows may already be visible when the panel fails to open.

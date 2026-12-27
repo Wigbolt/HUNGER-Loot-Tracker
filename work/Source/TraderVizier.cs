@@ -10,7 +10,9 @@ partial class Loot {
         bool SelectionOffscreen=>view.ScrollY is int scroll && !VisibleBid(BidSlot(ActiveTab.Choice,scroll).Y);
         string PendingSellText=>!buying && ActiveTab.Pending && bag!=null ?
             (SelectionOffscreen?"Selected item out of view":"Checking selected item…"):null;
-        string ItemStatus()=>buying&&buyTab.Pending?"Selected offer unavailable. Wait or choose another item.":
+        string ItemStatus()=>InStash&&!buying?(sellTab.Pending?"Selected stash item unavailable. Choose another item.":
+            sell.Length>0?"No matching items":view.Stash.Status):
+            buying&&buyTab.Pending?"Selected offer unavailable. Wait or choose another item.":
             PendingSellText==null?EmptyListStatus(buying,bag,view.ScrollY,buying?stock.Length:sell.Length):
             SelectionOffscreen?"Scroll back to the selected item or choose another row.":
             "Waiting for a second scan to confirm this item.";
@@ -22,7 +24,7 @@ partial class Loot {
         }
         static string BadgeLabel(TraderQuote q){
             if(q.Badge is not int n)return "—";
-            if(q.Section=="Stock")return n.ToString();
+            if(q.Section is "Stock" or "Stash")return n.ToString();
             if(q.Name is "Bag of Maratha" or "Grenadier's Battlepack" or "Leather Barrel Bag" or
                 "Muriel's Box" or "Old Satchel" or "Ragged Sack" or "Zealot's Tower" or "Grubber's Purse")return "▦ "+n;
             if(q.Name==null||q.Name.EndsWith("Ammunition")||q.Name=="Fresh Gunpowder")return n.ToString();
@@ -147,7 +149,7 @@ partial class Loot {
             int height=HeightNeeded;
             Box(0,0,650,height,paper);
             Box(0,1,650,Tabs-1,field);
-            Tab(0,160,"SELL ITEMS",!buying,sell.Length,-1);
+            Tab(0,160,InStash?"SELL STASH":"SELL ITEMS",!buying,sell.Length,-1);
             Tab(160,148,"BUY ITEMS",buying,stock.Length,1);
             TextAt("···",579,0,33,Tabs,dim,18,true);
             TextAt(folded?"+":"−",620,0,23,Tabs,accent,19);
@@ -165,12 +167,14 @@ partial class Loot {
                 deals>0?$"{deals} {(deals==1?"item":"items")} at least {threshold}% cheaper here   ·   Show deals  ›":
                 known>0?$"No discounts of {threshold}% or more among matched items":
                 "No earlier match at this rank. Check again after restock."):
-                bag==null?view.Feedback??"Reading inventory…":
+                bag==null?view.Feedback??(InStash?"Reading stash…":"Reading inventory…"):
                 here==null&&Restocking?"Restocking · Checking visible prices":
                 here==null&&bag.Restock==null?"Reading the restock timer…":
                 here==null&&bag.Restock<=marketTime.AddSeconds(5)?"Restocking · Checking visible prices":
                 betterItem?$"{itemBest.Vendor} pays {itemBest.Difference(chosen.Copper.Value,false)} more":
                 byItem?(direct[1].Copper==itemBest.Copper?"Joint highest offer for this item":"Sell here · Best offer for this item"):
+                InStash&&chosen==null?ItemStatus():
+                InStash&&ranks.Length>=2&&StashMark(chosen)==MarkKind.Listed?"Cannot verify the offer for this item":
                 here==null&&chosen==null&&!bag.InventorySeen?(view.ScrollY==null?"Show the Items header to compare offers":"Checking inventory…"):
                 here==null&&chosen==null?"Keep an item in your bag to compare offers":
                 here==null&&chosen?.Name==null?"Hover this item to identify it":
@@ -239,11 +243,12 @@ partial class Loot {
                         Metric("LAST HERE",diff.Previous,ink,108);
                     }
                     else if(betterItem)Metric(itemBest.Vendor.ToUpperInvariant(),itemBest.Copper,ink,108);
-                    else if(!buying&&other)Metric(best.Vendor.ToUpperInvariant(),best.Bid(chosen),ink,108);
+                    else if(!buying&&other&&(!InStash||StashMark(chosen)!=MarkKind.Listed))
+                        Metric(best.Vendor.ToUpperInvariant(),best.Bid(chosen),ink,108);
                     Metric(buying?"ASK":"HERE",chosen.Copper,accent,108);
                     int width=stop-51;
                     TextAt(ItemLabel(chosen),51,Details+1,width,20,ink,14,true);
-                    string note=chosen.Section+"  /  "+chosen.Slot.ToString("00");
+                    string note=chosen.Section=="Stash"?"Stash   ·   Grouped by item and offer":chosen.Section+"  /  "+chosen.Slot.ToString("00");
                     if(player!=null)note+=$"   ·   {player.Quantity} wanted";
                     else if(buying)note=change!=null?"Last recorded here at the same rank":
                         chosen.Name==null?"Hover in the shop to identify this item":
@@ -297,7 +302,7 @@ partial class Loot {
                         continue;
                     }
                     int qty=QuantityRight,offer=buying?402:other||playersOnly?488:626;
-                    TextAt(sel?"›":q.Slot.ToString("00"),14,y,16,Line,sel?accent:dim,sel?17:0,sel);
+                    TextAt(sel?"›":q.Section=="Stash"?"":q.Slot.ToString("00"),14,y,16,Line,sel?accent:dim,sel?17:0,sel);
                     Icon(q,34,y+3,20);
                     bool marked=showPlayers&&q.Name!=null&&players.ContainsKey(q.Name);
                     if(marked)MarketIcon(g,qty-86,y+4,18);
@@ -313,7 +318,7 @@ partial class Loot {
                         var delta=ChangeFor(q);
                         Cash(delta?.Previous,517,y+Line/2,dim,13);
                         TextAt(delta?.Row??"—",523,y,103,Line,delta?.Difference>0?green:delta?.Difference<0?red:dim,13,true,true);
-                    }else if(other){
+                    }else if(other&&(!InStash||StashMark(q)!=MarkKind.Listed)){
                         int? diff=best.Bid(q)-q.Copper;
                         if(diff==0)TextAt("Same",530,y,96,Line,dim,13,false,true);
                         else Cash(diff>=0?diff:null,626,y+Line/2,green,14,true);
@@ -341,7 +346,8 @@ partial class Loot {
                         Box(x,y,w,29,on?active:field,true);
                         TextAt(label,x+7,y,w-10,29,on?accent:ink,13);
                     }
-                    if(!buying){
+                    if(!buying&&InStash)Filter(10,204,view.Stash.Status,true);
+                    else if(!buying){
                         Filter(10,108,(Equipment?"− ":"+ ")+"Equipment · "+(bag?.Inventory.Count(q=>q.Section=="Equipment")??0),Equipment);
                         Filter(123,91,(Toolbelt?"− ":"+ ")+"Toolbelt · "+(bag?.Inventory.Count(q=>q.Section=="Toolbelt")??0),Toolbelt);
                     }
@@ -353,7 +359,7 @@ partial class Loot {
             }
             if(menu!=0){
                 string[] options=menu switch{
-                    1=>[bag?.InventorySeen!=true||bag.Source=="Screen"?"Reading inventory…":expanded?"Dock Sell list":"Large Sell list","Inventory · "+(Symbols==0?"Symbols":Symbols==1?"Selection":"Off"),
+                    1=>[bag?.InventorySeen!=true||bag.Source=="Screen"?"Reading inventory…":expanded?"Dock Sell list":"Large Sell list",(InStash?"Stash · ":"Inventory · ")+(Symbols==0?"Symbols":Symbols==1?"Selection":"Off"),
                         "Trader arrows · "+(Arrows?"On":"Off"),"Only hints"],
                     2=>["≥ 5%","≥ 10%","≥ 15%","≥ 20%"],
                     _=>buying?["Slot order","Highest price","Name A–Z","Biggest drop"]:["Slot order","Highest price","Name A–Z"]};

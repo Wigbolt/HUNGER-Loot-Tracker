@@ -235,6 +235,13 @@ partial class Loot {
         Init();
         CheckTraderCurrencies();
         CheckCompactVendor1080();
+        LoadDigits();
+        CheckTraderStashGrid();
+        CheckTraderStashPanel();
+        CheckTraderStashCells();
+        CheckTraderStashMemory();
+        CheckTraderStashRates();
+        CheckTraderStashClips();
         CheckTraderPricePrefix();
         CheckTraderTransitions();
         CheckSingleStockRim();

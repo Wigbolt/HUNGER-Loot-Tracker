@@ -25,7 +25,7 @@ partial class Loot {
         if(Array.TrueForAll(family,p=>p.name.Contains(" Recipe - ")))return "Recipe";
         return Array.TrueForAll(family,p=>p.skin)?"Schema":null;
     }
-    sealed record TraderView(TraderShop Shop,TraderRow[] Rows,TraderBid[] Bids=null,string Feedback=null,int? ScrollY=0,int InventoryOffset=0,int StockY=0);
+    sealed record TraderView(TraderShop Shop,TraderRow[] Rows,TraderBid[] Bids=null,string Feedback=null,int? ScrollY=0,int InventoryOffset=0,int StockY=0,StashList Stash=null);
     sealed record TraderTitle(string Vendor,int Position,byte[] Ink,Task<string> Work);
     TraderTitle traderTitle,inventoryTitle;
 
@@ -40,10 +40,13 @@ partial class Loot {
         return white>=24 && white<=112 && dark>=105;
     }
 
+    // The wider caption on 5K2K shifts the hourglass by 15 normalized pixels.
+    static Rectangle ShopProbe(Size display)=>display==new Size(5120,2160)?new(247,272,32,32):TraderProbe;
+
     bool TraderAt(int origin){
         var tile=traderProbeTile??=new Bitmap(32,32);
         using(var g=Graphics.FromImage(tile))
-            CaptureRegion(g,TraderProbe.X,TraderProbe.Y,32,32,true,origin:new Point(origin,0));
+            CaptureRegion(g,ShopProbe(preparedDisplay).X,TraderProbe.Y,32,32,true,origin:new Point(origin,0));
         return TraderHourglass(tile,0,0) && (traderPanel?.Visible==true || TraderProbeShape(tile));
     }
 
@@ -69,10 +72,12 @@ partial class Loot {
 
     TraderView CaptureTrader(int origin,bool inventory=false,Point? replayCursor=null){
         if(traderFrame==null){
-            traderPixels=GC.AllocateArray<int>(2560*1440,pinned:true);
+            traderPixels=GC.AllocateArray<int>(2560*1600,pinned:true);
             unsafe {
-                fixed(int* p=traderPixels)
+                fixed(int* p=traderPixels){
                     traderFrame=new Bitmap(2560,1440,2560*4,PixelFormat.Format32bppArgb,(IntPtr)p);
+                    tallShop=new Bitmap(2560,1600,2560*4,PixelFormat.Format32bppArgb,(IntPtr)p);
+                }
             }
         }
         var frame=traderFrame;
@@ -81,6 +86,8 @@ partial class Loot {
         RawRegion raw;
         using(var g=Graphics.FromImage(frame))
             raw=CaptureRegion(g,0,0,inventory?2560:1820,inventory?1440:720,true,origin:new Point(origin,0));
+        tallShop.Tag=frame.Tag;
+        bool dim=false;
         var pointer=replayCursor??Cursor.Position-new Size(origin,0);
         var cursor=GridPoint(pointer,scale);
         var previous=cachedFrame;
@@ -93,6 +100,12 @@ partial class Loot {
             if(traderPanel?.CoveredShop is TraderView covered){
                 traderTitle=null;
                 var header=AlignedShop(frame,0);
+                if(header==null && DarkTrader(frame)){
+                    using var g=Graphics.FromImage(frame);
+                    BrightenTrader(g,raw,true);
+                    header=AlignedShop(frame,0);
+                    dim=true;
+                }
                 if(header==null||header.Vendor!=covered.Shop.Vendor||header.Rank!=covered.Shop.Rank||
                     header.Remaining is TimeSpan remaining&&covered.Shop.Remaining is TimeSpan prior&&
                     remaining>prior+TimeSpan.FromSeconds(5)||
@@ -102,6 +115,11 @@ partial class Loot {
             }
             int rows=traderPanel is {Visible:true,TopY:<640}?1:2;
             var view=ReadTraderView(frame,cursor,ref traderTitle,rows);
+            if(view==null && DarkTrader(frame)){
+                using(var g=Graphics.FromImage(frame))BrightenTrader(g,raw,true);
+                view=ReadTraderView(frame,cursor,ref traderTitle,rows);
+                dim=true;
+            }
             // A narrow apparent gutter may instead be a horizontally stretched shop.
             // Retry only the header of a recognized shop. Keep its stock untouched.
             int extra=preparedDisplay.Width-ViewWidth(scale);
@@ -144,6 +162,8 @@ partial class Loot {
             return LocateInventory(view,inventory);
 
             TraderView LocateInventory(TraderView next,bool read,int offset=0){
+                if(offset==0 && ReadShopStash(next,origin,inventory,dim) is TraderView stash)return stash;
+                next=next with {Stash=null};
                 int? shift=TraderScroll(frame);
                 int span=preparedDisplay.Width-ViewWidth(scale)-origin;
                 if(span>0 && (shift==null || !ItemsCentered(frame,shift.Value)))
@@ -274,7 +294,7 @@ partial class Loot {
                 view=CaptureAlignedTrader(ref origin,true);
             }
             if(view==null)return BridgeTrader(origin);
-            if(view.Shop.Remaining==null && BridgeTrader(origin,live:view))return true;
+            if(view.Stash==null && view.Shop.Remaining==null && BridgeTrader(origin,live:view))return true;
             if(GetForegroundWindow()!=gameWindow)return false;
             var prior=traderJournal?.Display;
             var priorSaved=traderJournal?.Saved;
@@ -295,8 +315,8 @@ partial class Loot {
             if(view.InventoryOffset!=0 && pointer.X>=1240*scale)
                 pointer.X=pointer.X<view.InventoryOffset+1240*scale?-1:pointer.X-view.InventoryOffset;
             view=view with {Feedback=TraderFeedback(view,GridPoint(pointer,scale))};
-            CheckTraderOpening(view);
-            if(view.Bids!=null && traderJournal.Saved is TraderSnapshot saved && !ReferenceEquals(saved,priorSaved) && !AtReset(saved)){
+            if(view.Stash==null)CheckTraderOpening(view);
+            if(view.Stash==null && view.Bids!=null && traderJournal.Saved is TraderSnapshot saved && !ReferenceEquals(saved,priorSaved) && !AtReset(saved)){
                 Pilot.Remember(saved);
                 _=Pilot.Offer(saved);
             }
@@ -304,9 +324,10 @@ partial class Loot {
                 if(!BuddyToolsBlocked&&setup.Market&&traderPanel.Visible)
                     OpenBook(null,new TradePanel(this,name,true));
             }};
-            traderPanel.PresentReading(view,origin,scale,traderJournal.Display,
+            var list=view.Stash==null?traderJournal.Display:StashSnapshot(view,DateTimeOffset.Now);
+            traderPanel.PresentReading(view,origin,scale,list,
                 historicalQuotes.IsCompletedSuccessfully?historicalQuotes.Result:null,
-                traderFrame,pilot?.Prices,setup.Market&&setup.BidHints?marketSnapshot??localBids.Value:null,resume?.Restore);
+                view.Stash!=null && preparedDisplay.Width*10==preparedDisplay.Height*16?tallShop:traderFrame,pilot?.Prices,setup.Market&&setup.BidHints?marketSnapshot??localBids.Value:null,resume?.Restore);
             traderVisited=true;
             sample.Path="trader";
             return true;
@@ -566,6 +587,7 @@ partial class Loot {
 
     void ClearTrader(bool allowResume=false){
         EndTraderFrame(allowResume);
+        LeaveTraderStash();
         pendingTrader=null;
         waitingLogged=false;
         lastTraderRead=0;
@@ -582,6 +604,7 @@ partial class Loot {
         traderPanel?.Dispose();
         traderProbeTile?.Dispose();
         traderFrame?.Dispose();
+        tallShop?.Dispose();
         traderPixels=null;
     }
 }

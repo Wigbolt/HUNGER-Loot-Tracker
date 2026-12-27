@@ -20,6 +20,8 @@ partial class Loot
         // The game can redraw text or resample the whole UI at the same screen size.
         // Select the font by the visible caption, name and rank before reading the bag.
         var standard=TraderText.Instance.Read(frame,rows);
+        if(standard==null && frame.Tag is Size {Width:5120,Height:2160} && TraderHourglass(frame,247,272))
+            return TraderText.Instance.Read(frame,rows,scaled:true);
         if(standard!=null || !TraderHourglass(frame,232,272))return standard;
         return TraderText.Compact.Value.Read(frame,rows) ?? TraderText.Instance.Read(frame,rows,true)
             ?? (scale is >=.5f and <1f ? TraderText.Instance.Read(frame,rows,scaled:true) : null);
@@ -303,18 +305,19 @@ partial class Loot
         {
             if (!small && !scaled && !PossibleShop(bitmap)) return null;
             var font=scaled?TraderFont.Scaled:small?TraderFont.Tiny:compact?TraderFont.Compact:TraderFont.Regular;
-            int offset = small ? -5 : compact ? -1 : 0;
+            bool large=scaled && scale>1;
+            int offset = large ? 1 : small ? -5 : compact ? -1 : 0;
             var frame = new TraderPixels(bitmap, offset, font);
             float similarity = small ? TraderPixels.Similarity(Compact.Value.caption, frame.Shape(81,269,188,30,70))
                                      : TraderPixels.Similarity(caption, frame.Caption);
             if(scaled){
                 // Native text can have different advances from a resized screenshot.
                 // Require the hourglass, the whole caption, a known name and reputation.
-                var word=MeasureWord(frame.Caption,188,0);
-                if(word.Ink==null || Math.Abs(word.Width-captionWord.Width)>12 ||
+                var word=large?MeasureWord(frame.Shape(77,273,204,30,35),204,0):MeasureWord(frame.Caption,188,0);
+                if(word.Ink==null || Math.Abs(word.Width-captionWord.Width)>(large?20:12) ||
                     TraderPixels.Similarity(word.Ink,captionWord.Ink)<.84f)return null;
             }else if (similarity < (small ? .67f : .80f)) return null;
-            var heading=small ? frame.Shape(37,127,375,30,75) : frame.Name;
+            var heading=large?frame.Shape(36,127,375,30,46):small ? frame.Shape(37,127,375,30,75) : frame.Name;
             var vendor = Match(names, heading, .80f, .08f) ?? MatchWord(vendorWords,MeasureWord(heading,375,0));
             // A clear caption fixes the spacing of the clock and prices. A name
             // missing from this font's samples must not switch the whole layout.
@@ -340,7 +343,7 @@ partial class Loot
             {
                 // Tooltip text can fall on a price baseline. It must not create a slot.
                 int baseline=TraderPixels.Baseline(position)+offset;
-                if ((PriceAt(frame,baseline,groups) ?? FallbackPrice(frame,baseline,groups,scaled)
+                if ((PriceAt(frame,baseline,groups,large) ?? FallbackPrice(frame,baseline,groups,scaled)
                     ?? Instance.PriceAt(frame,baseline,groups,consensus:true)
                     ?? (compact1080?LowerCompactPrice(frame,baseline+2,groups):null)) is not int copper) continue;
                 int mask = (position % 2 == 0 ? 1 : 3) << (position / 2);
@@ -648,7 +651,7 @@ partial class Loot
 
         // The game rounds the timer advance in native pixels before drawing.
         // Correct the accumulated drift, then compare the existing compact glyphs.
-        static int ScaledTimerX(int i)=>(int)Math.Round(274.5+Math.Round(14*scale)*i/scale);
+        static int ScaledTimerX(int i)=>(int)Math.Round((scale>1?287.5:274.5)+Math.Round(14*scale)*i/scale);
         static char ScaledTimerCell(TraderPixels screen,int i){
             int origin=ScaledTimerX(i);
             Span<float> scores=stackalloc float[128];

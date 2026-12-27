@@ -216,7 +216,7 @@ partial class Loot {
                 else {
                     stashRates.Remove(here.Vendor);
                     if(!active.TryGetValue(here.Vendor,out var saved) ||
-                        here.Inventory.Any(q=>saved.Bid(q) is int bid && bid!=q.Copper))return [];
+                        here.Inventory.Any(q=>q?.Copper is int copper && saved.Bid(q) is int bid && bid!=copper))return [];
                 }
                 foreach(var rate in stashRates.Values)
                     if(rate.End>cutoff && rate.Observed<=now && rate.Observed>=now.AddHours(-6))

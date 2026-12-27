@@ -31,6 +31,40 @@ partial class Loot {
             throw new Exception("Stash rate leaked, expired or unconfirmed");
         index.Add(bag with {Inventory=[bag.Inventory[0] with {Copper=240}]});
         if(index.Compare(b,now,stash:true).Length!=1)throw new Exception("Contradictory bag did not veto stash evidence");
+        var board=new BestQuotes();
+        foreach(var visit in new[]{a,b})
+            board.Add(visit with {Inventory=visit.Inventory.Select(q=>q with {Section="Items"}).ToArray()});
+        var missing=b.Inventory[0] with {Copper=null};
+        var partialPage=b with {Inventory=[missing,b.Inventory[1]]};
+        bool retained=board.Rates.Compare(partialPage,now,stash:true).Length==2;
+        var conflict=partialPage with {Inventory=[missing,b.Inventory[1] with {Copper=b.Inventory[1].Copper+1}]};
+        if(board.Rates.Compare(conflict,now,stash:true).Length!=0)
+            throw new Exception("Stash conflict ignored alongside missing price");
+
+        // Keep three anchors so the panel regression is independent of the fallback above.
+        var unread=new TraderQuote("Stash",4,"Bronze Key",1,null);
+        var page=b with {Inventory=[unread,..b.Inventory]};
+        var view=new TraderView(new(b.Vendor,b.Rank,TimeSpan.FromMinutes(2),[]),[],[],
+            ScrollY:null,Stash:new(page.Inventory,new(),""));
+        var bid=new Bid("Silver Key",2500,1,now.AddMinutes(2),now);
+        using var panel=new TraderPanel();
+        using var before=new Bitmap(650,500);
+        using var after=new Bitmap(650,500);
+        void Draw(Bitmap image,bool market){
+            panel.Prepare(view,0,1,page,board,null,null,now,market?new(){{bid.Name,[bid]}}:null);
+            if(panel.SelectedName!=unread.Name||panel.PlayerCount!=(market?1:0)||panel.SelectedOffer!=null)
+                throw new Exception("Unexpected stash selection or player bid");
+            using var g=Graphics.FromImage(image);
+            g.ScaleTransform(1/TraderPanel.Unit,1/TraderPanel.Unit);
+            panel.PaintVizier(g);
+        }
+        Draw(before,false);
+        Draw(after,true);
+        // Only compare the leading text, before the player filter and possible ellipsis.
+        bool stable=true;
+        for(int y=30;y<56;y++)
+            for(int x=12;x<140;x++)stable&=before.GetPixel(x,y)==after.GetPixel(x,y);
+        if(!stable||!retained)throw new Exception($"Stash warning stable={stable}, confirmed rates retained={retained}");
     }
 
     static void CheckTraderStashClips(){

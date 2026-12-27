@@ -142,6 +142,7 @@ partial class Loot {
             var best=ranks.FirstOrDefault();
             bool other=here!=null&&best.Rate>here.Rate;
             var chosen=Selection;
+            bool unverified=!buying&&InStash&&(chosen==null||ranks.Length>=2&&StashMark(chosen)==MarkKind.Listed);
             var direct=DirectOffers;
             var itemBest=direct.FirstOrDefault();
             bool byItem=direct.Length>=2;
@@ -174,7 +175,7 @@ partial class Loot {
                 betterItem?$"{itemBest.Vendor} pays {itemBest.Difference(chosen.Copper.Value,false)} more":
                 byItem?(direct[1].Copper==itemBest.Copper?"Joint highest offer for this item":"Sell here · Best offer for this item"):
                 InStash&&chosen==null?ItemStatus():
-                InStash&&ranks.Length>=2&&StashMark(chosen)==MarkKind.Listed?"Cannot verify the offer for this item":
+                unverified?"Cannot verify the offer for this item":
                 here==null&&chosen==null&&!bag.InventorySeen?(view.ScrollY==null?"Show the Items header to compare offers":"Checking inventory…"):
                 here==null&&chosen==null?"Keep an item in your bag to compare offers":
                 here==null&&chosen?.Name==null?"Hover this item to identify it":
@@ -187,7 +188,7 @@ partial class Loot {
                 "Sell here   ·   "+shop.Vendor+" pays the most";
             bool showPlayers=!buying&&!comparing&&PlayerCount>0;
             int? band=here?.Band??direct.FirstOrDefault(b=>b.Vendor==shop.Vendor)?.Band;
-            bool arrow=Arrows&&!buying&&band.HasValue;
+            bool arrow=Arrows&&!buying&&!unverified&&band.HasValue;
             if(arrow)RateIcon(band.Value,322,14);
             int lead=arrow?338:321;
             string sub=shop.Vendor+"   ·   Rep "+shop.Rank;
@@ -197,11 +198,11 @@ partial class Loot {
             else if(buying)sub+=$"   ·   {known}/{stock.Length} matched";
             else if(byItem)sub+=$"   ·   This item · {direct.Length} shops";
             else if(here==null&&arrow)sub+="   ·   This item";
-            else if(ranks.Length>1)sub+=$"   ·   {rank} of {ranks.Length}"+(!other&&ranks.Any(r=>r.Community)?"   ·   Est.":"");
+            else if(!unverified&&ranks.Length>1)sub+=$"   ·   {rank} of {ranks.Length}"+(!other&&ranks.Any(r=>r.Community)?"   ·   Est.":"");
             TextAt(sub,lead,0,568-lead,Tabs,dim,12);
             if(showPlayers){
-                if(!byItem && (here==null || ranks.Length<=1))title=pending??"Check this item at another trader";
-                else if(!byItem&&!other)title=ranks[1].Rate==here.Rate?"Joint highest rate":"Sell here · Highest trader offer";
+                if(!unverified&&!byItem && (here==null || ranks.Length<=1))title=pending??"Check this item at another trader";
+                else if(!unverified&&!byItem&&!other)title=ranks[1].Rate==here.Rate?"Joint highest rate":"Sell here · Highest trader offer";
                 var link=PlayerFilter;
                 MarketIcon(g,link.X+5,Tabs+5,18);
                 TextAt(playersOnly?"Show all items":PlayerCount==1?"1 item has a higher player offer":
@@ -209,7 +210,7 @@ partial class Loot {
                 TextAt(playersOnly?"×":"›",link.Right-14,Tabs-1,14,Details-Tabs,playerBlue,16,true);
             }
             int bx=comparing?525:553;
-            if((other||betterItem)&&!buying&&RateSource!=null){
+            if(!unverified&&(other||betterItem)&&!buying&&RateSource!=null){
                 if(showPlayers){
                     TextAt(title,12,Tabs,PlayerFilter.X-19,15,ink,13,true);
                     TextAt(RateSource,12,Tabs+14,PlayerFilter.X-19,13,dim,11);
@@ -243,7 +244,7 @@ partial class Loot {
                         Metric("LAST HERE",diff.Previous,ink,108);
                     }
                     else if(betterItem)Metric(itemBest.Vendor.ToUpperInvariant(),itemBest.Copper,ink,108);
-                    else if(!buying&&other&&(!InStash||StashMark(chosen)!=MarkKind.Listed))
+                    else if(!buying&&other&&!unverified)
                         Metric(best.Vendor.ToUpperInvariant(),best.Bid(chosen),ink,108);
                     Metric(buying?"ASK":"HERE",chosen.Copper,accent,108);
                     int width=stop-51;
@@ -298,7 +299,7 @@ partial class Loot {
                         if(Arrows)RateIcon(t.Band,21,y+LineH/2);
                         TextAt((i+1)+"   "+t.Vendor+(t.Community?"  · est.":""),Arrows?38:14,y,Arrows?240:258,LineH,sel?accent:ink);
                         TextAt(sel?"Here":t.DifferenceLabel(here,true),283,y,142,LineH,t.Rate>here.Rate?green:dim,14,false,true);
-                        Cash(sel?chosen?.Copper:t.Bid(chosen),626,y+LineH/2,sel?accent:ink);
+                        Cash(sel?chosen?.Copper:unverified?null:t.Bid(chosen),626,y+LineH/2,sel?accent:ink);
                         continue;
                     }
                     int qty=QuantityRight,offer=buying?402:other||playersOnly?488:626;
@@ -359,7 +360,7 @@ partial class Loot {
             }
             if(menu!=0){
                 string[] options=menu switch{
-                    1=>[bag?.InventorySeen!=true||bag.Source=="Screen"?"Reading inventory…":expanded?"Dock Sell list":"Large Sell list",(InStash?"Stash · ":"Inventory · ")+(Symbols==0?"Symbols":Symbols==1?"Selection":"Off"),
+                    1=>[!CanExpandSell?"Reading inventory…":expanded?"Dock Sell list":"Large Sell list",(InStash?"Stash · ":"Inventory · ")+(Symbols==0?"Symbols":Symbols==1?"Selection":"Off"),
                         "Trader arrows · "+(Arrows?"On":"Off"),"Only hints"],
                     2=>["≥ 5%","≥ 10%","≥ 15%","≥ 20%"],
                     _=>buying?["Slot order","Highest price","Name A–Z","Biggest drop"]:["Slot order","Highest price","Name A–Z"]};

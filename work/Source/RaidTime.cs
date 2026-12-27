@@ -221,7 +221,8 @@ partial class Loot
             row.minutes=run.minutes=minutes;
             lifetime=new ExtractionStats(System.Linq.Enumerable.Reverse(journal));
             RefreshStats();
-            QueuePng(lastReport,run,EarlierRaids(run));
+            // The initial save queues its PNG after applying an already confirmed clock.
+            if(!savingRun)QueuePng(lastReport,run,EarlierRaids(run));
             WriteLog("GAME TIME  "+run.id+" "+minutes+"m");
             if(raidReport is {IsDisposed:false,HasCard:true}) raidReport.ReplaceCard(LastOverlayCard());
         } catch(Exception ex) { WriteLog("GAME TIME ERROR  "+ex.Message); }

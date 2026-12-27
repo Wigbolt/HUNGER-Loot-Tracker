@@ -3170,12 +3170,12 @@ partial class Loot : Form
             if(IsDisposed || Disposing || run.id!=Path.GetFileNameWithoutExtension(logFile))return;
             ApplyJournal(rows,complete?run:null);
             if(!complete)return;
-            QueuePng(file,run,EarlierRaids(run));
             detailRun=run;
             detailsUntil=DateTime.UtcNow.AddMinutes(2);
             WriteLog("REPORT " + run.Record());
             if(minutes>=0){pendingOutcome=choice;confirmedMinutes=minutes;}
             BeginClock(run,choice);
+            QueuePng(file,run,EarlierRaids(run));
         } finally {
             savingRun=false;
             ending=wasEnding && panel==raidReport;
@@ -3934,8 +3934,14 @@ partial class Loot : Form
     enum ScanDecision { NoPanel, Reused, OpeningGrid, Covered, Rejected, Title, Suspect, Transfer, Candidate, Unchanged, Changed }
     ScanDecision Live(Bitmap frame,PanelResult ready=null)
     {
-        if(!IndependentCapture)return ScanDecision.Reused;
         bool full = ready?.FromPouch!=true && Header(frame, 88, 168);
+        if(!IndependentCapture){
+            if(hubPerf.Source=="reuse" && ReferenceEquals(frame,liveFrame) && data?.full==full){
+                hoverSample=hoverEnabled.Checked && hover.Active && hover.ActiveSlot.Contains(GridCursor);
+                RefreshExposedPrices(frame,data,full,hoverSample?hover.Previous(full,GridCursor):null);
+            }
+            return ScanDecision.Reused;
+        }
         if (!full && ready?.FromPouch!=true && !Header(frame, 1098, 674))
         {
             candidate = "";

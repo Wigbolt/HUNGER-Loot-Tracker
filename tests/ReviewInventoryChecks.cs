@@ -6,6 +6,20 @@ using System.Linq;
 
 partial class Loot {
 static void CheckReviewInventory(){
+    using(var panel=new RaidReport(IntPtr.Zero)){
+        using var first=new Bitmap(4,4);
+        using var next=new Bitmap(4,4);
+        if(panel.HasCard)throw new Exception("Card before presentation");
+        panel.ReplaceCard(first);
+        panel.ReplaceCard(first);
+        first.GetPixel(0,0);
+        panel.ReplaceCard(next);
+        try{first.GetPixel(0,0);throw new Exception("Previous card leaked");}
+        catch(ArgumentException){}
+        panel.Dispose();
+        try{next.GetPixel(0,0);throw new Exception("Final card leaked");}
+        catch(ArgumentException){}
+    }
     foreach(string name in new[]{"Bottle of Laudanum","Brass Plate","Heavy Ammunition"}){
         using var tile=PriceTile(name,106);
         foreach(var (x,y) in new[]{(32,1),(12,1),(14,14),(83,92)}){
@@ -82,7 +96,8 @@ static void CheckReviewInventory(){
         foreach(int n in new[]{7,7,17,7,7,7}){
             Read(a,0,true,TestItem(item,1,n));
             var final=a.FinalInventory(System.Windows.Forms.DialogResult.Yes,DateTime.UtcNow);
-            Console.WriteLine($"stack {n} loot {a.loot} confirmed {a.confirmedLoot} picked {a.pickupCounts.GetValueOrDefault(item)?.Added} final {final.value} partial {final.partial} status {a.status.Text}");
+            if(n==17 && (final.value!=1400 || final.finds.Single().quantity!=7 || !final.partial))
+                throw new Exception("Unconfirmed stack reached report");
             if(n==17){
                 a.hubPerf.Source="reuse";
                 Read(a,0,true,TestItem(item,1,17));

@@ -22,8 +22,8 @@ partial class Loot {
                 :e.slot>100?(data.cachedSling?"S*":"S")+(e.slot-100):e.slot.ToString();
             lines.Add(new(slot,e.item?.name??"Unknown",e.count<0?"?":e.count.ToString(),
                 // Raid coins normally settle in the pouch. Keep a possible slot match unresolved
-                    // until explicitly corrected, so it cannot also inflate the reported pouch gain.
-                    e.item==null || e.item.CoinValue!=0 || e.item.UnitPrice<0?"?":e.item.UnitPrice.ToString(),e.item?.name==KeyLabel));
+                // until explicitly corrected, so it cannot also inflate the reported pouch gain.
+                e.item==null || e.item.CoinValue!=0 || e.item.UnitPrice<0?"?":e.item.UnitPrice.ToString(),e.item?.name==KeyLabel));
         }
         rebuildGrid=true;
     }

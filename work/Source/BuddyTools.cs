@@ -227,7 +227,7 @@ partial class Loot {
         string item=id==TradeKeyId?TradeSelection(includePendingStash:true):null;
         pendingShortcut=()=>{
             if(version!=generation || displayDirty || window!=gameWindow || window!=GetForegroundWindow())return;
-            if(id==TradeKeyId && (item!=TradeSelection() || !IndependentCapture))return;
+            if(id==TradeKeyId && (item!=TradeSelection() || hubPerf.Source is "waiting" or "protected"))return;
             if(click)ClickShortcut(id);else OpenShortcut(id);
         };
     }

@@ -405,6 +405,43 @@ partial class Loot {
                 if(!ok)failed++;
                 Console.WriteLine($"{(ok?"PASS":"FAIL")} inaccessible prior weapons={weapons}");
             }
+            // Startup could not read the file. The lock may clear before the first write or only on retry.
+            foreach(bool retry in new[]{false,true}){
+                cases++;
+                var file=weapons?Storage.WeaponFile:Storage.FileName;
+                var other=weapons?Storage.FileName:Storage.WeaponFile;
+                var untouched=File.ReadAllText(other);
+                var today=DateTime.Today.AddHours(12);
+                Storage Snapshot(int n)=>new(){Used=n,Capacity=cap,Seen=today,
+                    Slots=Enumerable.Range(1,n).ToDictionary(i=>i,i=>new Stock(weapons?"Sabre":"Flour",1,price))};
+                var original=Snapshot(overflow);
+                original.History=[new(today.AddDays(-2),123,42,1,cap),new(today.AddDays(-1),234,null,2,cap),
+                    new(today.AddHours(-1),original.Vendor,null,overflow,cap)];
+                UserData.SaveJson(file,original);
+                using var locked=File.Open(file,FileMode.Open,FileAccess.Read,FileShare.None);
+                using var owner=new PreviewLauncher{marketSnapshot=new()};
+                Storage Live()=>weapons?owner.weaponStorage:owner.storage;
+                Storage Disk()=>weapons?Storage.LoadWeapons():Storage.Load();
+                bool Matches(Storage s,int n)=>s.Complete && s.Used==n && s.History.Count==3 &&
+                    s.History.Take(2).SequenceEqual(original.History.Take(2)) &&
+                    s.History.Last()==new Valuation(today,n*price,null,n,cap);
+                bool ok=Live().Capacity==0;
+                if(!retry)locked.Dispose();
+                owner.RecordStorage(Snapshot(cap),weapons);
+                owner.hubPerf.Drain();
+                ok&=owner.hubPerf.Failed==retry;
+                locked.Dispose();
+                owner.SyncStorage();
+                owner.hubPerf.Drain();
+                owner.SyncStorage();
+                var first=Disk();
+                ok&=Matches(first,cap) && Matches(Live(),cap);
+                owner.RecordStorage(Snapshot(cap-1),weapons);
+                owner.hubPerf.Drain();
+                ok&=Matches(Disk(),cap-1) && Matches(Live(),cap-1) && File.ReadAllText(other)==untouched;
+                if(!ok)failed++;
+                Console.WriteLine($"{(ok?"PASS":"FAIL")} startup history weapons={weapons} retry={retry} days={first.History.Count} next={Disk().History.Count}");
+            }
             // Exhaust one job while replacement is denied. Time is synthetic, the lock is real.
             {
                 cases++;

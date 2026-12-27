@@ -27,6 +27,8 @@ partial class Loot {
         [System.Text.Json.Serialization.JsonIgnore]
         public bool SavedScan=>FromCompleteScan==true && Complete && Cached.Count>0;
         public List<Valuation> History {get;set;}=new();
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool HistoryPending {get;set;}
         public long Vendor=>Slots.Values.Sum(s=>(long)s.Units*s.Price);
         public int Missing=>Used-Slots.Count;
         public bool Complete=>Capacity>0 && Missing==0;
@@ -51,7 +53,18 @@ partial class Loot {
             }
             return current;
         }
-        static Storage Read(string path){
+        // Only a failed startup read needs recovery. A second lock must reach the
+        // existing retry handler rather than being interpreted as an empty history.
+        public Storage ForSave(string path){
+            if(!HistoryPending)return this;
+            var prior=Read(path,recovering:true);
+            var copy=(Storage)MemberwiseClone();
+            copy.History=History.Concat(prior.History).DistinctBy(v=>v.Seen.Date)
+                .OrderBy(v=>v.Seen).TakeLast(365).ToList();
+            copy.HistoryPending=false;
+            return copy;
+        }
+        static Storage Read(string path,bool recovering=false){
             try{
                 if(File.Exists(path) && new FileInfo(path).Length<4000000){
                     var s=UserData.ReadJson<Storage>(path);
@@ -66,7 +79,10 @@ partial class Loot {
                         return s;
                     }
                 }
-            }catch(Exception e) when(e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException){}
+            }catch(Exception e) when(e is IOException or UnauthorizedAccessException){
+                if(recovering)throw;
+                return new(){HistoryPending=true};
+            }catch(System.Text.Json.JsonException){}
             return new();
         }
     }

@@ -114,14 +114,19 @@ partial class Loot {
             bids[group.Key].Where(b=>ValidOrder(b) && b.Side=="buy").OrderByDescending(b=>b.Price).ToArray()))
         .OrderByDescending(x=>x.Profit.extra).ThenByDescending(x=>x.Demand).ThenBy(x=>x.Name).ToArray();
 
-    // The writer only signals failure. Only the UI can enqueue a retry, and
+    // The writer reports recovery or failure. Only the UI can enqueue a retry, and
     // a newer save for the same tab replaces the job before the next tick.
     sealed class StorageSave(string file,Storage snapshot){
         volatile bool retry;
+        volatile Storage recovered;
         int retries;
         long next;
         public void Write(){
-            try{UserData.SaveJson(file,snapshot);}
+            try{
+                var saved=snapshot.ForSave(file);
+                UserData.SaveJson(file,saved);
+                if(saved!=snapshot)recovered=saved;
+            }
             // Replacing a file opened without delete sharing can also return access denied.
             catch(Exception e) when((e is IOException or UnauthorizedAccessException) && (e.HResult&0xffff) is 5 or 32 or 33){
                 // A lock may have hidden the existing file at startup. Never replay
@@ -131,6 +136,12 @@ partial class Loot {
             }
         }
         public void Retry(HubPerformance writer,long now){
+            // Hand the recovered history back to the UI only after the writer is done.
+            if(recovered is { } saved){
+                snapshot.History=saved.History;
+                snapshot.HistoryPending=false;
+                recovered=null;
+            }
             // Next tick, then after 3s and 6s. A permanent denial must not poll the disk forever.
             if(!retry || retries>=3 || now<next)return;
             retry=false;
@@ -149,6 +160,7 @@ partial class Loot {
             prior.Capacity==current.Capacity && current.Slots.All(p=>prior.Slots.TryGetValue(p.Key,out var old) && old==p.Value)
             ?prior:null;
         fresh=false;
+        current.HistoryPending=prior.HistoryPending;
         current.History=new(prior.History);
         if(weapons)weaponStorage=current;else storage=current;
         if(current.Complete && current.Cached.Count==0){

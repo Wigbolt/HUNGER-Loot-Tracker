@@ -317,7 +317,7 @@ partial class Loot {
             view=view with {Feedback=TraderFeedback(view,GridPoint(pointer,scale))};
             if(view.Stash==null)CheckTraderOpening(view);
             if(view.Stash==null && view.Bids!=null && traderJournal.Saved is TraderSnapshot saved && !ReferenceEquals(saved,priorSaved) && !AtReset(saved)){
-                Pilot.Remember(saved);
+                Pilot.History=historicalQuotes;
                 _=Pilot.Offer(saved);
             }
             traderPanel??=new TraderPanel(Path.Combine(Path.GetDirectoryName(positionFile),"TraderArrows.txt")){OpenOrders=name=>{
@@ -599,6 +599,7 @@ partial class Loot {
         if(traderPanel?.Visible==true)traderPanel.Hide();
     }
     void CloseTrader(){
+        StopHistoryLoad();
         pilot?.Dispose();
         pilot=null;
         traderPanel?.Dispose();

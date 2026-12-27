@@ -5,6 +5,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 
 partial class Loot {
@@ -47,7 +48,7 @@ partial class Loot {
         traderProfileVersion++;
         ClearTrader();
         traderJournal=null;
-        historicalQuotes=null;
+        StopHistoryLoad();
         traderVisited=false;
         traderRetry=0;
         pilot?.ResetProfile();
@@ -202,7 +203,7 @@ partial class Loot {
         static bool SameVisit(TraderSnapshot a,TraderSnapshot b)=>a!=null && b!=null && a.Vendor==b.Vendor &&
             a.Source==b.Source && a.Rank==b.Rank && AtReset(a)==AtReset(b) && (AtReset(a) || a.Restock==null || b.Restock==null ||
             (a.Restock.Value-b.Restock.Value).Duration()<=TimeSpan.FromSeconds(5));
-        static bool SameContents(TraderSnapshot a,TraderSnapshot b)=>SameVisit(a,b) &&
+        public static bool SameContents(TraderSnapshot a,TraderSnapshot b)=>SameVisit(a,b) &&
             a.InventorySeen==b.InventorySeen && a.Inventory.SequenceEqual(b.Inventory) && a.Stock.SequenceEqual(b.Stock);
 
         public void Observe(TraderSnapshot next,Point? pointer=null,int scrollY=0,Bitmap frame=null,int stockY=0){
@@ -339,11 +340,14 @@ partial class Loot {
         static string SavedLabel(TraderSnapshot snapshot)=>
             $"Saved locally    ·    {snapshot.Inventory.Count(q=>q.Section=="Items")} in bag    /    {snapshot.Stock.Length} stock";
 
-        public static TraderSnapshot[] Load(string directory,out int skipped,Func<string,int?> priceOf=null){
+        public static TraderSnapshot[] Load(string directory,out int skipped,Func<string,int?> priceOf=null)=>
+            Load(directory,out skipped,out _,priceOf);
+        public static TraderSnapshot[] Load(string directory,out int skipped,out bool incomplete,Func<string,int?> priceOf){
+            incomplete=false;
             skipped=0;
             priceOf??=HistoryPrices(TraderBaseCopper);
             var rows=new List<TraderSnapshot>();
-            if(Directory.Exists(directory)){
+            try{
                 foreach(var file in Directory.EnumerateFiles(directory,"*.json")){
                     try{
                         // Keep intact visits even when another entry in the array is damaged.
@@ -371,8 +375,11 @@ partial class Loot {
                         }
                     }catch(Exception e)when(e is IOException or UnauthorizedAccessException or JsonException){
                         skipped++;
+                        if(e is not JsonException)incomplete=true;
                     }
                 }
+            }catch(DirectoryNotFoundException)when(rows.Count==0 && skipped==0){
+                // First run, before the first confirmed visit creates the directory.
             }
             return rows.OrderByDescending(x=>x.Seen).ToArray();
         }
@@ -456,26 +463,81 @@ partial class Loot {
 
     TraderJournal traderJournal;
     Task<BestQuotes> historicalQuotes;
+    HistoryLoad historyLoad;
+    sealed class HistoryLoad {
+        readonly List<TraderSnapshot> pending=new();
+        BestQuotes published;
+        public readonly CancellationTokenSource Stop=new();
+        TraderSnapshot recorded;
+        public void Record(TraderSnapshot visit,Task<BestQuotes> history){
+            if(visit==null || AtReset(visit) || ReferenceEquals(recorded,visit))return;
+            recorded=visit;
+            lock(pending){
+                if(history.IsCompletedSuccessfully)Publish(history.Result);
+                if(published==null)pending.Add(visit);
+                else published.Add(visit);
+            }
+        }
+        BestQuotes Publish(BestQuotes index){
+            foreach(var visit in pending)index.Add(visit);
+            pending.Clear();
+            return published=index;
+        }
+        public async Task<BestQuotes> Read(string directory,CancellationToken cancel){
+            for(int delay=250;;delay=Math.Min(delay*2,30000)){
+                cancel.ThrowIfCancellationRequested();
+                try{
+                    var priceOf=HistoryPrices(TraderBaseCopper);
+                    var visits=TraderJournal.Load(directory,out _,out bool incomplete,priceOf);
+                    if(!incomplete)return Replay(visits,priceOf);
+                }catch(Exception e)when(e is IOException or UnauthorizedAccessException){WarnOnce("Trader comparison",e);}
+                // A missing file may contain any vendor's newer rank. Never publish a partial index.
+                await Task.Delay(delay,cancel).ConfigureAwait(false);
+            }
+        }
+        public BestQuotes Replay(TraderSnapshot[] visits,Func<string,int?> priceOf){
+            TraderSnapshot[] saved;
+            lock(pending){
+                saved=pending.ToArray();
+                pending.Clear();
+            }
+            if(saved.Length!=0){
+                // A retry can already include some or all of the visits saved during loading.
+                var loaded=visits.ToLookup(s=>s.Seen);
+                visits=visits.Concat(saved.Where(s=>!loaded[s.Seen].Any(v=>v.Restock==s.Restock &&
+                    TraderJournal.SameContents(v,s)))).OrderByDescending(s=>s.Seen).ToArray();
+            }
+            var index=new BestQuotes();
+            // Replay oldest first so a sale can retain or invalidate a prior rate.
+            for(int i=visits.Length-1;i>=0;){
+                int last=i;
+                do index.Add(visits[i--],priceOf);
+                while(i>=0 && visits[i].Seen==visits[last].Seen);
+                if(last-i>1)index.Rates.CheckReloadTies(new ArraySegment<TraderSnapshot>(visits,i+1,last-i),priceOf);
+            }
+            // Only the handoff is synchronized. Disk reads and replay never block a live scan.
+            lock(pending)return Publish(index);
+        }
+    }
+    void StopHistoryLoad(){
+        historyLoad?.Stop.Cancel();
+        historyLoad?.Stop.Dispose();
+        historyLoad=null;
+        historicalQuotes=null;
+    }
+    Task<BestQuotes> StartHistoryLoad(string directory){
+        var load=historyLoad??=new HistoryLoad();
+        if(historicalQuotes==null){
+            var token=load.Stop.Token;
+            historicalQuotes=Task.Run(()=>load.Read(directory,token),token);
+        }
+        return historicalQuotes;
+    }
     long nextTraderInventory;
     string TraderFeedback(TraderView view,Point cursor,long? tick=null){
         var directory=HistoryDirectory;
         traderJournal??=new(directory);
-        historicalQuotes??=Task.Run(()=>{
-            var index=new BestQuotes();
-            try{
-                var priceOf=HistoryPrices(TraderBaseCopper);
-                // Replay oldest first, just like live scans. A sale can leave too few bids
-                // to infer a rate, but the remaining bids can still invalidate an earlier one.
-                var visits=TraderJournal.Load(directory,out _,priceOf);
-                for(int i=visits.Length-1;i>=0;){
-                    int last=i;
-                    do index.Add(visits[i--],priceOf);
-                    while(i>=0 && visits[i].Seen==visits[last].Seen);
-                    if(last-i>1)index.Rates.CheckReloadTies(new ArraySegment<TraderSnapshot>(visits,i+1,last-i),priceOf);
-                }
-            }catch(Exception e)when(e is IOException or UnauthorizedAccessException){WarnOnce("Trader comparison",e);}
-            return index;
-        });
+        StartHistoryLoad(directory);
         if(view.Stash!=null)return view.Stash.Status;
         // A missing clock can last for the entire visit. Only the on-screen
         // list may use these frames. Restart confirmation when the clock returns.
@@ -490,6 +552,7 @@ partial class Loot {
             if(!traderRefreshUsed || view.ScrollY!=null || traderJournal.Status==null)
                 nextTraderInventory=(tick??Environment.TickCount64)+(traderJournal.Status==null?120:550);
         }
+        historyLoad.Record(traderJournal.Saved,historicalQuotes);
         traderJournal.TrackTitles(view,cursor,traderFrame,ref traderTitle,ref inventoryTitle);
         traderPanel?.ExpireLateTitles(traderJournal.Display);
         if(view.ScrollY==null)return "Waiting for inventory…";
@@ -499,7 +562,6 @@ partial class Loot {
         if(saved.Vendor!=view.Shop.Vendor || saved.Rank!=view.Shop.Rank)return checking;
         if(historicalQuotes.IsCompletedSuccessfully){
             var index=historicalQuotes.Result;
-            index.Add(saved);
             var ask=view.Rows.FirstOrDefault(r=>r.Hovered);
             // The cursor can reach the bag after the shop hover was captured.
             if(ask!=null)return index.Compare(true,ask.Name,ask.Quantity,ask.Copper)??traderJournal.Status??checking;

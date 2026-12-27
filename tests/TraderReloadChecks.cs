@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Threading;
+using System.Threading.Tasks;
 
 partial class Loot {
     static void CheckHistoryPrices(string directory){
@@ -137,6 +138,107 @@ partial class Loot {
         return ok&&direct?0:1;
     }
 
+    static void CheckHistoryRecovery(string folder){
+        using var app=new PreviewLauncher();
+        app.traderProfile="Main";
+        var clock=new SyncClock();
+        var now=clock.GetUtcNow();
+        var first=new TraderSnapshot(now.AddMinutes(-3),"Live","Recovery",1,now.AddHours(1),[],[]);
+        var newer=first with {Rank=2,Seen=now.AddMinutes(-2)};
+        var file=Path.Combine(app.HistoryDirectory,"newest.json");
+        UserData.SaveJson(Path.Combine(app.HistoryDirectory,"older.json"),new[]{first});
+        UserData.SaveJson(file,new[]{newer});
+        UserData.Write(Path.Combine(app.HistoryDirectory,"broken.json"),"{");
+        var quote=new PilotResult(first.Vendor,1,now.AddHours(1).ToUnixTimeSeconds(),100,2,[]);
+        UserData.SaveJson(Path.Combine(folder,"quotes.json"),new {Received=now,Rows=new[]{quote,quote with {Rank=2}}});
+        using var wire=new PilotFixture{Offline=true};
+        using var pilot=app.pilot=new TraderPilot(folder,new HttpClient(wire,false),clock);
+        void Visit(string name,int rank){
+            var view=new TraderView(new(name,rank,TimeSpan.FromMinutes(30),[]),[],[]);
+            app.TraderFeedback(view,Point.Empty);
+            app.TraderFeedback(view,Point.Empty);
+            if(app.traderJournal.Saved?.Rank!=rank)throw new Exception("Missing live visit");
+            app.ClearTrader();
+        }
+        using(File.Open(file,FileMode.Open,FileAccess.Read,FileShare.None)){
+            var partial=TraderJournal.Load(app.HistoryDirectory,out int skipped,out bool incomplete,null);
+            if(!incomplete || skipped<2 || !partial.Any(s=>s.Vendor==first.Vendor && s.Rank==1))throw new Exception("Missing partial history signal");
+            var loading=app.LoadPilotRanks();
+            Visit("During lock",1);
+            if(loading.Wait(350) || pilot.Hint("Gold Key")!=null)
+                throw new Exception("Locked newest file revived an old rank");
+        }
+        var index=app.historicalQuotes.WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+        if(index.Rates.Rank(first.Vendor)!=2 || index.Rates.Rank("During lock")!=1 ||
+            pilot.Hint("Gold Key")?.Contains("Recovery R2")!=true)throw new Exception("Unlock did not restore both consumers");
+
+        // Freeze the read after enumeration. A visit must survive leaving before publication.
+        app.StopHistoryLoad();
+        var gate=new TaskCompletionSource<BestQuotes>();
+        app.historicalQuotes=gate.Task;
+        Visit("Delayed",1);
+        Visit("Changed",1);
+        Visit("Changed",2);
+        gate.SetResult(new BestQuotes());
+        Visit("Next",1);
+        var rates=gate.Task.Result.Rates;
+        if(rates.Rank("Delayed")!=1 || rates.Rank("Changed")!=2 || rates.Rank("Next")!=1)
+            throw new Exception("Lost a confirmed visit during history load");
+
+        using(File.Open(file,FileMode.Open,FileAccess.Read,FileShare.None)){
+            app.StopHistoryLoad();
+            var pending=app.LoadPilotRanks();
+            Visit("Main only",1);
+            app.SwitchTraderProfile("Second");
+            try{pending.WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();throw new Exception("Old load survived switch");}
+            catch(OperationCanceledException){}
+            var second=app.historicalQuotes.WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+            if(second.Rates.Rank("Main only")!=null || pilot.Hint("Gold Key")!=null || pilot.History!=app.historicalQuotes)
+                throw new Exception("Profile leaked pending history");
+        }
+        if(wire.Reads+wire.Attempts!=0)throw new Exception("Unexpected pilot traffic");
+        Console.WriteLine("PASS delayed visits, changing rank, partial read, unlock, corrupt file and profile switch");
+    }
+
+    static void CheckHoverTies(string folder){
+        var clock=new SyncClock();
+        var now=clock.GetUtcNow();
+        var key=new TraderQuote("Items",1,"Gold Key",1,2560);
+        var visit=new TraderSnapshot(now.AddMinutes(-1),"Live","Louis",1,now.AddHours(1),[key],[]);
+        var quote=new PilotResult("Louis",1,now.AddHours(1).ToUnixTimeSeconds(),100,2,[]);
+        UserData.SaveJson(Path.Combine(folder,"quotes.json"),new {Received=now,Rows=new[]{quote}});
+        using var wire=new PilotFixture{Offline=true};
+        using var pilot=new TraderPilot(folder,new HttpClient(wire,false),clock);
+        foreach(var other in new[]{visit with {Rank=2},visit with {Inventory=[key with {Copper=2048}]},visit with {}})
+        foreach(bool reverse in new[]{true,false}){
+            var load=new HistoryLoad();
+            var index=load.Replay(reverse?[other,visit]:[visit,other],TraderBaseCopper);
+            pilot.History=Task.FromResult(index);
+            bool agree=other==visit;
+            if((index.Rates.Rank("Louis")==1)!=agree || (pilot.Hint("Gold Key")!=null)!=agree)
+                throw new Exception("Hint and comparison disagree on tied evidence");
+            index.Add(visit with {Seen=now});
+            if(pilot.Hint("Gold Key")==null)throw new Exception("Fresh visit did not resolve tie");
+            load.Stop.Dispose();
+        }
+        Console.WriteLine("PASS hover and panel agree on tied ranks, bids, repeats and newer evidence");
+    }
+
+    static void CheckHistoryFonts(){
+        for(int i=0;i<3;i++){
+            using var book=TraderBook([],0);
+            Font[] fonts=[book.Font,book.Controls.OfType<System.Windows.Forms.Label>().Single(l=>l.Text=="Trader history").Font,
+                book.Controls.OfType<System.Windows.Forms.ListView>().Single().Font];
+            foreach(var font in fonts)_=font.GetHeight(96);
+            book.Dispose();
+            foreach(var font in fonts){
+                try{_=font.GetHeight(96);throw new Exception("History font survived form disposal");}
+                catch(ArgumentException){}
+            }
+        }
+        Console.WriteLine("PASS repeated history form disposal releases all three fonts");
+    }
+
     public static int CheckTraderReload(){
         FixtureInput.GuardBenchmark();
         if(positionFile!=Path.Combine(AppContext.BaseDirectory,"reload","position.txt"))
@@ -208,6 +310,9 @@ partial class Loot {
         CheckRetainedRateOnReload();
         failures+=CheckTiedBidsOnReload();
         CheckTraderProfileUnlock();
+        CheckHistoryFonts();
+        CheckHoverTies(folder);
+        CheckHistoryRecovery(folder);
         return failures==0?0:1;
     }
 }

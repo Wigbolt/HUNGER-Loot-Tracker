@@ -720,15 +720,16 @@ partial class Loot {
         Check(pilot.Configured&&!File.Exists(idPath),"read without an ID");
         Check(transport.Reads==1 && transport.Writes==0,"read-only and throttling");
         Check(pilot.Hint("Gold Key")==null,"unknown rank");
-        pilot.Remember(visit);
+        pilot.History=Task.FromResult(new BestQuotes());
+        pilot.History.Result.Add(visit);
         Check(pilot.Hint("Gold Key")==null,"recording is not a personal rank");
         var local=Fresh();
         Check(!CommunityPrices([local with {Source="Recording"}],[],true,"Gold Key",local.Seen).Any(),"Recording as live estimate");
         Check(CommunityPrices([local],[],true,"Gold Key",local.Seen).Single().Inventory.Single().Copper==3238,"Local estimate");
-        pilot.Remember(local);
+        pilot.History.Result.Add(local);
         Check(pilot.Hint("Gold Key")?.Contains("32s 38c")==true,"loot estimate");
-        pilot.Remember(local with {Rank=1,Seen=local.Seen.AddSeconds(1)});
-        pilot.Remember(local);
+        pilot.History.Result.Add(local with {Rank=1,Seen=local.Seen.AddSeconds(1)});
+        pilot.History.Result.Add(local);
         Check(pilot.Hint("Gold Key")==null,"other reputation");
         var display=CommunityPrices(recordings,pilot.Prices,false,"Gold Key",DateTimeOffset.UtcNow).Single();
         Check(display.Inventory.Single(x=>x.Name=="Gold Key").Copper==3238 &&
@@ -777,7 +778,8 @@ partial class Loot {
         TraderPilot OpenHints()=>new(Path.Combine(tmp,"hints"),new HttpClient(wire,false),clock);
         using(var hints=OpenHints()){
             hints.Configure(1);
-            hints.Remember(small);
+            hints.History=Task.FromResult(new BestQuotes());
+            hints.History.Result.Add(small);
             void Update(params PilotResult[] rows){
                 wire.Response=JsonSerializer.Serialize(rows,JsonSerializerOptions.Web);
                 hints.Refresh().GetAwaiter().GetResult();
@@ -787,14 +789,15 @@ partial class Loot {
             clock.Advance(301);
             Update(high with {Roll=80});
             Check(hints.Hint("Gold Key")?.Contains("20s 48c")==true,"corrected hint after refresh");
-            hints.Remember(other);
+            hints.History.Result.Add(other);
             clock.Advance(301);
             Update(high,high with {Vendor="Louis",Roll=100});
             Check(hints.Hint("Silver Key")?.Contains("Louis R1")==true,"best compatible hint after refresh");
         }
         using(var hints=OpenHints()){
-            hints.Remember(small);
-            hints.Remember(other);
+            hints.History=Task.FromResult(new BestQuotes());
+            hints.History.Result.Add(small);
+            hints.History.Result.Add(other);
             Check(hints.Hint("Gold Key")?.Contains("Louis R1")==true,"conflicting hint after reload");
             clock.Advance(301);
             Check(hints.Hint("Gold Key")?.Contains("Eloise R1")==true,"expired bid still blocks hint");

@@ -116,6 +116,8 @@ partial class Loot {
                 latest.Remove(group.Key);
             }
         }
+        public bool Allows(PilotResult row,DateTimeOffset now)=>
+            latest.TryGetValue(row.Vendor,out var visit) && visit.Allows(row,now);
         public int? Rank(string vendor)=>latest.GetValueOrDefault(vendor)?.Snapshot.Rank;
         static bool CurrentBids(TraderSnapshot s,DateTimeOffset now)=>
             s.InventorySeen && s.Rank is >=1 and <=4 && s.Restock is DateTimeOffset end &&
@@ -231,8 +233,7 @@ partial class Loot {
                 Math.Abs((current.End-here.Restock.Value).TotalSeconds)>5)return [];
             if(remote!=null){
                 foreach(var p in remote){
-                    if(active.ContainsKey(p.Vendor)||!latest.TryGetValue(p.Vendor,out var visit)||
-                        !visit.Allows(p,now))continue;
+                    if(active.ContainsKey(p.Vendor)||!Allows(p,now))continue;
                     active[p.Vendor]=new(p.Vendor,p.Rank,p.Roll.Value,DateTimeOffset.FromUnixTimeSeconds(p.Until),true,p.RollReceived);
                 }
             }

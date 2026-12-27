@@ -55,15 +55,13 @@ partial class Loot {
         bool cachePending;
         string PendingFile=>Path.Combine(folder,"pending.json");
         readonly Dictionary<(string Vendor,int Rank),Pending> sent=new();
-        readonly Dictionary<string,TraderRates.LocalVisit> visits=new();
-        public void Remember(TraderSnapshot s){
-            if(TimedLive(s) && s.Rank is >=1 and <=4 &&
-                (!visits.TryGetValue(s.Vendor,out var old) || s.Seen>=old.Seen))visits[s.Vendor]=new(s);
-        }
+        public Task<BestQuotes> History {get;set;}
         public string Hint(string name){
             if(Mode==0 || string.IsNullOrEmpty(name) || Prices is not {Length:>0} candidates)return null;
+            if(History?.IsCompletedSuccessfully!=true)return null;
+            var rates=History.Result.Rates;
             var now=Now;
-            return BestHint(name,candidates.Where(v=>visits.TryGetValue(v.Vendor,out var visit) && visit.Allows(v,now)));
+            return BestHint(name,candidates.Where(v=>rates.Allows(v,now)));
         }
         internal static string BestHint(string name,IEnumerable<PilotResult> eligible){
             if(TraderBaseCopper(name) is not int price)return null;
@@ -219,7 +217,7 @@ partial class Loot {
         }
         public void ResetProfile(){
             // Consent, installation identity and submission cooldowns belong to the PC.
-            visits.Clear();
+            History=null;
             ResetSession();
         }
         void ResetSession(){
@@ -495,13 +493,11 @@ partial class Loot {
     }
 
     TraderPilot pilot;
-    async Task LoadPilotRanks(){
+    Task LoadPilotRanks(){
         try{
-            int version=traderProfileVersion;
-            string directory=HistoryDirectory;
-            var latest=await Task.Run(()=>TraderJournal.Load(directory,out _).Where(TimedLive).DistinctBy(x=>x.Vendor).ToArray());
-            if(pilot!=null && version==traderProfileVersion)foreach(var row in latest)pilot.Remember(row);
+            if(pilot!=null)return pilot.History=StartHistoryLoad(HistoryDirectory);
         }catch(Exception e)when(e is IOException or UnauthorizedAccessException){WarnOnce("Trader ranks",e);}
+        return Task.CompletedTask;
     }
     static void PilotOptions(Form owner,TraderPilot pilot){
         using var form=new BuddyDialog{Text=Brand+"  /  Community prices",ForeColor=AtlasPaper,BackColor=AtlasInk,

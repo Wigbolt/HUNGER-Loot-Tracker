@@ -9,7 +9,7 @@ partial class Loot {
     void ShowTraderHistory(){
         try{
             var history=TraderJournal.Load(HistoryDirectory,out int skipped);
-            foreach(var latest in history.Where(TimedLive).DistinctBy(x=>x.Vendor))Pilot.Remember(latest);
+            Pilot.History=StartHistoryLoad(HistoryDirectory);
             using var book=TraderBook(history,skipped,Pilot);
             book.ShowDialog(this);
         }catch(Exception e)when(e is IOException or UnauthorizedAccessException){
@@ -25,11 +25,14 @@ partial class Loot {
             titles.Add(s);
             return s with {Stock=s.Stock.Select(q=>titles.DisplayOffer(s,q)).ToArray()};
         }).Reverse().ToArray();
+        var bodyFont=new Font("Segoe UI",10f);
+        var headingFont=new Font("Georgia",19f);
+        var tableFont=new Font("Segoe UI",10.5f);
         var book=new Form{Text="HUNGER Buddy   /   Trader history",BackColor=AtlasInk,ForeColor=Paper,
             StartPosition=FormStartPosition.CenterParent,MinimizeBox=false,ClientSize=new(1020,668),
-            MinimumSize=new Size(880,490),Font=new Font("Segoe UI",10f)};
+            MinimumSize=new Size(880,490),Font=bodyFont};
         var heading=new Label{Text="Trader history",Bounds=new(22,16,360,38),ForeColor=Gold,
-            Font=new Font("Georgia",19f)};
+            Font=headingFont};
         var summary=new Label{Bounds=new(386,16,608,38),TextAlign=ContentAlignment.MiddleRight,
             ForeColor=DashMuted,Anchor=AnchorStyles.Top|AnchorStyles.Right};
         ComboBox Filter(int x,int width,params string[] items){
@@ -48,7 +51,7 @@ partial class Loot {
             BackColor=DashPanel,ForeColor=Paper,Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right};
         var table=new ListView{View=View.Details,FullRowSelect=true,HideSelection=false,MultiSelect=false,
             Bounds=new(24,120,970,470),Anchor=AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Top|AnchorStyles.Bottom,
-            BackColor=DashPanel,ForeColor=Paper,BorderStyle=BorderStyle.None,Font=new Font("Segoe UI",10.5f)};
+            BackColor=DashPanel,ForeColor=Paper,BorderStyle=BorderStyle.None,Font=tableFont};
         foreach(var (label,w) in new[]{("Item",218),("Badge",67),("Bid",115),("Trader",168),("Rep",54),
             ("Slot",112),("Observed",151),("Source",95),("Restock",150)})
             table.Columns.Add(label,w);
@@ -116,7 +119,12 @@ partial class Loot {
         var timer=new System.Windows.Forms.Timer{Interval=30000};
         timer.Tick+=delegate{if(range.SelectedIndex>=4)RefreshPilot();};
         book.Shown+=delegate{timer.Start();RefreshPilot();};
-        book.Disposed+=delegate{timer.Dispose();};
+        book.Disposed+=delegate{
+            timer.Dispose();
+            tableFont.Dispose();
+            headingFont.Dispose();
+            bodyFont.Dispose();
+        };
         side.SelectedIndexChanged+=delegate{Populate();};
         range.SelectedIndexChanged+=delegate{Populate();};
         vendor.SelectedIndexChanged+=delegate{Populate();};

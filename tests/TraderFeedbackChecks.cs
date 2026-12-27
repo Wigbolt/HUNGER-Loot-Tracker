@@ -19,7 +19,8 @@ partial class Loot {
             var quote=new PilotResult("Eloise",1,now.AddHours(1).ToUnixTimeSeconds(),110,2,[]);
             UserData.SaveJson(Path.Combine(folder.FullName,"quotes.json"),new {Received=now,Rows=new[]{quote}});
             using var pilot=app.pilot=new TraderPilot(folder.FullName,new HttpClient(wire,false),clock);
-            pilot.Remember(new(now,"Live","Eloise",1,now.AddHours(1),[],[]));
+            pilot.History=Task.FromResult(new BestQuotes());
+            pilot.History.Result.Add(new(now,"Live","Eloise",1,now.AddHours(1),[],[]));
             if(pilot.Hint("Gold Key")==null)throw new Exception("Missing fixture hint");
             var cursor=new Point(1312,733);
             var ask=new TraderRow(0,"Bronze Key",5,460,true);

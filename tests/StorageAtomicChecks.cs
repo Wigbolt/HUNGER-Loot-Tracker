@@ -344,6 +344,108 @@ partial class Loot {
             if(!ok)failed++;
             Console.WriteLine($"{(ok?"PASS":"FAIL")} overflow weapons={weapons} {used}/{cap} saved={saved.Slots.Count}");
         }
+        foreach(var (weapons,overflow,cap) in new[]{(false,290,264),(true,56,30)}){
+            // A stable grid will not publish again just because the file was unlocked.
+            foreach(bool newer in new[]{false,true}){
+                cases++;
+                using var owner=new PreviewLauncher{marketSnapshot=new(),storageGeneral=!weapons};
+                owner.storageScan=owner.StartStorageScan(weapons);
+                var file=weapons?Storage.WeaponFile:Storage.FileName;
+                var other=weapons?Storage.FileName:Storage.WeaponFile;
+                var untouched=File.ReadAllText(other);
+                Storage Disk()=>weapons?Storage.LoadWeapons():Storage.Load();
+                Storage Live()=>weapons?owner.weaponStorage:owner.storage;
+                void Frame(int n){
+                    owner.workEpoch=owner.storageEpoch;
+                    owner.storageWork=Task.FromResult(new Shelf(n,cap,Enumerable.Range(1,n)
+                        .ToDictionary(i=>i,i=>new Stock(weapons?"Sabre":"Flour",1,price))));
+                    owner.ConsumeStorage(Environment.TickCount64);
+                    owner.hubPerf.Drain();
+                }
+                Frame(overflow);Frame(overflow);
+                var saved=Disk();
+                bool ok=saved.Complete && saved.Used==overflow && !owner.hubPerf.Failed;
+                using(File.Open(file,FileMode.Open,FileAccess.Read,FileShare.Read)){
+                    Frame(cap);
+                    ok&=Live().Used==overflow;
+                    Frame(cap);
+                    ok&=Live().Complete && Live().Used==cap && Disk().Used==overflow;
+                }
+                int expected=newer?cap-1:cap;
+                Frame(expected);Frame(expected);
+                owner.RestartStorage();
+                owner.storageGeneral=weapons;
+                owner.stashVisible=false;
+                owner.SyncStorage();
+                owner.hubPerf.Drain();
+                var actual=Disk();
+                ok&=actual.Complete && actual.Used==expected && actual.Capacity==cap &&
+                    actual.Slots.Keys.Max()==expected && actual.History.Last().Vendor==expected*price &&
+                    File.ReadAllText(other)==untouched;
+                if(!ok)failed++;
+                Console.WriteLine($"{(ok?"PASS":"FAIL")} unlock {overflow}/{cap} newer={newer} disk={actual.Used} expected={expected}");
+            }
+            // If startup could not read the previous save, a retry of an incomplete
+            // observation must not overwrite an unknown full snapshot on unlock.
+            {
+                cases++;
+                var file=weapons?Storage.WeaponFile:Storage.FileName;
+                var original=File.ReadAllText(file);
+                var prior=weapons?Storage.LoadWeapons():Storage.Load();
+                using var locked=File.Open(file,FileMode.Open,FileAccess.Read,FileShare.None);
+                using var owner=new PreviewLauncher{marketSnapshot=new()};
+                var partial=new Storage{Used=prior.Used,Capacity=cap,Seen=DateTime.Now,Slots=new(prior.Slots)};
+                partial.Slots.Remove(prior.Used);
+                owner.RecordStorage(partial,weapons);
+                owner.hubPerf.Drain();
+                locked.Dispose();
+                owner.SyncStorage();
+                owner.hubPerf.Drain();
+                bool ok=owner.hubPerf.Failed && File.ReadAllText(file)==original;
+                if(!ok)failed++;
+                Console.WriteLine($"{(ok?"PASS":"FAIL")} inaccessible prior weapons={weapons}");
+            }
+            // Exhaust one job while replacement is denied. Time is synthetic, the lock is real.
+            {
+                cases++;
+                using var owner=new PreviewLauncher{marketSnapshot=new()};
+                var file=weapons?Storage.WeaponFile:Storage.FileName;
+                var original=File.ReadAllText(file);
+                Storage Snapshot(int n)=>new(){Used=n,Capacity=cap,Seen=DateTime.Now,
+                    Slots=Enumerable.Range(1,n).ToDictionary(i=>i,i=>new Stock(weapons?"Sabre":"Flour",1,price))};
+                void Retry(long now){
+                    (weapons?owner.weaponSave:owner.generalSave).Retry(owner.hubPerf,now);
+                    owner.hubPerf.Drain();
+                }
+                using(File.Open(file,FileMode.Open,FileAccess.Read,FileShare.Read)){
+                    owner.RecordStorage(Snapshot(overflow),weapons);
+                    owner.hubPerf.Drain();
+                    for(int i=1;i<=10;i++)Retry(i*60000L);
+                }
+                Retry(660000);
+                bool ok=owner.hubPerf.Failed && File.ReadAllText(file)==original;
+                owner.RecordStorage(Snapshot(cap),weapons);
+                owner.hubPerf.Drain();
+                var saved=weapons?Storage.LoadWeapons():Storage.Load();
+                ok&=saved.Complete && saved.Used==cap;
+                if(!ok)failed++;
+                Console.WriteLine($"{(ok?"PASS":"FAIL")} bounded retries and fresh save weapons={weapons}");
+            }
+            cases++;
+            app.storageScan=app.StartStorageScan(weapons);
+            app.workEpoch=app.storageEpoch;
+            var late=new TaskCompletionSource<Shelf>();
+            app.storageWork=late.Task;
+            app.RestartStorage();
+            app.storageGeneral=weapons;
+            app.storageScan=app.StartStorageScan(!weapons);
+            late.SetException(new IOException("old tab"));
+            try{app.ConsumeStorage(1000);}
+            catch(IOException e){app.StorageFailure(e,1000);}
+            bool ignored=app.storageWork==null && app.storageHint==null && !app.storageScan.Verifying;
+            if(!ignored)failed++;
+            Console.WriteLine($"{(ignored?"PASS":"FAIL")} late fault weapons={weapons} hint={app.storageHint}");
+        }
         Console.WriteLine($"StorageAtomic passed={cases-failed}/{cases} failed={failed}");
         return failed==0?0:1;
     }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
+using System.IO;
 using System.Linq;
 using System.Drawing;
 using System.Threading.Tasks;
@@ -113,6 +114,31 @@ partial class Loot {
             bids[group.Key].Where(b=>ValidOrder(b) && b.Side=="buy").OrderByDescending(b=>b.Price).ToArray()))
         .OrderByDescending(x=>x.Profit.extra).ThenByDescending(x=>x.Demand).ThenBy(x=>x.Name).ToArray();
 
+    // The writer only signals failure. Only the UI can enqueue a retry, and
+    // a newer save for the same tab replaces the job before the next tick.
+    sealed class StorageSave(string file,Storage snapshot){
+        volatile bool retry;
+        int retries;
+        long next;
+        public void Write(){
+            try{UserData.SaveJson(file,snapshot);}
+            // Replacing a file opened without delete sharing can also return access denied.
+            catch(Exception e) when((e is IOException or UnauthorizedAccessException) && (e.HResult&0xffff) is 5 or 32 or 33){
+                // A lock may have hidden the existing file at startup. Never replay
+                // a partial or cached estimate over a potentially complete save.
+                retry=snapshot.Complete && snapshot.Cached.Count==0;
+                throw;
+            }
+        }
+        public void Retry(HubPerformance writer,long now){
+            // Next tick, then after 3s and 6s. A permanent denial must not poll the disk forever.
+            if(!retry || retries>=3 || now<next)return;
+            retry=false;
+            next=now+(3000L<<retries++);
+            writer.Enqueue(Write);
+        }
+    }
+    StorageSave generalSave,weaponSave;
     void RecordStorage(Storage current,bool weapons=false){
         // Keep showing live progress, but compare every partial page with the last
         // complete save until a confirmed slot or the occupancy badge contradicts it.
@@ -135,8 +161,11 @@ partial class Loot {
             if(history.Count>365)history.RemoveRange(0,history.Count-365);
         }
         // Published scans are immutable. Reuse the ordered writer drained on exit.
-        string file=weapons?Storage.WeaponFile:Storage.FileName;
-        if(retained==null)hubPerf.Enqueue(()=>UserData.SaveJson(file,current));
+        if(retained==null){
+            var save=new StorageSave(weapons?Storage.WeaponFile:Storage.FileName,current);
+            if(weapons)weaponSave=save;else generalSave=save;
+            hubPerf.Enqueue(save.Write);
+        }
         WriteLog($"STASH slots={current.Slots.Count}/{current.Used} capacity={current.Capacity} subtotal={current.Vendor} cached={current.Cached.Count} tab={(weapons?"weapons":"general")}");
         RefreshStorageViews();
     }
@@ -181,8 +210,8 @@ partial class Loot {
     void ConsumeStorage(long now){
         if(storageWork?.IsCompleted==true){
             var done=storageWork;storageWork=null;
-            var frame=done.GetAwaiter().GetResult();
             if(workEpoch==storageEpoch){
+                var frame=done.GetAwaiter().GetResult();
                 if(storageSource!=storageScan.CapacitySource){
                     storageSource=storageScan.CapacitySource;
                     WriteLog("STASH capacity reader="+storageSource);
@@ -200,7 +229,7 @@ partial class Loot {
                     lastStorageLog=now;
                 }
                 storagePaused=badStorage>=3 || storageScan.Verifying || storageScan.Current.Capacity==0;
-            }
+            }else _=done.Exception; // Observe discarded faults without pausing the new tab.
         }
     }
     StorageScan StartStorageScan(bool weapons){
@@ -210,6 +239,8 @@ partial class Loot {
     }
     void SyncStorage(){
         long now=Environment.TickCount64;
+        generalSave?.Retry(hubPerf,now);
+        weaponSave?.Retry(hubPerf,now);
         if(!stashVisible && storageKey && hubPerf.Source=="waiting" && now-lastStorage<750 &&
            (HubOnly || stashEvidence.Confirmed) && setup.MyStash){
             stashVisible=true;

@@ -29,7 +29,16 @@ partial class Loot {
     }
     void DeleteExpedition(Form owner,Expedition run)
     {
-        if(ending || journalError || !journal.Contains(run)) return;
+        if(ending || !journal.Contains(run))return;
+        if(journalError){
+            // The old selection must never authorize deletion from the refreshed list.
+            RefreshJournal();
+            if(owner?.Visible==true)MessageBox.Show(owner,journalError?
+                "History is still unavailable. Nothing was deleted. Try again later.":
+                "History refreshed. Nothing was deleted. Select the expedition again to delete it.",
+                "Expedition history");
+            return;
+        }
         using(var prompt=DeletePrompt(run))
             if(prompt.ShowDialog(owner)!=DialogResult.Yes) return;
         try { RemoveSavedRun(run); }

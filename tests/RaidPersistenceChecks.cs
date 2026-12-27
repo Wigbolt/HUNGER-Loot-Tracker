@@ -229,8 +229,34 @@ partial class Loot
                 reopened.journal[0] is {value:45,minutes:4} && File.ReadAllLines(path).Length==2,
                 "Lock after append lost the journal or confirmed XP time");
             Require(finishing.journalError,"Deletion enabled on potentially stale history");
+            // The first delete request after a failed reload may only refresh the list.
+            var selected=finishing.journal[0];
+            string before=File.ReadAllText(path);
+            using(var held=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.None)){
+                finishing.DeleteExpedition(finishing,selected);
+                Require(finishing.journalError && finishing.journal.Count==2 && finishing.journal[0]==selected,
+                    "Retrying a locked journal discarded the visible history");
+            }
+            finishing.DeleteExpedition(finishing,selected);
+            bool recovered=!finishing.journalError && finishing.journal.Count==2 && !finishing.journal.Contains(selected);
+            Require(File.ReadAllText(path)==before,"The refresh request deleted a raid");
+            Console.WriteLine($"Delete after unlock: recovered={recovered}, rows={finishing.journal.Count}");
             finishing.RefreshJournal();
             Require(!finishing.journalError && finishing.journal.Count==2,"Clean reload did not restore the journal");
+
+            // Completing a previously written row must not move it ahead of a newer expedition.
+            AppendRun(path,new Expedition{id="Run-20261215-112222-111-ab22",result="Died",seconds=90});
+            reopened.RefreshJournal();
+            var ids=reopened.journal.Select(r=>r.id).ToArray();
+            var middle=SnapshotReport(reopened.journal[1]);
+            middle.party=2;
+            using(var held=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.None))
+                reopened.ApplyJournal(reopened.LoadJournal(),middle);
+            int index=reopened.journal.FindIndex(r=>r.id==middle.id);
+            Console.WriteLine($"Recovered middle raid: earlier={reopened.journal.Count-index-1}");
+            Require(reopened.journalError && index==1 && reopened.journal[index].party==2 &&
+                reopened.journal.Select(r=>r.id).SequenceEqual(ids),"Recovery reordered the journal");
+            Require(recovered,"Delete did not restore the journal after unlocking");
 
             app.ResetRun(); Begin("ab17");
             _=app.Handle; // Create the hidden test window so Close follows the normal WinForms path.

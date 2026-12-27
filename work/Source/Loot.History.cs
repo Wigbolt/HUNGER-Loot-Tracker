@@ -113,12 +113,14 @@ partial class Loot {
     void ApplyJournal(List<Expedition> rows,Expedition saved=null)
     {
         journalError=rows==null;
+        if(journalError && saved==null && journal.Count>0)return;
         if(journalError && saved!=null){
-            // The append succeeded before the read failed. Keep its row available
-            // for the XP clock, but leave deletion disabled until a clean reload.
-            rows=journal.FindAll(r=>!string.Equals(r.id,saved.id,StringComparison.OrdinalIgnoreCase));
+            // A completed bare record can predate other raids. Keep its original position.
+            rows=new List<Expedition>(journal);
             rows.Reverse();
-            rows.Add(SnapshotReport(saved));
+            int index=rows.FindIndex(r=>string.Equals(r.id,saved.id,StringComparison.OrdinalIgnoreCase));
+            if(index<0)rows.Add(SnapshotReport(saved));
+            else rows[index]=SnapshotReport(saved);
         }
         journal.Clear();
         if(rows!=null)journal.AddRange(rows);

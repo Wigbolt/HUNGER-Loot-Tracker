@@ -279,6 +279,10 @@ partial class Loot
         ReadArrival(frame.Size,(r,p)=>WindowTile(frame,r,p),surroundings);
     void ObserveArrival(Arrival signal,long now,bool background=false){
         if(arrival==null || !AwaitingSpawn || ending)return;
+        // A timeout or pointer-only update cannot supply another confirmation.
+        // Still let inventory interrupt evidence and Château cancel the launch.
+        if(!background && wideFrame!=null && hubPerf.Source=="reuse" &&
+           signal.Kind is not (ArrivalKind.None or ArrivalKind.Chateau))return;
         var old=arrival.Map;
         bool confirmed=arrival.Confirm(signal,now,background);
         if(!confirmed){

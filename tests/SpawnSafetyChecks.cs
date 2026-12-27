@@ -4,6 +4,44 @@ using System.Drawing;
 using System.Drawing.Imaging;
 
 partial class Loot {
+    static int CheckReusedArrival(){
+        int failures=0;
+        foreach(var size in new[]{new Size(1920,1200),new Size(5120,1440)}){
+            using var app=new Loot{autoStart=true,matchAlerts=false,preparedDisplay=size};
+            using var frame=new WideFrame(size,CaptureMode.Hub|CaptureMode.Arrival|CaptureMode.Approach|
+                CaptureMode.Loading|CaptureMode.Spawn);
+            app.wideFrame=frame;
+            var scale=DisplayScale(size);
+            var mid=new Point(ViewLeft(size,scale),0);
+            using(var g=Graphics.FromImage(frame.Image)){
+                g.FillRectangle(Brushes.Red,PhysicalBounds(HealthBand,scale,RaidOrigin(size,BarArea,2)));
+                void Mark(int x,int y,int w,int h)=>g.FillRectangle(Brushes.White,
+                    PhysicalBounds(new Rectangle(CompassBand.X+x,CompassBand.Y+y,w,h),scale,mid));
+                Mark(0,44,600,4);
+                Mark(90,16,10,12);
+                Mark(252,16,10,12);
+            }
+            app.arrival=new ArrivalEvidence(0);
+            void Tick(long ms,string source){
+                app.hubPerf.Source=source;
+                var signal=ReadArrival(size,(r,p)=>{
+                    var box=PhysicalBounds(r,scale,p);
+                    if(!Array.Exists(frame.Regions,a=>a.Contains(box)))throw new Exception("Uncaptured "+box);
+                    return WindowTile(frame.Image,r,p);
+                });
+                if(signal.Kind!=ArrivalKind.RaidHud)throw new Exception("Missing fixture HUD "+size);
+                app.ObserveArrival(signal,ms);
+            }
+            Tick(0,"regions");
+            Tick(290,"reuse");
+            bool early=app.readyForBag;
+            if(!early)Tick(580,"regions");
+            Console.WriteLine($"HUD {size} started on reuse={early}, fresh pair confirmed={!early && app.readyForBag}");
+            if(early || !app.readyForBag)failures++;
+        }
+        return failures;
+    }
+
     // Hidden windows from this process only. No desktop or background capture.
     static int CheckHudContinuity(){
         using var app=new Loot{autoStart=true,matchAlerts=false};
@@ -120,6 +158,6 @@ partial class Loot {
             Check($"separate {masks[a].Item2} | {masks[b].Item2}",tile);
         }
         Console.WriteLine($"Spawn safety checks {total-bad}/{total}");
-        return bad+CheckHudContinuity()==0?0:1;
+        return bad+CheckHudContinuity()+CheckReusedArrival()==0?0:1;
     }
 }

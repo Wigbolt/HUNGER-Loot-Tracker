@@ -6,18 +6,19 @@
 
 *From a raid. The vendor pays 12 copper for all three Damp Rags. A buyer offered 50 silver for one. Press **F7** to check the orders.*
 
-## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.192/LootTracker-1.0.0-rc.192-win-x64.zip)
+## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.193/LootTracker-1.0.0-rc.193-win-x64.zip)
 
-[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.192/SHA256SUMS.txt) · [Installation](#your-first-raid) · [RC192 release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.192)
+[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.193/SHA256SUMS.txt) · [Installation](#your-first-raid) · [RC193 release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.193)
 
 [Join Discord](https://discord.gg/RTkhmy8ZMt) · [☕ Support development on Ko-fi](https://ko-fi.com/wigbolt) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
-## RC192 · Stash, loot and trader fixes
+## RC193 · Sell from your stash
 
-- **Stash** can recover the toolbar and F8 after a manual run or with Auto raid start off. Capacity numbers can use a local Windows recognizer, including Russian, if English OCR is missing. Item titles still need English OCR.
-- **Loot** keeps more confirmed recipe names when you pick up a scroll from a scrolled container. If the title is unclear, hover over it in your bag.
-- **Traders** tell you when the selected item needs a second scan or has moved out of view. Buddy also withholds buy advice when prices conflict within a restock.
-- **Raid history** retries a locked save up to three times. If that fails, Buddy stays open so you can retry.
+Open a trader, choose **Stash** on the right and scroll slowly. **Sell Stash** adds confirmed items as you go. Pick an item and choose **Compare** to check prices per unit before selling in the game. Your current visits take priority over community estimates. Returning to **Inventory** clears the trader’s stash list.
+
+- **Over capacity after crafting?** Both General and Weapon Storage now include extra slots in F8. For 290/264, scan all 290 slots.
+- **In a raid**, Buddy checks split stacks again when they move through the lockbox. Raid start and extraction detection have improved at 5120 × 2160.
+- **Going back to RC192?** Close Buddy and back up `%LOCALAPPDATA%\HungerLootTracker` first. RC192 can show overfull storage as empty and overwrite it on the next save. It also ignores pending changes in `quotes.json.next`.
 
 ## RC191 · Trading Assistant
 
@@ -74,7 +75,7 @@ Select a raid in **Recent expeditions** to inspect the loot breakdown inside the
 
 ### License change in RC191
 
-You can read, build and change the code, and share free forks under the [HUNGER Buddy Community License 1.0](https://github.com/Wigbolt/HUNGER-Loot-Tracker/blob/v1.0.0-rc.192/LICENSE). Paid versions and fundraising for shared forks are prohibited, including optional donation buttons and links. You can earn money from gameplay videos and livestreams. RC190 and earlier releases keep their original terms.
+You can read, build and change the code, and share free forks under the [HUNGER Buddy Community License 1.0](https://github.com/Wigbolt/HUNGER-Loot-Tracker/blob/v1.0.0-rc.193/LICENSE). Paid versions and fundraising for shared forks are prohibited, including optional donation buttons and links. You can earn money from gameplay videos and livestreams. RC190 and earlier releases keep their original terms.
 
 ## RC190 · Inventory prices 🎄
 
@@ -191,12 +192,12 @@ Move the quantity slider to see how much buyers offer for the whole stack. Selec
 
 **Market prices are available to everyone.** No account or API key is needed to browse. Data comes from [HUNGER Companion](https://hunger-companion.com/community/trade) and refreshes every five minutes. Disable **Settings → Trading Post → Market data** to stop automatic checks.
 
-> **Already using Loot Tracker?** Finish your raid, then choose **Settings → Updates → Update & Restart**. RC192 keeps your saved reports and preferences. The ZIP and EXE still say `LootTracker` so older versions can install this update. Check the version below **Check for updates** in the sidebar.
+> **Already using Loot Tracker?** Finish your raid, then choose **Settings → Updates → Update & Restart**. RC193 keeps your saved reports and preferences. The ZIP and EXE still say `LootTracker` so older versions can install this update. Check the version below **Check for updates** in the sidebar.
 
 ## Your first raid
 
 1. Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Choose **.NET Desktop Runtime → Windows → x64**.
-2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.192/LootTracker-1.0.0-rc.192-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.192/SHA256SUMS.txt). [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
+2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.193/LootTracker-1.0.0-rc.193-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.193/SHA256SUMS.txt). [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
 3. Set HUNGER to **English**, borderless fullscreen and default UI scale on your primary display. Complete the five setup tabs and click **Save settings**. You can reopen any section directly from **Settings**.
 4. **Set your starting inventory before looting.** Open Tab after spawn and wait for the counter. Opening a loot panel first also works, though hidden gear may be estimated. Items already in your bag at the first scan count as starting gear.
 5. Check Tab again after a bag swap or fast transfers. Before leaving, give Buddy one last look at your inventory and leave the XP screen visible briefly. If detection misses the ending, press **Ctrl + F11**.
@@ -287,7 +288,9 @@ Open **Settings** to change the HUD, professions, market data or raid alerts aft
 | 2304 × 1440, 1920 × 1200, 1680 × 1050, 1920 × 1440 | Experimental 16:10 and 4:3 layouts checked in game |
 | 1600 × 900 and smaller | Small digits and thin icons can be missed. A recorded 1600 × 900 stack was corrected in screenshot testing. |
 | 5120 × 1440 (32:9) | Checked against player recordings of Château inventory, stash, matchmaking, Jacques Bridge spawn, loot and extraction. Hardware performance still needs field testing. |
-| 3840 × 2160, 21:9 and 3840 × 1080 | Simulated layouts. Please report any misplaced panels. |
+| 5120 × 2160 | Checked against recordings of a trader stash and one solo raid from matchmaking to extraction on Sarlat Farm. Other maps and live hardware still need testing. |
+| 2560 × 720 (32:9) | Checked against a trader stash recording. Buddy can miss stack quantities at this height. |
+| 3840 × 2160, other 21:9 layouts and 3840 × 1080 | Simulated layouts. Please report any misplaced panels. |
 | GPU-stretched 4:3 or 5:4 | Experimental. Scaling in the driver can change what Windows captures. Native 4:3 checks do not establish compatibility with every stretched setup. |
 
 Use **English**, **borderless fullscreen**, **default UI scale** and the **primary display**. If detection fails, include both the game and desktop resolutions, GPU scaling mode and the screen where it happened. A short full-resolution recording with private details hidden is especially useful. For stutters, include the approximate time and the relevant section of `%LOCALAPPDATA%\\HungerLootTracker\\Logs\\Overlay-performance.txt`. It measures Buddy scan time, not game FPS.
@@ -298,10 +301,10 @@ At 2304 × 1440 the Sarlat Farm loading title can be missed. The tracker checks 
 
 ## Check your download
 
-RC192 is unsigned. Run this in PowerShell from your download folder and compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** from the same release.
+RC193 is unsigned. Run this in PowerShell from your download folder and compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** from the same release.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.192-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.193-win-x64.zip
 ```
 
 If they differ, stop. A matching hash checks integrity. It cannot verify the publisher independently. Keep Windows security protections enabled.
@@ -352,6 +355,8 @@ If two game accounts use this PC, choose **Main** or **Second** under **Settings
 - **Read and share new trader prices** also submits eligible new visits over HTTPS. Reports include trader, rank, restock time, public shop offers (hashed item codes, quantities and prices), and a price factor calculated locally from bids when available.
 
 When you choose sharing, Buddy creates a random installation ID. The ID stays on your PC. Each report includes a code derived from that ID and the trader name, so repeat reports for that trader can be linked and counted once. This is pseudonymous. Cloudflare processes network information such as your IP address. The reporting database does not store IP addresses. The feature never sends screenshots, searches, inventory lists, individual inventory bids or visits from before you opted in.
+
+Each time you enable sharing, Buddy saves a new local ID in `TraderCommunity/sharing-session.id` to prevent older queued reports from being sent. This ID stays on your PC.
 
 Buddy queues one eligible report per trader and reputation rank in `TraderCommunity/pending.json` before sending. If the connection fails, Buddy retries while running, including after a restart. A more complete scan can add missing shop prices or a price factor for the same restock. Buddy sends reports separately and stops retrying 10 seconds before the trader restocks. Reports queued by an older build keep their original 30-minute limit. Switching to read-only or Off cancels retries and clears the queue. If local storage is unavailable, queued reports may be lost when Buddy closes.
 

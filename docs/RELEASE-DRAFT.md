@@ -1,31 +1,35 @@
-# HUNGER Buddy RC192 · More reliable stash, loot and trader prices
+# HUNGER Buddy RC193 · Compare offers and sell from your stash
 
-**[Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.192/LootTracker-1.0.0-rc.192-win-x64.zip)** · [SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.192/SHA256SUMS.txt) · Unsigned pre-release
+**[Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.193/LootTracker-1.0.0-rc.193-win-x64.zip)** · [SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.193/SHA256SUMS.txt) · Unsigned pre-release
 
-RC192 fixes cases where the stash bar disappeared, a recipe lost its name on pickup, or a trader showed an empty list while Buddy was still reading your selection.
+You can now compare offers on items in your stash without moving them into your bag. Check who pays more before you cross the Château.
 
-## At the Château
+## Sell from your stash
 
-- **Stash bar and F8** can recover after a manual **New run** or with **Auto raid start** off. They stay available when you stop moving the mouse or switch between General and Weapon Storage. Opening your stash keeps your active raid and loot intact.
-- **Stash scans** handle a partly covered scrollbar, highlighted Sabres and rearranged stacks more reliably. If a tooltip hides a possible duplicate, move the cursor away so Buddy can verify the count.
-- **Capacity numbers** are easier to read on scaled displays. If English text recognition is missing, Buddy can use an installed Windows recognizer such as Russian for the digits. Reading item titles still requires English OCR.
+1. Open a trader and select the **Stash** tab on the right. Buddy switches to **Sell Stash**.
+2. Scroll slowly and pause after each move. Buddy adds stacks as it confirms them. Prices are **per unit**.
+3. Pick an item and choose **Compare**. Your visits take priority. If Community Prices is on, Buddy can also show estimates from other players for your reputation rank and the current restock.
+4. Sell in the game as usual. If the contents change, let Buddy rescan. Switching back to **Inventory** clears the trader’s stash list.
 
-## During a raid
+Visit each trader once so Buddy can learn your rank. A missing offer can mean the scan is incomplete or there are too few matching reports. Check the in-game price before selling, especially at 720p.
 
-- **Recipes** can keep their names when you pick them up from a scrolled container, even after a long hover or when the source slot becomes empty. With hover prices enabled, hover the scroll in your bag if its name is still missing.
-- **Inventory labels** stay visible for more items, including Wool and Saffron Threads. Buddy clears old labels if the game window moves or resizes during a scan.
-- **Raid history** gets up to three retries if another program locks the file. If saving still fails, Buddy stays open so you can unlock the file and confirm the result again.
+## Stash and trading fixes
 
-## At the trader
+- **Over capacity after crafting?** General and Weapon Storage now count the extra slots. At 290/264, scroll through all 290 slots and press **F8** to review them.
+- Empty backpack slots are less likely to appear as bags. Shop tooltips stay visible as you move onto a price. **Buy Items** can recover your selection after a brief interruption.
+- If you turn price sharing off and back on while the upload queue is locked, Buddy discards reports from the earlier session.
+- **View all bids** follows your latest stash count. Resizing the order list keeps the visible orders in range. A refreshed order can no longer trigger an old click action.
 
-- **Sell Items** now tells you when your selection is out of view or needs another scan. Scroll back or pick another row.
-- On stretched displays, Buddy checks the inventory position before accepting a corrected restock timer. Tooltips that cross the middle of the screen are read at one scale.
-- If prices conflict during the same restock, Buddy holds back buy advice, even after a restart. A connection failure keeps saved prices on their existing countdown.
+## Raids, displays and stability
+
+- Split stacks moving through the lockbox get another check before Buddy counts them. Heavy Ammunition prices leave the ammo count visible.
+- Improved matchmaking, spawn and extraction detection at **5120 × 2160**, with better text scaling on the stash bar and highest bid card.
+- Buddy handles interrupted window capture, a busy raid history file and a stalled update more safely. Adding the first material to an empty wishlist no longer crashes the overlay.
 
 ## Update
 
-Finish your raid, then choose **Settings → Updates → Update & Restart**. For a manual install, close Buddy, extract the ZIP into a writable folder and run `LootTracker-1.0.0-rc.192.exe`. Existing settings and raid history use the same file formats.
+Finish your raid and choose **Settings → Updates → Update & Restart**. For a manual install, close Buddy, extract the Windows ZIP into a writable folder and run `LootTracker-1.0.0-rc.193.exe`. New users need the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Use the English game UI, default scale and borderless fullscreen on your primary display.
 
-**Display setup** · Use the English game UI at default scale and borderless fullscreen on your primary display. At 720p and 768p, Buddy can still miss a few inventory offers. Check the in-game price when an offer is missing.
+**Before going back to RC192**, close Buddy and back up `%LOCALAPPDATA%\HungerLootTracker`. RC192 can show an over-capacity stash as empty and overwrite it on the next save. It also ignores pending changes in `quotes.json.next`.
 
-[Report a problem](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose) with your resolution, display mode and the steps that triggered it. For a scan issue, a screenshot of the affected panel helps.
+[Report a problem](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose) with your resolution, display mode and the steps that triggered it. A screenshot helps with recognition issues.

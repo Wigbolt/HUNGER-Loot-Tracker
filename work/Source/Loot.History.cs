@@ -109,6 +109,16 @@ partial class Loot {
         catch(IOException) { return null; }
         catch(UnauthorizedAccessException) { return null; }
     }
+    // The journal is newest first. A restored row may already have newer neighbours.
+    List<Expedition> EarlierRaids(Expedition run)=>EarlierRaids(journal.FindIndex(r=>r.id==run.id));
+    List<Expedition> EarlierRaids(int index)
+    {
+        if(index<0)return [];
+        var prior=journal.GetRange(index+1,journal.Count-index-1);
+        prior.Reverse();
+        return prior;
+    }
+
     void RefreshJournal()=>ApplyJournal(LoadJournal());
     void ApplyJournal(List<Expedition> rows,Expedition saved=null)
     {

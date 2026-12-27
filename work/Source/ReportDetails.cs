@@ -173,15 +173,18 @@ partial class Loot
                 lastFooterMap=hit;
             }
             if(run==null || !reported || GetForegroundWindow()!=gameWindow) return;
-            if(run.party==party && run.map==raidLocation && run.cause==cause) return;
-            run.party=party; run.map=raidLocation; run.cause=cause;
-            WriteLog("RESULT DETAILS  map="+raidLocation+" party="+party+" cause="+cause);
-            SaveDetails(run);
-            var history=journal.FindAll(r=>r.id!=run.id);
-            history.Reverse();
-            QueuePng(lastReport,run,history);
-            if(raidReport!=null && !raidReport.IsDisposed) raidReport.ReplaceCard(LastOverlayCard());
+            ApplyResultDetails(run);
         } catch(Exception ex) { WriteLog("RESULT DETAILS ERROR "+ex.Message); }
+    }
+
+    void ApplyResultDetails(Expedition run)
+    {
+        if(run.party==party && run.map==raidLocation && run.cause==cause) return;
+        run.party=party; run.map=raidLocation; run.cause=cause;
+        WriteLog("RESULT DETAILS  map="+raidLocation+" party="+party+" cause="+cause);
+        SaveDetails(run);
+        QueuePng(lastReport,run,EarlierRaids(run));
+        if(raidReport!=null && !raidReport.IsDisposed) raidReport.ReplaceCard(LastOverlayCard());
     }
 
     static long? ProtectedValue(Reading reading,Dictionary<string,int> initial,Expedition run)

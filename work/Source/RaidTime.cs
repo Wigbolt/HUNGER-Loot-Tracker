@@ -221,9 +221,7 @@ partial class Loot
             row.minutes=run.minutes=minutes;
             lifetime=new ExtractionStats(System.Linq.Enumerable.Reverse(journal));
             RefreshStats();
-            var prior=journal.FindAll(r=>r.id!=run.id);
-            prior.Reverse();
-            QueuePng(lastReport,run,prior);
+            QueuePng(lastReport,run,EarlierRaids(run));
             WriteLog("GAME TIME  "+run.id+" "+minutes+"m");
             if(raidReport!=null && !raidReport.IsDisposed) raidReport.ReplaceCard(LastOverlayCard());
         } catch(Exception ex) { WriteLog("GAME TIME ERROR  "+ex.Message); }

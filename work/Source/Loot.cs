@@ -2776,9 +2776,7 @@ partial class Loot : Form
             using(var saved=new Bitmap(path)) return new Bitmap(saved);
         }
         if(index<0) throw new FileNotFoundException("No report or history entry found.",path);
-        // Journal is newest first. Only earlier expeditions count for records and streaks.
-        var prior=journal.GetRange(index+1,journal.Count-index-1);
-        prior.Reverse();
+        var prior=EarlierRaids(index);
         ReadNote(prior.FindLast(r=>r.result=="Extracted"));
         ReadNote(journal[index]);
         var run=Expedition.Parse(journal[index].Record());
@@ -3124,10 +3122,7 @@ partial class Loot : Form
             if(IsDisposed || Disposing || run.id!=Path.GetFileNameWithoutExtension(logFile))return;
             ApplyJournal(rows,complete?run:null);
             if(!complete)return;
-            int prior=journal.FindIndex(r=>r.id==run.id)+1;
-            var history=journal.GetRange(prior,journal.Count-prior);
-            history.Reverse();
-            QueuePng(file,run,history);
+            QueuePng(file,run,EarlierRaids(run));
             detailRun=run;
             detailsUntil=DateTime.UtcNow.AddMinutes(2);
             WriteLog("REPORT " + run.Record());

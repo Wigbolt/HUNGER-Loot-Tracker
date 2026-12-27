@@ -258,6 +258,41 @@ partial class Loot
                 reopened.journal.Select(r=>r.id).SequenceEqual(ids),"Recovery reordered the journal");
             Require(recovered,"Delete did not restore the journal after unlocking");
 
+            // Complete the third bare row after a more valuable fourth raid was recorded.
+            // Two different prior extractions also expose a reversed "previous extraction".
+            var cards=root.CreateSubdirectory("late-cards");
+            string ledger=Path.Combine(cards.FullName,"history.txt");
+            const string target="Run-20261215-110000-111-ab32";
+            File.WriteAllLines(ledger,[
+                "Run-20261215-090000-111-ab30|Extracted|10|0|180|False",
+                "Run-20261215-100000-111-ab31|Extracted|30|0|180|False",
+                target+"|Extracted|45|0|180|False",
+                "Run-20261215-120000-111-ab33|Extracted|900|0|180|False"]);
+            var prior=ReadHistory(ledger).GetRange(0,2);
+            using var restored=new Loot(cards);
+            restored.logFile=Path.Combine(cards.FullName,target+".txt");
+            restored.CheckReading("inventory",true,0,0,[]);
+            restored.AddFind("Copper Ore",3,15);
+            restored.runStarted=started;
+            await restored.FinishRun(DialogResult.Yes,started.AddSeconds(180));
+            bool CorrectCard(){
+                restored.FlushPng();
+                using var card=RunCard(restored.detailRun,prior);
+                using var expected=new MemoryStream();
+                card.Save(expected,System.Drawing.Imaging.ImageFormat.Png);
+                return expected.ToArray().AsSpan().SequenceEqual(File.ReadAllBytes(restored.lastReport));
+            }
+            bool initial=CorrectCard();
+            restored.ApplyGameTime(4);
+            bool clock=CorrectCard();
+            restored.party=2;
+            restored.raidLocation=Farm;
+            restored.ApplyResultDetails(restored.detailRun);
+            bool details=CorrectCard();
+            Console.WriteLine($"Third card with two predecessors: initial={initial}, clock={clock}, details={details}");
+            Require(initial && clock && details && restored.detailRun is {minutes:4,party:2,map:Farm} &&
+                File.ReadAllLines(ledger).Length==4,"Late export changed the raid's predecessors");
+
             app.ResetRun(); Begin("ab17");
             _=app.Handle; // Create the hidden test window so Close follows the normal WinForms path.
             using(var held=File.Open(file,FileMode.Open,FileAccess.Read,FileShare.Read)){

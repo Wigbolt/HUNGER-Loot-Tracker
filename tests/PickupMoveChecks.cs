@@ -15,6 +15,7 @@ class PickupMoveChecks {
 partial class Loot {
     public static void CheckPickupMove(){
         Init();
+        CheckBaselineBoxPickups();
         foreach(string variant in new[]{"transfer","repeat gap","re-pick","different item","focus reset","different count","expired","same bag"}){
             using var app=new Loot();
             app.showGain.Checked=false;

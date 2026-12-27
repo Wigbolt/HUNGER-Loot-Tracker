@@ -81,8 +81,9 @@ partial class Loot {
                     if(missing!=null)return 0;
                     missing=e;
                 }
+                // Previous is net loot. A moved stack can also contain units brought into the raid.
                 if(missing==null || !pickupCounts.TryGetValue(missing.item.name,out var tally) ||
-                   tally.Previous<missing.count)return 0;
+                   tally.Previous<=0 || tally.Previous<missing.count-start.GetValueOrDefault(missing.item.name))return 0;
                 pickupGap=data;
                 pickupSource=missing;
             }else if(!SameContents(pickupGap.slots,data.slots,null,null))return 0;

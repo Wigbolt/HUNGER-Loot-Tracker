@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -11,20 +12,24 @@ partial class Loot {
         readonly Dictionary<int,int> lastCounts=new();
         readonly HashSet<int> disputed=new();
         Dictionary<int,TraderQuote> previous=new();
+        long rescanNoticeUntil;
 
         public void Clear(){
+            rescanNoticeUntil=0;
             known.Clear();
             lastCounts.Clear();
             previous.Clear();
             disputed.Clear();
         }
 
-        public StashList Observe(ShopGrid grid,StashCell[] cells){
+        public StashList Observe(ShopGrid grid,StashCell[] cells,long? tick=null){
+            long now=tick??Environment.TickCount64;
             var visible=new Dictionary<int,Rectangle>();
             StashList Result(string status){
                 var items=known.Values.Where(q=>q!=null && !disputed.Contains(q.Slot))
                     .OrderBy(q=>q.Slot).ToArray();
-                return new(items,visible,status);
+                // Keep the notice readable across fast scans without pausing slot updates.
+                return new(items,visible,now<rescanNoticeUntil?"Stash changed · Scroll to rescan":status);
             }
             if(grid==null || cells is not {Length:>0}){
                 previous.Clear();
@@ -63,6 +68,7 @@ partial class Loot {
             // A confirmed change can be a sale, move or sort involving hidden
             // rows. Rebuild once from this frame's confirmed slots, in any order.
             if(changed){
+                rescanNoticeUntil=now+2500;
                 known.Clear();
                 lastCounts.Clear();
                 disputed.Clear();
@@ -73,8 +79,7 @@ partial class Loot {
                 disputed.Remove(pair.Key);
             }
             int checkedSlots=known.Count-disputed.Count;
-            return Result(changed?"Stash changed · Scroll to rescan":
-                stable.Count<cells.Length?$"Scanning · {checkedSlots} checked":$"{checkedSlots} slots checked");
+            return Result(stable.Count<cells.Length?$"Scanning · {checkedSlots} checked":$"{checkedSlots} slots checked");
         }
     }
 }

@@ -24,6 +24,9 @@ Windows x64 · Unsigned local test build · LootTracker-1.0.0-rc.193.exe
 
 ## Stash and traders
 
+- Switching back from Stash can dock the large Sell list while Buddy reads your inventory. A missing price no longer cancels a confirmed trader rate. A player bid on a different item no longer replaces an uncertain offer with a sell recommendation.
+- The Stash tab is easier to detect in dim 2560 × 720 captures. The first row tolerates a one-pixel shift at the top. Gold brackets mark selected stash slots without covering the row edges, and the rescan notice stays visible for 2.5 seconds.
+
 - Moving the pointer from the shop to a bag slot with no price no longer interrupts the trader panel or replaces the shop comparison.
 - Switch to Stash at a trader to compare sell prices. Scroll slowly to add confirmed stacks to the list. Prices are per unit. Switching back to Inventory clears the stash list.
 

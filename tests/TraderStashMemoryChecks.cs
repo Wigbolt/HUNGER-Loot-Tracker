@@ -50,9 +50,15 @@ partial class Loot {
         memory.Observe(top,[unknown,b]);
         list=memory.Observe(top,[blank,b]);
         Check(list.Items.Any(q=>q.Slot==21),"interrupted confirmation");
-        list=memory.Observe(top,[blank,b]);
+        list=memory.Observe(top,[blank,b],1000);
         Check(list.Items.Single().Slot==11 && list.Visible.Count==1,"sale invalidates hidden rows");
-        Twice(down,moved,c);
+        const string rescan="Stash changed · Scroll to rescan";
+        Check(list.Status==rescan && memory.Observe(top,[blank,b],1150).Status==rescan,"rescan notice survives next scan");
+        Check(memory.Observe(null,[],1300).Status==rescan,"rescan notice while scrolling");
+        memory.Observe(down,[moved,c],1500);
+        list=memory.Observe(down,[moved,c],3499);
+        Check(list.Status==rescan && list.Items.Length==2 && list.Visible.Count==2,"scan continues during notice");
+        Check(memory.Observe(down,[moved,c],3500).Status=="3 slots checked","notice expires without extending");
         list=Twice(top,a,b);
         Check(list.Items.Length==2,"previously empty slot refilled from offscreen");
         Twice(down,moved,c);
@@ -73,7 +79,8 @@ partial class Loot {
         list=Twice(top,a,blank);
         Check(list.Visible.Count==0,"conflicting observations of one slot");
         memory.Clear();
-        Check(memory.Observe(top,[a]).Items.Length==0,"session reset");
+        list=memory.Observe(top,[a]);
+        Check(list.Items.Length==0 && list.Status=="Scanning · 0 checked","session reset clears notice");
         Console.WriteLine($"PASS trader stash memory ({count} checks)");
     }
 }

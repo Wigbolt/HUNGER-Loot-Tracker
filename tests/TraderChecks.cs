@@ -7,6 +7,55 @@ using System.Linq;
 using System.Collections.Generic;
 
 partial class Loot {
+    // Optional native capture. The snip may omit the last two columns and
+    // twelve bottom rows. Never scale the glyphs to fill the missing border.
+    static void CheckCompactVendor1080(){
+        string file=Environment.GetEnvironmentVariable("HUNGER_LOUIS_1080");
+        if(string.IsNullOrEmpty(file))return;
+        using var source=new Bitmap(file);
+        var size=new Size(1920,1080);
+        if(source.Size!=size && source.Size!=new Size(1918,1068))throw new Exception("Unexpected Louis fixture dimensions");
+        var saved=(scale,viewLeft);
+        try{
+            scale=DisplayScale(size);
+            viewLeft=0;
+            using var display=new WideFrame(size,CaptureMode.Hub);
+            display.Select(CaptureMode.Hub,[new Rectangle(Point.Empty,size)]);
+            using var app=new Loot{preparedDisplay=size,wideFrame=display};
+            foreach(bool inventory in new[]{true,false})
+            foreach(string mask in new[]{"none","voice","right","prices","first","timer","rank"}){
+                using(var g=Graphics.FromImage(display.Image)){
+                    g.Clear(Color.Black);
+                    g.DrawImageUnscaled(source,0,0);
+                    var cover=mask switch {
+                        "voice"=>new Rectangle(20,379,177,128),
+                        "right"=>new Rectangle(930,0,990,1080),
+                        "prices"=>new Rectangle(60,340,170,24),
+                        "first"=>new Rectangle(60,340,79,24),
+                        "timer"=>new Rectangle(205,200,118,30),
+                        "rank"=>new Rectangle(320,86,59,48),
+                        _=>Rectangle.Empty
+                    };
+                    if(!cover.IsEmpty)g.FillRectangle(Brushes.Black,cover);
+                }
+                int origin=0;
+                var view=app.TraderAt(0)?app.CaptureAlignedTrader(ref origin,inventory,Point.Empty):null;
+                if(mask is "prices" or "rank"){
+                    if(view!=null)throw new Exception("Invented Louis shop with hidden "+mask);
+                }else if(mask=="first"){
+                    if(view?.Rows is not [{Position:2,Copper:10413}])throw new Exception("Hidden price contaminated adjacent key");
+                }else if(view?.Shop.Vendor!="Louis" || view.Shop.Rank!=3 ||
+                    view.Shop.Remaining!=(mask=="timer"?null:TimeSpan.FromSeconds(2493)) ||
+                    view.Rows is not [{Position:0,Name:"Bronze Key",Quantity:5,Copper:2291},
+                                      {Position:2,Name:"Gold Key",Quantity:5,Copper:10413}] ||
+                    view.Bids is {Length:>0} || view.ScrollY!=null)
+                    throw new Exception($"Louis 1080p inventory={inventory} mask={mask}: {view?.Shop}");
+            }
+            Console.WriteLine("PASS 1080p Louis, both keys, timer, overlay and covered fields");
+        }finally{(scale,viewLeft)=saved;}
+    }
+
+
     static void CheckTraderCurrencies(){
         // Reduced chroma can turn copper into gold under a fixed red/green cutoff.
         using var tile=new Bitmap(16,16);
@@ -185,6 +234,7 @@ partial class Loot {
     internal static void CheckTraderOffline(){
         Init();
         CheckTraderCurrencies();
+        CheckCompactVendor1080();
         CheckTraderPricePrefix();
         CheckTraderTransitions();
         CheckSingleStockRim();

@@ -329,6 +329,11 @@ partial class Loot
             if(rank==0)rank=MatchWord(rankWords,MeasureWord(reputation,115,10));
             if (small && rank is 0 or 4) rank = frame.CheckTinyFour();
             if (rank == 0) return null;
+            // At 1080p the compact caption can accompany the scaled clock
+            // and lower price line. Keep all normal reads ahead of retries.
+            var remaining=ReadTimer(frame,similarity,small,scaled);
+            bool compact1080=font==TraderFont.Compact && scale==.75f;
+            if(compact1080 && remaining==null)remaining=ReadTimer(frame,similarity,false,true);
             List<TraderOffer> offers = [];
             int occupied = 0;
             foreach (var (position, groups) in frame.Prices(rows))
@@ -336,13 +341,25 @@ partial class Loot
                 // Tooltip text can fall on a price baseline. It must not create a slot.
                 int baseline=TraderPixels.Baseline(position)+offset;
                 if ((PriceAt(frame,baseline,groups) ?? FallbackPrice(frame,baseline,groups,scaled)
-                    ?? Instance.PriceAt(frame,baseline,groups,consensus:true)) is not int copper) continue;
+                    ?? Instance.PriceAt(frame,baseline,groups,consensus:true)
+                    ?? (compact1080?LowerCompactPrice(frame,baseline+2,groups):null)) is not int copper) continue;
                 int mask = (position % 2 == 0 ? 1 : 3) << (position / 2);
                 if ((occupied & mask) != 0) return null;
                 occupied |= mask;
                 offers.Add(new TraderOffer(position, copper));
             }
-            return rows>0 && offers.Count == 0 ? null : new TraderShop(vendor, rank, ReadTimer(frame, similarity, small,scaled), offers.ToArray(),font);
+            return rows>0 && offers.Count == 0 ? null : new TraderShop(vendor, rank, remaining, offers.ToArray(),font);
+        }
+
+        int? LowerCompactPrice(TraderPixels frame,int y,TraderPixels.Group[] groups){
+            // Two adjacent baselines must agree on every denomination. Require
+            // a compact match on at least one, and reject conflicting readings.
+            if(FallbackPrice(frame,y,groups,true) is not int price ||
+                FallbackPrice(frame,y+1,groups,true)!=price)return null;
+            var a=PriceAt(frame,y,groups,true);
+            var b=PriceAt(frame,y+1,groups,true);
+            if(a!=null && b!=null && a!=b)return null;
+            return (a??b)==price?price:null;
         }
 
         // At 90% the game advances by 12 native pixels per timer character (40/3 normalized).

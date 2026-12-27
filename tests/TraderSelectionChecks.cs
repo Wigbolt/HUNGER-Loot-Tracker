@@ -5,6 +5,39 @@ using System.Linq;
 
 partial class Loot {
     sealed partial class TraderPanel {
+        public static void CheckLingeringCard(){
+            using var frame=new Bitmap(1820,720);
+            var view=new TraderView(new("Shop",1,null,[]),[new(6,null,null,10,false)]);
+            var slot=TraderSlot(1);
+            int x=slot.Right,y=slot.Top;
+            using(var g=Graphics.FromImage(frame)){
+                g.Clear(Color.FromArgb(40,40,40));
+                g.FillRectangle(Brushes.Black,x+6,y-12,540,220);
+                g.DrawLine(Pens.Gray,x+6,y-12,x+544,y-12);
+            }
+            if(!ShopCard(view,frame).IsEmpty)throw new Exception("Empty rule cut a shop hole");
+            using(var g=Graphics.FromImage(frame)){
+                g.FillRectangle(Brushes.Gray,x+40,y+26,70,12);
+                g.FillRectangle(Brushes.White,x+40,y+60,95,16);
+                g.DrawLine(Pens.Gray,x+6,y+200,x+544,y+200);
+            }
+            var card=ShopCard(view,frame);
+            if(!card.Contains(x+30,y+175)||card.Bottom>y+210 || card.Left<x)
+                throw new Exception($"Missing or oversized unhovered card {card}");
+            using var p=new TraderPanel();
+            var now=DateTimeOffset.UnixEpoch;
+            p.Prepare(view,0,1,null,null,frame,null,now);
+            var click=new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,365,12,0);
+            p.OnMouseDown(click);
+            if(p.buying)throw new Exception("Click through tooltip changed tab");
+            using(var g=Graphics.FromImage(frame))g.Clear(Color.Black);
+            if(!ShopCard(view,frame).IsEmpty)throw new Exception("Stale shop card");
+            p.Prepare(view,0,1,null,null,frame,null,now);
+            p.OnMouseDown(click);
+            if(!p.buying)throw new Exception("Disappeared tooltip blocked Buy");
+            Console.WriteLine("PASS lingering shop card without price, empty rule and disappearance");
+        }
+
         public static void CheckScrolledSelection(){
             var now=DateTimeOffset.UnixEpoch.AddDays(1);
             var view=new TraderView(new TraderShop("Eloise",3,null,[]),[]);
@@ -200,6 +233,7 @@ partial class Loot {
     }
 
     public static int CheckTraderSelection(){
+        TraderPanel.CheckLingeringCard();
         TraderPanel.CheckBuyTimerGap();
         TraderPanel.CheckScrolledSelection();
         TraderPanel.CheckPendingSellSlot();

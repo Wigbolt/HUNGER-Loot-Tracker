@@ -159,12 +159,35 @@ partial class Loot {
         Console.WriteLine($"PASS {checks} shifted inventory and loot headers");
     }
 
+    static void CheckSingleStockRim(){
+        using var tile=new Bitmap(1200,650);
+        TraderOffer[] last=[new(13,374)];
+        using var rim=new Pen(Color.FromArgb(60,60,60));
+        using(var g=Graphics.FromImage(tile)){
+            g.Clear(Color.Black);
+            g.DrawRectangle(rim,752,344,218,106);
+            g.DrawLine(Pens.Silver,744,345,744,449);
+        }
+        // A tooltip hides all prices but the last. One bright icon tap
+        // can pair with the adjacent slot rim eight pixels to the left.
+        tile.SetPixel(962,357,Color.White);
+        if(StockOffset(tile,last)!=0)throw new Exception("Single visible offer lost to icon");
+        using(var g=Graphics.FromImage(tile))g.DrawLine(Pens.Silver,962,345,962,449);
+        if(StockOffset(tile,last)!=null)throw new Exception("Competing shifted pair accepted");
+        using(var g=Graphics.FromImage(tile)){
+            g.Clear(Color.Black);
+            g.DrawRectangle(rim,744,344,218,106);
+        }
+        if(StockOffset(tile,last)!=null)throw new Exception("Moving stock accepted");
+    }
+
     // Keep generated inputs separate from the optional player recordings.
     internal static void CheckTraderOffline(){
         Init();
         CheckTraderCurrencies();
         CheckTraderPricePrefix();
         CheckTraderTransitions();
+        CheckSingleStockRim();
         CheckSmallBagCutoff();
         CheckProfileResetGuard();
         CheckPanelOffsets();

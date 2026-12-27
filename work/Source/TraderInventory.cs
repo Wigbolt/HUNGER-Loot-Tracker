@@ -59,6 +59,28 @@ partial class Loot
 
     static bool VisibleBid(int top)=>top>=174 && top+132<=1340;
 
+    // The gold marker covers the bottom-left empty-slot corner. Require its
+    // diamond silhouette and all three remaining inward-facing corner marks.
+    static bool MarkedEmptyBag(Bitmap frame,int x,int y)
+    {
+        bool Gold(int dx,int dy){
+            int rgb=Pixel(frame,x+16+dx,y+88+dy);
+            int r=(rgb>>16)&255,g=(rgb>>8)&255,b=rgb&255;
+            return r>160 && r>g && g>b+30;
+        }
+        foreach(int sign in (ReadOnlySpan<int>)[-1,1])
+            if(!Gold(sign*6,0) || !Gold(0,sign*6) || Gold(sign*7,7) || Gold(sign*7,-7))return false;
+        bool Corner(int a,int b,int dx,int dy){
+            int arm=0;
+            for(int i=1;i<=6;i++){
+                if(G(frame,x+a+i*dx,y+b)>75)arm++;
+                if(G(frame,x+a,y+b+i*dy)>75)arm++;
+            }
+            return arm>=9 && G(frame,x+a+5*dx,y+b+5*dy)<=75;
+        }
+        return Corner(12,12,1,1) && Corner(94,12,-1,1) && Corner(94,94,-1,-1);
+    }
+
     static TraderBid[] ReadTraderInventory(Bitmap frame,int scrollY,TraderFont font=TraderFont.Regular,
         Func<int,Rectangle,Product[],Product> resolveRecipe=null)
     {
@@ -93,7 +115,8 @@ partial class Loot
             int? price = TraderBidPrice(pix, text, x, top, wide ? 218 : 106);
             // Equipment and toolbelt silhouettes can match real icons during the opening animation.
             if (price==null && section!="Items" &&
-                (EmptyCorners(frame,x,top,width) || scale<1 && !ItemsCentered(frame,scrollY)))return;
+                (EmptyCorners(frame,x,top,width) || scale<1 && !ItemsCentered(frame,scrollY) ||
+                 section=="Equipment" && slot==1 && MarkedEmptyBag(frame,x,top)))return;
             if (price==null && (weak || ((pix.Tiny || scale<=.5f) && section!="Items")))return;
             int? badge = TraderQuantity(frame, x, top, wide);
             if (!badge.HasValue && pix.Tiny) badge = SmallBadge(frame, x + width - 32, top + 77);

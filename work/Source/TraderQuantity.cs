@@ -27,7 +27,7 @@ partial class Loot
         // The shop badge sits at the same inset from the right rim as a bag stack.
         int left = x + width - 32, top = y + 77;
         int amount = HoverAmount(frame, left, top);
-        if (amount > 1) return amount;
+        if (amount >= 10 || (amount > 1 && ScaledInput(frame))) return amount;
         if (amount < 0 && ScaledInput(frame)) {
             // A grid symbol may intrude at the left of the counter. Only take an
             // isolated digit after a clear gap, never split a two-digit badge.
@@ -44,7 +44,7 @@ partial class Loot
                 if (used>=24 && StackDigits(tail[..used]) is int digit && digit is >=2 and <=9) return digit;
             }
         }
-        if (amount != 1) return null;
+        if (amount < 1) return null;
 
         // StackPoints also returns 1 for fewer than four ink pixels. Only accept
         // an explicit one if the complete counter independently matches its glyph.
@@ -53,6 +53,21 @@ partial class Loot
         for (int i = 0; i < 26; i++)
             for (int j = 0; j < 23; j++)
                 if (Ink(frame, left + i, top + j)) points[n++] = new Point(i, j);
+        if (amount > 1) {
+            // StackPoints discards separated artwork. Recover a narrow leading
+            // one only when both full glyphs agree with the original unit.
+            int split = 0;
+            while (split < n && points[split].X < 11) split++;
+            if (split >= 20 && n - split >= 20 &&
+                points[split].X - points[split - 1].X is 4 or 5 &&
+                ReadPair(points[..n], split, .90) == 10 + amount) {
+                int tensBase = 0, unitBase = 0;
+                foreach (var p in points[..split]) tensBase = System.Math.Max(tensBase, p.Y);
+                foreach (var p in points[split..n]) unitBase = System.Math.Max(unitBase, p.Y);
+                if (System.Math.Abs(tensBase - unitBase) <= 1) return 10 + amount;
+            }
+            return amount;
+        }
         return n >= 4 && Recognize(points[..n], false, true, .90) == 1 ? 1 : null;
     }
 }

@@ -232,6 +232,29 @@ partial class Loot {
         Require(Advice(past,conflict,fresh,visit)?.Previous==900&&Advice(visit,fresh,conflict,past)?.Previous==900,
             "Clean restock restores comparison");
         Init();
+        LoadDigits();
+        using(var tile=new System.Drawing.Bitmap(106,106)){
+            void Draw(int digit,int x,int y){
+                foreach(var p in glyphs[digit])tile.SetPixel(74+x+p.X,77+y+p.Y,System.Drawing.Color.White);
+            }
+            void Clear(){using var g=System.Drawing.Graphics.FromImage(tile);g.Clear(System.Drawing.Color.Black);}
+            int? Count()=>TraderQuantity(tile,0,0,false);
+            foreach(int unit in new[]{6,8}){
+                Clear();
+                Draw(unit,13,3);
+                Require(Count()==unit,"Single trader digit");
+                for(int i=0;i<9;i++)
+                    for(int j=6;j<15;j++)
+                        if(i%3!=2 && j%3!=2)tile.SetPixel(74+i,77+j,System.Drawing.Color.White);
+                Require(Count()==unit,"Grid is not a tens digit");
+                foreach(int gap in new[]{3,4}){
+                    Clear();
+                    Draw(unit,13,3);
+                    Draw(1,12-gap-System.Linq.Enumerable.Max(glyphs[1],p=>p.X),6);
+                    Require(Count()==10+unit,$"Trader pair with {gap} empty columns, got {Count()}");
+                }
+            }
+        }
         TraderPanel.CheckBuyRecovery();
         TraderPanel.CheckBuyBookmark();
         var louis=new PilotResult("Louis",2,now.AddHours(1).ToUnixTimeSeconds(),115,2,[]);

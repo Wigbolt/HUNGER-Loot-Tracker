@@ -349,16 +349,32 @@ partial class Loot {
                 }
             }
         }
-        int samples=taps*offers.Length,shift=0;
+        int samples=taps*offers.Length,shift=0,centered=0;
         peak=0;
         for(int d=-radius;d<=radius;d++){
             int k=pad+d;
             int a=top[k]+top[k+1]-top[k-2]-top[k-3];
             int b=bottom[k]+bottom[k-1]-bottom[k+1]-bottom[k+2];
             int strength=Math.Min(a,b)>=12*samples?a+b:0;
+            if(d==0)centered=strength;
             if(strength>peak){peak=strength;shift=d;}
         }
         if(samples==0 || peak<60*samples)return null;
+        // With only one price visible, the next slot's rim and a single
+        // bright icon detail can outscore two continuous sides.
+        if(horizontal && offers.Length==1 && Math.Abs(shift)>2 && centered>=60*samples){
+            var box=TraderSlot(offers[0].Position);
+            int Paired(int d){
+                int count=0,l=box.Left+d,r=box.Right+d;
+                for(int i=1;i<=taps;i++){
+                    int y=box.Top+box.Height*i/(taps+1);
+                    if(G(frame,l,y)+G(frame,l+1,y)-G(frame,l-2,y)-G(frame,l-3,y)>=12 &&
+                       G(frame,r,y)+G(frame,r-1,y)-G(frame,r+1,y)-G(frame,r+2,y)>=12)count++;
+                }
+                return count;
+            }
+            if(Paired(shift)<=1 && Paired(0)>=5){peak=centered;return 0;}
+        }
         if(horizontal)return shift;
         // Exclude a second, fainter pair of rims. An icon edge alone cannot vote.
         for(int d=-radius;d<=radius;d++){

@@ -1,9 +1,38 @@
 // SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
+using System.Drawing;
 
 partial class Loot {
+    static void CheckMarkedBagSlot(){
+        Point[] diamond=[new(16,78),new(26,88),new(16,98),new(6,88)];
+        using var tile=new Bitmap(106,106);
+        using(var g=Graphics.FromImage(tile)){
+            g.Clear(Color.Black);
+            foreach(var (x,y,dx,dy) in new[]{(12,12,1,1),(94,12,-1,1),(94,94,-1,-1)}){
+                g.DrawLine(Pens.White,x,y,x+7*dx,y);
+                g.DrawLine(Pens.White,x,y,x,y+7*dy);
+                g.FillRectangle(Brushes.White,Math.Min(x,x+2*dx),Math.Min(y,y+2*dy),3,3);
+            }
+            g.FillPolygon(Brushes.Goldenrod,diamond);
+        }
+        if(!MarkedEmptyBag(tile,0,0))throw new Exception("Marked empty bag slot accepted");
+        using(var g=Graphics.FromImage(tile))g.FillRectangle(Brushes.Black,86,86,12,12);
+        if(MarkedEmptyBag(tile,0,0))throw new Exception("Two corners alone cannot exclude a bag");
+        using var reader=new System.IO.BinaryReader(Resource("finds"));
+        reader.BaseStream.Position=findOffsets.Value["Leather Barrel Bag"];
+        using var bytes=new System.IO.MemoryStream(reader.ReadBytes(reader.ReadInt32()));
+        using var icon=new Bitmap(bytes);
+        using(var g=Graphics.FromImage(tile)){
+            g.Clear(Color.Black);
+            g.DrawImage(icon,0,0,106,106);
+            g.FillPolygon(Brushes.Goldenrod,diamond);
+        }
+        if(MarkedEmptyBag(tile,0,0))throw new Exception("Marked Leather Barrel Bag excluded");
+    }
+
     // Synthetic visits only. Run after catalog initialization.
     static void CheckSmallBagCutoff(){
+        CheckMarkedBagSlot();
         var now=DateTimeOffset.UnixEpoch.AddDays(1);
         var before=now.AddMilliseconds(-1);
         var end=now.AddSeconds(5);

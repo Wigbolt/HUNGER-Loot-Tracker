@@ -51,19 +51,50 @@ partial class Loot {
             }
             return fallback;
         }
+        // The card outlives hover over the icon. A dark slot alone also passes
+        // the pointed header test, so require a local top rule and both text bands.
+        static bool LingeringCard(Bitmap frame,int x,int y){
+            int bg=G(frame,x+24,y+5);
+            if(bg>=40 || G(frame,x+24,y-20)<bg+8)return false;
+            int votes=0;
+            for(int u=x+18;u<x+60;u+=6){
+                int peak=Math.Max(G(frame,u,y+5),G(frame,u,y-20))+18;
+                for(int v=y-15;v<=y-9;v++)if(G(frame,u,v)>peak){votes++;break;}
+            }
+            if(votes<4 || HasTooltipHeader(frame,x-108,y,x-10,false) ||
+                !HasTooltipHeader(frame,x,y,x+260,false) || !HasTooltipHeader(frame,x+260,y,x+500,false))return false;
+            for(int band=0;band<2;band++){
+                int hits=0;
+                for(int u=x+30;u<x+260 && hits<6;u+=3)
+                    for(int v=y+24+band*36;v<y+43+band*36;v+=3)
+                        if(G(frame,u,v)>100+band*40){hits++;break;}
+                if(hits<6)return false;
+            }
+            return true;
+        }
         public static Rectangle ShopCard(TraderView next,Bitmap capture){
             if(capture==null)return Rectangle.Empty;
-            foreach(var row in next.Rows){
-                if(!row.Hovered)continue;
-                var box=TraderSlot(row.Position,next.StockY);
+            Rectangle Card(Rectangle box,bool pointed){
                 int x=box.Right,y=box.Top;
-                if(x+628>capture.Width||y+90>capture.Height||!HasTooltipHeader(capture,x,y,x+260,true))break;
+                if(x+628>capture.Width||y<20||y+90>capture.Height)return Rectangle.Empty;
+                bool visible=pointed?HasTooltipHeader(capture,x,y,x+260,true):LingeringCard(capture,x,y);
+                if(!visible)return Rectangle.Empty;
                 bool wide=HasTooltipHeader(capture,x+514,y,x+574,false);
                 int width=wide?624:540;
                 int bottom=CardBottom(capture,x,y,width,y-16+(wide?332:306));
                 return Rectangle.FromLTRB(x+4,y-16,x+4+width,bottom);
             }
-            return Rectangle.Empty;
+            foreach(var row in next.Rows)
+                if(row.Hovered)return Card(TraderSlot(row.Position,next.StockY),true);
+            // Both widths end on the same grid. The price may have disappeared.
+            Rectangle found=Rectangle.Empty;
+            for(int pos=0;pos<40;pos+=2){
+                var card=Card(TraderSlot(pos,next.StockY),false);
+                if(card.IsEmpty)continue;
+                if(!found.IsEmpty)return Rectangle.Empty;
+                found=card;
+            }
+            return found;
         }
         bool buying,folded,comparing,expanded,discounts,dragging;
         readonly string arrowFile;
@@ -163,7 +194,7 @@ partial class Loot {
         }
         protected override void OnMouseDown(MouseEventArgs e){
             base.OnMouseDown(e);
-            if(e.Button!=MouseButtons.Left||view==null)return;
+            if(e.Button!=MouseButtons.Left||view==null||OverCard(e.Location))return;
             int x=(int)(e.X/(factor*Unit)),y=(int)(e.Y/(factor*Unit));
             pressedBid=!folded&&!comparing&&menu==0&&OrderButton.Contains(x,y)?SelectedOffer:null;
             if(pressedBid==null)HandleClick(x,y);
@@ -179,9 +210,10 @@ partial class Loot {
             var bid=pressedBid;
             pressedBid=null;
             base.OnMouseUp(e);
-            if(bid!=null&&Visible&&bid==SelectedOffer&&MarketRules.Fresh(bid,DateTimeOffset.UtcNow)&&
+            if(bid!=null&&Visible&&!OverCard(e.Location)&&bid==SelectedOffer&&MarketRules.Fresh(bid,DateTimeOffset.UtcNow)&&
                 OrderButton.Contains((int)(e.X/(factor*Unit)),(int)(e.Y/(factor*Unit))))OpenOrders?.Invoke(bid.Name);
         }
+        bool OverCard(Point at)=>!shopCard.IsEmpty && shopCard.Contains(LeftX+(int)(at.X/factor),TopY+(int)(at.Y/factor));
         protected override void OnMouseWheel(MouseEventArgs e){
             if(!folded&&menu==0&&view!=null){Offset=Math.Clamp(Offset-Math.Sign(e.Delta)*3,0,MaxOffset);Invalidate();}
         }
@@ -438,6 +470,7 @@ partial class Loot {
             bool same=!changed&&(saved!=null||view.Rows.SequenceEqual(next.Rows)&&next.Feedback==view.Feedback);
             bool tick=checkedAt!=now.ToUnixTimeSeconds();
             var card=ShopCard(next,capture);
+            if(card!=shopCard)pressedBid=null;
             bool moved=card!=shopCard||view?.StockY!=next.StockY||origin!=anchor||factor!=zoom||view?.ScrollY!=next.ScrollY||view?.InventoryOffset!=next.InventoryOffset;
             if(!rebuild&&same&&!moved&&!tick)return false;
             shopCard=card;

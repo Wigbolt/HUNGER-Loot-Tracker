@@ -18,6 +18,7 @@ partial class Loot {
     static readonly Rectangle NativeStash=new(0,0,1210,1292);
     bool forceFreshStorage,forceFreshWeapons;
     void RestartStorage(bool fresh=false,bool weapons=false){
+        RecoverStorage();
         if(weapons)forceFreshWeapons|=fresh;
         else forceFreshStorage|=fresh;
         storageMarks?.Hide();
@@ -116,15 +117,17 @@ partial class Loot {
 
     // The writer reports recovery or failure. Only the UI can enqueue a retry, and
     // a newer save for the same tab replaces the job before the next tick.
-    sealed class StorageSave(string file,Storage snapshot){
+    sealed class StorageSave(string file,Storage snapshot,bool fresh){
         volatile bool retry;
         volatile Storage recovered;
+        bool retain;
         int retries;
         long next;
         public void Write(){
             try{
-                var saved=snapshot.ForSave(file);
-                UserData.SaveJson(file,saved);
+                var (saved,keep)=snapshot.ForSave(file,fresh);
+                if(!keep)UserData.SaveJson(file,saved);
+                retain=keep;
                 if(saved!=snapshot)recovered=saved;
             }
             // Replacing a file opened without delete sharing can also return access denied.
@@ -135,13 +138,14 @@ partial class Loot {
                 throw;
             }
         }
+        public Storage Recover(){
+            if(recovered is not { } saved)return null;
+            recovered=null;
+            snapshot.History=saved.History;
+            snapshot.HistoryPending=false;
+            return retain?saved:null;
+        }
         public void Retry(HubPerformance writer,long now){
-            // Hand the recovered history back to the UI only after the writer is done.
-            if(recovered is { } saved){
-                snapshot.History=saved.History;
-                snapshot.HistoryPending=false;
-                recovered=null;
-            }
             // Next tick, then after 3s and 6s. A permanent denial must not poll the disk forever.
             if(!retry || retries>=3 || now<next)return;
             retry=false;
@@ -150,15 +154,28 @@ partial class Loot {
         }
     }
     StorageSave generalSave,weaponSave;
+    // The writer may finish after the grid has closed or switched tabs.
+    // Only the latest job per tab can hand a recovered save back to the UI.
+    void RecoverStorage(){
+        if(generalSave?.Recover() is { } general){
+            if(storageScan?.Weapons==false)retainedGeneral=general;
+            else storage=general;
+            RefreshStorageViews();
+        }
+        if(weaponSave?.Recover() is { } weapons){
+            if(storageScan?.Weapons==true)retainedWeapons=weapons;
+            else weaponStorage=weapons;
+            RefreshStorageViews();
+        }
+    }
     void RecordStorage(Storage current,bool weapons=false){
         // Keep showing live progress, but compare every partial page with the last
         // complete save until a confirmed slot or the occupancy badge contradicts it.
         ref var retained=ref (weapons?ref retainedWeapons:ref retainedGeneral);
         ref var fresh=ref (weapons?ref forceFreshWeapons:ref forceFreshStorage);
         var prior=retained??(weapons?weaponStorage:storage);
-        retained=!fresh && prior.Complete && current.Missing>0 && prior.Used==current.Used &&
-            prior.Capacity==current.Capacity && current.Slots.All(p=>prior.Slots.TryGetValue(p.Key,out var old) && old==p.Value)
-            ?prior:null;
+        retained=!fresh && prior.CanRetain(current)?prior:null;
+        bool requestedFresh=fresh;
         fresh=false;
         current.HistoryPending=prior.HistoryPending;
         current.History=new(prior.History);
@@ -174,7 +191,7 @@ partial class Loot {
         }
         // Published scans are immutable. Reuse the ordered writer drained on exit.
         if(retained==null){
-            var save=new StorageSave(weapons?Storage.WeaponFile:Storage.FileName,current);
+            var save=new StorageSave(weapons?Storage.WeaponFile:Storage.FileName,current,requestedFresh);
             if(weapons)weaponSave=save;else generalSave=save;
             hubPerf.Enqueue(save.Write);
         }
@@ -251,6 +268,7 @@ partial class Loot {
     }
     void SyncStorage(){
         long now=Environment.TickCount64;
+        RecoverStorage();
         generalSave?.Retry(hubPerf,now);
         weaponSave?.Retry(hubPerf,now);
         if(!stashVisible && storageKey && hubPerf.Source=="waiting" && now-lastStorage<750 &&

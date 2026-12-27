@@ -405,6 +405,56 @@ partial class Loot {
                 if(!ok)failed++;
                 Console.WriteLine($"{(ok?"PASS":"FAIL")} inaccessible prior weapons={weapons}");
             }
+            // The lock clears before the first write. Recover the same complete
+            // stash a normal startup would retain behind compatible partial pages.
+            foreach(string action in new[]{"close","switch","changed","fresh"}){
+                cases++;
+                var file=weapons?Storage.WeaponFile:Storage.FileName;
+                var other=weapons?Storage.FileName:Storage.WeaponFile;
+                var untouched=File.ReadAllText(other);
+                var day=DateTime.Today.AddDays(-1);
+                var original=new Storage{Used=overflow,Capacity=cap,Seen=day,
+                    Slots=Enumerable.Range(1,overflow).ToDictionary(i=>i,i=>new Stock(weapons?"Sabre":"Flour",1,price)),
+                    History=[new(day,overflow*price,null,overflow,cap)]};
+                UserData.SaveJson(file,original);
+                var before=File.ReadAllText(file);
+                using var locked=File.Open(file,FileMode.Open,FileAccess.Read,FileShare.None);
+                using var owner=new PreviewLauncher{marketSnapshot=new(),storageGeneral=!weapons};
+                Storage Live()=>weapons?owner.weaponStorage:owner.storage;
+                Storage Disk()=>weapons?Storage.LoadWeapons():Storage.Load();
+                bool ok=Live().HistoryPending;
+                locked.Dispose();
+                owner.RestartStorage(fresh:action=="fresh",weapons:weapons);
+                owner.storageScan=owner.StartStorageScan(weapons);
+                owner.lastStorage=long.MaxValue; // Keep the scan open during the writer handoff.
+                void Partial(bool changed){
+                    var page=new Shelf(overflow,cap,new(original.Slots.Take(cap)));
+                    if(changed)page.Read[1]=new("Replacement",1,price);
+                    var gate=new TaskCompletionSource();
+                    if(action=="switch")owner.hubPerf.Enqueue(()=>gate.Task.GetAwaiter().GetResult());
+                    try{
+                        for(int i=0;i<2;i++)if(owner.storageScan.Merge(page))owner.RecordStorage(owner.storageScan.Current,weapons);
+                        if(action=="switch"){
+                            owner.RestartStorage();
+                            owner.storageGeneral=weapons;
+                            owner.storageScan=owner.StartStorageScan(!weapons);
+                        }
+                    }finally{gate.SetResult();}
+                    owner.hubPerf.Drain();
+                    owner.SyncStorage();
+                }
+                Partial(false);
+                bool held=File.ReadAllText(file)==before;
+                ok&=held==(action!="fresh") && Live().Missing==(action=="switch"?0:overflow-cap) && Live().History.SequenceEqual(original.History);
+                if(action=="changed")Partial(true);
+                owner.RestartStorage();
+                var saved=Disk();
+                ok&=new[]{Live(),saved}.All(s=>s.Missing==(action is "close" or "switch"?0:overflow-cap) &&
+                    s.History.SequenceEqual(original.History) && s.Slots[1].Name==(action=="changed"?"Replacement":original.Slots[1].Name)) &&
+                    !owner.hubPerf.Failed && File.ReadAllText(other)==untouched;
+                if(!ok)failed++;
+                Console.WriteLine($"{(ok?"PASS":"FAIL")} startup partial weapons={weapons} action={action} held={held} disk={saved.Slots.Count} memory={Live().Slots.Count}");
+            }
             // Startup could not read the file. The lock may clear before the first write or only on retry.
             foreach(bool retry in new[]{false,true}){
                 cases++;
@@ -482,6 +532,21 @@ partial class Loot {
             bool ignored=app.storageWork==null && app.storageHint==null && !app.storageScan.Verifying;
             if(!ignored)failed++;
             Console.WriteLine($"{(ignored?"PASS":"FAIL")} late fault weapons={weapons} hint={app.storageHint}");
+        }
+        // A damaged old snapshot must not crash loading while reconstructing FromCompleteScan.
+        {
+            cases++;
+            var invalid=new {
+                Used=3,Capacity=80,Cached=new[]{1},
+                Slots=Enumerable.Range(1,3).ToDictionary(i=>i,i=>new Stock("Flour",int.MaxValue,int.MaxValue)),
+                History=new[]{new Valuation(DateTime.Today,1,null,3,80)}
+            };
+            UserData.SaveJson(Storage.FileName,invalid);
+            bool ok;
+            try{ok=Storage.Load().Capacity==0;}
+            catch(OverflowException){ok=false;}
+            if(!ok)failed++;
+            Console.WriteLine($"{(ok?"PASS":"FAIL")} corrupted legacy stash total");
         }
         Console.WriteLine($"StorageAtomic passed={cases-failed}/{cases} failed={failed}");
         return failed==0?0:1;

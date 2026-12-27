@@ -35,10 +35,7 @@ partial class Loot {
         public bool Confirmed(int id)=>Slots.ContainsKey(id) && !Cached.Contains(id);
         public static string FileName=>Path.Combine(Path.GetDirectoryName(positionFile),"general-storage.json");
         public static string WeaponFile=>Path.Combine(Path.GetDirectoryName(positionFile),"weapon-storage.json");
-        public static Storage LoadWeapons(){
-            var saved=Read(WeaponFile);
-            return saved.Slots.Values.All(s=>s.Units==1)?saved:new();
-        }
+        public static Storage LoadWeapons()=>Read(WeaponFile);
         public static Storage Load(){
             var current=Read(FileName);
             // Optional local repair for a partial save written by an older build.
@@ -53,24 +50,29 @@ partial class Loot {
             }
             return current;
         }
+        public bool CanRetain(Storage current)=>Complete && current.Missing>0 && Used==current.Used &&
+            Capacity==current.Capacity && current.Slots.All(p=>Slots.TryGetValue(p.Key,out var old) && old==p.Value);
         // Only a failed startup read needs recovery. A second lock must reach the
         // existing retry handler rather than being interpreted as an empty history.
-        public Storage ForSave(string path){
-            if(!HistoryPending)return this;
+        public (Storage saved,bool retain) ForSave(string path,bool fresh){
+            if(!HistoryPending)return (this,false);
             var prior=Read(path,recovering:true);
+            if(!fresh && prior.CanRetain(this))return (prior,true);
             var copy=(Storage)MemberwiseClone();
             copy.History=History.Concat(prior.History).DistinctBy(v=>v.Seen.Date)
                 .OrderBy(v=>v.Seen).TakeLast(365).ToList();
             copy.HistoryPending=false;
-            return copy;
+            return (copy,false);
         }
         static Storage Read(string path,bool recovering=false){
             try{
                 if(File.Exists(path) && new FileInfo(path).Length<4000000){
+                    bool weapons=path==WeaponFile;
                     var s=UserData.ReadJson<Storage>(path);
                     if(s is {Capacity:>0,Used:>=0,Slots:not null,History:not null} &&
                         s.Missing>=0 && s.Cached!=null && s.Cached.All(s.Slots.ContainsKey) && s.Slots.All(p=>p.Key>=1 && p.Key<=s.GridSize &&
-                        p.Value is {Name:not null,Units:>0,Price:>0}) && s.History.All(v=>v!=null)){
+                        p.Value is {Name:not null,Units:>0 and <=9999,Price:>0 and <=10000000} &&
+                        (!weapons || p.Value.Units==1)) && s.History.All(v=>v!=null)){
                         // Older files only recorded completed scans in daily history.
                         if(s.FromCompleteScan==null && s.Complete && s.Cached.Count>0)
                             s.FromCompleteScan=s.History.LastOrDefault() is { } last &&

@@ -13,7 +13,7 @@ foreach($file in Get-ChildItem -File -Filter '*.cs'){
         }
         if($source -match 'SpecialFolder\.(LocalApplicationData|MyPictures)'){throw "Unmapped profile path in $file"}
     }
-    if($Destination.EndsWith('sim-Replay') -and $file.Name -in 'Loot.cs','BoxTransfer.cs','TitleLoot.cs'){
+    if($Destination.EndsWith('sim-Replay') -and $file.Name -in 'Loot.cs','BoxTransfer.cs','TitleLoot.cs','ExpeditionLoot.cs'){
         $source=$source.Replace('Environment.TickCount64','FixtureInput.Now')
         if($file.Name -eq 'Loot.cs'){
             $source=$source.Replace('target.CopyFromScreen(x+offset.X','VideoCopy(target,x+offset.X')

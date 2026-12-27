@@ -994,12 +994,24 @@ partial class Loot : Form
     static Dictionary<int, Tuple<ulong, Product>> matches = new Dictionary<int, Tuple<ulong, Product>>();
     static Product CachedMatch(Bitmap b, int x, int y, int key, bool container = false, bool stowed=false,bool priceStrip=false)
     {
-        ulong hash = 1469598103934665603UL;
-        for (int j = 1; j < 106; j += 4)
-            for (int i = 1; i < (key >= 3100 ? 218 : 106); i += 4)
-                hash = unchecked((hash ^ (uint)Pixel(b,x+i,y+j)) * 1099511628211UL);
+        // Include the complete rim, rarity pips and classifier context. Pair adjacent
+        // pixels on the normalized buffer to avoid per-pixel GDI calls.
+        int width=key>=3100?218:106;
+        int flags=(container?1:0)|(stowed?2:0)|(priceStrip?4:0)|(ScaledInput(b)?8:0);
+        ulong hash=1469598103934665603UL^(uint)flags;
+        var pixels=ReferenceEquals(b,boundFrame)?boundPixels:ReferenceEquals(b,cachedFrame)?scanPixels:null;
+        using var tile=pixels==null?new HoverPixels(b):default;
+        if(pixels!=null && (uint)x<=2560-width && (uint)y<=1440-106){
+            for(int j=0;j<106;j++){
+                var row=MemoryMarshal.Cast<int,ulong>(pixels.AsSpan((y+j)*2560+x,width));
+                foreach(ulong pairPixels in row)hash=unchecked((hash^pairPixels)*1099511628211UL);
+            }
+        }else for(int j=0;j<106;j++)
+            for(int i=0;i<width;i+=2){
+                ulong pairPixels=(uint)Pixel(b,x+i,y+j)|((ulong)(uint)Pixel(b,x+i+1,y+j)<<32);
+                hash=unchecked((hash^pairPixels)*1099511628211UL);
+            }
         Tuple<ulong, Product> pair;
-        if(priceStrip)hash=~hash;
         var memo=localMatches??matches;
         if (memo.TryGetValue(key, out pair) && hash == pair.Item1){
             if(recognition.active)recognition.hits++;
@@ -1314,6 +1326,9 @@ partial class Loot : Form
     List<Entry> savedSling = new List<Entry>();
     readonly Dictionary<Product,int> outsideSling = new Dictionary<Product,int>();
     int boxOutsideCount;
+    bool boxOutsideKnown;
+    static bool ReliableOutside(Reading r,Product item)=>item!=null && !r.gearPartial &&
+        !r.slots.Exists(e=>e.slot<100 && (e.item==null || e.item==item && e.count<1));
     static int VisibleCopies(Reading r,Product item)
     {
         if(item==null) return 0;
@@ -1330,7 +1345,7 @@ partial class Loot : Form
     {
         int n = 0;
         foreach (var e in r.slots)
-            if (e.slot < 100 && e.item != null && item != null && e.item.name == item.name)
+            if (e.slot < 100 && e.count>0 && e.item != null && item != null && e.item.name == item.name)
                 n += e.count;
         return n;
     }
@@ -1450,7 +1465,7 @@ partial class Loot : Form
             if(missing.count==1 && OutsideCount(r,missing.item)==0 && box.count==1)
                 source=missing;
         } else if(savedBox!=null && savedBox.item!=null && savedBox.count==1 &&
-                  box.count==1 && VisibleCopies(r,savedBox.item)==boxOutsideCount &&
+                  box.count==1 && boxOutsideKnown && ReliableOutside(r,savedBox.item) && VisibleCopies(r,savedBox.item)==boxOutsideCount &&
                   !r.equipped.Exists(e=>e.item==savedBox.item)) source=savedBox;
         inferredBox=source!=null && !sharedArt.ContainsKey(source.item);
         if(inferredBox) {
@@ -1662,14 +1677,22 @@ partial class Loot : Form
         ReconcileBox(r,opening);
         if (r.lockboxVisible)
         {
-            savedBox = r.slots.Find(e => e.slot == 100);
-            boxOutsideCount = savedBox == null ? 0 : VisibleCopies(r, savedBox.item);
+            var nextBox = r.slots.Find(e => e.slot == 100);
+            if(nextBox?.item!=savedBox?.item || nextBox?.count!=savedBox?.count || nextBox==null)
+                boxOutsideKnown=false;
+            savedBox=nextBox;
+            if(ReliableOutside(r,savedBox?.item)){
+                boxOutsideCount=VisibleCopies(r,savedBox.item);
+                boxOutsideKnown=true;
+            }
         }
         else if (savedBox != null)
         {
             r.cachedBox = true;
             if(inferredBox) r.provisional=true;
-            int moved = Math.Max(0, VisibleCopies(r, savedBox.item) - boxOutsideCount);
+            bool reliable=boxOutsideKnown && ReliableOutside(r,savedBox.item);
+            int moved = reliable ? Math.Max(0, VisibleCopies(r, savedBox.item) - boxOutsideCount) : 0;
+            if(!reliable && savedBox.item!=null && VisibleCopies(r,savedBox.item)>0)r.ambiguous=true;
             if (moved > 0)
                 r.ambiguous = true;
             if (savedBox.count > moved || savedBox.count < 0)
@@ -2421,7 +2444,8 @@ partial class Loot : Form
     string EndNote()
     {
         if(retryingTransfer || unreadableFrames>0) return "An item was awaiting verification.";
-        if(hud.pending || preview!=null || hud.pickup>0) return "A pickup was still unconfirmed when the raid ended.";
+        if(waitingPouch)return "The starting coin balance was not verified.";
+        if(awaitingGain || hud.pending || preview!=null || hud.pickup>0) return "A pickup was still unconfirmed when the raid ended.";
         return uncertain ? valueNote : "";
     }
     readonly string reportFolder = Path.Combine(Path.GetDirectoryName(positionFile), "Reports");
@@ -2895,17 +2919,22 @@ partial class Loot : Form
                 }
             };
         }
-        public void ReplaceCard(Bitmap card)
+        public bool HasCard=>image!=null;
+        void SetCard(Bitmap card)
         {
-            if(image!=null) image.Dispose();
+            if(!ReferenceEquals(image,card))image?.Dispose();
             image=card;
             tip=null;
+        }
+        public void ReplaceCard(Bitmap card)
+        {
+            SetCard(card);
             hint="Time updated from game";
             Invalidate();
         }
         public void Present(Bitmap card)
         {
-            image=card;
+            SetCard(card);
             bool report=image!=null;
             var area=Screen.FromHandle(game).Bounds;
             int width=report?Math.Min(1200,Math.Min(area.Width-160,(area.Height-156)*16/9)):504;
@@ -2946,7 +2975,7 @@ partial class Loot : Form
                 primary.Dispose();
                 secondary.Dispose();
                 dismiss.Dispose();
-                if(image!=null) { image.Dispose(); image=null; }
+                SetCard(null);
             }
             base.Dispose(disposing);
         }
@@ -3091,16 +3120,21 @@ partial class Loot : Form
         if(savingRun || reported)return System.Threading.Tasks.Task.CompletedTask;
         if(panelWake!=null)WriteLog(panelWake.Summary());
         FlushPanels();
+        return SaveConfirmedRun(FinalInventory(choice,ended),choice);
+    }
+    Expedition FinalInventory(DialogResult choice,DateTime ended)
+    {
+        var inventory=ReportInventory;
         var run = new Expedition { id = Path.GetFileNameWithoutExtension(logFile),
-            result = choice == DialogResult.Yes ? "Extracted" : "Died", value = loot,
-            pouch = waitingPouch ? 0 : ReportCalculations.Gain(cash,initialCash),
+            result = choice == DialogResult.Yes ? "Extracted" : "Died", value = UseSettled ? settledValue : loot,
+            pouch = UseSettled ? settledPouch : waitingPouch ? 0 : ReportCalculations.Gain(cash,initialCash),
             seconds = ReportCalculations.Elapsed(ended-runStarted),
             partial = EndNote().Length>0 };
-        run.finds.AddRange(netFinds.Values);
+        run.finds.AddRange(UseSettled ? settledFinds : netFinds.Values);
         run.map=raidLocation; run.party=party; run.cause=run.result=="Died"?cause:null;
-        run.protectedLoot=ProtectedValue(data,start,run);
-        run.cachedSplit=run.protectedLoot.HasValue && data.cachedBox;
-        return SaveConfirmedRun(SnapshotReport(run),choice);
+        run.protectedLoot=ProtectedValue(inventory,start,run);
+        run.cachedSplit=run.protectedLoot.HasValue && inventory.cachedBox;
+        return SnapshotReport(run);
     }
 
     // The result panel and later blank frames can clear the XP readings before a retry.
@@ -3497,7 +3531,7 @@ partial class Loot : Form
                 }
                 else {
                     RefreshExposedPrices(frame,data,false);
-                    using(new Measure(Stage.Pending))if(awaitingGain && VerifyPendingPickup(frame))ConfirmGain();
+                    using(new Measure(Stage.Pending))if(IndependentCapture && awaitingGain && VerifyPendingPickup(frame))ConfirmGain();
                     if(hoverEnabled.Checked && hud.Visible && Control.MouseButtons==MouseButtons.None) {
                         var point=GridCursor;
                         var sling=ScrolledSlingHover(frame,point);
@@ -3706,9 +3740,9 @@ partial class Loot : Form
             if(old.slot>=2 && old.slot<6 && before.lockboxVisible && after.lockboxVisible &&
                !after.slots.Exists(e=>e.slot==100) && OutsideCount(after,old.item)<OutsideCount(before,old.item))
                 return retryingTransfer=true;
-            bool swapped=CountBag(after,old.item)>CountBag(before,old.item);
+            bool swapped=ReliableOutside(before,old.item) && ReliableOutside(after,old.item) && CountBag(after,old.item)>CountBag(before,old.item);
             if((after.unreadGear & (1<<old.slot))!=0 || (swapped &&
-                before.slots.Exists(e=>e.slot<100 && e.item!=null && CountBag(after,e.item)<CountBag(before,e.item))))
+                before.slots.Exists(e=>e.slot<100 && ReliableOutside(before,e.item) && ReliableOutside(after,e.item) && CountBag(after,e.item)<CountBag(before,e.item))))
                 return retryingTransfer=true;
         }
         if(before.lockboxVisible && after.lockboxVisible && before.slots.Exists(e=>e.slot==100 && e.item!=null)
@@ -3755,6 +3789,21 @@ partial class Loot : Form
             first=slot.item;
         }
         return false;
+    }
+    long? pouchCandidate;
+    bool ObserveStartingCash(Reading r){
+        var c=r.coins;
+        long? amount=c[0] is >=0 and <=9999 && c[1] is >=0 and <=99 && c[2] is >=0 and <=99
+            ? (100L*c[0]+c[1])*100+c[2] : null;
+        bool matched=amount.HasValue && pouchCandidate==amount;
+        pouchCandidate=amount;
+        if(matched && waitingPouch && start!=null){
+            savedCash=initialCash=amount.Value;
+            waitingPouch=false;
+            gainCash=0;
+            WriteLog("POUCH BASELINE  Confirmed "+initialCash+"c. Earlier change unknown.");
+        }
+        return matched;
     }
     Reading firstBag;
     string firstBagLabel;
@@ -3879,13 +3928,18 @@ partial class Loot : Form
         return true;
     }
     readonly System.Text.StringBuilder signatureBuffer=new(512);
-    void Live(Bitmap frame,PanelResult ready=null)
+    // A pointer update and a timeout can both return the last DXGI surface.
+    // Keep painting from that surface without advancing observation counters.
+    bool IndependentCapture=>hubPerf.Source is not ("reuse" or "waiting" or "protected");
+    enum ScanDecision { NoPanel, Reused, OpeningGrid, Covered, Rejected, Title, Suspect, Transfer, Candidate, Unchanged, Changed }
+    ScanDecision Live(Bitmap frame,PanelResult ready=null)
     {
+        if(!IndependentCapture)return ScanDecision.Reused;
         bool full = ready?.FromPouch!=true && Header(frame, 88, 168);
         if (!full && ready?.FromPouch!=true && !Header(frame, 1098, 674))
         {
             candidate = "";
-            return;
+            return ScanDecision.NoPanel;
         }
         bool openingBag=!full && start==null;
         Reading old = data;
@@ -3917,7 +3971,7 @@ partial class Loot : Form
         if(openingBag && !ContainerStartGrid(frame,data)){
             candidate="";
             data=old;
-            return;
+            return ScanDecision.OpeningGrid;
         }
         if(old!=null && start!=null){
             RestoreCoveredStacks(frame,old,data);
@@ -3948,7 +4002,7 @@ partial class Loot : Form
         if(!cover.IsEmpty && CoveredSlotChanged(old,data,cover)) {
             HoldReading();
             candidate="";
-            return;
+            return ScanDecision.Covered;
         }
         if (rejected)
             Notice("REJECTED  " + label + " | previous capacity=" + acceptedCapacity +
@@ -3957,7 +4011,7 @@ partial class Loot : Form
         {
             HoldReading();
             candidate = "";
-            return;
+            return ScanDecision.Rejected;
         }
         if (ReferenceEquals(frame, liveFrame))
         {
@@ -3989,7 +4043,7 @@ partial class Loot : Form
         if(start!=null && RetryTitleReplacement(old,data)){
             HoldReading();
             Notice("HOLD  Checking title replacement");
-            return;
+            return ScanDecision.Title;
         }
         bool retryIcon=start!=null && RetryBagIcon(old,data);
         var parts=signatureBuffer.Clear().Append(label);
@@ -4007,7 +4061,7 @@ partial class Loot : Form
             suspect = beforeSections;
             HoldReading();
             Notice("HOLD  Waiting for repeat scan: " + label);
-            return;
+            return ScanDecision.Suspect;
         }
         suspect = "";
         lastAcceptedRaw = beforeSections;
@@ -4017,7 +4071,7 @@ partial class Loot : Form
         if(retryTransfer) {
             HoldReading();
             Notice("HOLD  Checking equipment or lockbox transfer");
-            return;
+            return ScanDecision.Transfer;
         }
         using(new Measure(Stage.Sections)){
             ObserveContainerSling(frame,data);
@@ -4035,12 +4089,14 @@ partial class Loot : Form
         baseSignature=null;
         if(start==null){
             string tail=parts.ToString(tailStart,parts.Length-tailStart);
-            baseSignature=openingBag?data.capacity+":"+String.Join(",",data.coins)+tail:label+tail;
+            baseSignature=openingBag?data.capacity+":"+tail:label+tail;
         }
         parts.Append("|provisional=").Append(data.provisional).Append("|ambiguous=").Append(data.ambiguous)
              .Append("|cached=").Append(data.cachedSling).Append(',').Append(data.cachedBox);
         signature=parts.Equals(previous.AsSpan())?previous:parts.ToString();
         }
+        if(start==null && candidate.Length==0)pouchCandidate=null;
+        bool stablePouch=(start==null || waitingPouch) && ObserveStartingCash(data);
         if(openingBag && candidate.Length>0 && EarlyTransfer(firstBag,data)){
             var current=data;
             data=firstBag;
@@ -4057,7 +4113,7 @@ partial class Loot : Form
             firstBagLabel=label;
             if(openingBag)acceptedCapacity=0;
             data = old;
-            return;
+            return ScanDecision.Candidate;
         }
         if(!full && !awaitingGain && preview==null && signature==previous && Control.MouseButtons==MouseButtons.None)
             possibleFinal=false;
@@ -4076,7 +4132,7 @@ partial class Loot : Form
                 using(new Measure(Stage.Gain))ConfirmGain();
             containerRead = !full;
             data = old;
-            return;
+            return ScanDecision.Unchanged;
         }
         if (!full && containerRead)
             changedInContainer = true;
@@ -4086,15 +4142,17 @@ partial class Loot : Form
         using(new Measure(Stage.Snapshot))TakeSnapshot(frame);
         save.Enabled = true;
         origin = "AUTO";
+        pendingInventory=start!=null;
         Display(label);
-        awaitingGain = start != null;
+        awaitingGain = pendingInventory;
         if (start == null && (valid || openingBag))
-            SetBase(openingBag);
+            SetBase(openingBag,stablePouch);
         else if (start == null)
         {
             hud.message = "Review scan in tracker";
             hud.Invalidate();
         }
+        return ScanDecision.Changed;
     }
     readonly CheckBox captureIssues = new PanelCheck { Text = "Save issue screenshots locally", Checked = false };
     readonly List<Rectangle> visibleSlots = new List<Rectangle>();
@@ -4257,6 +4315,8 @@ partial class Loot : Form
         netFinds.Clear();
         freeFinds.Clear();
         pickupCounts.Clear();
+        pendingInventory=false;
+        settledInventory=null;
         loot=0;
         start = null;
         pendingGear=0;
@@ -5919,7 +5979,7 @@ partial class Loot : Form
         gainUnreadGear=data.unreadGear;
         gainCounts = new Dictionary<string, int>(counts);
         RememberVariants(false);
-        gainCash = Math.Max(0, cash - initialCash);
+        gainCash = waitingPouch ? 0 : Math.Max(0, cash - initialCash);
     }
     string LossSource(long decrease)
     {
@@ -5969,10 +6029,11 @@ partial class Loot : Form
     void ConfirmGain()
     {
         awaitingGain = false;
-        if (start == null || data.ambiguous)
-            return;
+        if (start == null || data.ambiguous)return;
+        if(pendingInventory)CommitInventory(missing);
+        if(data.provisional)return;
         bool partial = !pouchKnown || hud.caption.Contains("!") || data.slots.Exists(e => e.count < 1);
-        long coinsNow = Math.Max(0, cash - initialCash);
+        long coinsNow = waitingPouch ? 0 : Math.Max(0, cash - initialCash);
         long amount = Math.Max(0, coinsNow - gainCash);
         var parts = new List<KeyValuePair<string, long>>();
         long coinGain = amount;
@@ -6668,13 +6729,13 @@ partial class Loot : Form
             pouchKnown = ok;
             if (ok)
             {
-                if (origin != "FILE")
+                if (origin != "FILE" && !waitingPouch)
                 {
                     pickups.Pouch(cash-savedCash,DateTime.UtcNow);
                     SyncPickup();
                     savedCash = cash;
                 }
-                if (start != null && waitingPouch && origin != "FILE")
+                if (start != null && waitingPouch && origin == "EDIT")
                 {
                     initialCash = cash;
                     waitingPouch = false;
@@ -6731,7 +6792,7 @@ partial class Loot : Form
                 averageKey && netFinds.ContainsKey(KeyLabel) ? "An unidentified epic key uses an average price." : "";
             uncertain = valueNote.Length>0;
             PresentLines();
-            ObserveLoot(issues);
+            if (!pendingInventory || origin!="AUTO")CommitInventory(issues);
             using(new Measure(Stage.LogReading))LogReading(issues, estimated);
             // A new reading replaces the estimate immediately. Keep its popup receipt until stable.
             using var updateTiming=new Measure(Stage.HudUpdate);
@@ -6749,7 +6810,7 @@ partial class Loot : Form
             busy = false;
         }
     }
-    void SetBase(bool fromContainer=false)
+    void SetBase(bool fromContainer=false,bool stablePouch=true)
     {
         using var sectionTiming=new Measure(Stage.Baseline);
         if(currentPanelMeter!=null)hud.TraceNext=true;
@@ -6761,6 +6822,8 @@ partial class Loot : Form
         pendingMinutes=confirmedMinutes=-1;
         runStarted = DateTime.UtcNow;
         pickupCounts.Clear();
+        pendingInventory=false;
+        settledInventory=null;
         start = new Dictionary<string, int>(counts);
         ForgetBoxMove();
         pendingTitleLoot=null;
@@ -6770,8 +6833,8 @@ partial class Loot : Form
         hud.pickup=0;
         unreadableFrames=0;
         retryingTransfer=inferredBox=false;
-        initialCash = cash;
-        waitingPouch = !pouchKnown;
+        waitingPouch = !pouchKnown || !stablePouch;
+        initialCash = waitingPouch ? 0 : cash;
         firstBag=null;
         containerStart=fromContainer;
         pendingBoxStart=fromContainer && !data.lockboxVisible;

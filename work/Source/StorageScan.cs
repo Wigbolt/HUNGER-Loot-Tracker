@@ -752,15 +752,19 @@ partial class Loot {
         public bool Weapons {get;}
         public StorageScan(int[] pixels=null,Storage saved=null,bool weapons=false){buffer=pixels;resume=saved;Weapons=weapons;}
         public Shelf Analyze(Bitmap b,bool tall,Entry verified=null){
+            // Offline inputs are normalized crops. Live tall viewports use AnalyzeBuffer directly.
+            if(b.Width>2560 || b.Height>1440){
+                Blocked="Expected normalized storage image";
+                return null;
+            }
             // Pixel() already has a thread-private 2560-stride fast path.
             var bits=b.LockBits(new Rectangle(0,0,b.Width,b.Height),System.Drawing.Imaging.ImageLockMode.ReadOnly,
                 System.Drawing.Imaging.PixelFormat.Format32bppArgb);
             try{
                 int length=checked(2560*Math.Max(1440,bits.Height));
                 if(buffer==null || buffer.Length<length)buffer=new int[length];
-                scanPixels=buffer;
                 for(int y=200;y<bits.Height;y++)
-                    System.Runtime.InteropServices.Marshal.Copy(bits.Scan0+y*bits.Stride,scanPixels,2560*y,bits.Width);
+                    System.Runtime.InteropServices.Marshal.Copy(bits.Scan0+y*bits.Stride,buffer,2560*y,bits.Width);
             }finally{b.UnlockBits(bits);}
             return AnalyzeBuffer(b,b.Tag is Size size?StorageViewport(size):tall?1176:1016,verified);
         }

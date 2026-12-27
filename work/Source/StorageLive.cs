@@ -330,7 +330,7 @@ partial class Loot {
         }else{
             try{
                 ConsumeStorage(now);
-                if(storageWork==null && Control.MouseButtons==MouseButtons.None){
+                if(IndependentCapture && storageWork==null && Control.MouseButtons==MouseButtons.None){
                     var verified=hoverSample && stashItem?.slot==-1?stashItem:null;
                     // Ask one hub tick ahead. Do not copy the full stash from
                     // the desktop when the current DXGI frame has only probes.

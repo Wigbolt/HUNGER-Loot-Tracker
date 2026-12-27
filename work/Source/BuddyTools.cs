@@ -218,15 +218,26 @@ partial class Loot {
     void ClickShortcut(int id){
         // ScanTick clears stashVisible before awaiting the capture worker.
         // Recheck the completed frame before acting on a click during that gap.
-        if(scanning){pendingShortcut=()=>ClickShortcut(id);return;}
+        if(scanning){DeferShortcut(id,true);return;}
         if(setup.Shortcuts && stashTools?.Visible==true && stashVisible && HubTools)
             OpenShortcut(id);
+    }
+    void DeferShortcut(int id,bool click){
+        var window=gameWindow;
+        int version=generation;
+        // The visibility flags are temporarily cleared during both awaits.
+        string item=id==TradeKeyId?TradeSelection(includePendingStash:true):null;
+        pendingShortcut=()=>{
+            if(version!=generation || displayDirty || window!=gameWindow || window!=GetForegroundWindow())return;
+            if(id==TradeKeyId && (item!=TradeSelection() || !IndependentCapture))return;
+            if(click)ClickShortcut(id);else OpenShortcut(id);
+        };
     }
     void OpenShortcut(int id){
         // WM_HOTKEY can arrive during the same capture gap as a bar click.
         // Repeat all focus and visibility checks after the scan, including with shortcuts hidden.
-        if(id==StorageKeyId && scanning && storageKey){
-            pendingShortcut=()=>OpenShortcut(id);
+        if(scanning && (id==StorageKeyId && storageKey || id==TradeKeyId && tradeKey)){
+            DeferShortcut(id,false);
             return;
         }
         if(!overlayEnabled || !automatic.Checked || !hud.locked || busy || ending || !Enabled ||
@@ -251,10 +262,10 @@ partial class Loot {
     // The right inventory remains usable after the last left-hand price disappears.
     PanelState ActivePanels=>new(inventoryOpen,inContainer && lostFrames==0 && panelMode!="");
     bool TradeContext=>ActivePanels.SupportsTrade(HubTools)||traderPanel?.Visible==true;
-    string TradeSelection(){
+    string TradeSelection(bool includePendingStash=false){
         if(traderPanel?.Visible==true)return traderPanel.SelectedName;
         var p=GridCursor;
-        if(stashVisible && stashItem!=null && stashItem.bounds.Contains(p))return stashItem.item.name;
+        if((stashVisible || includePendingStash) && stashItem!=null && stashItem.bounds.Contains(p))return stashItem.item.name;
         if(hover.Active && hover.ActiveSlot.Contains(p))return hover.ActiveItem?.name;
         if(inContainer && prices.Visible)
             return prices.shown.Find(t=>t.qty>0 && !t.behindTooltip && new Rectangle(t.x,t.y,t.width,106).Contains(p))?.product?.name;

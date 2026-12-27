@@ -18,6 +18,27 @@ partial class Loot {
     LootList recentList;
 
     readonly Dictionary<string,int> freeFinds=new();
+    // Display changes immediately. History advances on the same evidence as the receipt.
+    bool pendingInventory;
+    Reading settledInventory;
+    long settledValue,settledPouch;
+    readonly List<FindValue> settledFinds=new();
+    readonly Dictionary<string,int> settledFree=new();
+    void CommitInventory(int issues){
+        ObserveLoot(issues,pendingInventory?"AUTO":origin);
+        pendingInventory=false;
+        if(start==null || origin=="FILE" || data.provisional || data.ambiguous)return;
+        settledInventory=data;
+        settledValue=loot;
+        settledPouch=waitingPouch?0:ReportCalculations.Gain(cash,initialCash);
+        // Calculate replaces the FindValue objects on every scan.
+        settledFinds.Clear();
+        settledFinds.AddRange(netFinds.Values);
+        settledFree.Clear();
+        foreach(var pair in freeFinds)settledFree.Add(pair.Key,pair.Value);
+    }
+    bool UseSettled=>settledInventory!=null && (pendingInventory || data?.ambiguous==true || data?.provisional==true);
+    Reading ReportInventory=>UseSettled?settledInventory:data;
     // A drag can show the source alongside an unreadable destination, then neither.
     // Only reconcile the pickup counter once the destination is actually read.
     Reading pickupBefore, pickupOverlap, pickupGap;
@@ -41,11 +62,11 @@ partial class Loot {
             SameContents(before.slots,data.slots,null,target);
     }
 
-    int MovedAcrossBox(bool partial,int issues,out string name){
+    int MovedAcrossBox(bool partial,int issues,string sourceKind,out string name){
         name=null;
         var before=pickupBefore;
         pickupBefore=null;
-        if(origin!="AUTO" || !data.full || !data.lockboxVisible || !data.slingVisible ||
+        if(sourceKind!="AUTO" || !data.full || !data.lockboxVisible || !data.slingVisible ||
            data.cachedBox || data.cachedSling || data.gearPartial || data.provisional || data.ambiguous){
             pickupOverlap=null;
             return 0;
@@ -96,11 +117,11 @@ partial class Loot {
         return destination.count;
     }
 
-    void ObserveLoot(int issues){
-        if(start==null || origin=="FILE" || movingSource!=null){pickupBefore=pickupOverlap=null;return;}
+    void ObserveLoot(int issues,string sourceKind){
+        if(start==null || sourceKind=="FILE" || movingSource!=null){pickupBefore=pickupOverlap=null;return;}
         bool partial=issues!=0 || data.provisional || data.ambiguous || data.gearPartial;
-        int moved=MovedAcrossBox(partial,issues,out string movedName);
-        if(partial && origin!="AUTO")return;
+        int moved=MovedAcrossBox(partial,issues,sourceKind,out string movedName);
+        if(partial && sourceKind!="AUTO")return;
         void Observe(string name,int quantity,long value){
             pickupCounts.TryGetValue(name,out var tally);
             if(partial){
@@ -123,7 +144,7 @@ partial class Loot {
                 if(visible-start.GetValueOrDefault(name)<quantity)return;
             }
             if(tally==null)pickupCounts[name]=tally=new PickupCount();
-            if(origin!="EDIT")tally.Added+=Math.Max(0,quantity-tally.Previous-(name==movedName?moved:0));
+            if(sourceKind!="EDIT")tally.Added+=Math.Max(0,quantity-tally.Previous-(name==movedName?moved:0));
             tally.Previous=quantity;
             tally.Unit=value%quantity==0?value/quantity:null;
         }
@@ -162,16 +183,18 @@ partial class Loot {
     static string LootPath(string png)=>Path.ChangeExtension(png,".loot.json");
     void ArchiveLoot(Expedition run,string png){
         // The death split uses exactly the same conservative rules as the PNG.
-        var amount=run.result=="Extracted"?LockboxValue(data,start,run):run.protectedLoot;
-        if(freeFinds.Count>0){
+        var inventory=ReportInventory;
+        var free=UseSettled?settledFree:freeFinds;
+        var amount=run.result=="Extracted"?LockboxValue(inventory,start,run):run.protectedLoot;
+        if(free.Count>0){
             run=SnapshotReport(run);
-            foreach(var pair in freeFinds)if(!netFinds.ContainsKey(pair.Key))
+            foreach(var pair in free)if(!run.finds.Exists(f=>f.name==pair.Key))
                 run.finds.Add(new FindValue{name=pair.Key,quantity=pair.Value});
         }
-        var box=data?.slots.Find(e=>e.slot==100);
+        var box=inventory?.slots.Find(e=>e.slot==100);
         string name=box?.item?.name;
         if(amount>0 && !run.finds.Exists(f=>f.name==name))name=null;
-        var list=recentList=BuildLootList(run,name,amount,data?.cachedBox==true,pickupCounts);
+        var list=recentList=BuildLootList(run,name,amount,inventory?.cachedBox==true,pickupCounts);
         var path=LootPath(png);
         var log=logFile;
         pngWriter=pngWriter.ContinueWith(_=>{

@@ -83,7 +83,7 @@ partial class Loot
                     System.Threading.Tasks.Task.Run(PrepareScanner).GetAwaiter().GetResult();
                 if(bound!=null)BindFrame(raw,bound);
                 rows.AutoFlush=true;
-                rows.WriteLine("ms\tpanel\tloot\tcoins\tkey\ttags\tunknown\tloading\tstacks\titems\thover\tmicros\tvalid"+(corpus?"\tbytes\tgeometryUs\tbox\tmissing\ttitle\tprotected":""));
+                rows.WriteLine("ms\tpanel\tloot\tcoins\tkey\ttags\tunknown\tloading\tstacks\titems\thover\tmicros\tvalid"+(corpus?"\tbytes\tgeometryUs\tbox\tmissing\ttitle\tprotected":"")+"\taccepted\tchanged\treason");
                 var startInfo=new ProcessStartInfo(ffmpeg){RedirectStandardOutput=true,UseShellExecute=false,CreateNoWindow=true};
                 void Args(params string[] values){foreach(var value in values)startInfo.ArgumentList.Add(value);}
                 Args("-nostdin","-v","error","-xerror","-threads","6","-ss",(offset/1000d).ToString(),"-i",video,
@@ -104,7 +104,7 @@ partial class Loot
                             if(bound!=null)Buffer.BlockCopy(pixels,0,bound,0,pixels.Length);
                             int ms=offset+(fps==0?0:(int)((index+.5)*1000/fps));
                             index++;
-                            if(corpus)FixtureInput.VideoTime=100000L+ms;
+                            FixtureInput.VideoTime=100000L+ms;
                             long startGeo=Stopwatch.GetTimestamp();
                             using var normalized=native?null:NormalizeShot(raw);
                             var frame=normalized??raw;
@@ -247,7 +247,7 @@ partial class Loot
             return false;
         }
         previousPanelMs=ms;
-        var previous=data;
+        var decision=ScanDecision.NoPanel;
         long bytes=GC.GetAllocatedBytesForCurrentThread();
         long timer=Stopwatch.GetTimestamp();
         CachePixels(frame);
@@ -275,9 +275,9 @@ partial class Loot
                 var stowed=ScrolledSlingHover(frame,new Point(1250,990));
                 if(stowed!=null) hoverValue=stowed.item.name;
             }
-            if((full || grid) && scanner!=null) Live(frame,scanner.Read(frame,full,generation).GetAwaiter().GetResult());
+            if((full || grid) && scanner!=null) decision=Live(frame,scanner.Read(frame,full,generation).GetAwaiter().GetResult());
             else
-            if(full || grid) Live(frame);
+            if(full || grid) decision=Live(frame);
             long micros=(long)Stopwatch.GetElapsedTime(timer,Stopwatch.GetTimestamp()-formatTicks).TotalMicroseconds;
             bytes=GC.GetAllocatedBytesForCurrentThread()-bytes-formatBytes;
             var box=data?.slots.Find(e=>e.slot==100);
@@ -293,9 +293,10 @@ partial class Loot
                 items+=(data.equipped.Contains(e)?GearLabel(e.slot):e.slot.ToString())+"="+
                     (e.item==null?"?":e.item.name)+"*"+e.count+";";
 
-            rows.WriteLine(String.Join("\t",new object[]{ms,full?"inventory":"container",start==null?-1:loot,
-                cash-initialCash,start==null?0:CountOf("Bronze Key"),tags,full?0:unknownCount,full?0:hiddenCount,stacks,items,hoverValue,
-                micros,(corpus?data!=previous && data?.valid==true:hoverGrid.Contains("accepted"))?1:0})+extra);
+            int accepted=decision is ScanDecision.Unchanged or ScanDecision.Changed?1:0;
+        rows.WriteLine(String.Join("\t",new object[]{ms,full?"inventory":"container",start==null?-1:loot,
+                waitingPouch?0:cash-initialCash,start==null?0:CountOf("Bronze Key"),tags,full?0:unknownCount,full?0:hiddenCount,stacks,items,hoverValue,
+                micros,accepted})+extra+$"\t{accepted}\t{(decision==ScanDecision.Changed?1:0)}\t{(accepted==1?"":decision.ToString())}");
         } finally { cachedFrame=null; }
         return true;
     }

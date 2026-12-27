@@ -90,6 +90,7 @@ partial class Loot
                 p.variants[2].AsSpan().SequenceEqual(flower.variants[2]));
         LoadSkins();
         IndexArt();
+        averageCatalogKey=BuildAverageKey();
         using (var r = new BinaryReader(Resource("digits")))
         {
             while (r.BaseStream.Position < r.BaseStream.Length)
@@ -104,7 +105,9 @@ partial class Loot
         glyphs[0] = glyphs[30].FindAll(p => p.X >= 12).ConvertAll(p => new Point(p.X - 12, p.Y));
         PrepareDigits();
     }
-    static Product AverageKey()
+    static Product averageCatalogKey;
+    static Product AverageKey()=>averageCatalogKey;
+    static Product BuildAverageKey()
     {
         int sum = 0, count = 0;
         foreach (var p in products)

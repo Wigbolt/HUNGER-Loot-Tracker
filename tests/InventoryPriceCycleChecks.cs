@@ -19,6 +19,7 @@ partial class Loot {
 
     public static void CheckInventoryPriceCycles(){
         Init();
+        CheckReviewInventory();
         CheckCoveredRoundIcon();
         int images=0,correct=0,unknown=0,other=0,kept=0,lost=0,wrong=0,extra=0;
         var losses=new SortedSet<string>(StringComparer.Ordinal);
@@ -30,7 +31,13 @@ partial class Loot {
             images++;
             if(first?.name==p.name)correct++;
             else if(first==null)unknown++;
-            else other++;
+            else {
+                other++;
+                // Square report art lacks the wide weapon layout and the native rarity rim.
+                if(size is not (106 or 95 or 85) || (p.name,first.name) is not
+                    (("Longsword","Zweihander") or ("Bottle of Laudanum","Brass Plate")))
+                    failures.Add($"Wrong base identity {p.name} {size} => {first.name}");
+            }
             foreach(int label in new[]{0,1,2}){
                 using var shown=new Bitmap(tile);
                 using(var g=Graphics.FromImage(shown))

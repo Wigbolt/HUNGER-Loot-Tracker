@@ -196,7 +196,7 @@ partial class Loot
         WriteLog("RESULT DETAILS  map="+raidLocation+" party="+party+" cause="+cause);
         SaveDetails(run);
         QueuePng(lastReport,run,EarlierRaids(run));
-        if(raidReport!=null && !raidReport.IsDisposed) raidReport.ReplaceCard(LastOverlayCard());
+        if(raidReport is {IsDisposed:false,HasCard:true}) raidReport.ReplaceCard(LastOverlayCard());
     }
 
     static long? ProtectedValue(Reading reading,Dictionary<string,int> initial,Expedition run)

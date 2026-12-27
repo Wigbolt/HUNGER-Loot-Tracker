@@ -223,7 +223,7 @@ partial class Loot
             RefreshStats();
             QueuePng(lastReport,run,EarlierRaids(run));
             WriteLog("GAME TIME  "+run.id+" "+minutes+"m");
-            if(raidReport!=null && !raidReport.IsDisposed) raidReport.ReplaceCard(LastOverlayCard());
+            if(raidReport is {IsDisposed:false,HasCard:true}) raidReport.ReplaceCard(LastOverlayCard());
         } catch(Exception ex) { WriteLog("GAME TIME ERROR  "+ex.Message); }
     }
 }

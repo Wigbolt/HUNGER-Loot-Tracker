@@ -137,6 +137,7 @@ partial class Loot {
         CheckLockedWithdrawal();
         CheckPendingUpgrades(visit);
         CheckLockedOutbox(visit);
+        CheckLegacyOutbox(visit);
     }
 
     static void CheckLockedOutbox(TraderSnapshot sample){
@@ -159,19 +160,22 @@ partial class Loot {
                 Check(wire.Attempts==1 && File.Exists(path),"missing initial 429");
                 wire.Failure=null;
                 var writing=scenario is "write" or "dispose";
-                using(var locked=File.Open(path,FileMode.Open,FileAccess.Read,writing?FileShare.Read:FileShare.Delete))
+                using(var locked=File.Open(path,FileMode.Open,FileAccess.Read,writing?FileShare.Read:
+                    scenario=="revoke"?FileShare.None:FileShare.Delete))
                 using(var client=Open()){
                     clock.Advance(1);
                     client.Offer(Visit("Piro")).GetAwaiter().GetResult();
                     Check(wire.Attempts==1,"lost Retry-After while locked");
-                    if(scenario=="revoke")client.Configure(1);
-                    locked.Dispose();
+                    if(scenario=="revoke"){
+                        client.Configure(1);
+                        client.Configure(2);
+                    }else locked.Dispose();
                     clock.Advance(60);
                     if(scenario!="dispose")client.Retry().GetAwaiter().GetResult();
                     Check(wire.Attempts==1,"lost Retry-After during recovery");
                 }
                 using(var recovered=Open()){
-                    if(scenario=="revoke")recovered.Configure(2);
+                    Check(recovered.Mode==2,"did not restore the sharing choice");
                     clock.Advance(178);
                     recovered.Retry().GetAwaiter().GetResult();
                     Check(wire.Attempts==1,"lost Retry-After on next startup");
@@ -192,6 +196,47 @@ partial class Loot {
             }finally{Directory.Delete(tmp,true);}
         }
         Console.WriteLine("PASS locked outbox read, write, close, expiry, consent and Retry-After");
+    }
+
+    static void CheckLegacyOutbox(TraderSnapshot sample){
+        foreach(bool different in new[]{true,false}){
+            using var wire=new PilotFixture{Failure=HttpStatusCode.TooManyRequests};
+            var clock=new SyncClock();
+            var tmp=Directory.CreateTempSubdirectory("buddy-legacy-queue-").FullName;
+            string path=Path.Combine(tmp,"pending.json");
+            TraderPilot Open()=>new(tmp,new HttpClient(wire,false),clock);
+            var end=clock.GetUtcNow().AddHours(1);
+            var old=sample with {Seen=clock.GetUtcNow(),Source="Live",Restock=end,Inventory=[]};
+            try{
+                using(var start=Open()){
+                    start.Configure(2);
+                    start.Offer(old).GetAwaiter().GetResult();
+                }
+                var legacy=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path));
+                var entry=legacy["Entries"][0];
+                entry.AsObject().Remove("UntilRestock");
+                entry["Seen"]=clock.GetUtcNow().AddMinutes(-29);
+                File.WriteAllText(path,legacy.ToJsonString());
+                wire.Failure=null;
+                using(var locked=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.None))
+                using(var client=Open()){
+                    var visit=old with {Seen=clock.GetUtcNow(),Stock=different?
+                        [new("Stock",1,"Silver Key",1,412)]:old.Stock};
+                    client.Offer(visit).GetAwaiter().GetResult();
+                    locked.Dispose();
+                    clock.Advance(10);
+                    client.Retry().GetAwaiter().GetResult();
+                }
+                using var recovered=Open();
+                if(wire.Attempts!=1)throw new Exception("Legacy outbox skipped the server delay");
+                clock.Advance(230);
+                recovered.Retry().GetAwaiter().GetResult();
+                if(different?(wire.Writes!=1 || !wire.Last.Contains(PilotItem("Silver Key")) ||
+                    wire.Last.Contains(PilotItem("Gold Key"))):wire.Writes!=0)
+                    throw new Exception("Lost a different item or extended a legacy report");
+            }finally{Directory.Delete(tmp,true);}
+        }
+        Console.WriteLine("PASS same trader after locked legacy queue, separate stock and expiry");
     }
 
     public static int CheckCommunityClient(string output){

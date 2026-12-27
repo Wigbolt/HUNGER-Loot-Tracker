@@ -397,9 +397,12 @@ partial class Loot {
                 var a=prior.Report;
                 var b=item.Report;
                 if(Math.Abs(a.Until-b.Until)<=5){
-                    // Never extend a legacy report's 30-minute lifetime with a fresh visit.
+                    // Legacy observations must expire separately. A different item is
+                    // new evidence even if both visits have the same number of rows.
                     if(!prior.UntilRestock){
-                        if(a.Stock.Length>=b.Stock.Length && (a.Roll!=null || b.Roll==null))return false;
+                        if((a.Roll!=null || b.Roll==null) && b.Stock.All(q=>
+                            a.Stock.Any(p=>p.Item==q.Item && p.Badge==q.Badge)))return false;
+                        item=item with {NotBefore=prior.NotBefore,Report=b with {Until=Math.Min(a.Until,b.Until)}};
                     }else{
                         var stock=b.Stock.Concat(a.Stock).DistinctBy(q=>(q.Item,q.Badge)).Take(20).ToArray();
                         if(stock.Length<=a.Stock.Length && (a.Roll!=null || b.Roll==null))return false;

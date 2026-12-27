@@ -52,7 +52,7 @@ partial class Loot {
             menu.Items.Add(item);
         }
         Choice("Always",0);Choice("Raid + panels",3);Choice("Inventory only",2);Choice("Inventory + loot",1);Choice("Off",-1);
-        menu.Closed+=delegate {if(IsHandleCreated)BeginInvoke(new Action(menu.Dispose));};
+        menu.Closed+=delegate {RetireDashboardMenu(this,menu);};
         var anchor=atlasMenu[3];
         menu.Show(anchor,new Point(anchor.Width,anchor.Height),ToolStripDropDownDirection.AboveRight);
     }
@@ -126,6 +126,25 @@ partial class Loot {
     }
     DashboardStats CurrentStats=>page==1?sessionStats:allStats;
 
+    static void RetireDashboardMenu(Control owner,ContextMenuStrip menu){
+        // Let the menu finish dispatching its click. A destroyed handle drops
+        // pending callbacks, so also retire the menu if shutdown wins the race.
+        void OnDestroyed(object sender,EventArgs e)=>Finish();
+        void Finish(){
+            owner.HandleDestroyed-=OnDestroyed;
+            if(!menu.IsDisposed)menu.Dispose();
+        }
+        if(!owner.IsHandleCreated || owner.Disposing || owner.IsDisposed){
+            menu.Dispose();
+            return;
+        }
+        owner.HandleDestroyed+=OnDestroyed;
+        try { owner.BeginInvoke(new Action(Finish)); }
+        catch(InvalidOperationException) when(!owner.IsHandleCreated || owner.Disposing || owner.IsDisposed){
+            Finish();
+        }
+    }
+
     void BuildDashboardTools(){
         BuildAtlas();
         BuildRaidList();
@@ -145,14 +164,14 @@ partial class Loot {
                 menu.Items.Add(new ToolStripMenuItem(filters[i],null,delegate {filter=option;raidOffset=0;LayoutHome();}){
                     Padding=new Padding(8,6,8,6),ForeColor=filter==i?Gold:Paper});
             }
-            menu.Closed+=delegate {BeginInvoke(new Action(menu.Dispose));};
+            menu.Closed+=delegate {RetireDashboardMenu(this,menu);};
             menu.Show(filterButton,new Point(0,filterButton.Height));
         });
         shortcuts=ActionButton("Keyboard shortcuts   ▴",0,0,180,delegate {
             var menu=QuickMenu();
             foreach(var text in new[]{"F6                Crafting Assistant (Château)","F7                Trading Post (Château / inventory / loot)","F8                My Stash (General / Weapons)","Ctrl + F8     Scan now","Ctrl + F9     Toggle overlay","Ctrl + F10   Mark an issue","Ctrl + F11   Raid report"})
                 menu.Items.Add(new ToolStripLabel(text){ForeColor=Paper,Padding=new Padding(8,6,8,6)});
-            menu.Closed+=delegate {BeginInvoke(new Action(menu.Dispose));};
+            menu.Closed+=delegate {RetireDashboardMenu(this,menu);};
             menu.Show(shortcuts,new Point(0,0),ToolStripDropDownDirection.AboveRight);
         });
         bestLink=new Button{Text="Best extraction",Cursor=Cursors.Hand,FlatStyle=FlatStyle.Flat};

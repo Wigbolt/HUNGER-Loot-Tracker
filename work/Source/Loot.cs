@@ -9,13 +9,13 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.193")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0-rc.194")]
 [assembly: System.Reflection.AssemblyTitle(Loot.Brand)]
 [assembly: System.Reflection.AssemblyCompany("Wigbolt")]
 // Existing clients verify ProductName before installing an update.
 [assembly: System.Reflection.AssemblyProduct("HUNGER Loot Tracker")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (C) 2026 Wigbolt")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.193")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.194")]
 partial class Loot : Form
 {
     internal const string Brand="HUNGER Buddy";
@@ -6000,7 +6000,7 @@ partial class Loot : Form
                 if(current>0 && product!=ObservedVariant(pair.Key,current))return null;
             }
             if(product==null || deferred.Contains(pair.Key))return null;
-            removed+=(long)lost*product.price;
+            removed+=(long)lost*product.UnitPrice;
             source=source==null?pair.Key:"Net loss";
         }
         return removed==decrease?source:null;
@@ -6015,7 +6015,7 @@ partial class Loot : Form
         foreach(var e in data.slots){
             var p=e.item;
             if(e.slot<1 || e.slot>data.capacity || p==null || e.count<1 ||
-               (long)p.price*e.count!=loot-confirmedLoot || deferred.Contains(p.name) ||
+               (long)p.UnitPrice*e.count!=loot-confirmedLoot || deferred.Contains(p.name) ||
                gainCounts.GetValueOrDefault(p.name)!=0 || start.GetValueOrDefault(p.name)!=0 ||
                CountOf(p.name)!=e.count)continue;
             int x=1116+(e.slot-1)%10*112,y=731+(e.slot-1)/10*112;
@@ -6054,12 +6054,12 @@ partial class Loot : Form
             }
             if (product != null)
             {
-                long itemGain = (long)added * product.price;
+                long itemGain = (long)added * product.UnitPrice;
                 amount += itemGain;
                 if (preview != null && kv.Key == preview.product.name)
                 {
                     int received = Math.Min(added, Math.Max(0, kv.Value - beforeClick));
-                    alreadyShown = Math.Min(animatedEstimate, (long)received * product.price);
+                    alreadyShown = Math.Min(animatedEstimate, (long)received * product.UnitPrice);
                     itemGain -= alreadyShown;
                 }
                 if (itemGain > 0)
@@ -6793,6 +6793,9 @@ partial class Loot : Form
             uncertain = valueNote.Length>0;
             PresentLines();
             if (!pendingInventory || origin!="AUTO")CommitInventory(issues);
+            else if(preview is {qty:>0,held:false} && !data.ambiguous && !data.provisional && issues==0 &&
+                CountOf(preview.product.name)-beforeClick==preview.qty)
+                RecordPreviewPickup(preview);
             using(new Measure(Stage.LogReading))LogReading(issues, estimated);
             // A new reading replaces the estimate immediately. Keep its popup receipt until stable.
             using var updateTiming=new Measure(Stage.HudUpdate);

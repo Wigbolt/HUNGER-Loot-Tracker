@@ -726,6 +726,11 @@ partial class Loot {
         var local=Fresh();
         Check(!CommunityPrices([local with {Source="Recording"}],[],true,"Gold Key",local.Seen).Any(),"Recording as live estimate");
         Check(CommunityPrices([local],[],true,"Gold Key",local.Seen).Single().Inventory.Single().Copper==3238,"Local estimate");
+        var laterBag=local with {Seen=local.Seen.AddSeconds(1),Inventory=[local.Inventory[0]]};
+        Check(CommunityPrices([laterBag,local],[],true,"Gold Key",laterBag.Seen).Single().Inventory.Single().Copper==3238,
+            "Retained rate after smaller bag");
+        Check(!CommunityPrices([local,local with {Rank=local.Rank==1?2:1}],[],true,"Gold Key",local.Seen).Any(),
+            "Ambiguous history rate");
         pilot.History.Result.Add(local);
         Check(pilot.Hint("Gold Key")?.Contains("32s 38c")==true,"loot estimate");
         pilot.History.Result.Add(local with {Rank=1,Seen=local.Seen.AddSeconds(1)});

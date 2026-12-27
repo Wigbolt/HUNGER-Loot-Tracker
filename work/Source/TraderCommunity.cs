@@ -538,9 +538,14 @@ partial class Loot {
             names.Select(n=>new TraderQuote("Estimate",0,n,null,TraderPrediction(n,rank,roll.Value)))
                 .Where(q=>q.Copper.HasValue).ToArray();
         if(local){
-            foreach(var s in history.Where(TimedLive).OrderByDescending(x=>x.Seen).DistinctBy(x=>x.Vendor)){
-                if(s.Restock<=now.AddSeconds(5) || s.Seen<now.AddHours(-6)||s.Seen>now)continue;
-                var guesses=Predictions(TraderRoll(s),s.Rank);
+            var index=new TraderRates();
+            var priceOf=HistoryPrices(TraderBaseCopper);
+            foreach(var tied in history.Where(s=>TimedLive(s) && !AtReset(s)).GroupBy(s=>s.Seen).OrderBy(g=>g.Key)){
+                foreach(var visit in tied)index.Add(visit,priceOf);
+                if(tied.Count()>1)index.CheckReloadTies(tied,priceOf);
+            }
+            foreach(var (s,rate) in index.LocalRates(now).OrderByDescending(p=>p.visit.Seen)){
+                var guesses=Predictions(rate.Roll,s.Rank);
                 if(guesses.Length>0)yield return s with {Inventory=guesses,Stock=[],Source="Local model"};
             }
             yield break;

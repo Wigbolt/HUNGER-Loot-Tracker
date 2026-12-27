@@ -39,6 +39,18 @@ static void CheckReviewInventory(){
         app.showGain.Checked=false;
         app.Live(tab?full:ctr,new PanelResult(tab,tab?"Full":"Container",r,new GearScan([],0,0)));
     }
+    using(var a=new Loot()){
+        Read(a,0);Read(a,0);
+        var food=TestItem("Thin Gruel",1,1);
+        a.preview=new TagPrice{qty=1,product=food.item};
+        Read(a,0,true,food);
+        for(int i=0;i<4;i++)Read(a,0);
+        if(a.pickupCounts[food.item.name].Added!=1 || a.loot!=0)
+            throw new Exception("Verified pickup consumed before next scan");
+        for(int i=0;i<3;i++)Read(a,10000,true,TestItem("Gold Coin",1,1));
+        if(a.loot!=10000 || a.netFinds.ContainsKey("Gold Coin") || a.missing==0)
+            throw new Exception("Simultaneous coin and pouch credit");
+    }
     foreach(var seq in new[]{new[]{50,5,50,50},[5,50,5,5],[-1,-1,50,50],[99,100,100,100]}){
         using var a=new Loot();
         foreach(var v in seq)Read(a,v);

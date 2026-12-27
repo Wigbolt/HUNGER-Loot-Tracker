@@ -21,7 +21,9 @@ partial class Loot {
                 :e.slot==100?(data.provisional?"L?":data.cachedBox?"L*":"L")
                 :e.slot>100?(data.cachedSling?"S*":"S")+(e.slot-100):e.slot.ToString();
             lines.Add(new(slot,e.item?.name??"Unknown",e.count<0?"?":e.count.ToString(),
-                e.item==null || e.item.price<0?"?":e.item.price.ToString(),e.item?.name==KeyLabel));
+                // Raid coins normally settle in the pouch. Keep a possible slot match unresolved
+                    // until explicitly corrected, so it cannot also inflate the reported pouch gain.
+                    e.item==null || e.item.CoinValue!=0 || e.item.UnitPrice<0?"?":e.item.UnitPrice.ToString(),e.item?.name==KeyLabel));
         }
         rebuildGrid=true;
     }
@@ -60,7 +62,7 @@ partial class Loot {
             line.Name=Convert.ToString(cells[1].Value);
             var product=line.Name==KeyLabel?AverageKey():products.Find(p=>p.name==line.Name);
             busy=true;
-            try{cells[3].Value=product==null?"?":product.price.ToString();}
+            try{cells[3].Value=product==null?"?":product.UnitPrice.ToString();}
             finally{busy=false;}
         }
         line.Quantity=Convert.ToString(cells[2].Value);

@@ -205,12 +205,19 @@ partial class Loot {
             }
             return null;
         }
+        public IEnumerable<(TraderSnapshot visit,TraderRate rate)> LocalRates(DateTimeOffset now){
+            var cutoff=now.AddSeconds(5);
+            foreach(var r in rates.Values){
+                var visit=latest[r.Vendor].Snapshot;
+                if(r.End>cutoff && visit.Restock>cutoff && visit.Seen<=now && visit.Seen>=now.AddHours(-6))
+                    yield return (visit,r);
+            }
+        }
         public TraderRate[] Compare(TraderSnapshot here,DateTimeOffset now,PilotResult[] remote=null,bool visibleReset=false,bool stash=false){
             if(here==null||here.Source!="Live"||!here.InventorySeen||here.Restock==null)return [];
             var cutoff=now.AddSeconds(5);
             // A smaller bag may retain an earlier roll, but its latest timer still applies.
-            var active=rates.Values.Where(r=>r.End>cutoff&&latest[r.Vendor].Snapshot.Restock>cutoff&&latest[r.Vendor].Seen<=now&&
-                latest[r.Vendor].Seen>=now.AddHours(-6)).ToDictionary(r=>r.Vendor);
+            var active=LocalRates(now).ToDictionary(p=>p.rate.Vendor,p=>p.rate);
             if(stash){
                 if(!CurrentBids(here,now))return [];
                 if(TraderRoll(here,stash:true) is int estimate)

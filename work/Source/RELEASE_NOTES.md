@@ -1,3 +1,23 @@
+# HUNGER Buddy 1.0.0-rc.194
+
+Windows x64 · Unsigned local test build · LootTracker-1.0.0-rc.194.exe
+
+## Raid tracking
+
+- The starting pouch balance needs two matching readings. Item tracking can start while coins are still being verified.
+- A single misread stack no longer adds permanent pickups to your report. If a raid ends during verification, the report uses the last settled inventory and marks the result as partial.
+- Switching between a container and your inventory keeps unidentified epic keys and unreadable lockbox transfers from changing your haul.
+- Reused desktop frames no longer count as a second inventory or stash scan. Item recognition checks the full icon, including its rim.
+
+## Traders, market and storage
+
+- Visits made during history loading stay in comparisons. Buddy retries locked history files and withholds uncertain reputation hints.
+- Trading Post, Crafting and My Stash agree on item names regardless of capitalization. Invalid order directions leave the last usable market snapshot in place.
+- F7 waits for a scan in progress. Refreshing stash data invalidates old click targets.
+- Pending stash saves survive busy diagnostic logs. A failed write no longer blocks later jobs.
+
+## Previous releases
+
 # HUNGER Buddy 1.0.0-rc.193
 
 Windows x64 · Unsigned local test build · LootTracker-1.0.0-rc.193.exe

@@ -24,6 +24,18 @@ partial class Loot {
     long settledValue,settledPouch;
     readonly List<FindValue> settledFinds=new();
     readonly Dictionary<string,int> settledFree=new();
+    // A matching container click plus a visible increase verifies this item alone.
+    // Keep the receipt even when the item is used before the next panel scan.
+    void RecordPreviewPickup(TagPrice tag){
+        string name=tag.product.name;
+        if(!netFinds.TryGetValue(name,out var f) || data.gearPartial || deferred.Contains(name) ||
+            !data.slots.Exists(e=>e.slot<100 && e.item==tag.product && e.count>0))return;
+        if(!pickupCounts.TryGetValue(name,out var tally))pickupCounts.Add(name,tally=new PickupCount());
+        if(f.quantity<=tally.Previous)return;
+        tally.Added+=Math.Min(tag.qty,f.quantity-tally.Previous);
+        tally.Previous=f.quantity;
+        tally.Unit=tag.UnitPrice;
+    }
     void CommitInventory(int issues){
         ObserveLoot(issues,pendingInventory?"AUTO":origin);
         pendingInventory=false;

@@ -68,6 +68,19 @@ partial class Loot {
                 Draw(general,true);
                 Expect(Tick() && app.StorageAvailable && app.storageGeneral==general,"missed settled tab after fade");
             }
+            app.scanning=app.tradeKey=true;
+            app.stashVisible=false;
+            app.OpenShortcut(TradeKeyId);
+            Expect(app.pendingShortcut!=null,"F7 lost while reading display");
+            app.pendingShortcut=null;
+            app.inventoryOpen=true;
+            app.OpenShortcut(TradeKeyId);
+            Expect(app.pendingShortcut!=null,"F7 lost while reading panel");
+            app.generation++;
+            app.pendingShortcut();
+            Expect(app.recipeBook==null,"F7 crossed a display change");
+            app.tradeKey=false;
+            app.stashVisible=true;
             app.scanning=app.storageKey=true;
             app.OpenShortcut(StorageKeyId);
             app.scanning=app.storageKey=false;

@@ -3122,7 +3122,7 @@ partial class Loot : Form
             }
             var rows=await HistoryIO(LoadJournal);
             if(IsDisposed || Disposing || run.id!=Path.GetFileNameWithoutExtension(logFile))return;
-            ApplyJournal(rows);
+            ApplyJournal(rows,complete?run:null);
             if(!complete)return;
             int prior=journal.FindIndex(r=>r.id==run.id)+1;
             var history=journal.GetRange(prior,journal.Count-prior);

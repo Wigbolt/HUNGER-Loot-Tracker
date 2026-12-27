@@ -110,10 +110,17 @@ partial class Loot {
         catch(UnauthorizedAccessException) { return null; }
     }
     void RefreshJournal()=>ApplyJournal(LoadJournal());
-    void ApplyJournal(List<Expedition> rows)
+    void ApplyJournal(List<Expedition> rows,Expedition saved=null)
     {
-        journal.Clear();
         journalError=rows==null;
+        if(journalError && saved!=null){
+            // The append succeeded before the read failed. Keep its row available
+            // for the XP clock, but leave deletion disabled until a clean reload.
+            rows=journal.FindAll(r=>!string.Equals(r.id,saved.id,StringComparison.OrdinalIgnoreCase));
+            rows.Reverse();
+            rows.Add(SnapshotReport(saved));
+        }
+        journal.Clear();
         if(rows!=null)journal.AddRange(rows);
         lifetime=new ExtractionStats(journal);
         journal.Reverse();

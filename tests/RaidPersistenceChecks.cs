@@ -199,6 +199,39 @@ partial class Loot
             await Settled(xp);
             Require(xp.detailRun is {result:"Died",party:0,minutes:-1},"Conflicting outcome reused failed extraction details");
 
+            // FreezeRun notifies the UI after the append but before the journal reload.
+            // Take the lock at that point so this is deterministic even on fast disks.
+            var busy=root.CreateSubdirectory("locked-reload");
+            string path=Path.Combine(busy.FullName,"history.txt");
+            File.WriteAllText(path,"Run-20261215-110000-111-ab20|Died|10|0|120|False\n");
+            using var finishing=new Loot(busy);
+            finishing.RefreshJournal();
+            finishing.logFile=Path.Combine(busy.FullName,"Run-20261215-111111-111-ab21.txt");
+            finishing.CheckReading("inventory",true,0,0,[]);
+            finishing.AddFind("Copper Ore",3,15);
+            finishing.runStarted=started;
+            finishing.pendingOutcome=DialogResult.Yes;
+            finishing.confirmedMinutes=4;
+            FileStream locked=null;
+            finishing.runState.TextChanged+=(_,_)=>{
+                if(finishing.reported)locked??=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.None);
+            };
+            try{
+                await finishing.FinishRun(DialogResult.Yes,started.AddSeconds(220));
+                await Settled(finishing);
+                Require(locked!=null && finishing.reported,"Did not lock history after append");
+            }finally{locked?.Dispose();}
+            using var reopened=new Loot(busy);
+            reopened.RefreshJournal();
+            Console.WriteLine($"Locked reload: rows={finishing.journal.Count}, reopened={reopened.journal.Count}, minutes={reopened.journal[0].minutes}");
+            Require(finishing.allStats.count==2 && finishing.allStats.wins==1 && finishing.journal[0].minutes==4 &&
+                finishing.journal.Select(r=>r.Record()).SequenceEqual(reopened.journal.Select(r=>r.Record())) &&
+                reopened.journal[0] is {value:45,minutes:4} && File.ReadAllLines(path).Length==2,
+                "Lock after append lost the journal or confirmed XP time");
+            Require(finishing.journalError,"Deletion enabled on potentially stale history");
+            finishing.RefreshJournal();
+            Require(!finishing.journalError && finishing.journal.Count==2,"Clean reload did not restore the journal");
+
             app.ResetRun(); Begin("ab17");
             _=app.Handle; // Create the hidden test window so Close follows the normal WinForms path.
             using(var held=File.Open(file,FileMode.Open,FileAccess.Read,FileShare.Read)){

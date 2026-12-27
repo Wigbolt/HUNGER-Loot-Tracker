@@ -117,7 +117,12 @@ partial class Loot {
                         int mid=r.Left+r.Width/2;
                         g.FillPolygon(pointer,new Point[]{new(mid-10,r.Top-19),new(mid+10,r.Top-19),new(mid,r.Top-12)});
                     }else{
-                        g.DrawRectangle(edge,r.X-2,r.Y-2,r.Width+4,r.Height+4);
+                        if(item.Section=="Stash"){
+                            // Keep horizontal row samples clear when capture includes our overlay.
+                            int left=r.Left-2,right=r.Right+2,top=r.Top-2,bottom=r.Bottom+2;
+                            g.DrawLines(edge,new Point[]{new(left+7,top),new(left,top),new(left,bottom),new(left+7,bottom)});
+                            g.DrawLines(edge,new Point[]{new(right-7,top),new(right,top),new(right,bottom),new(right-7,bottom)});
+                        }else g.DrawRectangle(edge,r.X-2,r.Y-2,r.Width+4,r.Height+4);
                         int x=r.X+r.Width/2,y=r.Y-4;
                         g.FillPolygon(pointer,new Point[]{new(x,y-11),new(x+11,y),new(x,y+11),new(x-11,y)});
                     }

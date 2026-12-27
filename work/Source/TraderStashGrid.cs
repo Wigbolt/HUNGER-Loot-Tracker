@@ -60,6 +60,8 @@ partial class Loot {
         if(score[peak]<500)return null;
         int phase=(251-peak)%step;
         int scroll=phase+step*(int)Math.Round((estimate-phase)/step);
+        // Resampling may put the first row at 252 instead of 251.
+        if(first<=top+1 && scroll==-1)scroll=0;
         if(scroll<0 || Math.Abs(scroll-estimate)>45)return null;
         return new(first<=top+1 && scroll<=1?0:scroll,bottom);
     }

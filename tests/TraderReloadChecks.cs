@@ -104,6 +104,39 @@ partial class Loot {
         Console.WriteLine("PASS trader profile unlock, missing file after lock, invalid selection and cached profile");
     }
 
+    static int CheckTiedBidsOnReload(){
+        using var app=new PreviewLauncher();
+        app.traderProfile="Main";
+        var now=DateTimeOffset.UnixEpoch.AddDays(2);
+        var gold=new TraderQuote("Items",1,"Gold Key",1,2560);
+        var full=new TraderSnapshot(now.AddMinutes(-2),"Live","Tie control",1,now.AddMinutes(30),
+            [gold,new("Items",2,"Silver Key",1,1260),new("Items",3,"Bronze Key",1,460)],[]);
+        var partial=full with {Inventory=[gold]};
+        var conflict=partial with {Inventory=[gold with {Copper=2048}]};
+        var lower=full with {Inventory=[gold with {Copper=2048},new("Items",2,"Silver Key",1,1008),
+            new("Items",3,"Bronze Key",1,368)]};
+        TraderSnapshot[] Pair(string vendor,TraderSnapshot a,TraderSnapshot b)=>
+            [a with {Vendor=vendor},b with {Vendor=vendor}];
+        TraderSnapshot[] visits=[full,partial,lower with {Rank=4},conflict with {Source="Recording"},
+            conflict with {Restock=null},conflict with {Restock=full.Seen},..Pair("Tie agree",partial,full),
+            ..Pair("Full-small",full,conflict),..Pair("Small-full",conflict,full),
+            ..Pair("Full-low",full,lower),..Pair("Low-full",lower,full),
+            ..Pair("Small-low",partial,conflict),..Pair("Low-small",conflict,partial),
+            ..Pair("Tie fresh",full,conflict),full with {Vendor="Tie fresh",Seen=now.AddMinutes(-1)}];
+        UserData.SaveJson(Path.Combine(app.HistoryDirectory,"ties.json"),visits);
+        app.TraderFeedback(new(new(full.Vendor,1,null,[]),[],[]),Point.Empty);
+        var index=app.historicalQuotes.GetAwaiter().GetResult();
+        if(index.High(gold)!=2560)throw new Exception("Lost cumulative best price on tied reload");
+        var rates=index.Rates;
+        var actual=rates.Compare(full,now).Select(r=>$"{r.Vendor}={r.Roll}").Order(StringComparer.Ordinal).ToArray();
+        bool ok=actual.SequenceEqual(new[]{"Tie agree=100","Tie control=100","Tie fresh=100"});
+        Console.WriteLine($"{(ok?"PASS":"FAIL")} equal-time reload: {string.Join(", ",actual)}");
+        var bids=rates.CompareItem(full,gold,now).Select(b=>$"{b.Vendor}={b.Copper}").Order(StringComparer.Ordinal).ToArray();
+        bool direct=bids.SequenceEqual(new[]{"Tie agree=2560","Tie control=2560","Tie fresh=2560"});
+        Console.WriteLine($"{(direct?"PASS":"FAIL")} equal-time bids: {string.Join(", ",bids)}");
+        return ok&&direct?0:1;
+    }
+
     public static int CheckTraderReload(){
         FixtureInput.GuardBenchmark();
         if(positionFile!=Path.Combine(AppContext.BaseDirectory,"reload","position.txt"))
@@ -173,6 +206,7 @@ partial class Loot {
             if(!ok)failures++;
         }
         CheckRetainedRateOnReload();
+        failures+=CheckTiedBidsOnReload();
         CheckTraderProfileUnlock();
         return failures==0?0:1;
     }

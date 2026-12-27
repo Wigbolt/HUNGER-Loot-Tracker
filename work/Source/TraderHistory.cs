@@ -467,7 +467,12 @@ partial class Loot {
                 // Replay oldest first, just like live scans. A sale can leave too few bids
                 // to infer a rate, but the remaining bids can still invalidate an earlier one.
                 var visits=TraderJournal.Load(directory,out _,priceOf);
-                for(int i=visits.Length-1;i>=0;i--)index.Add(visits[i],priceOf);
+                for(int i=visits.Length-1;i>=0;){
+                    int last=i;
+                    do index.Add(visits[i--],priceOf);
+                    while(i>=0 && visits[i].Seen==visits[last].Seen);
+                    if(last-i>1)index.Rates.CheckReloadTies(new ArraySegment<TraderSnapshot>(visits,i+1,last-i),priceOf);
+                }
             }catch(Exception e)when(e is IOException or UnauthorizedAccessException){WarnOnce("Trader comparison",e);}
             return index;
         });

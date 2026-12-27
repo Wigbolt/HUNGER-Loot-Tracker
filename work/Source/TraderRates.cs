@@ -89,6 +89,23 @@ partial class Loot {
                 s.Inventory.Any(q=>q.Copper!=null&&known.Bid(q,priceOf) is int price&&price!=q.Copper))
                 rates.Remove(s.Vendor);
         }
+        // File order cannot break a tie. Keep the cumulative history, but do not
+        // compare this vendor's roll or individual bids until a newer visit.
+        public void CheckReloadTies(IEnumerable<TraderSnapshot> tied,Func<string,int?> priceOf){
+            foreach(var group in tied.Where(s=>TimedLive(s)&&!AtReset(s)&&s.Rank is >=1 and <=4).GroupBy(s=>s.Vendor)){
+                if(group.Count()<2)continue;
+                var rank=group.First().Rank;
+                var roll=group.Select(s=>TraderRoll(s,priceOf)).FirstOrDefault(r=>r.HasValue);
+                var bids=group.SelectMany(s=>s.Inventory).Where(q=>EligibleBid(q)&&priceOf(q.Name)!=null);
+                bool Disagree(IGrouping<string,TraderQuote> offers){
+                    var expected=roll is int r?TraderPrediction(offers.Key,rank,r,priceOf):offers.First().Copper;
+                    return offers.Any(q=>q.Copper!=expected);
+                }
+                if(group.All(s=>s.Rank==rank) && !bids.GroupBy(q=>q.Name).Any(Disagree))continue;
+                rates.Remove(group.Key);
+                latest.Remove(group.Key);
+            }
+        }
         public int? Rank(string vendor)=>latest.GetValueOrDefault(vendor)?.Snapshot.Rank;
         static bool CurrentBids(TraderSnapshot s,DateTimeOffset now)=>
             s.InventorySeen && s.Rank is >=1 and <=4 && s.Restock is DateTimeOffset end &&

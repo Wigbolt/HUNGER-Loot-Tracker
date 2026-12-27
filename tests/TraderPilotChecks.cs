@@ -316,6 +316,21 @@ partial class Loot {
                 recovered.Refresh().GetAwaiter().GetResult();
                 if(recovered.Prices is not [{Roll:97}] || recovered.Prices[0].Stock.Length!=(partial?1:0))
                     throw new Exception("Offline restart lost a confirmed update after withdrawal");
+                using(var held=File.Open(Path.Combine(tmp,"quotes.json"),FileMode.Open,FileAccess.Read,FileShare.Read))
+                    recovered.Configure(0);
+                if(recovered.Mode!=0 || recovered.Prices.Length!=0)throw new Exception("Off kept live prices");
+                recovered.Configure(1);
+            }
+            using(var restart=Open()){
+                restart.Refresh().GetAwaiter().GetResult();
+                if(restart.Mode!=1 || restart.Prices.Length!=0)throw new Exception("Off revived locked prices on offline restart");
+                wire.Offline=false;
+                clock.Advance(301);
+                Reply(row);
+                restart.Refresh().GetAwaiter().GetResult();
+            }
+            using(var updated=Open()){
+                if(updated.Prices is not [{Roll:102}])throw new Exception("Off suppressed new prices after re-enabling");
             }
             Directory.Delete(tmp,true);
         }

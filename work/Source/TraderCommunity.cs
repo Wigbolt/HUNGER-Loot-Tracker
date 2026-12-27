@@ -180,7 +180,7 @@ partial class Loot {
             ResetSession();
             if(mode==0){
                 prices=[];
-                StorePrices();
+                StorePrices(withdrawal:File.Exists(CacheFile));
             }else if(!save && Load<Snapshot>(File.Exists(CacheUpdate)?CacheUpdate:CacheFile) is {} cached &&
                 cached.Received<=Now &&
                 ValidPrices(cached.Rows,cached.Received))SetPrices(cached.Rows,cached.Received);

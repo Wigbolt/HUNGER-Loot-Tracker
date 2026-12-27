@@ -136,6 +136,62 @@ partial class Loot {
         CheckSyncRecovery(visit);
         CheckLockedWithdrawal();
         CheckPendingUpgrades(visit);
+        CheckLockedOutbox(visit);
+    }
+
+    static void CheckLockedOutbox(TraderSnapshot sample){
+        foreach(var scenario in new[]{"write","read","dispose","revoke","expired"}){
+            using var wire=new PilotFixture{Failure=HttpStatusCode.TooManyRequests};
+            var clock=new SyncClock();
+            var tmp=Directory.CreateTempSubdirectory("buddy-locked-queue-").FullName;
+            string path=Path.Combine(tmp,"pending.json");
+            TraderPilot Open()=>new(tmp,new HttpClient(wire,false),clock);
+            TraderSnapshot Visit(string vendor)=>sample with {Vendor=vendor,Source="Live",
+                Seen=clock.GetUtcNow(),Restock=clock.GetUtcNow().AddSeconds(vendor=="Louis" && scenario=="expired"?60:1800)};
+            void Check(bool ok,string detail){
+                if(!ok)throw new Exception($"Locked outbox ({scenario}): {detail}");
+            }
+            try{
+                using(var start=Open()){
+                    start.Configure(2);
+                    start.Offer(Visit("Louis")).GetAwaiter().GetResult();
+                }
+                Check(wire.Attempts==1 && File.Exists(path),"missing initial 429");
+                wire.Failure=null;
+                var writing=scenario is "write" or "dispose";
+                using(var locked=File.Open(path,FileMode.Open,FileAccess.Read,writing?FileShare.Read:FileShare.Delete))
+                using(var client=Open()){
+                    clock.Advance(1);
+                    client.Offer(Visit("Piro")).GetAwaiter().GetResult();
+                    Check(wire.Attempts==1,"lost Retry-After while locked");
+                    if(scenario=="revoke")client.Configure(1);
+                    locked.Dispose();
+                    clock.Advance(60);
+                    if(scenario!="dispose")client.Retry().GetAwaiter().GetResult();
+                    Check(wire.Attempts==1,"lost Retry-After during recovery");
+                }
+                using(var recovered=Open()){
+                    if(scenario=="revoke")recovered.Configure(2);
+                    clock.Advance(178);
+                    recovered.Retry().GetAwaiter().GetResult();
+                    Check(wire.Attempts==1,"lost Retry-After on next startup");
+                    clock.Advance(1);
+                    recovered.Retry().GetAwaiter().GetResult();
+                    if(scenario=="revoke"){
+                        Check(wire.Writes==0 && !File.Exists(path),"revived old consent");
+                        continue;
+                    }
+                    if(scenario!="expired"){
+                        Check(wire.Writes==1 && wire.Last.Contains("Louis"),"lost earlier report");
+                        clock.Advance(2);
+                        recovered.Retry().GetAwaiter().GetResult();
+                    }
+                    Check(wire.Writes==(scenario=="expired"?1:2) && wire.Last.Contains("Piro") &&
+                        !File.Exists(path),"lost new report or revived expired data");
+                }
+            }finally{Directory.Delete(tmp,true);}
+        }
+        Console.WriteLine("PASS locked outbox read, write, close, expiry, consent and Retry-After");
     }
 
     public static int CheckCommunityClient(string output){

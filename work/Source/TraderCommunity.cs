@@ -46,6 +46,8 @@ partial class Loot {
         sealed record Outbox(string Consent,DateTimeOffset Next,int Failures,Pending[] Entries);
         readonly Dictionary<(string Vendor,int Rank),Pending> queue=new();
         DateTimeOffset nextUpload,received,nextPurge,nextReady;
+        DateTimeOffset nextQueueIO;
+        bool unreadQueue,unsavedQueue;
         int failures;
         string consent;
         string CacheFile=>Path.Combine(folder,"quotes.json");
@@ -197,16 +199,12 @@ partial class Loot {
             sent.Clear();
             nextUpload=default;
             failures=0;
-            if(mode==2){
-                consent=key;
-                if(!save && Load<Outbox>(PendingFile) is {Entries.Length:<=76} saved && saved.Consent==consent){
-                    foreach(var item in saved.Entries)
-                        if(Eligible(item,Now))queue[(item.Report.Vendor,item.Report.Rank)]=item;
-                    failures=Math.Clamp(saved.Failures,0,6);
-                    if(saved.Next<=Now.AddDays(7))nextUpload=saved.Next;
-                }
+            consent=key;
+            unreadQueue=unsavedQueue=false;
+            if(File.Exists(PendingFile)){
+                if(mode==2 && !save)RestoreQueue();
+                else PersistQueue();
             }
-            if(File.Exists(PendingFile))PersistQueue();
         }
         public void ResetProfile(){
             // Consent, installation identity and submission cooldowns belong to the PC.
@@ -221,7 +219,7 @@ partial class Loot {
             nextRead=default;
             Status=Mode==0?"Off":"Ready";
         }
-        public void Dispose(){stop.Cancel();stop.Dispose();http.Dispose();RetryCacheUpdate();}
+        public void Dispose(){stop.Cancel();stop.Dispose();http.Dispose();RetryCacheUpdate();RetryQueueIO();}
         async Task<HttpResponseMessage> Send(byte[] body,CancellationToken cancel,string vendor=null){
             using var request=new HttpRequestMessage(body==null?HttpMethod.Get:HttpMethod.Post,body==null?Endpoint+"?changes=1":Endpoint);
             if(body!=null){
@@ -240,12 +238,14 @@ partial class Loot {
             }catch(Exception e)when(StorageError(e)){}
             return null;
         }
-        void Store(string path,object data){
+        bool Store(string path,object data){
             try{
                 if(data!=null)UserData.SaveJson(path,data);
                 else if(File.Exists(path))File.Delete(path);
+                return true;
             }catch(Exception e)when(StorageError(e)){
                 Status="Local storage unavailable";
+                return false;
             }
         }
         // On startup, mode changes, scheduled refresh or shutdown, retry from
@@ -292,7 +292,39 @@ partial class Loot {
             r.Until>now.ToUnixTimeSeconds()+10 && r.Until<=now.AddDays(7).ToUnixTimeSeconds() &&
             (r.Roll==null?r.Stock.Length>0:r.Roll is >=80 and <=120) &&
             r.Stock.All(q=>q!=null && ValidPrice(q.Item,q.Badge,q.Copper));
+        // A locked outbox may still permit replacement and contain a server cooldown.
+        // Hold new visits in memory until we can merge both under the same consent.
+        void RestoreQueue(){
+            var now=Now;
+            Outbox saved=null;
+            try{
+                if(new FileInfo(PendingFile) is {Exists:true,Length:<=524288})
+                    saved=UserData.ReadJson<Outbox>(PendingFile);
+            }catch(JsonException){} // Discard malformed local data as before.
+            catch(Exception e)when(e is IOException or UnauthorizedAccessException){
+                unreadQueue=true;
+                nextQueueIO=now.AddSeconds(5);
+                Status="Local storage unavailable";
+                return;
+            }
+            unreadQueue=false;
+            if(saved is {Entries.Length:<=76} && saved.Consent==consent){
+                var buffered=queue.Values.ToArray();
+                queue.Clear();
+                foreach(var item in saved.Entries)
+                    if(Eligible(item,now))queue[(item.Report.Vendor,item.Report.Rank)]=item;
+                foreach(var item in buffered)Enqueue(item,now);
+                failures=Math.Clamp(saved.Failures,0,6);
+                if(saved.Next<=now.AddDays(7))nextUpload=saved.Next;
+            }
+            PersistQueue();
+        }
+        void RetryQueueIO(){
+            if(unreadQueue)RestoreQueue();
+            else if(unsavedQueue)PersistQueue();
+        }
         void PersistQueue(){
+            if(unreadQueue)return;
             nextReady=nextPurge=DateTimeOffset.MaxValue;
             foreach(var item in queue.Values){
                 if(item.NotBefore<nextReady)nextReady=item.NotBefore;
@@ -301,7 +333,8 @@ partial class Loot {
                 if(!item.UntilRestock && expires>item.Seen.AddMinutes(30))expires=item.Seen.AddMinutes(30);
                 if(expires<nextPurge)nextPurge=expires;
             }
-            Store(PendingFile,queue.Count==0?null:new Outbox(consent,nextUpload,failures,queue.Values.ToArray()));
+            unsavedQueue=!Store(PendingFile,queue.Count==0?null:new Outbox(consent,nextUpload,failures,queue.Values.ToArray()));
+            if(unsavedQueue)nextQueueIO=Now.AddSeconds(5);
         }
 
         static bool NetworkError(Exception e)=>e is HttpRequestException or OperationCanceledException or
@@ -346,37 +379,43 @@ partial class Loot {
                 return Task.CompletedTask;
             var now=Now;
             handled=visit;
-            var key=(visit.Vendor,visit.Rank);
             var item=new Pending(visit.Seen,CreateReport(visit,now),true);
-            if(!Eligible(item,now))return Task.CompletedTask;
+            if(!Enqueue(item,now))return Task.CompletedTask;
+            PersistQueue();
+            return Retry();
+        }
+        bool Enqueue(Pending item,DateTimeOffset now){
+            if(!Eligible(item,now))return false;
+            var key=(item.Report.Vendor,item.Report.Rank);
             if(!queue.TryGetValue(key,out var prior)){
-                if(queue.Count>=76)return Task.CompletedTask;
+                if(queue.Count>=76)return false;
                 sent.TryGetValue(key,out prior);
                 if(prior?.NotBefore<=now)prior=null;
             }
             if(prior!=null && Eligible(prior,now)){
-                if(prior.Seen>visit.Seen)return Task.CompletedTask;
+                if(prior.Seen>item.Seen)return false;
                 var a=prior.Report;
                 var b=item.Report;
                 if(Math.Abs(a.Until-b.Until)<=5){
                     // Never extend a legacy report's 30-minute lifetime with a fresh visit.
                     if(!prior.UntilRestock){
-                        if(a.Stock.Length>=b.Stock.Length && (a.Roll!=null || b.Roll==null))return Task.CompletedTask;
+                        if(a.Stock.Length>=b.Stock.Length && (a.Roll!=null || b.Roll==null))return false;
                     }else{
                         var stock=b.Stock.Concat(a.Stock).DistinctBy(q=>(q.Item,q.Badge)).Take(20).ToArray();
-                        if(stock.Length<=a.Stock.Length && (a.Roll!=null || b.Roll==null))return Task.CompletedTask;
+                        if(stock.Length<=a.Stock.Length && (a.Roll!=null || b.Roll==null))return false;
                         item=item with {NotBefore=prior.NotBefore,
                             Report=b with {Stock=stock,Roll=b.Roll??a.Roll,Until=Math.Min(a.Until,b.Until)}};
                     }
                 }
             }
             queue[key]=item;
-            PersistQueue();
-            return Retry();
+            return true;
         }
         // Called from the UI tick even after the player leaves the shop.
         public Task Retry(){
-            if(Mode!=2 || posting || queue.Count==0)return Task.CompletedTask;
+            if(Mode!=2 || posting)return Task.CompletedTask;
+            if((unreadQueue || unsavedQueue) && Now>=nextQueueIO)RetryQueueIO();
+            if(unreadQueue || queue.Count==0)return Task.CompletedTask;
             var now=Now;
             if(now>=nextPurge){
                 foreach(var pair in queue.ToArray())if(!Eligible(pair.Value,now))queue.Remove(pair.Key);

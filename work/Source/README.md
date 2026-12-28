@@ -16,9 +16,15 @@ Buddy opens on **Overview**. Read **Patch notes**, join the community on **Disco
 
 ## Switch characters
 
-Use Buddy's character selector to add a named character or manually switch to one you've already added. Switching is unavailable during a raid. Buddy restarts automatically to load the selected character, and HUNGER stays open.
+**Overview** shows six hero portraits for **Eva**, **Gabriel**, **Hugo**, **Marie**, **Otto** and **Serine**. Each profile uses its hero's name.
 
-Your existing data stays with your first character. Each character has separate stash scans and value history, expedition reports, crafting plans and wishlists, and personal trader history and reputation. Buddy preferences are shared across characters.
+1. On your first launch, click the leftmost **+**, choose a hero and confirm before you start tracking. This links your existing RC194 data to that hero until you remove the profile.
+2. Use another **+** to add an unused hero and switch to them. To switch to a saved hero, click their portrait. The active portrait has a gold outline.
+3. Pick your hero before opening the in-game stash. You can switch between raids. Buddy restarts automatically and HUNGER stays open.
+
+To remove a profile, click the **X** on its portrait and confirm. Buddy keeps the profile's old data on disk for recovery. Adding the same hero again starts with an empty profile.
+
+Each hero has separate stash scans and value history, expedition reports, crafting plans and wishlists, and personal trader history and reputation. Buddy preferences are shared across heroes.
 
 ## Trading Assistant
 

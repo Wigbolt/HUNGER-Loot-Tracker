@@ -23,9 +23,29 @@ partial class Loot {
         LandingCopy=new("Segoe UI",14,GraphicsUnit.Pixel),
         LandingPortraitName=new("Palatino Linotype",19,FontStyle.Bold,GraphicsUnit.Pixel);
     static readonly (string Title,string Detail)[] LandingNotes={
-        ("Character profiles","Save stash, plans and raids per character."),
-        ("New start page","Pick your character and find community links."),
-        ("Expeditions","Open the atlas or review your latest session.")
+        ("Character profiles","Keep stash, plans and raids separate per hero."),
+        ("Overview and reminder","Pick a hero here. Buddy reminds you in-game."),
+        ("Bug fixes · RC194","Misread stacks no longer inflate raid loot.")
+    };
+    static readonly (string Version,string[] Entries)[] LandingReleaseNotes={
+        ("RC195",[
+            "Overview opens first with character portraits, patch notes and community links.",
+            "Your first hero keeps your previous Buddy data. Each hero has a separate stash, crafting plans and raid history.",
+            "Switch between raids before opening your stash. Buddy restarts automatically and HUNGER stays open.",
+            "Remove a hero with its X. Buddy keeps the old data for recovery, and re-adding the hero starts empty.",
+            "An in-game reminder asks you to choose a hero in Buddy before tracking starts.",
+            "Fixed a View report button that stayed on Overview after a raid."
+        ]),
+        ("RC194",[
+            "Starting pouch coins need two matching reads. Loot tracking can start while coins are checked.",
+            "A misread stack can no longer become a permanent pickup. If a raid ends during verification, the report uses the last settled inventory and marks the result as partial.",
+            "Switching between a container and your inventory keeps unidentified epic keys and unreadable lockbox transfers from changing your haul.",
+            "Repeated frames no longer count as separate inventory or stash scans. Item checks include the icon rim.",
+            "Trader visits made during history loading stay in comparisons. Buddy retries locked history files and withholds uncertain reputation hints.",
+            "Trading Post, Crafting and My Stash match item names regardless of case. Invalid order directions leave the last usable market snapshot in place.",
+            "F7 waits for the current scan. Stash refreshes clear old click targets.",
+            "Pending stash saves survive busy diagnostic logs. A failed write does not block later jobs."
+        ])
     };
 
     readonly List<Control> landingControls=new();
@@ -34,6 +54,9 @@ partial class Loot {
         landingChoices=new LandingRosterButton[LandingCapacity], landingRemoveSlots=new LandingRosterButton[LandingCapacity];
     Label landingRosterHeading, landingRosterHint, landingNotesHeading, landingVersion, landingCommunityHeading;
     LandingRosterButton landingBack;
+    LandingNotesButton landingNotesToggle;
+    RichTextBox landingNotesText;
+    bool landingNotesExpanded;
     LandingButton landingDiscord, landingCoffee;
     Rectangle landingRoster, landingNotesCard, landingCommunityCard;
     int landingPickerSlot=-1;
@@ -66,7 +89,17 @@ partial class Loot {
         }
 
         landingNotesHeading=Caption("Patch notes",LandingHeading,AtlasPaper);
-        landingVersion=Caption("v"+Application.ProductVersion,LandingCopy,AtlasSoft,ContentAlignment.MiddleRight);
+        string version=Application.ProductVersion;
+        int rc=version.IndexOf("-rc.",StringComparison.Ordinal);
+        if(rc>=0)version="RC"+version[(rc+4)..].Split('+')[0];
+        landingVersion=Caption(version,LandingCopy,AtlasSoft,ContentAlignment.MiddleRight);
+        landingNotesToggle=Add(new LandingNotesButton());
+        landingNotesToggle.Click+=(_,_)=>ToggleLandingNotes();
+        landingNotesText=Add(new RichTextBox {
+            AccessibleName="Patch notes for RC195 and RC194", BackColor=LandingPanel, ForeColor=AtlasSoft,
+            Font=LandingCopy, BorderStyle=BorderStyle.None, ReadOnly=true, DetectUrls=false,
+            ScrollBars=RichTextBoxScrollBars.Vertical, WordWrap=true
+        });
         for(int i=0;i<LandingNotes.Length;i++){
             landingNoteNames[i]=Caption(LandingNotes[i].Title,LandingItem,AtlasPaper);
             landingNoteDetails[i]=Caption(LandingNotes[i].Detail,LandingCopy,AtlasSoft);
@@ -146,16 +179,7 @@ partial class Loot {
         int inset=width<750?17:24;
         LayoutLandingRoster(inset);
 
-        int notesLeft=landingNotesCard.Left+inset, notesWidth=landingNotesCard.Width-2*inset;
-        landingNotesHeading.SetBounds(notesLeft,cardTop+11,notesWidth-136,39);
-        landingVersion.SetBounds(landingNotesCard.Right-inset-133,cardTop+14,133,35);
-        int noteTop=cardTop+54, noteStep=(cardHeight-62)/LandingNotes.Length;
-        for(int i=0;i<LandingNotes.Length;i++){
-            int y=noteTop+i*noteStep+(noteStep-44)/2;
-            int textInset=15;
-            landingNoteNames[i].SetBounds(notesLeft+textInset,y,notesWidth-textInset,22);
-            landingNoteDetails[i].SetBounds(notesLeft+textInset,y+22,notesWidth-textInset,22);
-        }
+        LayoutLandingNotes(inset);
 
         int communityLeft=landingCommunityCard.Left+inset;
         landingCommunityHeading.SetBounds(communityLeft,cardTop+11,communityWidth-2*inset,39);
@@ -163,8 +187,56 @@ partial class Loot {
         int linkHeight=Math.Clamp((cardHeight-80-linkGap)/2,52,98);
         landingDiscord.SetBounds(communityLeft,linkTop,communityWidth-2*inset,linkHeight);
         landingCoffee.SetBounds(communityLeft,linkTop+linkHeight+linkGap,communityWidth-2*inset,linkHeight);
+        landingCommunityHeading.Show();
+        landingDiscord.Show();
+        landingCoffee.Show();
+    }
 
-        foreach(var control in landingControls)if(control is not LandingRosterButton)control.Show();
+    void ToggleLandingNotes(){
+        landingNotesExpanded=!landingNotesExpanded;
+        if(landingNotesExpanded && landingNotesText.TextLength==0){
+            void Append(string text,Font font,Color ink,bool bullet=false){
+                landingNotesText.Select(landingNotesText.TextLength,0);
+                landingNotesText.SelectionFont=font;
+                landingNotesText.SelectionColor=ink;
+                landingNotesText.SelectionBullet=bullet;
+                landingNotesText.AppendText(text+"\n");
+            }
+            landingNotesText.BulletIndent=11;
+            foreach(var (version,entries) in LandingReleaseNotes){
+                if(landingNotesText.TextLength>0)Append("",LandingCopy,AtlasSoft);
+                Append(version,LandingItem,LandingAccent);
+                foreach(string entry in entries)Append(entry,LandingCopy,AtlasSoft,true);
+            }
+        }
+        LayoutHome();
+        if(landingNotesExpanded){
+            landingNotesText.Select(0,0);
+            landingNotesText.ScrollToCaret();
+        }
+    }
+
+    void LayoutLandingNotes(int inset){
+        var r=landingNotesCard;
+        int left=r.Left+inset, width=r.Width-2*inset;
+        landingNotesHeading.SetBounds(left,r.Top+11,width-159,39);
+        landingVersion.SetBounds(r.Right-inset-149,r.Top+14,51,35);
+        landingNotesToggle.SetBounds(r.Right-inset-88,r.Top+15,88,32);
+        landingNotesToggle.Text=landingNotesExpanded?"Show less":"Show all";
+        landingNotesToggle.AccessibleName=landingNotesExpanded?"Show fewer patch notes":"Show all patch notes";
+        landingNotesHeading.Show();
+        landingVersion.Show();
+        landingNotesToggle.Show();
+
+        int bodyTop=r.Top+54, noteStep=(r.Height-62)/LandingNotes.Length;
+        for(int i=0;i<LandingNotes.Length;i++){
+            int y=bodyTop+i*noteStep+(noteStep-44)/2;
+            landingNoteNames[i].SetBounds(left+15,y,width-15,22);
+            landingNoteDetails[i].SetBounds(left+15,y+22,width-15,22);
+            landingNoteNames[i].Visible=landingNoteDetails[i].Visible=!landingNotesExpanded;
+        }
+        landingNotesText.SetBounds(left,bodyTop+6,width,r.Bottom-bodyTop-17);
+        landingNotesText.Visible=landingNotesExpanded;
     }
 
     void LayoutLandingRoster(int inset){
@@ -178,6 +250,8 @@ partial class Loot {
         landingRosterHeading.SetBounds(r.Left+inset,r.Top+10,r.Width-inset-224,35);
         landingRosterHint.SetBounds(r.Left+inset,r.Top+45,r.Width-2*inset-120,22);
         landingBack.SetBounds(r.Right-206,r.Top+11,77,32);
+        landingRosterHeading.Show();
+        landingRosterHint.Show();
         landingBack.Visible=picker;
 
         int cardGap=r.Width<750?8:12;
@@ -219,11 +293,16 @@ partial class Loot {
         DashBox(g,landingCommunityCard,LandingPanel,LandingEdge,5);
         int inset=landingRoster.Width<750?17:24;
         using var rule=new Pen(LandingRule);
+        int x=landingNotesCard.Left+inset, noteTop=landingNotesCard.Top+54;
+        if(landingNotesExpanded){
+            g.DrawLine(rule,x,noteTop,landingNotesCard.Right-inset,noteTop);
+            return;
+        }
+
         using var accent=new SolidBrush(LandingAccent);
-        int noteTop=landingNotesCard.Top+54, step=(landingNotesCard.Height-62)/LandingNotes.Length;
+        int step=(landingNotesCard.Height-62)/LandingNotes.Length;
         for(int i=0;i<LandingNotes.Length;i++){
             int y=noteTop+i*step;
-            int x=landingNotesCard.Left+inset;
             g.DrawLine(rule,x,y,landingNotesCard.Right-inset,y);
             int center=landingNoteNames[i].Top+11;
             g.FillPolygon(accent,new Point[]{new(x+3,center-3),new(x+6,center),new(x+3,center+3),new(x,center)});
@@ -254,6 +333,14 @@ partial class Loot {
         protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);Invalidate();}
         protected override void OnGotFocus(EventArgs e){base.OnGotFocus(e);Invalidate();}
         protected override void OnLostFocus(EventArgs e){base.OnLostFocus(e);Invalidate();}
+    }
+
+    sealed class LandingNotesButton:LandingControl {
+        protected override void OnPaint(PaintEventArgs e){
+            e.Graphics.Clear(LandingPanel);
+            PaintLauncherButton(e.Graphics,ClientRectangle,Text,Hot,Enabled,false);
+            DrawFocus(e.Graphics);
+        }
     }
 
     sealed class LandingRosterButton:LandingControl {

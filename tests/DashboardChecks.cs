@@ -163,6 +163,23 @@ partial class Loot
         foreach(var control in view.landingControls)
             if(control.Visible && (!area.Contains(control.Bounds) || reserve.IntersectsWith(control.Bounds)))
                 throw new Exception("Overview control layout "+control.Text+" at "+view.ClientSize);
+        Control[] header={view.landingNotesHeading,view.landingVersion,view.landingNotesToggle};
+        for(int i=0;i<header.Length;i++)
+            for(int j=0;j<i;j++)
+                if(header[i].Bounds.IntersectsWith(header[j].Bounds))
+                    throw new Exception("Overlapping notes header at "+view.ClientSize);
+        foreach(var label in view.landingNoteDetails)
+            if(label.Visible){
+                var measured=TextRenderer.MeasureText(label.Text,label.Font);
+                if(measured.Width>label.Width || measured.Height>label.Height)
+                    throw new Exception("Clipped patch note "+label.Text+" at "+view.ClientSize);
+            }
+        var notesCard=view.landingNotesCard;
+        if(!view.landingNotesToggle.Visible || !view.landingNotesToggle.TabStop ||
+           view.landingNotesExpanded!=view.landingNotesText.Visible ||
+           (view.landingNotesExpanded && (!notesCard.Contains(view.landingNotesText.Bounds) ||
+               Array.Exists(view.landingNoteDetails,label=>label.Visible))))
+            throw new Exception("Invalid release notes layout at "+view.ClientSize);
     }
     static void SaveAtlasFrame(Loot view,string path,string name){
         using var frame=new Bitmap(view.ClientSize.Width,view.ClientSize.Height);
@@ -227,6 +244,11 @@ partial class Loot
                 CheckLandingBounds(view);
                 SaveAtlasFrame(view,path,"Overview-character-picker-"+size.Width);
                 if(!view.landingBack.Visible)throw new Exception("Missing roster return");
+                view.landingNotesToggle.PerformClick();
+                CheckButtons(view.landingChoices,6);
+                CheckLandingBounds(view);
+                view.landingNotesToggle.PerformClick();
+                CheckLandingBounds(view);
                 view.landingBack.PerformClick();
                 CheckButtons(view.landingSlots,6);
             }
@@ -267,6 +289,34 @@ partial class Loot
                 CheckButtons(view.landingSlots,6);
                 CheckLandingBounds(view);
                 SaveAtlasFrame(view,path,"Overview-Hugo-"+size.Width);
+                if(view.landingNotesToggle.Text!="Show all" || view.landingNoteNames[2].Text!="Bug fixes · RC194")
+                    throw new Exception("Missing collapsed bug-fix highlight");
+                view.landingNotesToggle.PerformClick();
+                CheckLandingBounds(view);
+                var notes=view.landingNotesText;
+                if(view.landingNotesToggle.Text!="Show less" || !notes.TabStop || !notes.ReadOnly ||
+                   notes.ScrollBars!=RichTextBoxScrollBars.Vertical || !notes.Text.StartsWith("RC195\n",StringComparison.Ordinal) ||
+                   !notes.Text.Contains("\nRC194\n",StringComparison.Ordinal))
+                    throw new Exception("Expanded patch notes lack version headings or keyboard scroll");
+                foreach(var (_,entries) in LandingReleaseNotes)
+                    foreach(string entry in entries)
+                        if(!notes.Text.Contains(entry,StringComparison.Ordinal))throw new Exception("Missing patch note: "+entry);
+                if(LandingReleaseNotes[0].Entries.Length!=6 || LandingReleaseNotes[1].Entries.Length!=8)
+                    throw new Exception("Missing versioned patch note entries");
+                SaveAtlasFrame(view,path,"Overview-notes-"+size.Width);
+                notes.Select(notes.TextLength-2,0);
+                notes.ScrollToCaret();
+                int endY=notes.GetPositionFromCharIndex(notes.SelectionStart).Y;
+                if(endY<0 || endY>=notes.Height)throw new Exception("Last patch note cannot scroll into view");
+
+                view.SelectPage(0);
+                if(notes.Visible || view.landingNotesToggle.Visible)throw new Exception("Patch notes leaked into Expeditions");
+                view.SelectPage(OverviewPage);
+                CheckLandingBounds(view);
+                view.landingNotesToggle.PerformClick();
+                CheckLandingBounds(view);
+                if(view.landingNotesToggle.Text!="Show all" || !view.landingNoteNames[2].Visible)
+                    throw new Exception("Collapsing patch notes did not restore the highlights");
             }
             view.ClientSize=new Size(826,572);
             view.landingSlots[1].PerformClick();
@@ -284,6 +334,7 @@ partial class Loot
             folder.Delete(true);
         }
         Console.WriteLine("PASS first character gates tools and tracking until confirmed, then starts once");
+        Console.WriteLine("PASS Overview patch notes expand, scroll, and collapse at 826px and 1250px");
     }
     public static int AtlasPreview(string path,bool panelsOnly=false){
         Init();

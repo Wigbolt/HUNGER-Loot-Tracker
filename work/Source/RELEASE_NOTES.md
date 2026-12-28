@@ -3,10 +3,11 @@
 Windows x64 · Unsigned local test build · LootTracker-1.0.0-rc.195.exe
 
 - **Overview** opens by default and puts **Patch notes**, **Join Discord** and **Buy me a coffee** up front. Tips are optional and go to the same Ko-fi page.
-- **Expeditions** combines the raid Atlas and Session so you can review saved reports and current-session stats in one place.
 - **Hero portraits** on Overview let you choose Eva, Gabriel, Hugo, Marie, Otto or Serine. On first launch, click the leftmost **+** and confirm a hero before tracking. Your existing RC194 data stays linked to that profile until you remove it.
 - Use another **+** to add and switch to an unused hero, or click an occupied portrait to switch. A gold outline marks the active hero. Choose before opening the in-game stash. Switch between raids. Buddy restarts automatically, and HUNGER stays open.
 - Click a portrait's **X** and confirm to remove its profile. Buddy keeps the old data on disk for recovery. Re-adding the hero starts empty.
+- Before a hero is selected, Buddy shows a reminder in HUNGER to return to the launcher and choose a character.
+- Fixed a **View report** button that stayed on Overview after a raid.
 
 [Join Discord](https://discord.gg/RTkhmy8ZMt) · [Buy me a coffee](https://ko-fi.com/wigbolt)
 

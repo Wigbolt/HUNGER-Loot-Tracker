@@ -1,14 +1,24 @@
 # HUNGER Buddy
 
-Previously HUNGER Loot Tracker. The download and executable still use the LootTracker name so existing clients can update. Settings, raid history and your wishlist stay in the same folder.
+Previously HUNGER Loot Tracker. The download and executable still use the LootTracker name so existing clients can update.
 
-**1.0.0-rc.194** · Windows x64 local candidate by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.195** · Windows x64 local candidate by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. Loot tracking runs locally and works offline.
 
 If startup reports that it cannot read your preferences, close any program using `quick-setup.json` and choose **Retry**. **Cancel** exits without replacing your settings. If the file contains damaged data, review your choices in the setup wizard before saving. Market access starts unchecked in this recovery screen.
 
-[☕ Support development on Ko-fi](https://ko-fi.com/wigbolt) · Tips are optional. All features are free.
+## Overview
+
+Buddy opens on **Overview**. Read **Patch notes**, join the community on **Discord** or use **Buy me a coffee** to leave an optional tip. All features are free.
+
+[Join Discord](https://discord.gg/RTkhmy8ZMt) · [Buy me a coffee](https://ko-fi.com/wigbolt)
+
+## Switch characters
+
+Use Buddy's character selector to add a named character or manually switch to one you've already added. Switching is unavailable during a raid. Buddy restarts automatically to load the selected character, and HUNGER stays open.
+
+Your existing data stays with your first character. Each character has separate stash scans and value history, expedition reports, crafting plans and wishlists, and personal trader history and reputation. Buddy preferences are shared across characters.
 
 ## Trading Assistant
 
@@ -20,7 +30,7 @@ Start Buddy normally. Desktop capture can include the overlay, inventory prices 
 
 ### Why you might need to visit traders at first
 
-**We need to collect prices before Buddy can save you a trip.** Open each trader you want to compare at least once so Buddy can learn your reputation rank on this PC. Visit again after a rank change. Use a separate profile for a second character.
+**We need to collect prices before Buddy can save you a trip.** Open each trader you want to compare at least once so Buddy can learn your reputation rank on this PC. Visit again after a rank change. Buddy learns ranks separately for each character.
 
 After a restock, you can skip a visit when Buddy has a current community rate for that trader and your rank. It takes matching reports from at least two independent installations in the same restock cycle. Some traders and ranks may take longer to get enough reports, especially at launch. Open the missing shop yourself if you want to compare it right away.
 
@@ -31,7 +41,7 @@ After a restock, you can skip a visit when Buddy has a current community rate fo
 1. Keep one recognizable item in your bag. Open a shop with the overlay on and leave the timer and item price visible until Buddy reads them.
 2. Visit another trader with that item before either shop restocks. Select it in **Sell items** and click **Compare**.
 
-**This item · 2 shops** means Buddy compared the actual bids it read for that item on this profile. Pick a different item to see its own offers. These comparisons work offline.
+**This item · 2 shops** means Buddy compared the actual bids it read for that item on the active character. Pick a different item to see its own offers. These comparisons work offline.
 
 For a **whole-bag comparison**, let Buddy read three items with different base values at each trader. Three stacks of the same item only give one price. Once Buddy can verify each trader’s rate, it can estimate other offers using your reputation at each shop. Equipment and toolbelt items are optional.
 
@@ -49,13 +59,13 @@ The arrows beside trader names show where a bid sits in the modeled payout range
 
 With one item, Buddy hides the symbol if rounding could put the bid in two levels. **··· → Trader arrows** turns the symbols off or back on. Buddy saves your choice. The markers on your inventory show selection, inclusion and higher player bids. Symbols on shop stock compare asking prices with your last matching visit.
 
-**Sharing is checked on first launch.** Uncheck it before clicking **Continue** or **×** to stay local. For read-only community prices or a second character profile, open **Settings → Trading Post**.
+**Sharing is checked on first launch.** Uncheck it before clicking **Continue** or **×** to stay local. For read-only community prices, open **Settings → Trading Post**.
 
 ### Loot and raid history
 
 Buddy can read more of your bag while a loot container is open, including partial ammunition stacks. If an item is still missing, move the pointer off the slot and open your inventory with **Tab** for a fresh scan.
 
-Select a raid in **Recent expeditions** to inspect the loot breakdown inside the launcher. **Copy to share** still gives you the report image. Use **Back** or **Esc** to return to the list.
+Open **Expeditions** and select a raid to inspect its loot breakdown inside the launcher. **Copy to share** still gives you the report image. Use **Back** or **Esc** to return to the list.
 
 ### License change in RC191
 
@@ -76,10 +86,10 @@ GitHub receives a standard request with the app name and your IP address. No gam
 Download the Windows ZIP and SHA256SUMS.txt from the same GitHub release. Verify the archive before extraction.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.194-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.195-win-x64.zip
 ```
 
-Compare the full hash with the matching ZIP entry. Stop if the values differ. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.194.exe as a standard user.
+Compare the full hash with the matching ZIP entry. Stop if the values differ. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.195.exe as a standard user.
 
 ## Setup and preferences
 
@@ -140,7 +150,7 @@ Set the number of crafts to compare total vendor sale value with the ingredients
 
 ## HUNGER Buddy launcher
 
-Use the sidebar to open Crafting Assistant, My Stash or Trading Post inside the launcher. Overview shows extraction rate, extracted loot, average per raid and best extraction. Click a map to filter the list. Scroll **Recent expeditions** to find older runs, then open a row to see its report. **Session** summarizes this play session. Use desktop capture if you want to record the overlay.
+Use the sidebar to open **Crafting Assistant**, **My Stash** or **Trading Post** inside the launcher. **Expeditions** brings the raid Atlas and Session together. Review all-time stats and saved reports or see how your current session is going. Select a map to filter the Atlas and open a raid to view its report.
 
 ## Setup and support
 
@@ -196,15 +206,15 @@ At 1280×720, 1600×900, 1920×1080, 2560×1440 and 3840×2160 with the HUD visi
 
 Death reports separate the last observed lockbox loot from other loot when the transfer and starting counts are known. This is an estimate based on the last inventory, not proof of what was kept. Map and group details may appear after confirmation. Leave the death card visible briefly for cause detection. Brute, Shambler and Waif have reference images. When a later container hides the lockbox, the report marks the last observed split as estimated. Trio is experimental. Unknown details are omitted. Back up .details files alongside the report PNGs.
 
-In **Recent expeditions**, select a run and choose **Timeline** to see observed item and coin changes from the local log. An item leaving your inventory may have been used or dropped. Gaps and delayed changes can occur with incomplete scans. Streaks include all extractions. Loot per minute divides loot from non-partial, timed extractions by their combined minutes.
+In **Expeditions**, select a run and choose **Timeline** to see observed item and coin changes from the local log. An item leaving your inventory may have been used or dropped. Gaps and delayed changes can occur with incomplete scans. Streaks include all extractions. Loot per minute divides loot from non-partial, timed extractions by their combined minutes.
 
-Before returning to the hub, open full inventory for a final check when possible. With Auto scan on and the HUD locked and visible, open the full inventory after establishing a baseline. Click End raid beside the coin counter or press Ctrl + F11. In HUNGER the choice and report appear over the game without taking focus. Select Extracted or Died to save and pause updates. Escape, the X and Ctrl + F11 dismiss the overlay. Escape can also affect the game. Switching applications dismisses the overlay. Only the buttons accept clicks, so clicks on the picture reach the game. Copy to share copies the PNG content to your clipboard. Close returns to the frozen result. View report reopens it. New run manually clears it for the next baseline. Discarding an active raid asks for confirmation. The PNG shows the most recently tracked loot, not guaranteed proceeds, and the raid duration. The Reports folder under %LOCALAPPDATA%/HungerLootTracker contains PNGs and history.txt. Each run can be recorded once. Select New run for the next expedition. Previous extraction shows the last successful run before that report. Prior average includes all earlier successful runs, including recorded zeroes and partial values, rounded to the nearest copper. Deaths are excluded from value comparisons. Missing history shows No info yet. Raid reports stay local.
+Before returning to the hub, open full inventory for a final check when possible. With Auto scan on and the HUD locked and visible, open the full inventory after establishing a baseline. Click End raid beside the coin counter or press Ctrl + F11. In HUNGER the choice and report appear over the game without taking focus. Select Extracted or Died to save and pause updates. Escape, the X and Ctrl + F11 dismiss the overlay. Escape can also affect the game. Switching applications dismisses the overlay. Only the buttons accept clicks, so clicks on the picture reach the game. Copy to share copies the PNG content to your clipboard. Close returns to the frozen result. View report reopens it. New run manually clears it for the next baseline. Discarding an active raid asks for confirmation. The PNG shows the most recently tracked loot, not guaranteed proceeds, and the raid duration. Each character has a Reports folder containing PNGs and history.txt. Each run can be recorded once. Select New run for the next expedition. Previous extraction shows the last successful run before that report. Prior average includes all earlier successful runs, including recorded zeroes and partial values, rounded to the nearest copper. Deaths are excluded from value comparisons. Missing history shows No info yet. Raid reports stay local.
 
 SCAN TIME log entries show median and 95th percentile processing time by scanner mode, not game FPS.
 
 ## Local data
 
-Buddy saves your scans and history in general-storage.json and weapon-storage.json under %LOCALAPPDATA%/HungerLootTracker. New reports include a .loot.json file beside the PNG. Keep these files when backing up your data.
+Buddy saves each character's stash scans and value history in general-storage.json and weapon-storage.json. New reports include a .loot.json file beside the PNG. Back up the full %LOCALAPPDATA%/HungerLootTracker folder to keep character data and shared preferences together.
 
 Quick setup saves your sound, recipe filters and setup completion in %LOCALAPPDATA%/HungerLootTracker/quick-setup.json. Recipe and skin data are bundled locally. No Companion key is required.
 
@@ -243,15 +253,13 @@ Multi-row loot grids use matching row numbers next to the game slots and the pri
 
 ## Trading Assistant and community prices
 
-By default, Buddy saves visits in `%LOCALAPPDATA%\HungerLootTracker\TraderHistory`. Each local file can include the visit time, trader, reputation rank, restock time, stock and offers for visible inventory, equipment and toolbelt items. These are quotes, not completed sales.
+Buddy saves visits in the active character's personal trader history. Each local file can include the visit time, trader, reputation rank, restock time, stock and offers for visible inventory, equipment and toolbelt items. These are quotes, not completed sales.
 
 On the first Trading Assistant screen, **Share trader prices** is checked. **Continue** and the **×** in the title bar both save the current choice. If checked, Buddy starts reading community prices and sharing eligible new visits only after the choice is saved. Uncheck it before either action to stay local. No account or key is needed.
 
 Opening the screen alone never enables sharing. If Buddy stops before you choose or cannot save the choice, sharing stays off. A saved **Off** choice skips this screen on later launches.
 
 Change your choice in **Settings → Trading Post → Community prices** and select **Apply**.
-
-If two game accounts use this PC, choose **Main** or **Second** under **Settings → Trading Post → Trader profile** and save before visiting a shop. Each profile has its own local prices and reputation. Second uses the sibling folder `TraderHistory-2`. Switching is manual. Both profiles share the community preference and installation ID.
 
 - **Off** uses only local trader history. Buddy stops community price requests.
 - **Read community prices only** downloads matching quotes without sending an installation ID or visits.

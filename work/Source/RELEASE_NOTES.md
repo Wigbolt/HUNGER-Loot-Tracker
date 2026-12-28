@@ -1,3 +1,15 @@
+# HUNGER Buddy 1.0.0-rc.195
+
+Windows x64 · Unsigned local test build · LootTracker-1.0.0-rc.195.exe
+
+- **Overview** opens by default and puts **Patch notes**, **Join Discord** and **Buy me a coffee** up front. Tips are optional and go to the same Ko-fi page.
+- **Expeditions** combines the raid Atlas and Session so you can review saved reports and current-session stats in one place.
+- **Named characters** let you add and switch characters manually between raids. Buddy restarts automatically after a switch and HUNGER stays open. Your existing data stays with your first character. Each character has its own stashes, reports, crafting plans, wishlists and personal trader history. Preferences are shared.
+
+[Join Discord](https://discord.gg/RTkhmy8ZMt) · [Buy me a coffee](https://ko-fi.com/wigbolt)
+
+## Previous releases
+
 # HUNGER Buddy 1.0.0-rc.194
 
 Windows x64 · Unsigned local test build · LootTracker-1.0.0-rc.194.exe
@@ -15,8 +27,6 @@ Windows x64 · Unsigned local test build · LootTracker-1.0.0-rc.194.exe
 - Trading Post, Crafting and My Stash agree on item names regardless of capitalization. Invalid order directions leave the last usable market snapshot in place.
 - F7 waits for a scan in progress. Refreshing stash data invalidates old click targets.
 - Pending stash saves survive busy diagnostic logs. A failed write no longer blocks later jobs.
-
-## Previous releases
 
 # HUNGER Buddy 1.0.0-rc.193
 

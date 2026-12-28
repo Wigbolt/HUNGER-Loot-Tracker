@@ -21,6 +21,12 @@ try {
             & $exe $mode
             if($LASTEXITCODE){throw "Failed offline check $mode"}
         }
+        $reminderPreview = Join-Path $stage.FullName 'character-reminder.png'
+        & $exe --character-reminder $reminderPreview
+        if($LASTEXITCODE){throw 'Failed offline check --character-reminder'}
+        if(!(Test-Path -LiteralPath $reminderPreview -PathType Leaf) -or (Get-Item -LiteralPath $reminderPreview).Length -eq 0){
+            throw 'Missing or empty character reminder preview'
+        }
         if($env:HB_RECIPE_FRAMES){
             & $exe --recipe-frames $env:HB_RECIPE_FRAMES
             if($LASTEXITCODE){throw 'Failed native recipe replay'}

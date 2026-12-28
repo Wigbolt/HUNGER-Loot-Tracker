@@ -22,7 +22,9 @@ This release includes the work from the unreleased RC194 development build.
 
 ## Before upgrading
 
-Finish your raid and close Buddy before backing up `%LOCALAPPDATA%\HungerLootTracker`. Keep the old executable and the pre-upgrade backup. RC193 reads the original data folder and cannot open the additional hero profiles. Before using RC193 again, keep a separate copy of your RC195 data and use the pre-upgrade backup. See the [installation and data guide](README.md#updates).
+Finish your raid and close Buddy before backing up `%LOCALAPPDATA%\HungerLootTracker`. Keep the old executable and the pre-upgrade backup.
+
+**Rolling back to RC193:** Close Buddy. Move the current RC195 data folder to a separate location to preserve your profiles. Restore the pre-upgrade backup as `%LOCALAPPDATA%\HungerLootTracker` before starting RC193. RC193 reads the restored folder and cannot open additional RC195 hero profiles. See the [installation and data guide](README.md#updates).
 
 [Join Discord](https://discord.gg/RTkhmy8ZMt) · [Buy me a coffee](https://ko-fi.com/wigbolt)
 

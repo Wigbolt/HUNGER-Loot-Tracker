@@ -87,9 +87,9 @@ Finish your raid and close Buddy before backing up `%LOCALAPPDATA%\HungerLootTra
 
 Update & Restart replaces the executable and saves a timestamped `.bak` beside it. The filename stays the same for shortcuts, so check the version below **Check for updates**. If the new launcher fails its startup check, Buddy attempts to restore the previous executable. Session-only settings reset at restart.
 
-**Rolling back to RC193:** Keep a separate copy of your current RC195 data and use the pre-upgrade backup with RC193. RC193 reads the original data folder and cannot open additional RC195 hero profiles. Restoring an executable alone does not restore or merge character data.
+**Rolling back to RC193:** Close Buddy. Move the current RC195 data folder to a separate location to preserve your profiles. Restore the pre-upgrade backup as `%LOCALAPPDATA%\HungerLootTracker` before starting RC193. RC193 reads the restored folder and cannot open additional RC195 hero profiles.
 
-GitHub receives a standard request with the app name and your IP address. No game data, screenshots or logs are included. For offline use from the first launch, create an empty file called `updates-off` in `%LOCALAPPDATA%\HungerLootTracker` before starting Buddy, disable **Market data** in Trading Post during setup, and leave Community Prices off.
+GitHub receives a standard request with the app name and your IP address. No game data, screenshots or logs are included. For offline use from the first launch, create an empty file called `updates-off` in `%LOCALAPPDATA%\HungerLootTracker` before starting Buddy and disable **Market data** in Trading Post during setup. On the first Trading Assistant screen, clear **Share trader prices** before selecting **Continue** or **×**. Both actions save your choice. Leave **Community Prices** off.
 
 ## Download and verify
 

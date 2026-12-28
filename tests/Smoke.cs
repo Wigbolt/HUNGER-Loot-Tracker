@@ -24,12 +24,19 @@ class Smoke
         var resources = new[]{"guide.dat","currency.dat","maps.dat","wordmark.dat","chateau.jpg","catalog.dat","finds.dat","eyes.dat","digits.dat","notification.wav","trader.dat","trader90.dat"};
         if(File.Exists(Path.Combine(args[2],"crafting.json")))resources=[..resources,"crafting.json"];
         if(File.Exists(Path.Combine(args[2],"skins.json")))resources=[..resources,"skins.json"];
-        if (asm.GetManifestResourceNames().Length != resources.Length) throw new Exception("Resource count");
+        var portraits = new[]{"Eva","Gabriel","Hugo","Marie","Otto","Serine"};
+        if (asm.GetManifestResourceNames().Length != resources.Length+portraits.Length) throw new Exception("Resource count");
         foreach (var file in resources)
+            CheckResource(Path.GetFileNameWithoutExtension(file),file,file is "crafting.json" or "skins.json" or "catalog.dat");
+        foreach (var hero in portraits)
+            CheckResource("character-"+hero,Path.Combine("CharacterPortraits",hero+".jpg"));
+        Console.WriteLine("PASS embedded portraits: "+string.Join(", ",portraits));
+
+        void CheckResource(string name,string file,bool compressed=false)
         {
-            using var stream = asm.GetManifestResourceStream(Path.GetFileNameWithoutExtension(file));
+            using var stream = asm.GetManifestResourceStream(name) ?? throw new Exception("Missing embedded resource "+name);
             using var bytes = new MemoryStream();
-            if(file is "crafting.json" or "skins.json" or "catalog.dat"){
+            if(compressed){
                 using var unpack=new System.IO.Compression.BrotliStream(stream,System.IO.Compression.CompressionMode.Decompress);
                 unpack.CopyTo(bytes);
             }else stream.CopyTo(bytes);

@@ -1,0 +1,264 @@
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+
+partial class Loot {
+    sealed partial class ShopOffersPanel {
+        protected override void OnPaint(PaintEventArgs e){
+            base.OnPaint(e);
+            if(panel.Width<=0 || panel.Height<=0)return;
+            var g=e.Graphics;
+            TextAt(g,"Shop offers",title,25,Paper,ShopWeight.Bold);
+            Round(g,search,5,PanelInk,query.Focused?Accent:Rule);
+            int x=search.X+Px(20),y=search.Y+search.Height/2,r=Px(5);
+            using(var pen=new Pen(Soft,Math.Max(1,Px(1)))){
+                g.DrawEllipse(pen,x-r,y-r-1,2*r,2*r);
+                g.DrawLine(pen,x+r-1,y+r-2,x+r+Px(4),y+r+Px(3));
+            }
+            Round(g,reputation,5,PanelInk,Rule);
+            TextAt(g,"Reputation",ranksLabel,13,Soft,ShopWeight.Semibold);
+            var legendText=Rectangle.Inflate(legend,-Px(2),0);
+            legendText.Height-=Px(8);
+            TextAt(g,"Traders",legendText,19,Paper,ShopWeight.Bold);
+            legendText.Width-=Px(22);
+            TextAt(g,"Reset ↑",legendText,13,Soft,align:TextFormatFlags.Right);
+            DrawOffers(g);
+        }
+
+        GraphicsPath Rounded(Rectangle bounds,int radius){
+            var path=new GraphicsPath();
+            path.AddRoundedRectangle(new Rectangle(bounds.X,bounds.Y,bounds.Width-1,bounds.Height-1),
+                new Size(Px(radius),Px(radius)));
+            return path;
+        }
+
+        void Round(Graphics g,Rectangle bounds,int radius,Color fill,Color stroke){
+            if(bounds.Width<2 || bounds.Height<2)return;
+            using var path=Rounded(bounds,radius);
+            using var background=new SolidBrush(fill);
+            using var line=new Pen(stroke);
+            var old=g.SmoothingMode;
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            g.FillPath(background,path);
+            g.DrawPath(line,path);
+            g.SmoothingMode=old;
+        }
+
+        void FocusRing(Graphics g,Rectangle bounds){
+            var inset=Rectangle.Inflate(bounds,-Px(3),-Px(3));
+            using var path=Rounded(inset,4);
+            using var pen=new Pen(Paper,Math.Max(1,Px(1))){DashStyle=DashStyle.Dot};
+            g.DrawPath(pen,path);
+        }
+
+        void DrawTrader(object sender,DrawItemEventArgs e){
+            if(e.Index<0 || e.Index>=shown.Length)return;
+            var g=e.Graphics;
+            var trader=shown[e.Index];
+            var r=e.Bounds;
+            bool active=e.Index==traders.SelectedIndex;
+            using(var clear=new SolidBrush(Ink))g.FillRectangle(clear,r);
+            r.Height-=Px(6);
+            Round(g,r,5,active?ActiveInk:PanelInk,active?Accent:Rule);
+            int faceSize=Px(40),inset=Px(compact?9:12);
+            var face=new Rectangle(r.X+inset,r.Y+(r.Height-faceSize)/2,faceSize,faceSize);
+            DrawPortrait(g,face,active);
+            long? seconds=Remaining(trader);
+            string clock=seconds is long s?ShortClock(s):"—";
+            int timeWidth=Measure(clock,Face(13))+Px(3);
+            var timerBounds=new Rectangle(r.Right-inset-timeWidth,r.Y,timeWidth,r.Height);
+            int nameX=face.Right+Px(compact?9:12);
+            var nameBounds=new Rectangle(nameX,r.Y,timerBounds.X-nameX-Px(8),r.Height);
+            var nameFont=Face(14,ShopWeight.Semibold);
+            if(TextRenderer.MeasureText(g,trader.Vendor,nameFont,nameBounds.Size,Wrap).Height>nameFont.Height*2){
+                // At the minimum width an unusually long name and timer use separate lines.
+                nameBounds.Width=r.Right-nameX-inset;
+                nameBounds.Height-=Px(17);
+                timerBounds.Y=r.Bottom-Px(20);
+                timerBounds.Height=Px(17);
+            }
+            TextAt(g,trader.Vendor,nameBounds,14,active?Accent:Paper,ShopWeight.Semibold,wrap:true);
+            TextAt(g,clock,timerBounds,13,active || seconds is <=900?Accent:Soft,align:TextFormatFlags.Right);
+            if((e.State&DrawItemState.Focus)!=0)FocusRing(g,r);
+        }
+
+        static void DrawPortrait(Graphics g,Rectangle face,bool selected){
+            var old=g.SmoothingMode;
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            using var fill=new SolidBrush(Color.FromArgb(0x2d,0x29,0x24));
+            using var outline=new Pen(selected?Accent:Color.FromArgb(0x77,0x68,0x53),selected?1.5f:1);
+            using var person=new Pen(Color.FromArgb(0x96,0x87,0x70),Math.Max(1,face.Width*.033f));
+            g.FillEllipse(fill,face);
+            g.DrawEllipse(outline,face);
+            float x=face.X+face.Width/2f,y=face.Y+face.Height/2f,s=face.Width;
+            g.DrawEllipse(person,x-.104f*s,y-.235f*s,.208f*s,.208f*s);
+            g.DrawArc(person,x-.23f*s,y+.04f*s,.46f*s,.41f*s,190,160);
+            g.SmoothingMode=old;
+        }
+
+        int OfferInset=>Px(compact?12:24);
+        int PriceFontSize=>compact?15:17;
+        int DenominationWidth(int index)=>Measure(index==0?"1000":"00",Face(PriceFontSize,ShopWeight.Bold))+Px(24);
+
+        (Rectangle Item,Rectangle Votes,Rectangle Price) Columns(Rectangle r){
+            r=Rectangle.Inflate(r,-OfferInset,0);
+            int priceWidth=DenominationWidth(0)+DenominationWidth(1)+DenominationWidth(2)+Px(10);
+            int votesWidth=compact?Px(50):Math.Max(Px(50),(int)(r.Width*.15f));
+            int width=Math.Max(0,r.Width-priceWidth-votesWidth);
+            return (new Rectangle(r.X,r.Y,width,r.Height),new Rectangle(r.X+width,r.Y,votesWidth,r.Height),
+                new Rectangle(r.Right-priceWidth,r.Y,priceWidth,r.Height));
+        }
+
+        void DrawOffers(Graphics g){
+            Round(g,panel,6,PanelInk,Rule);
+            using var clip=Rounded(panel,6);
+            var state=g.Save();
+            g.SetClip(clip);
+            using(var gradient=new LinearGradientBrush(header,Color.FromArgb(0x32,0x2c,0x23),
+                Color.FromArgb(0x22,0x20,0x1d),10f))g.FillRectangle(gradient,header);
+            DrawHeader(g);
+            using(var shade=new SolidBrush(Color.FromArgb(0x1d,0x1c,0x1a)))g.FillRectangle(shade,headings);
+            var area=new Rectangle(headings.X+1,headings.Y,offers.Visible?offers.ClientSize.Width:headings.Width-2,headings.Height);
+            var columns=Columns(area);
+            ColumnLabel(g,"ITEM",columns.Item,0);
+            ColumnLabel(g,"VOTES",columns.Votes,TextFormatFlags.HorizontalCenter);
+            ColumnLabel(g,"BUY PRICE",columns.Price,TextFormatFlags.Right);
+            using var line=new Pen(RowRule);
+            g.DrawLine(line,headings.Left,headings.Bottom-1,headings.Right,headings.Bottom-1);
+            DrawFooter(g);
+            g.DrawLine(line,foot.Left,foot.Top,foot.Right,foot.Top);
+            g.Restore(state);
+            using var edge=new Pen(Rule);
+            var old=g.SmoothingMode;
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            g.DrawPath(edge,clip);
+            g.SmoothingMode=old;
+        }
+
+        void DrawHeader(Graphics g){
+            var title=selected?.Vendor??"Traders";
+            var content=Rectangle.Inflate(header,-OfferInset,0);
+            bool stack=header.Height==Px(82);
+            long? seconds=Remaining(selected);
+            string caption=seconds.HasValue?"Shop resets in":"Next reset unknown";
+            string clock=seconds is long s?LongClock(s):"—";
+            int clockW=Measure(clock,Face(22,ShopWeight.Semibold))+Px(2);
+            int labelW=Measure(caption,Face(14))+Px(2);
+            int timerW=Px(25)+labelW+Px(compact?8:12)+clockW;
+            var timerBounds=new Rectangle(content.Right-timerW,stack?content.Y+Px(40):content.Y,
+                timerW,stack?Px(34):content.Height);
+            var titleBounds=new Rectangle(content.X,content.Y,stack?content.Width:timerBounds.Left-content.X-Px(12),
+                stack?Px(44):content.Height);
+            TextAt(g,title,titleBounds,compact?20:23,Paper,ShopWeight.Bold,wrap:!stack);
+            DrawClock(g,new Rectangle(timerBounds.X,timerBounds.Y+(timerBounds.Height-Px(16))/2,Px(16),Px(16)));
+            TextAt(g,caption,new Rectangle(timerBounds.X+Px(25),timerBounds.Y,labelW,timerBounds.Height),14,Soft);
+            TextAt(g,clock,new Rectangle(content.Right-clockW,timerBounds.Y,clockW,timerBounds.Height),
+                22,Accent,ShopWeight.Semibold,TextFormatFlags.Right);
+            using var line=new Pen(Color.FromArgb(0x61,0x51,0x3d));
+            g.DrawLine(line,header.Left,header.Bottom-1,header.Right,header.Bottom-1);
+        }
+
+        void DrawClock(Graphics g,Rectangle bounds){
+            var old=g.SmoothingMode;
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            using var pen=new Pen(Accent,Math.Max(1,Px(1)));
+            int x=bounds.X+bounds.Width/2,y=bounds.Y+bounds.Height/2;
+            g.DrawEllipse(pen,bounds);
+            g.DrawLines(pen,[new Point(x,y-Px(5)),new Point(x,y),new Point(x+Px(4),y+Px(2))]);
+            g.SmoothingMode=old;
+        }
+
+        void ColumnLabel(Graphics g,string value,Rectangle bounds,TextFormatFlags align){
+            int size=compact?11:12;
+            var face=Face(size);
+            int width=Measure(value,face)+Px(value.Length-1);
+            int x=align==TextFormatFlags.Right?bounds.Right-width:
+                align==TextFormatFlags.HorizontalCenter?bounds.X+(bounds.Width-width)/2:bounds.X;
+            foreach(char glyph in value){
+                string letter=glyph.ToString();
+                int letterWidth=Measure(letter,face)+Px(1);
+                TextAt(g,letter,new Rectangle(x,bounds.Y,letterWidth,bounds.Height),size,Soft);
+                x+=letterWidth;
+            }
+        }
+
+        void DrawOffer(object sender,DrawItemEventArgs e){
+            if(e.Index<0 || e.Index>=offers.Items.Count)return;
+            var offer=(ShopOffer)offers.Items[e.Index];
+            var g=e.Graphics;
+            var r=e.Bounds;
+            bool focused=(e.State&DrawItemState.Focus)!=0;
+            using(var fill=new SolidBrush(focused?ActiveInk:Ink))g.FillRectangle(fill,r);
+            var cells=Columns(r);
+            int size=Px(36);
+            var tile=new Rectangle(cells.Item.X,r.Y+(r.Height-size)/2,size,size);
+            g.DrawImageUnscaled(ItemTile(offer.Name,size),tile.Location);
+            int x=tile.Right+Px(compact?8:14);
+            var name=new Rectangle(x,r.Y,cells.Item.Right-x-Px(7),r.Height);
+            if(offer.Badge is int badge){
+                name.Height-=Px(14);
+                TextAt(g,$"Badge {badge}",new Rectangle(x,name.Bottom-Px(2),name.Width,Px(14)),11,Soft);
+            }
+            TextAt(g,offer.Name,name,compact?14:16,Paper,wrap:true);
+            TextAt(g,offer.Votes.ToString(ClockCulture),cells.Votes,14,Soft,align:TextFormatFlags.HorizontalCenter);
+            BuyPrice(g,offer.Copper,cells.Price);
+            using var edge=new Pen(RowRule);
+            g.DrawLine(edge,r.Left,r.Bottom-1,r.Right,r.Bottom-1);
+            if(focused)FocusRing(g,r);
+        }
+
+        Bitmap ItemTile(string name,int size){
+            if(tiles.TryGetValue((name,size),out var tile))return tile;
+            if(tiles.Count>=120){
+                foreach(var art in tiles.Values)art.Dispose();
+                tiles.Clear();
+            }
+            tile=new Bitmap(size,size);
+            using(var g=Graphics.FromImage(tile))PriceLayer.Tile(g,new Rectangle(0,0,size,size),name);
+            return tiles[(name,size)]=tile;
+        }
+
+        void BuyPrice(Graphics g,int amount,Rectangle r){
+            int right=r.Right,coin=Px(20);
+            int[] denominations=[amount/10000,amount/100%100,amount%100];
+            for(int i=2;i>=0;i--){
+                int value=denominations[i],width=DenominationWidth(i);
+                if(value>0){
+                    Coin(g,i,right-coin,r.Y+(r.Height-coin)/2,coin);
+                    TextAt(g,value.ToString(ClockCulture),new Rectangle(right-width,r.Y,width-coin-Px(4),r.Height),
+                        PriceFontSize,Paper,ShopWeight.Bold,TextFormatFlags.Right);
+                }
+                right-=width+Px(5);
+            }
+        }
+
+        (string Title,string Detail) EmptyMessage(){
+            bool saved=prices is {Length:>0};
+            return readState switch{
+                CommunityReadState.Off=>("Community prices are off","Enable them in Settings → Trading Post → Community prices."),
+                CommunityReadState.Ready or CommunityReadState.Loading when !saved=>
+                    ("Syncing community prices","Waiting for confirmed offers."),
+                CommunityReadState.Offline when !saved=>
+                    ("Could not sync community prices","Buddy will retry automatically."),
+                _ when term.Length>0=>("No matching items","Try another item or reputation level."),
+                _=>("No confirmed offers","Offers appear as the community confirms prices at this reputation.")
+            };
+        }
+
+        void DrawFooter(Graphics g){
+            int count=selected?.Offers.Length??0;
+            var content=Rectangle.Inflate(foot,-OfferInset,0);
+            if(readState==CommunityReadState.Off ||
+                prices is not {Length:>0} && readState is CommunityReadState.Ready or CommunityReadState.Loading or CommunityReadState.Offline)return;
+            string label=$"{count} confirmed offer"+(count==1?"":"s");
+            bool stack=foot.Height==Px(59);
+            TextAt(g,label,new Rectangle(content.X,content.Y,content.Width,stack?Px(28):content.Height),
+                13,Accent,ShopWeight.Semibold);
+            int detailY=stack?content.Y+Px(25):content.Y;
+            TextAt(g,StockNote,new Rectangle(content.X,detailY,content.Width,content.Bottom-detailY),13,Soft,
+                align:stack?0:TextFormatFlags.Right,wrap:stack);
+        }
+    }
+}

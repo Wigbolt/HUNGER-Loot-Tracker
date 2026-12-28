@@ -564,10 +564,11 @@ partial class Loot
             v.sessionNav.PerformClick();
             if(v.page!=0 || !v.regions[0].Visible || !v.AtlasLinkSelected(1))
                 throw new Exception("Return to Expeditions "+width);
-            for(int page=0;page<=OverviewPage;page++){
+            for(int page=0;page<=ShopOffersPage;page++){
                 v.SelectPage(page);
-                if(v.koFi.Visible!=(page!=OverviewPage) || v.discord.Visible!=(page!=OverviewPage) || v.atlasMenu.Length!=8 ||
-                    v.atlasMenu[7].Bottom>v.atlasMenu[3].Top || !v.atlasMenu[7].Visible ||
+                if(v.koFi.Visible!=(page!=OverviewPage) || v.discord.Visible!=(page!=OverviewPage) || v.atlasMenu.Length!=9 ||
+                    v.atlasMenu[6].Bottom>v.atlasMenu[8].Top || v.atlasMenu[8].Bottom>v.atlasMenu[7].Top ||
+                    v.atlasMenu[7].Bottom>v.atlasMenu[3].Top || !v.atlasMenu[7].Visible || !v.atlasMenu[8].Visible ||
                     v.shortcuts.Right>=v.helpButton.Left)
                     throw new Exception("Sidebar layout "+width+" page "+page);
                 foreach(var control in v.landingControls)
@@ -585,6 +586,7 @@ partial class Loot
                     throw new Exception("Trading Post has an outer gutter");
                 if(page==2)v.atlasBook.CheckSpacing(path,width);
                 if((v.atlasStorage?.Visible==true)!=(page==4) || !v.atlasMenu[0].Visible ||
+                    (v.atlasShopOffers?.Visible==true)!=(page==ShopOffersPage) || v.AtlasLinkSelected(8)!=(page==ShopOffersPage) ||
                     (v.atlasTrade?.Visible==true)!=(page==3) || (v.atlasBook?.Visible==true)!=(page==2) || v.recipeBook!=null)
                     throw new Exception("Atlas navigation "+page);
                 SaveAtlasFrame(v,path,"Atlas-"+width+"-"+page);

@@ -44,6 +44,10 @@ class RaidChecks
         if(args.Length is 1 or 2 && args[0]=="--trader-schedule")return Loot.TraderReadScheduleChecks.Run(args);
         if(args.Length is 1 or 2 && args[0]=="--spawn-fades")return Loot.CheckSpawnFades(args.ElementAtOrDefault(1));
         if(args.Length==1 && args[0]=="--community-offline"){Loot.CheckCommunityOffline();return 0;}
+        if(args.Length is 1 or 2 && args[0]=="--shop-offers"){
+            try{Loot.CheckShopOffers(args.ElementAtOrDefault(1));return 0;}
+            catch(Exception e){Console.Error.WriteLine(e);return 1;}
+        }
         if(args.Length==1 && args[0]=="--trader-offline"){Loot.CheckTraderOffline();return 0;}
         if(args.Length==3 && args[0]=="--trader-tall")return Loot.CheckTallTraders(args[1],args[2]);
         if(args.Length==2 && args[0]=="--community")return Loot.CheckCommunityClient(args[1]);

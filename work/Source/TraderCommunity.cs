@@ -19,8 +19,11 @@ partial class Loot {
     sealed record PublicReport(string Vendor,int Rank,long Until,int? Roll,PublicPrice[] Stock);
     sealed record PilotResult(string Vendor,int Rank,long Until,int? Roll,int Votes,PilotAsk[] Stock,
         string[] Withdrawn=null,DateTimeOffset? RollReceived=null);
+    enum CommunityReadState { Off, Ready, Loading, Current, Saved, Offline }
     static string PilotItem(string name)=>Convert.ToHexString(SHA256.HashData(
         Encoding.UTF8.GetBytes(name))).Substring(0,32).ToLowerInvariant();
+    static Dictionary<string,string> CommunityItemNames()=>products.Where(p=>!p.skin)
+        .Select(p=>p.name).Distinct().ToDictionary(PilotItem);
     static PublicReport CreateReport(TraderSnapshot s,DateTimeOffset now){
         if(s is not {Source:"Live",Rank:>=1 and <=4} || s.Restock is not DateTimeOffset end ||
             end<=now.AddSeconds(10) || end>now.AddDays(7) || s.Seen>now || now-s.Seen>TimeSpan.FromMinutes(2))return null;
@@ -86,6 +89,8 @@ partial class Loot {
         string installation;
         public int Mode {get;private set;}
         public string Status {get;private set;}="Off";
+        CommunityReadState readState;
+        public CommunityReadState ReadState=>fetching?CommunityReadState.Loading:readState;
         PilotResult[] prices=[];
         public PilotResult[] Prices {
             get{
@@ -227,6 +232,7 @@ partial class Loot {
             fetching=posting=false;
             nextRead=default;
             Status=Mode==0?"Off":"Ready";
+            readState=Mode==0?CommunityReadState.Off:CommunityReadState.Ready;
         }
         public void Dispose(){stop.Cancel();stop.Dispose();http.Dispose();RetryCacheUpdate();RetryQueueIO();}
         async Task<HttpResponseMessage> Send(byte[] body,CancellationToken cancel,string vendor=null){
@@ -290,13 +296,14 @@ partial class Loot {
                 (v.Withdrawn==null || v.Withdrawn.Length<=100 && v.Withdrawn.All(k=>k is {Length:>0 and <=37})) &&
                 v.Stock.All(q=>q is {Votes:>=2} && ValidPrice(q.Item,q.Badge,q.Copper))) &&
             rows.DistinctBy(v=>(v.Vendor,v.Rank)).Count()==rows.Length;
-        // Apply the Worker's public vendor list to disk retries as well as fresh scans.
-        static bool PublicVendor(string name)=>name is "Louis" or "Reynauld" or "Octave de Villiers" or
-            "Jean Fondeur" or "Filthy François" or "Henriette" or "Eloise" or "Piro" or "Hector" or
-            "Doctor Lucien Moreau" or "White Hat Crone" or "Grillard" or "Henri" or "Claude" or
-            "Sirène" or "Voyant the Rifleman" or "Savant" or "Heinrich Voss" or "Mr Sweet";
+        // The same public roster drives uploads and the launcher, including shops with no observations.
+        public static IReadOnlyList<string> PublicVendors {get;}=Array.AsReadOnly(new[]{
+            "Louis","Reynauld","Octave de Villiers","Jean Fondeur","Filthy François","Henriette","Eloise","Piro","Hector",
+            "Doctor Lucien Moreau","White Hat Crone","Grillard","Henri","Claude","Sirène","Voyant the Rifleman",
+            "Savant","Heinrich Voss","Mr Sweet"
+        });
         static bool Eligible(Pending item,DateTimeOffset now)=>
-            item?.Report is {Rank:>=1 and <=4,Stock.Length:<=20} r && PublicVendor(r.Vendor) &&
+            item?.Report is {Rank:>=1 and <=4,Stock.Length:<=20} r && PublicVendors.Contains(r.Vendor,StringComparer.Ordinal) &&
             item.Seen<=now && (item.UntilRestock || now-item.Seen<TimeSpan.FromMinutes(30)) &&
             r.Until>now.ToUnixTimeSeconds()+10 && r.Until<=now.AddDays(7).ToUnixTimeSeconds() &&
             (r.Roll==null?r.Stock.Length>0:r.Roll is >=80 and <=120) &&
@@ -374,13 +381,18 @@ partial class Loot {
                 if(!ValidPrices(data,fetched))throw new JsonException();
                 if(data.Length==0 && Prices.Length>0 && nextExpiry>fetched.ToUnixTimeSeconds()+10){
                     Status="Using saved prices";
+                    readState=CommunityReadState.Saved;
                     return;
                 }
                 Merge(data,fetched);
                 Status=prices.Length==0?"Waiting for matches":data.Length==0?"Using saved prices":$"{prices.Length} matches";
+                readState=prices.Length>0 && data.Length==0?CommunityReadState.Saved:CommunityReadState.Current;
                 StorePrices(data.Any(row=>row.Withdrawn is {Length:>0}));
             }catch(Exception e)when(NetworkError(e)){
-                if(!cancel.IsCancellationRequested)Status=Prices.Length>0?"Using saved prices":"Could not sync";
+                if(!cancel.IsCancellationRequested){
+                    Status=Prices.Length>0?"Using saved prices":"Could not sync";
+                    readState=CommunityReadState.Offline;
+                }
             }finally{if(!cancel.IsCancellationRequested)fetching=false;}
         }
         public Task Offer(TraderSnapshot visit){
@@ -531,7 +543,7 @@ partial class Loot {
     static IEnumerable<TraderSnapshot> CommunityPrices(TraderSnapshot[] history,PilotResult[] prices,
         bool local,string search,DateTimeOffset now){
         var bag=history.FirstOrDefault(x=>x.InventorySeen)?.Inventory??[];
-        var known=products.Where(p=>!p.skin).Select(p=>p.name).Distinct().ToDictionary(PilotItem);
+        var known=CommunityItemNames();
         var names=string.IsNullOrWhiteSpace(search)?bag.Select(q=>q.Name).OfType<string>().Distinct().ToArray():
             known.Values.Where(n=>n.Contains(search.Trim(),StringComparison.OrdinalIgnoreCase)).ToArray();
         TraderQuote[] Predictions(int? roll,int rank)=>roll==null?[]:

@@ -15,7 +15,7 @@ try {
     if ($LASTEXITCODE) { throw 'Raid check failed' }
     if(!$Stress -and !$Screens){
         foreach($mode in '--queue-replay','--connector','--stack-digits','--pickup-move','--trader-selection',
-            '--trader-offline','--trader-buy','--match-parity','--storage-atomic','--community-offline',
+            '--trader-offline','--trader-buy','--match-parity','--storage-atomic','--community-offline','--shop-offers',
             '--raid-fixtures','--box-move','--update-recovery','--panel-recovery','--loot-details','--market-cache','--spawn-fades','--trader-reload',
             '--trader-schedule','--raid-persistence','--price-cycles','--character-profiles'){
             & $exe $mode

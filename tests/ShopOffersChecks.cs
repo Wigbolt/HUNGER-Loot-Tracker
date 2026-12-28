@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
+using System;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Text.Json;
+using System.Windows.Forms;
+
+partial class Loot {
+    static void CheckShop(bool valid,string reason){
+        if(!valid)throw new Exception("Shop offers: "+reason);
+    }
+
+    internal static void CheckShopOffers(string previews){
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+        Application.EnableVisualStyles();
+        Init();
+        var folder=Directory.CreateTempSubdirectory("buddy-shop-");
+        var priorCharacters=characters;
+        try{
+            characters=CharacterProfiles.Load(Path.Combine(folder.FullName,"profile")).Add("Hugo");
+            var clock=new SyncClock();
+            long now=clock.GetUtcNow().ToUnixTimeSeconds();
+            var wire=new PilotFixture();
+            using var client=new TraderPilot(folder.FullName,new HttpClient(wire),clock);
+            using var view=new PreviewLauncher{Opacity=0,ShowInTaskbar=false,pilot=client};
+            try{
+                view.Show();
+                view.ClientSize=new Size(826,572);
+                view.atlasMenu[8].PerformClick();
+                CheckShop(view.page==ShopOffersPage && view.AtlasLinkSelected(8) && view.atlasShopOffers is {Visible:true},
+                    "launcher link must open the embedded page");
+                CheckShop(view.atlasMenu[6].Bottom<view.atlasMenu[8].Top && view.atlasMenu[8].Bottom<view.atlasMenu[7].Top,
+                    "sidebar order");
+                CheckShop(client.Mode==0 && wire.Reads==0,"opening with community prices off made a request");
+                view.atlasShopOffers.CheckShopStates(view,client,clock,wire,now,previews);
+            }finally{
+                view.pilot=null;
+                view.Close();
+            }
+        }finally{
+            characters=priorCharacters;
+            folder.Delete(true);
+        }
+        Console.WriteLine("PASS Shop offers roster, ranks, item variants, keyboard search, restock, offline cache, scroll, and layout");
+    }
+
+    sealed partial class ShopOffersPanel {
+        public void CheckShopStates(Loot view,TraderPilot client,SyncClock clock,PilotFixture wire,long started,string previews){
+            CheckShop(emptyTitle.Text=="Community prices are off" && traders.Items.Count==19 && offers.Items.Count==0,
+                "disabled state must keep the roster, with no offers");
+            client.Configure(1);
+            UpdateOffers([],client.ReadState,started);
+            CheckShop(EmptyMessage().Title=="Syncing community prices","loading state");
+
+            var items=new[]{"Bag of Maratha","Burgundy Ragout","Drooler Jaw","Gold Key","Thin Mead",
+                "Cloth Armour Plate","Leather Armour Plate","Thin Gruel"};
+            CheckShop(items.All(names.ContainsValue),"fixture names must resolve through the catalog");
+            PilotAsk Ask(string name,int? badge,int copper,int votes)=>new(PilotItem(name),badge,copper,votes);
+            PilotResult Row(string trader,int rep,int seconds,params PilotAsk[] asks)=>
+                new(trader,rep,started+seconds,104,4,asks);
+            var gold=Ask("Gold Key",5,2337,9);
+            var variants=new[]{gold,Ask("Gold Key",12,10_000_000,10)};
+            var visible=items.Select((name,i)=>name=="Gold Key"?gold:
+                Ask(name,i%2==0?null:i+1,i==6?9_999_999:4321+i*190,2+i)).ToArray();
+            var data=new[]{
+                Row("Piro",1,90,gold),Row("Eloise",1,2200,variants),Row("Louis",1,2300),
+                Row("Invented Trader",1,50,gold),Row("Reynauld",2,1900,gold),
+                Row("Eloise",3,508,visible),Row("Claude",3,688,gold),Row("Piro",3,808,Ask("Thin Mead",null,52,2)),
+                Row("Doctor Lucien Moreau",3,1080,Ask("Thin Gruel",2,223,2)),Row("Reynauld",3,1288),
+                Row("Louis",3,1400),Row("Mr Sweet",3,1500),Row("Henriette",3,1600),Row("Grillard",3,2000),
+                Row("Voyant the Rifleman",4,2300,Ask("Cloth Armour Plate",null,1288,3))
+            };
+            wire.Response=JsonSerializer.Serialize(data,JsonSerializerOptions.Web);
+            ReadOffers();
+            CheckShop(client.ReadState==CommunityReadState.Current && wire.Reads==1 && wire.Writes==0,
+                "launching uses only the existing read path");
+            CheckShop(selected.Vendor=="Piro" && shown[0].Vendor=="Piro" && shown[1].Vendor=="Eloise" && shown[2].Vendor=="Louis" &&
+                shown.Length==19 && shown.All(trader=>trader.Vendor!="Invented Trader"),"canonical active roster order");
+            CheckShop(shown.Single(trader=>trader.Vendor=="Louis") is {Until:not null,Offers.Length:0},
+                "confirmed reset without buy offers");
+            CheckShop(shown.Single(trader=>trader.Vendor=="Piro").Offers is [{Name:"Gold Key",Badge:5,Copper:2337,Votes:9}],
+                "preserve confirmed price and evidence");
+            Pick("Eloise");
+            CheckShop(selected.Offers.Length==2 && selected.Offers[0].Badge!=selected.Offers[1].Badge,"distinct badges");
+            CheckShop(ShortClock(57)=="57s" && ShortClock(754)=="12:34" && LongClock(754)=="00:12:34",
+                "short and full countdowns");
+
+            ranks[2].PerformClick();
+            CheckShop(rank==3 && ranks[2].Checked && selected.Vendor=="Eloise" && offers.Items.Count==8,
+                "rank change retained the selected trader");
+            query.Text="   gOlD KeY ";
+            CheckShop(selected.Vendor=="Eloise" && shown.Length==2 && offers.Items.Count==1,"search across traders at Rep 3");
+            Pick("Claude");
+            ranks[1].PerformClick();
+            CheckShop(query.Text=="   gOlD KeY " && selected.Vendor=="Reynauld" && offers.Items.Count==1,
+                "search survives changing reputation");
+            Press(query,Keys.Escape);
+            CheckShop(term.Length==0 && selected.Vendor=="Eloise" && shown.Length==19,"clearing search restored the prior trader");
+            query.Text="unlisted item";
+            CheckShop(selected==null && shown.Length==0 && offers.Items.Count==0 && EmptyMessage().Title=="No matching items",
+                "unmatched item empty state");
+            query.Clear();
+            Press(ranks[1],Keys.Right);
+            CheckShop(rank==3 && ranks[2].Checked,"keyboard reputation change");
+            Pick("Reynauld");
+            CheckShop(offers.Items.Count==0 && EmptyMessage().Title=="No confirmed offers","unobserved offers state");
+
+            Pick("Eloise");
+            AtlasTestMessage(traders.Handle,0x20A,(IntPtr)(-120<<16),IntPtr.Zero);
+            CheckShop(SystemInformation.MouseWheelScrollLines==0 || traders.TopIndex>0,"wheel scrolls the trader list");
+            AtlasTestMessage(offers.Handle,0x100,(IntPtr)Keys.End,IntPtr.Zero);
+            CheckShop(offers.SelectedIndex==offers.Items.Count-1 && offers.TopIndex>0,"keyboard scrolls the offer list");
+            traders.TopIndex=7;
+            offers.TopIndex=3;
+            int left=traders.TopIndex,right=offers.TopIndex;
+            CheckShop(left>0 && right>0,"minimum size needs independent scrolling");
+            UpdateOffers(client.Prices.ToArray(),client.ReadState,started+12);
+            CheckShop(traders.TopIndex==left && offers.TopIndex==right,"snapshots must preserve scroll in the same restock");
+            view.atlasMenu[7].PerformClick();
+            CheckShop(!Visible && view.atlasStorage.Visible,"moving to the stash hides Shop offers");
+            view.atlasMenu[8].PerformClick();
+            CheckShop(Visible && rank==3 && selected.Vendor=="Eloise" && traders.TopIndex==left &&
+                offers.TopIndex==right,"retained state when returning from another launcher tool");
+
+            CheckGeometry(view,previews);
+            ranks[0].PerformClick();
+            query.Text="Gold Key";
+            Pick("Piro");
+            UpdateOffers(client.Prices,client.ReadState,started+87);
+            CheckShop(shown.All(trader=>trader.Vendor!="Piro") && selected.Vendor=="Eloise","restock guard removed expired matches");
+            query.Clear();
+            CheckShop(shown.Single(trader=>trader.Vendor=="Piro") is {Until:null,Offers.Length:0},
+                "expired snapshot must leave an unknown deadline and no offers");
+
+            clock.Advance(301);
+            wire.Offline=true;
+            ReadOffers();
+            CheckShop(client.ReadState==CommunityReadState.Offline && status.Text.Contains("saved") && offers.Items.Count==2,
+                "connection failure keeps usable cached offers");
+            clock.Advance(7200);
+            ReadOffers();
+            CheckShop(client.ReadState==CommunityReadState.Offline && offers.Items.Count==0 &&
+                EmptyMessage().Title=="Could not sync community prices","offline cache expiration");
+            client.Configure(0);
+            ReadOffers();
+            CheckShop(emptyTitle.Text=="Community prices are off" && client.Prices.Length==0 && wire.Writes==0,
+                "turning off community prices clears the page");
+        }
+
+        void Pick(string vendor){
+            int index=traders.Items.IndexOf(vendor);
+            CheckShop(index>=0,"missing trader "+vendor);
+            traders.SelectedIndex=index;
+        }
+
+        static void Press(Control control,Keys key){
+            var message=Message.Create(control.Handle,0x100,(IntPtr)key,IntPtr.Zero);
+            CheckShop(control.PreProcessMessage(ref message),"unhandled key "+key);
+        }
+
+        void CheckGeometry(Loot view,string previews){
+            if(previews!=null)Directory.CreateDirectory(previews);
+            ranks[2].Focus();
+            CheckShop(queryHint.Visible && GetChildAtPoint(queryHint.Location+new Size(4,4))==queryHint,
+                "empty and unfocused search shows its prompt above the native edit control");
+            foreach(int width in new[]{826,900,1101,1254}){
+                view.ClientSize=new Size(width,width==826?572:880);
+                foreach(int dpi in new[]{96,120,144}){
+                    LayoutContent(dpi);
+                    traders.TopIndex=offers.TopIndex=0;
+                    var first=traders.GetItemRectangle(0);
+                    var itemArea=Columns(new Rectangle(offers.Left,offers.Top,offers.ClientSize.Width,offers.ItemHeight)).Item;
+                    if(previews!=null && (dpi==96 || width==1254)){
+                        // DrawToBitmap prints siblings in reverse z-order. The empty native edit
+                        // is already obscured by the cue, so omit its covered pixels from the print.
+                        query.Hide();
+                        try{SaveAtlasFrame(view,previews,$"shop-launcher-{width}-{dpi}");}
+                        finally{query.Show();}
+                    }
+                    CheckShop(traders.Top+first.Top==panel.Top && header.Top==panel.Top &&
+                        traders.Right<panel.Left && panel.Right<ClientSize.Width &&
+                        foot.Bottom<=Height && itemArea.Width>=Px(77),"grid bounds at "+width+" / "+dpi);
+                    CheckShop(ranks.All(radio=>reputation.Contains(radio.Bounds)) && ranks[2].Checked &&
+                        !search.IntersectsWith(reputation) && search.Contains(query.Bounds) &&
+                        !title.IntersectsWith(search) && ranks.All(radio=>radio.TabStop),
+                        $"reputation layout at {width} / {dpi}, title {title}, search {search}, query {query.Bounds}, group {reputation}, "+
+                        "choices "+string.Join(", ",ranks.Select(radio=>$"{radio.Bounds} checked={radio.Checked} tab={radio.TabStop}")));
+                }
+            }
+            LayoutContent(DeviceDpi);
+        }
+    }
+}

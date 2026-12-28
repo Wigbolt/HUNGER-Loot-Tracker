@@ -1,0 +1,462 @@
+// SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Globalization;
+using System.Linq;
+using System.Windows.Forms;
+
+partial class Loot {
+    const int ShopOffersPage=6;
+    ShopOffersPanel atlasShopOffers;
+
+    void LayoutShopOffers(Rectangle bounds){
+        if(page!=ShopOffersPage){atlasShopOffers?.Hide();return;}
+        if(atlasShopOffers==null){
+            atlasShopOffers=new ShopOffersPanel(Pilot){Visible=false};
+            Controls.Add(atlasShopOffers);
+        }
+        atlasShopOffers.Bounds=bounds;
+        atlasShopOffers.Show();
+        atlasShopOffers.BringToFront();
+        atlasShopOffers.ReadOffers();
+    }
+
+    sealed partial class ShopOffersPanel:UserControl {
+        static readonly Color Ink=Color.FromArgb(0x25,0x24,0x22),Paper=Color.FromArgb(0xf8,0xf3,0xe9),
+            Soft=Color.FromArgb(0xc8,0xbc,0xa9),Accent=Color.FromArgb(0xf6,0xbf,0x66),
+            PanelInk=Color.FromArgb(0x21,0x1f,0x1c),Rule=Color.FromArgb(0x4b,0x42,0x36),
+            RowRule=Color.FromArgb(0x39,0x35,0x2f),ActiveInk=Color.FromArgb(0x39,0x2f,0x22);
+        static readonly CultureInfo ClockCulture=CultureInfo.InvariantCulture;
+        const string StockNote="Stock quantities unknown · More items may be available";
+        const string SearchHint="Search items across traders";
+        const TextFormatFlags Wrap=TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.WordBreak|
+            TextFormatFlags.EndEllipsis;
+        readonly TraderPilot pilot;
+        readonly Dictionary<string,string> names;
+        readonly Timer timer=new(){Interval=1000};
+        readonly TextBox query=new(){BorderStyle=BorderStyle.None,ForeColor=Paper,BackColor=PanelInk,
+            AccessibleName=SearchHint};
+        readonly Label queryHint=new(){Text=SearchHint,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft,
+            ForeColor=Soft,BackColor=PanelInk,Cursor=Cursors.IBeam,AccessibleRole=AccessibleRole.None};
+        readonly ShopList traders=new("Traders"),offers=new("Confirmed buy offers");
+        readonly RaidScroll traderScroll=CreateScrollBar("Scroll traders"),offerScroll=CreateScrollBar("Scroll shop offers");
+        readonly Label status=new(){AutoEllipsis=true,TextAlign=ContentAlignment.MiddleRight,ForeColor=Soft};
+        readonly Label emptyTitle=new(){TextAlign=ContentAlignment.MiddleCenter,ForeColor=Paper,BackColor=PanelInk};
+        readonly Label emptyDetail=new(){TextAlign=ContentAlignment.MiddleCenter,ForeColor=Soft,BackColor=PanelInk};
+        readonly RadioButton[] ranks=new RadioButton[4];
+        readonly Dictionary<(int,ShopWeight),Font> fonts=new();
+        readonly Dictionary<(string,int),Bitmap> tiles=new();
+        Rectangle title,search,reputation,legend,panel,header,headings,foot,ranksLabel;
+        string term="",beforeSearch,topBeforeSearch;
+        ShopTrader[] catalog=[],shown=[];
+        ShopTrader selected;
+        PilotResult[] prices;
+        CommunityReadState readState;
+        int rank=1;
+        long now;
+        float uiScale;
+        bool compact,binding,pickedTrader;
+        enum ShopWeight { Regular, Semibold, Bold }
+
+        public ShopOffersPanel(TraderPilot pilot){
+            this.pilot=pilot;
+            names=CommunityItemNames();
+            BackColor=Ink;
+            DoubleBuffered=true;
+            AutoScaleMode=AutoScaleMode.None;
+            AccessibleName="Shop offers";
+            query.TabIndex=0;
+            traders.TabIndex=5;
+            offers.TabIndex=6;
+            Controls.AddRange([query,traders,offers,traderScroll,offerScroll,status,emptyTitle,emptyDetail]);
+            Controls.Add(queryHint);
+            queryHint.BringToFront();
+            traderScroll.scroll=next=>traders.ScrollTo(next);
+            offerScroll.scroll=next=>offers.ScrollTo(next);
+            traders.Scrolled=()=>BindScrollBar(traders,traderScroll);
+            offers.Scrolled=()=>BindScrollBar(offers,offerScroll);
+            for(int i=0;i<ranks.Length;i++){
+                int level=i+1;
+                var button=new RankChoice(this,level){TabIndex=level,Checked=level==rank};
+                button.Click+=(_,_)=>SelectRank(level);
+                ranks[i]=button;
+                Controls.Add(button);
+            }
+            queryHint.Click+=(_,_)=>query.Focus();
+            query.TextChanged+=(_,_)=>{UpdateSearchHint();Search();};
+            query.GotFocus+=(_,_)=>UpdateSearchHint();
+            query.LostFocus+=(_,_)=>UpdateSearchHint();
+            traders.DrawItem+=DrawTrader;
+            traders.SelectedIndexChanged+=(_,_)=>{
+                if(binding)return;
+                pickedTrader=true;
+                SelectTrader(shown.ElementAtOrDefault(traders.SelectedIndex));
+            };
+            offers.DrawItem+=DrawOffer;
+            timer.Tick+=(_,_)=>{if(FindForm()?.WindowState!=FormWindowState.Minimized)ReadOffers();};
+        }
+
+        public void ReadOffers(){
+            _=pilot.Refresh();
+            UpdateOffers(pilot.Prices,pilot.ReadState,DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        }
+
+        void UpdateOffers(PilotResult[] snapshot,CommunityReadState state,long seconds){
+            bool changed=!ReferenceEquals(prices,snapshot);
+            bool expiry=catalog.Any(trader=>trader.Until<=seconds+5);
+            bool timeChanged=now!=seconds;
+            if(timeChanged)now=seconds;
+            bool statusChanged=readState!=state;
+            readState=state;
+            if(changed || expiry){
+                prices=snapshot;
+                bool first=!pickedTrader && term.Length==0 && catalog.All(trader=>!trader.Until.HasValue);
+                catalog=ShopTraders(prices,names,rank,now);
+                BindTraders(restore:first?catalog.FirstOrDefault()?.Vendor:null,reveal:first);
+            }
+            if(statusChanged || changed || expiry){
+                UpdateFeedback();
+                Invalidate();
+            }
+            if(timeChanged){
+                traders.Invalidate();
+                Invalidate(header);
+            }
+        }
+
+        protected override void OnVisibleChanged(EventArgs e){
+            base.OnVisibleChanged(e);
+            if(Visible)timer.Start();
+            else timer.Stop();
+        }
+
+        protected override void OnSizeChanged(EventArgs e){
+            base.OnSizeChanged(e);
+            LayoutContent(DeviceDpi);
+        }
+
+        protected override void OnDpiChangedAfterParent(EventArgs e){
+            base.OnDpiChangedAfterParent(e);
+            LayoutContent(DeviceDpi);
+        }
+
+        protected override bool ProcessCmdKey(ref Message message,Keys key){
+            if(key==(Keys.Control|Keys.F)){query.Focus();query.SelectAll();return true;}
+            if(key==Keys.Escape && query.TextLength>0){query.Clear();return true;}
+            return base.ProcessCmdKey(ref message,key);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e){
+            base.OnMouseDown(e);
+            if(e.Button==MouseButtons.Left && search.Contains(e.Location))query.Focus();
+        }
+
+        protected override void Dispose(bool disposing){
+            if(disposing){
+                timer.Dispose();
+                foreach(var tile in tiles.Values)tile.Dispose();
+            }
+            base.Dispose(disposing);
+            if(disposing)foreach(var font in fonts.Values)font.Dispose();
+        }
+
+        void Search(){
+            var next=query.Text.Trim();
+            if(term==next)return;
+            if(term.Length==0){
+                beforeSearch=selected?.Vendor;
+                topBeforeSearch=TopVendor();
+            }
+            term=next;
+            BindTraders(restore:term.Length==0?beforeSearch:null,
+                first:term.Length==0?topBeforeSearch:null,reveal:term.Length>0,resetOffers:true);
+        }
+
+        void UpdateSearchHint(){
+            queryHint.Visible=query.TextLength==0 && !query.Focused;
+            Invalidate(search);
+        }
+
+        void SelectRank(int value){
+            if(rank==value)return;
+            rank=value;
+            for(int i=0;i<ranks.Length;i++)ranks[i].Checked=i==rank-1;
+            catalog=ShopTraders(prices??[],names,rank,now);
+            BindTraders(reveal:term.Length>0,resetOffers:true);
+        }
+
+        string TopVendor()=>traders.Items.Count==0?null:(string)traders.Items[traders.TopIndex];
+
+        void BindTraders(string restore=null,string first=null,bool reveal=false,bool resetOffers=false){
+            var old=selected;
+            var top=first??TopVendor();
+            shown=SearchShopTraders(catalog,term);
+            int next=Array.FindIndex(shown,trader=>trader.Vendor==(restore??old?.Vendor));
+            if(next<0 && shown.Length>0)next=0;
+            binding=true;
+            traders.BeginUpdate();
+            try{
+                if(!traders.Items.Cast<string>().SequenceEqual(shown.Select(trader=>trader.Vendor))){
+                    traders.Items.Clear();
+                    traders.Items.AddRange(shown.Select(trader=>trader.Vendor).ToArray());
+                }
+                if(traders.SelectedIndex!=next)traders.SelectedIndex=next;
+                if(shown.Length>0 && (!reveal || first!=null)){
+                    int offset=Array.FindIndex(shown,trader=>trader.Vendor==top);
+                    if(offset>=0)traders.TopIndex=offset;
+                }
+                if(reveal && next>=0 && (next<traders.TopIndex ||
+                    next>=traders.TopIndex+Math.Max(1,traders.ClientSize.Height/traders.ItemHeight)))
+                    traders.TopIndex=next;
+            }finally{
+                traders.EndUpdate();
+                binding=false;
+            }
+            BindScrollBar(traders,traderScroll);
+            SelectTrader(shown.ElementAtOrDefault(next),resetOffers);
+        }
+
+        void SelectTrader(ShopTrader trader,bool reset=false){
+            var prior=selected;
+            selected=trader;
+            var rows=trader?.Offers??[];
+            bool newRestock=prior?.Until!=trader?.Until &&
+                (prior?.Until is not long before || trader?.Until is not long after || Math.Abs(before-after)>5);
+            reset|=prior?.Vendor!=trader?.Vendor || newRestock;
+            if(!offers.Items.Cast<ShopOffer>().SequenceEqual(rows)){
+                int top=reset || offers.Items.Count==0?0:offers.TopIndex;
+                int focused=offers.SelectedIndex;
+                offers.BeginUpdate();
+                try{
+                    offers.Items.Clear();
+                    offers.Items.AddRange(rows);
+                    if(!reset && focused>=0 && focused<rows.Length)offers.SelectedIndex=focused;
+                    if(rows.Length>0)offers.TopIndex=Math.Min(top,rows.Length-1);
+                }finally{offers.EndUpdate();}
+            }else if(reset && rows.Length>0){
+                offers.ClearSelected();
+                offers.TopIndex=0;
+            }
+            offers.AccessibleDescription=(trader?.Vendor??"All traders")+
+                $", Reputation {rank}, {rows.Length} confirmed buy offers. "+StockNote;
+            LayoutOfferPanel();
+            UpdateFeedback();
+            Invalidate(panel);
+        }
+
+        void UpdateFeedback(){
+            bool saved=prices is {Length:>0};
+            status.Text=readState switch{
+                CommunityReadState.Ready or CommunityReadState.Loading when saved=>"Syncing · Showing saved data",
+                CommunityReadState.Saved when saved=>"Showing saved data",
+                CommunityReadState.Offline when saved=>"Could not sync · Showing saved data",
+                _=>""
+            };
+            (emptyTitle.Text,emptyDetail.Text)=EmptyMessage();
+        }
+
+        static Font CreateShopFont(float size,ShopWeight weight)=>new(weight==ShopWeight.Semibold?"Segoe UI Semibold":"Segoe UI",
+            size,weight==ShopWeight.Bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+
+        int Px(float n)=>(int)Math.Round(n*uiScale);
+        Font Face(int size,ShopWeight weight=ShopWeight.Regular){
+            size=Math.Max(1,Px(size));
+            if(!fonts.TryGetValue((size,weight),out var face))
+                fonts[(size,weight)]=face=CreateShopFont(size,weight);
+            return face;
+        }
+
+        static int Measure(string text,Font face)=>TextRenderer.MeasureText(text,face,Size.Empty,
+            TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine).Width;
+
+        void TextAt(Graphics g,string value,Rectangle bounds,int size,Color color,ShopWeight weight=ShopWeight.Regular,
+            TextFormatFlags align=0,bool wrap=false){
+            if(bounds.Width<=0 || bounds.Height<=0)return;
+            var face=Face(size,weight);
+            if(wrap){
+                int textH=TextRenderer.MeasureText(g,value,face,bounds.Size,Wrap).Height;
+                int dy=Math.Max(0,(bounds.Height-textH)/2);
+                bounds.Y+=dy;
+                bounds.Height-=dy;
+            }
+            TextRenderer.DrawText(g,value,face,bounds,color,(wrap?Wrap:AtlasFlags)|align);
+        }
+
+        void LayoutContent(int dpi){
+            if(Width<400 || Height<220)return;
+            // Keep the two columns usable at the launcher's fixed physical-pixel minimum size.
+            float scale=Math.Min(dpi/96f,Width/646f);
+            if(uiScale!=scale){
+                uiScale=scale;
+                queryHint.Font=query.Font=Face(15);
+                status.Font=Face(13);
+                emptyTitle.Font=Face(18,ShopWeight.Bold);
+                emptyDetail.Font=Face(13);
+                traders.Font=Face(14,ShopWeight.Semibold);
+                offers.Font=Face(16);
+            }
+            compact=(Width+Left)/uiScale<=1100;
+            int margin=Px(compact?16:32),top=Px(compact?18:28),gap=Px(compact?12:20),inner=Width-2*margin;
+            int rail=compact?Px(220):Math.Clamp((int)(inner*.29f),Px(258),Px(330));
+            int right=Width-margin,bodyLeft=margin+rail+gap;
+            int choice=Px(compact?31:34),groupInset=Px(4),fieldH=Px(40);
+            int groupLabel=Measure("Reputation",Face(13,ShopWeight.Semibold))+Px(24);
+            int groupW=groupLabel+4*choice+2*groupInset;
+            title=new Rectangle(margin,top,Measure("Shop offers",Face(25,ShopWeight.Bold))+Px(3),fieldH);
+            reputation=new Rectangle(right-groupW,top+Px(1),groupW,fieldH-Px(2));
+            ranksLabel=new Rectangle(reputation.Left+Px(12),reputation.Top,groupLabel-Px(16),reputation.Height);
+            for(int i=0;i<ranks.Length;i++)
+                ranks[i].SetBounds(reputation.Left+groupLabel+i*choice,reputation.Top+groupInset,choice-Px(1),reputation.Height-2*groupInset);
+            int fieldLeft=title.Right+Px(compact?10:16),fieldRight=reputation.Left-Px(compact?10:16);
+            int fieldW=compact?fieldRight-fieldLeft:Math.Min(fieldRight-fieldLeft,(int)(inner*.36f));
+            int fieldX=compact?fieldLeft:Math.Clamp((Width-fieldW)/2,fieldLeft,fieldRight-fieldW);
+            search=new Rectangle(fieldX,top,fieldW,fieldH);
+            query.SetBounds(search.X+Px(42),search.Y+(search.Height-query.PreferredHeight)/2,
+                Math.Max(1,search.Width-Px(54)),query.PreferredHeight);
+            queryHint.SetBounds(query.Left,search.Top+Px(2),query.Width,search.Height-Px(4));
+            int legendTop=search.Bottom+Px(compact?11:17);
+            int legendHeight=Math.Max(Face(19,ShopWeight.Bold).Height,Face(13).Height)+Px(16);
+            legend=new Rectangle(margin,legendTop,rail,legendHeight);
+            status.SetBounds(bodyLeft,legendTop,right-bodyLeft,legendHeight-Px(8));
+            int body=legend.Bottom;
+            int oldTop=traders.Items.Count==0?0:traders.TopIndex;
+            traders.ItemHeight=Px(64);
+            int scrollW=Px(13);
+            traders.SetBounds(margin,body,rail-scrollW,Height-body-Px(compact?16:44));
+            traderScroll.SetBounds(traders.Right,body,scrollW,traders.Height);
+            if(traders.Items.Count>0)traders.TopIndex=oldTop;
+            BindScrollBar(traders,traderScroll);
+            panel=new Rectangle(bodyLeft,body,right-bodyLeft,0);
+            LayoutOfferPanel();
+            Invalidate();
+        }
+
+        void LayoutOfferPanel(){
+            if(uiScale<=0 || panel.Width<=0)return;
+            int maxHeight=traders.Height;
+            int inset=Px(compact?12:24);
+            string caption="Shop resets in";
+            int timerW=Px(25)+Math.Max(Measure(caption,Face(14)),Measure("Next reset unknown",Face(14)))+
+                Px(14)+Measure("000:00:00",Face(22,ShopWeight.Semibold));
+            int nameW=Measure(selected?.Vendor??"Traders",Face(compact?20:23,ShopWeight.Bold));
+            bool stack=nameW+Px(16)+timerW>panel.Width-2*inset;
+            header=new Rectangle(panel.X,panel.Y,panel.Width,Px(stack?82:62));
+            headings=new Rectangle(panel.X,header.Bottom,panel.Width,Px(34));
+            int rowH=Px(51);
+            int noteLine=Measure(StockNote,Face(13))+Measure("20 confirmed offers",Face(13,ShopWeight.Semibold))+Px(14);
+            int footerH=Px(noteLine>panel.Width-2*inset?59:45);
+            int need=selected is {Offers.Length:>0}?rowH*selected.Offers.Length:Px(176);
+            int listH=Math.Min(need,Math.Max(rowH,maxHeight-header.Height-headings.Height-footerH));
+            foot=new Rectangle(panel.X,headings.Bottom+listH,panel.Width,footerH);
+            panel.Height=foot.Bottom-panel.Top;
+            int top=offers.Items.Count==0?0:offers.TopIndex;
+            offers.ItemHeight=rowH;
+            int scrollW=offers.Items.Count*rowH>listH?Px(13):0;
+            offers.SetBounds(panel.X+1,headings.Bottom,panel.Width-2-scrollW,listH);
+            offerScroll.SetBounds(offers.Right,offers.Top,scrollW,listH);
+            offers.Visible=offers.Items.Count>0;
+            emptyTitle.Visible=emptyDetail.Visible=offers.Items.Count==0;
+            int y=headings.Bottom+listH/2;
+            emptyTitle.SetBounds(panel.Left+inset,y-Px(31),panel.Width-2*inset,Px(29));
+            emptyDetail.SetBounds(panel.Left+inset,y,panel.Width-2*inset,Px(44));
+            if(offers.Items.Count>0)offers.TopIndex=top;
+            BindScrollBar(offers,offerScroll);
+        }
+
+        static void BindScrollBar(ShopList list,RaidScroll bar){
+            bar.total=list.Items.Count;
+            bar.capacity=list.PageSize;
+            bar.first=list.TopIndex;
+            bar.Visible=bar.total*list.ItemHeight>list.ClientSize.Height && bar.Width>0;
+            bar.Invalidate();
+        }
+
+        static RaidScroll CreateScrollBar(string name)=>new(){
+            AccessibleName=name,BackColor=Ink,TrackColor=PanelInk,ThumbColor=Color.FromArgb(0x78,0x68,0x4f),TrackWidth=5
+        };
+
+        static string ShortClock(long seconds)=>seconds<60?seconds.ToString(ClockCulture)+"s":
+            FormattableString.Invariant($"{seconds/60}:{seconds%60:00}");
+        static string LongClock(long seconds)=>FormattableString.Invariant(
+            $"{seconds/3600:00}:{seconds/60%60:00}:{seconds%60:00}");
+        long? Remaining(ShopTrader trader)=>trader?.Until-now;
+
+        sealed class RankChoice:RadioButton {
+            readonly ShopOffersPanel shop;
+            readonly int level;
+            public RankChoice(ShopOffersPanel shop,int level){
+                this.shop=shop;
+                this.level=level;
+                AutoCheck=false;
+                Cursor=Cursors.Hand;
+                Text=level.ToString(ClockCulture);
+                AccessibleName="Reputation "+Text;
+                Appearance=Appearance.Button;
+                FlatStyle=FlatStyle.Flat;
+                TabStop=true;
+                DoubleBuffered=true;
+            }
+            protected override bool ProcessCmdKey(ref Message msg,Keys key){
+                int next=key switch{Keys.Left=>Math.Max(1,level-1),Keys.Right=>Math.Min(4,level+1),_=>0};
+                if(next==0)return base.ProcessCmdKey(ref msg,key);
+                shop.ranks[next-1].Focus();
+                shop.SelectRank(next);
+                return true;
+            }
+            protected override void OnPaint(PaintEventArgs e){
+                var bounds=ClientRectangle;
+                var g=e.Graphics;
+                g.Clear(PanelInk);
+                bool hot=bounds.Contains(PointToClient(Cursor.Position));
+                if(Checked || hot)shop.Round(g,bounds,5,Checked?Color.FromArgb(0x46,0x38,0x24):ActiveInk,
+                    Checked?Color.FromArgb(0xd4,0xa5,0x57):Rule);
+                shop.TextAt(g,Text,bounds,14,Checked?Accent:Soft,ShopWeight.Semibold,TextFormatFlags.HorizontalCenter);
+                if(Focused && ShowFocusCues)shop.FocusRing(g,bounds);
+            }
+        }
+
+        sealed class ShopList:ListBox {
+            public Action Scrolled;
+            int wheel;
+            public int PageSize=>Math.Max(1,ClientSize.Height/ItemHeight);
+
+            public ShopList(string name){
+                AccessibleName=name;
+                IntegralHeight=false;
+                DrawMode=DrawMode.OwnerDrawFixed;
+                BackColor=Ink;
+                ForeColor=Paper;
+                BorderStyle=BorderStyle.None;
+            }
+
+            protected override CreateParams CreateParams{
+                get{
+                    var parameters=base.CreateParams;
+                    parameters.Style&=~0x00200000; // WS_VSCROLL, replaced by the launcher scrollbar.
+                    return parameters;
+                }
+            }
+
+            public void ScrollTo(int target){
+                if(Items.Count>0)TopIndex=Math.Clamp(target,0,Math.Max(0,Items.Count-PageSize));
+            }
+
+            protected override void OnMouseWheel(MouseEventArgs e){
+                if(e is HandledMouseEventArgs handled)handled.Handled=true;
+                wheel+=e.Delta;
+                int steps=wheel/SystemInformation.MouseWheelScrollDelta;
+                wheel%=SystemInformation.MouseWheelScrollDelta;
+                int lines=SystemInformation.MouseWheelScrollLines;
+                if(steps!=0)ScrollTo(TopIndex-steps*(lines<0?PageSize:lines));
+            }
+
+            protected override void WndProc(ref Message message){
+                const int KeyDown=0x100,SetTopIndex=0x197,SetCurrentSelection=0x186;
+                base.WndProc(ref message);
+                if(message.Msg is KeyDown or SetTopIndex or SetCurrentSelection)Scrolled?.Invoke();
+            }
+        }
+    }
+}

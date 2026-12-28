@@ -144,7 +144,7 @@ partial class Loot {
             draw(e.Graphics,ClientRectangle,Enabled && ((Focused && ShowFocusCues) || ClientRectangle.Contains(PointToClient(Cursor.Position))));
         }
     }
-    readonly AtlasAction[] atlasMenu=new AtlasAction[8],regions=new AtlasAction[3];
+    readonly AtlasAction[] atlasMenu=new AtlasAction[9],regions=new AtlasAction[3];
     const string KoFiLabel="Buy me a coffee";
     AtlasAction discord,koFi;
     int region=-1;
@@ -154,6 +154,7 @@ partial class Loot {
         2=>page==2,
         6=>page==3,
         7=>page==4,
+        8=>page==ShopOffersPage,
         _=>false
     };
     void BuildAtlas(){
@@ -182,8 +183,9 @@ partial class Loot {
         Link(0,"\uE80A","Overview",()=>SelectPage(OverviewPage));
         Link(1,"\uE826","Expeditions",()=>NavigateAtlas(0));
         Link(2,"\uE8F1","Crafting Assistant",()=>{SelectPage(2);atlasBook.OpenAssistant();});
-        Link(7,"\uE7B8","My Stash",()=>SelectPage(4));
         Link(6,"\uE719","Trading Post",()=>SelectPage(3));
+        Link(8,"\uE7BF","Shop offers",()=>SelectPage(ShopOffersPage));
+        Link(7,"\uE7B8","My Stash",()=>SelectPage(4));
         Link(3,"\uE7F4","Overlay",OverlayMenu);
         Link(4,"\uE713","Settings",ShowSettings);
         Link(5,"\uE72C","Check for updates",()=>{if(available==null)CheckUpdates();ShowUpdates();});
@@ -235,6 +237,7 @@ partial class Loot {
             DismissDetail();
             atlasStorage?.Hide();
             atlasTrade?.Hide();
+            atlasShopOffers?.Hide();
             raidScroll.Hide();
             LayoutAtlasBook(Rectangle.Empty,-1);
         }
@@ -292,7 +295,7 @@ partial class Loot {
     int LinkStep=>Math.Clamp((ClientSize.Height-240)/10,34,49);
     int LinkTop(int i){
         int top=Math.Clamp(ClientSize.Height/5-32,72,126);
-        if(i==6 || i==7)return LinkTop(2)+(i-5)*LinkStep;
+        if(i is 6 or 7 or 8)return LinkTop(2)+(i==6?1:i==8?2:3)*LinkStep;
         return i<2?top+i*LinkStep:i==2?top+39+2*LinkStep:ClientSize.Height-86-(6-i)*LinkStep;
     }
     void LayoutAtlas(){
@@ -314,6 +317,7 @@ partial class Loot {
         shortcuts.SetBounds(AtlasLeft,h-39,176,30);
         LayoutAtlasBook(new Rectangle(AtlasLeft,0,AtlasWidth,h-46),page);
         LayoutTrading(new Rectangle(RailWidth,0,ClientSize.Width-RailWidth,h-46));
+        LayoutShopOffers(new Rectangle(RailWidth,0,ClientSize.Width-RailWidth,h-46));
         sessionNav.Visible=page<=1 && atlasDetail==null;
         sessionNav.Text=page==1?"‹  Back to expeditions":"View session";
         sessionNav.SetBounds(page==1?AtlasLeft:right-282,page==1?7:28,page==1?170:112,page==1?28:36);

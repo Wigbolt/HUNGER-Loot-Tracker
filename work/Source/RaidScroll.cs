@@ -13,20 +13,22 @@ partial class Loot {
     sealed class RaidScroll:Control {
         public Action<int> scroll;
         public int first,total,capacity;
+        public Color TrackColor=AtlasRail,ThumbColor=AtlasGold;
+        public int TrackWidth=6;
         int grab=-1;
         int ThumbHeight=>Math.Min(Height,Math.Max(24,Height*capacity/Math.Max(1,total)));
         int ThumbTop=>(int)((long)(Height-ThumbHeight)*first/Math.Max(1,total-capacity));
         public RaidScroll(){
-            DoubleBuffered=true;Cursor=Cursors.Hand;TabStop=false;
+            DoubleBuffered=true;Cursor=Cursors.Hand;TabStop=false;BackColor=AtlasInk;
             AccessibleName="Scroll expeditions";AccessibleRole=AccessibleRole.ScrollBar;
         }
         protected override void OnPaint(PaintEventArgs e){
             var g=e.Graphics;
-            g.Clear(AtlasInk);
-            using var track=new SolidBrush(AtlasRail);
-            using var thumb=new SolidBrush(grab>=0?Color.Wheat:AtlasGold);
-            g.FillRectangle(track,5,0,6,Height);
-            g.FillRectangle(thumb,5,ThumbTop,6,ThumbHeight);
+            g.Clear(BackColor);
+            using var track=new SolidBrush(TrackColor);
+            using var thumb=new SolidBrush(grab>=0?Color.Wheat:ThumbColor);
+            g.FillRectangle(track,5,0,TrackWidth,Height);
+            g.FillRectangle(thumb,5,ThumbTop,TrackWidth,ThumbHeight);
         }
         protected override void OnMouseDown(MouseEventArgs e){
             if(e.Button!=MouseButtons.Left)return;

@@ -332,15 +332,51 @@ partial class Loot
                    !v.landingSlots[0].Visible || !v.landingDiscord.Visible || !v.landingCoffee.Visible)
                     throw new Exception("Return from developer controls");
             }
-            v.reported=true;
+            v.start=new();
             v.UpdateOverview();
-            if(!v.endRaid.Visible || !reserve.Contains(v.endRaid.Bounds))
+            if(!v.endRaid.Visible || v.endRaid.Text!="End raid" || !reserve.Contains(v.endRaid.Bounds))
                 throw new Exception("Overview end raid slot "+width);
             v.atlasMenu[1].PerformClick();
             if(v.page!=0 || !v.AtlasLinkSelected(1) || v.AtlasLinkSelected(0) ||
-               !v.sessionNav.Visible || !v.endRaid.Visible || v.discord.Visible)
+               !v.sessionNav.Visible || !v.endRaid.Visible || v.endRaid.Text!="End raid" || v.discord.Visible)
                 throw new Exception("Expedition entry "+width);
+            if(!panelsOnly){
+                v.atlasMenu[0].PerformClick();
+                int height=v.ClientSize.Height;
+                v.FreezeRun(System.IO.Path.Combine(v.reportFolder,v.journal[0].id+".png"),"Extracted");
+                if(v.start==null || !v.reported || v.endRaid.Visible)
+                    throw new Exception("Overview report action after save "+width);
+                v.ClientSize=new Size(width+1,height);
+                if(v.endRaid.Visible)throw new Exception("Overview report action after resize "+width);
+                v.ClientSize=new Size(width,height);
+                if(width==1250){
+                    var previous=characters;
+                    try{
+                        var fixture=System.IO.Path.Combine(path,"report-preview-"+Guid.NewGuid().ToString("N"));
+                        characters=CharacterProfiles.Load(fixture).Add("Hugo");
+                        v.LayoutHome();
+                        SaveAtlasFrame(v,path,"Overview-reported-1250");
+                    }finally{characters=previous;}
+                }
+                v.atlasMenu[1].PerformClick();
+                if(!v.endRaid.Visible || v.endRaid.Text!="View report" || v.discord.Visible)
+                    throw new Exception("Expeditions report action after save "+width);
+                v.atlasMenu[0].PerformClick();
+                if(v.endRaid.Visible)throw new Exception("Overview report action after return "+width);
+                if(width==826){
+                    v.SetDeveloper(true);
+                    if(!v.endRaid.Visible || v.endRaid.Text!="View report")
+                        throw new Exception("Developer report action after save");
+                    v.SetDeveloper(false);
+                    if(v.endRaid.Visible)throw new Exception("Overview report action after leaving developer mode");
+                }
+                v.atlasMenu[1].PerformClick();
+            }
+            v.start=null;
             v.reported=false;
+            v.lastReport=null;
+            v.endRaid.Text="End raid";
+            v.runState.Text="Waiting for inventory";
             v.UpdateOverview();
             if(!v.discord.Visible || v.newRun.Visible || v.atlasRows==0)throw new Exception("Atlas visibility");
             if(v.Text!="HUNGER Buddy by Wigbolt" || !v.raidScroll.Visible)throw new Exception("Title or scrollbar");

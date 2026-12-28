@@ -64,7 +64,7 @@ partial class Loot {
             Round(g,r,5,active?ActiveInk:PanelInk,active?Accent:Rule);
             int faceSize=Px(40),inset=Px(compact?9:12);
             var face=new Rectangle(r.X+inset,r.Y+(r.Height-faceSize)/2,faceSize,faceSize);
-            DrawPortrait(g,face,active);
+            DrawPortrait(g,trader.Vendor,face,active);
             long? seconds=Remaining(trader);
             string clock=seconds is long s?ShortClock(s):"—";
             int timeWidth=Measure(clock,Face(13))+Px(3);
@@ -84,17 +84,19 @@ partial class Loot {
             if((e.State&DrawItemState.Focus)!=0)FocusRing(g,r);
         }
 
-        static void DrawPortrait(Graphics g,Rectangle face,bool selected){
+        static void DrawPortrait(Graphics g,string vendor,Rectangle face,bool selected){
             var old=g.SmoothingMode;
             g.SmoothingMode=SmoothingMode.AntiAlias;
-            using var fill=new SolidBrush(Color.FromArgb(0x2d,0x29,0x24));
             using var outline=new Pen(selected?Accent:Color.FromArgb(0x77,0x68,0x53),selected?1.5f:1);
-            using var person=new Pen(Color.FromArgb(0x96,0x87,0x70),Math.Max(1,face.Width*.033f));
-            g.FillEllipse(fill,face);
+            if(!ShopPortraits.TryDraw(g,vendor,face)){
+                using var fill=new SolidBrush(Color.FromArgb(0x2d,0x29,0x24));
+                using var person=new Pen(Color.FromArgb(0x96,0x87,0x70),Math.Max(1,face.Width*.033f));
+                g.FillEllipse(fill,face);
+                float x=face.X+face.Width/2f,y=face.Y+face.Height/2f,s=face.Width;
+                g.DrawEllipse(person,x-.104f*s,y-.235f*s,.208f*s,.208f*s);
+                g.DrawArc(person,x-.23f*s,y+.04f*s,.46f*s,.41f*s,190,160);
+            }
             g.DrawEllipse(outline,face);
-            float x=face.X+face.Width/2f,y=face.Y+face.Height/2f,s=face.Width;
-            g.DrawEllipse(person,x-.104f*s,y-.235f*s,.208f*s,.208f*s);
-            g.DrawArc(person,x-.23f*s,y+.04f*s,.46f*s,.41f*s,190,160);
             g.SmoothingMode=old;
         }
 

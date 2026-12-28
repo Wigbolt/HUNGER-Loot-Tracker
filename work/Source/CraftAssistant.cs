@@ -184,7 +184,7 @@ partial class Loot {
             bool twoLines=bounds.Height>=40;
             if(!twoLines)DashBox(g,bounds,Color.FromArgb(53,45,33),Color.FromArgb(97,76,45));
             // Fit the complete glyph outlines, including the cached estimate symbol.
-            using var font=new Font("Segoe UI",twoLines?bounds.Height>48?17:14:12,FontStyle.Bold,GraphicsUnit.Pixel);
+            using var font=UiFont.Pixels(twoLines?bounds.Height>48?17:14:12,UiFont.Weight.Bold);
             using var path=new System.Drawing.Drawing2D.GraphicsPath();
             using var fmt=StringFormat.GenericTypographic;
             path.AddString(value,font.FontFamily,(int)font.Style,font.Size,Point.Empty,fmt);
@@ -224,7 +224,7 @@ partial class Loot {
             Filter=Filter==next?CraftFilter.All:next;
         }
         static void Text(Graphics g,string value,Rectangle r,int size,Color color,bool bold=false,StringAlignment align=StringAlignment.Near){
-            using var face=new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+            using var face=UiFont.Pixels(size,bold?UiFont.Weight.Bold:UiFont.Weight.Regular);
             using var brush=new SolidBrush(color);
             using var format=new StringFormat{Alignment=align,LineAlignment=StringAlignment.Center,
                 FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter};
@@ -261,7 +261,7 @@ partial class Loot {
             }
             using var brush=new SolidBrush(AtlasRail);
             g.FillRectangle(brush,bounds);
-            using var face=new Font("Segoe UI",px,GraphicsUnit.Pixel);
+            using var face=UiFont.Pixels(px);
             using var ink=new SolidBrush(AtlasPaper);
             using var fmt=new StringFormat{LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisWord};
             var copy=Rectangle.Inflate(bounds,-6,0);
@@ -388,7 +388,7 @@ partial class Loot {
             string next=stocked?$"For {q.Max+1} crafts, add ":"To finish, add ";
             int height=Math.Min(60,bottom-y-5);
             DashBox(g,new(x,y+4,w-1,height),Color.FromArgb(53,45,33),Color.FromArgb(97,76,45));
-            using var face=new Font("Segoe UI",height>=40?px:cap,FontStyle.Bold,GraphicsUnit.Pixel);
+            using var face=UiFont.Pixels(height>=40?px:cap,UiFont.Weight.Bold);
             using var ink=new SolidBrush(AtlasGold);
             using var fmt=new StringFormat{LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisWord};
             FaceText(g,next+string.Join("  ·  ",missing),face,ink,new Rectangle(x+pad,y+4,w-2*pad,height),fmt);

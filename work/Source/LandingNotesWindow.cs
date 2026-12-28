@@ -27,9 +27,9 @@ partial class Loot {
 
     sealed class LandingNotesWindow:Form {
         const int CaptionHeight=36, ResizeEdge=6;
-        static readonly Font TitleFace=new("Palatino Linotype",39,FontStyle.Bold,GraphicsUnit.Pixel),
-            ReleaseFace=new("Palatino Linotype",25,FontStyle.Bold,GraphicsUnit.Pixel),
-            NoteFace=new("Segoe UI",16,GraphicsUnit.Pixel), GapFace=new("Segoe UI",6,GraphicsUnit.Pixel);
+        static readonly Font TitleFace=UiFont.Pixels(39,UiFont.Weight.Bold),
+            ReleaseFace=UiFont.Pixels(25,UiFont.Weight.Bold),
+            NoteFace=UiFont.Pixels(16), GapFace=UiFont.Pixels(6);
 
         readonly bool quiet;
         readonly Label title,versions;

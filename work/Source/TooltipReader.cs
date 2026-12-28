@@ -314,7 +314,7 @@ partial class Loot {
     static int CraftHeight(string[] rows)=>rows==null?0:34+Math.Min(5,rows.Length)*21;
     static void PaintCraft(Graphics g,string[] rows){
         SlotFrame(g,new Rectangle(0,0,280,CraftHeight(rows)));
-        using var font=GameFace(15);
+        using var font=UiFont.Pixels(15);
         using var accent=new SolidBrush(Gold);
         using var fmt=new StringFormat{Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.NoWrap};
         g.DrawString(rows.Length>5?$"Crafting   ·   5 of {rows.Length} recipes":"Used in crafting",font,accent,12,7);

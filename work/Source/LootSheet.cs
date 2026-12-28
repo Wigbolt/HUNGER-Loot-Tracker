@@ -125,7 +125,7 @@ partial class Loot {
                 if(icon!=null)g.DrawImageUnscaled(icon,pad+1,y+8);
                 else AtlasText(g,"?",tile,18,AtlasSoft,true);
                 var name=new Rectangle(pad+54,y+4,picked-pad-59,RowHeight-8);
-                using var font=new Font("Segoe UI",narrow?12:15,FontStyle.Bold,GraphicsUnit.Pixel);
+                using var font=UiFont.Pixels(narrow?12:15,UiFont.Weight.Bold);
                 TextRenderer.DrawText(g,row.Name,font,name,ink,TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|
                     TextFormatFlags.WordBreak|TextFormatFlags.EndEllipsis|TextFormatFlags.VerticalCenter);
                 void Qty(int x,int? n,Color color){

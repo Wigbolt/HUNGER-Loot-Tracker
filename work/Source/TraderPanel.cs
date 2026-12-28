@@ -623,10 +623,10 @@ partial class Loot {
             using var muted=new SolidBrush(Color.FromArgb(185,180,167));
             using var selected=new SolidBrush(Color.FromArgb(68,56,37));
             using var stripe=new SolidBrush(Color.FromArgb(34,33,30));
-            using var heading=GameFace(28);
-            using var body=new Font("Segoe UI",22,FontStyle.Regular,GraphicsUnit.Pixel);
-            using var strong=new Font("Segoe UI",22,FontStyle.Bold,GraphicsUnit.Pixel);
-            using var small=new Font("Segoe UI",17,FontStyle.Bold,GraphicsUnit.Pixel);
+            using var heading=UiFont.Pixels(28,UiFont.Weight.Bold);
+            using var body=UiFont.Pixels(22);
+            using var strong=UiFont.Pixels(22,UiFont.Weight.Bold);
+            using var small=UiFont.Pixels(17,UiFont.Weight.Bold);
             using var fmt=new StringFormat(StringFormatFlags.NoWrap){
                 LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter};
             void TextAt(string text,int x,int y,int width,Font face,Brush brush,bool right=false){

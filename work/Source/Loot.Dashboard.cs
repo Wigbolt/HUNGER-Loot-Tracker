@@ -44,7 +44,7 @@ partial class Loot {
     }
     static void JournalText(Graphics g,string value,int x,int y,int px,Color color)
     {
-        using(var face=GameFace(px))
+        using(var face=UiFont.Pixels(px))
         using(var ink=new SolidBrush(color))
         using(var fmt=new StringFormat{LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap})
             FaceText(g,value,face,ink,new RectangleF(x,y,0,0),fmt);
@@ -52,7 +52,7 @@ partial class Loot {
     Label Heading(string text, int x, int y, int width)
     {
         var label = Caption(text, x, y, width, 22);
-        label.Font = new Font("Segoe UI",12,FontStyle.Bold,GraphicsUnit.Pixel);
+        label.Font = UiFont.Pixels(12,UiFont.Weight.Bold);
         label.ForeColor = Gold;
         return label;
     }

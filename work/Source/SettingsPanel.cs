@@ -9,7 +9,7 @@ partial class Loot
 {
     static void SettingText(Graphics g,string value,Rectangle bounds,int pixels,Color color,bool title=false,bool bold=false)
     {
-        using var font=new Font(title?"Georgia":"Segoe UI",pixels,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+        using var font=UiFont.Pixels(pixels,title||bold?UiFont.Weight.Bold:UiFont.Weight.Regular);
         TextRenderer.DrawText(g,value,font,bounds,color,TextFormatFlags.NoPadding|TextFormatFlags.SingleLine|
             TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
     }

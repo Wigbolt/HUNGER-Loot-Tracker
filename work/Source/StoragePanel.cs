@@ -26,7 +26,7 @@ partial class Loot {
         int SearchLeft=>TableRight-Math.Clamp(TableWidth/5,132,260);
         int RightEdge=>Width-Pad;
         static void Caption(Graphics g,string text,Rectangle r,int size,Color color,bool bold=false,bool right=false,bool center=false){
-            using var face=new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+            using var face=UiFont.Pixels(size,bold?UiFont.Weight.Bold:UiFont.Weight.Regular);
             TextRenderer.DrawText(g,text,face,r,color,AtlasFlags|(center?TextFormatFlags.HorizontalCenter:right?TextFormatFlags.Right:0));
         }
         void LayoutStorageSearch(){

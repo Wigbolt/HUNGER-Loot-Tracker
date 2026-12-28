@@ -143,7 +143,7 @@ partial class Loot {
             this.overlay=overlay;
             DoubleBuffered=ResizeRedraw=true;
             BackColor=AtlasInk;
-            searchFont=new Font("Segoe UI",storage?14:overlay?19:15,GraphicsUnit.Pixel);
+            searchFont=UiFont.Pixels(storage?14:overlay?19:15);
             query.Font=searchFont;
             query.GotFocus+=delegate{Invalidate();};
             query.LostFocus+=delegate{Invalidate();};
@@ -481,11 +481,11 @@ partial class Loot {
             string detail=CountLabel(ordersShown,"order")+(ordersShown>levels.Length?" in "+CountLabel(levels.Length,"group"):"");
             int titlePx=Spacious?Math.Min(34,icon/2):Small?18:24;
             var titleBox=new Rectangle(vx,ty,x+w-vx,icon*2/3);
-            using(var font=new Font("Segoe UI",titlePx,FontStyle.Bold,GraphicsUnit.Pixel)){
+            using(var font=UiFont.Pixels(titlePx,UiFont.Weight.Bold)){
                 int needed=TextRenderer.MeasureText(g,selected,font,Size.Empty,TextFormatFlags.NoPadding).Width;
                 int fit=Math.Clamp(titlePx*titleBox.Width/Math.Max(1,needed),Math.Min(px,titlePx),titlePx);
                 if(needed*fit>titlePx*titleBox.Width){
-                    using var wrapped=new Font("Segoe UI",Math.Min(fit,Math.Max(11,icon/3)),FontStyle.Bold,GraphicsUnit.Pixel);
+                    using var wrapped=UiFont.Pixels(Math.Min(fit,Math.Max(11,icon/3)),UiFont.Weight.Bold);
                     TextRenderer.DrawText(g,selected,wrapped,new Rectangle(vx,ty,titleBox.Width,icon>=70?icon-cap-6:icon),paper,
                         TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.WordBreak|TextFormatFlags.EndEllipsis);
                     if(icon>=70)Caption(g,detail,new(vx,ty+icon-cap-6,titleBox.Width,cap+6),cap,soft);
@@ -536,11 +536,11 @@ partial class Loot {
             int qty=showTotal?x+w*44/100:unitEnd-(narrow?Math.Min(125,w*35/100):Math.Min(163,w*30/100));
             int qtyWidth=narrow?qty-terms:qty-(x+w*37/100);
             int qtyPx=fsRow;
-            using(var measure=new Font("Segoe UI",qtyPx,GraphicsUnit.Pixel)){
+            using(var measure=UiFont.Pixels(qtyPx)){
                 int needed=levels.Max(o=>TextRenderer.MeasureText(g,o.Quantity.ToString(),measure,Size.Empty,TextFormatFlags.NoPadding).Width);
                 if(needed+5>qtyWidth)qtyPx=Math.Max(9,qtyPx*(qtyWidth-4)/needed);
             }
-            using var qtyFont=new Font("Segoe UI",qtyPx,GraphicsUnit.Pixel);
+            using var qtyFont=UiFont.Pixels(qtyPx);
             int heading=Height<620?26:34;
             g.FillRectangle(hover,x,LevelY-heading,w-9,heading);
             void Label(string s,int a,int b,bool right=false)=>Caption(g,s,new(a,LevelY-heading,b-a,heading),cap,AtlasGold,true,right);

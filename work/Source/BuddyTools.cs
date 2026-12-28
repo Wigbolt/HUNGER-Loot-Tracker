@@ -135,9 +135,9 @@ partial class Loot {
                 using var trim=new Pen(Color.FromArgb(78,73,62));
                 g.DrawRectangle(trim,0,0,Width-1,Height-1);
                 float correction=PanelTextScale(g),label=z*correction;
-                using var brand=new Font("Segoe UI",19*label,FontStyle.Bold,GraphicsUnit.Pixel);
-                using var text=new Font("Segoe UI Semibold",16*label,GraphicsUnit.Pixel);
-                using var shortcut=new Font("Segoe UI Semibold",15*label,GraphicsUnit.Pixel);
+                using var brand=UiFont.Pixels(19*label,UiFont.Weight.Bold);
+                using var text=UiFont.Pixels(16*label,UiFont.Weight.Semibold);
+                using var shortcut=UiFont.Pixels(15*label,UiFont.Weight.Semibold);
                 int start=(int)(16*z);
                 int len=TextRenderer.MeasureText(g,"HUNGER",brand,Size.Empty,TextFormatFlags.NoPadding).Width;
                 TextRenderer.DrawText(g,"HUNGER",brand,new Rectangle(start,0,len+2,Height),AtlasPaper,AtlasFlags);
@@ -175,7 +175,7 @@ partial class Loot {
     // on this surface only, allowing two pixels for line metric rounding.
     static float FitPanelText(float expected,int actual)=>actual>expected+2?expected/actual:1f;
     static float PanelTextScale(Graphics g){
-        using var probe=new Font("Segoe UI",48,GraphicsUnit.Pixel);
+        using var probe=UiFont.Pixels(48);
         int height=TextRenderer.MeasureText(g,"Hg",probe,Size.Empty,TextFormatFlags.NoPadding).Height;
         return FitPanelText(probe.GetHeight(96),height);
     }

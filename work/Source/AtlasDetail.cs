@@ -135,7 +135,7 @@ partial class Loot {
             int split=Width-money;
             string map=KnownMap(Run.map)?Run.map:"Unknown map";
             int size=Small?25:32;
-            using var font=new Font("Palatino Linotype",size,FontStyle.Bold,GraphicsUnit.Pixel);
+            using var font=UiFont.Pixels(size,UiFont.Weight.Bold);
             var extent=TextRenderer.MeasureText(g,map,font,Size.Empty,TextFormatFlags.NoPadding);
             int badgeX=Math.Min(split-109,extent.Width+16);
             AtlasTitle(g,map,new(0,y,badgeX-6,40),size);
@@ -194,7 +194,7 @@ partial class Loot {
                 DashText(g,text,new(x,Header,w,32),Small?11:13,AtlasGold,true,!end&&x>10,end);
             Title("Item",9,picked-9);Title("Picked",picked,count);Title("At end",final,count);
             Title("Lockbox",box,count);Title("Each",unit,amount-8,true);Title("End value",unit+amount,amount,true);
-            using var itemFont=new Font("Segoe UI",Small?12:14,FontStyle.Bold,GraphicsUnit.Pixel);
+            using var itemFont=UiFont.Pixels(Small?12:14,UiFont.Weight.Bold);
             int end=Math.Min(bar.total,bar.first+bar.capacity);
             for(int i=bar.first;i<end;i++){
                 var item=list.Items[i];

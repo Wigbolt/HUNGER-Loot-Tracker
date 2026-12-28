@@ -25,9 +25,9 @@ partial class Loot {
             titles.Add(s);
             return s with {Stock=s.Stock.Select(q=>titles.DisplayOffer(s,q)).ToArray()};
         }).Reverse().ToArray();
-        var bodyFont=new Font("Segoe UI",10f);
-        var headingFont=new Font("Georgia",19f);
-        var tableFont=new Font("Segoe UI",10.5f);
+        var bodyFont=UiFont.Points(10);
+        var headingFont=UiFont.Points(19,UiFont.Weight.Bold);
+        var tableFont=UiFont.Points(10.5f);
         var book=new Form{Text="HUNGER Buddy   /   Trader history",BackColor=AtlasInk,ForeColor=Paper,
             StartPosition=FormStartPosition.CenterParent,MinimizeBox=false,ClientSize=new(1020,668),
             MinimumSize=new Size(880,490),Font=bodyFont};

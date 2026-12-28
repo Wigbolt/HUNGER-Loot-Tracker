@@ -18,10 +18,10 @@ partial class Loot {
     });
     static readonly Color LandingPanel=Color.FromArgb(32,31,28), LandingEdge=Color.FromArgb(73,65,54),
         LandingRule=Color.FromArgb(61,56,48), LandingAccent=Color.FromArgb(240,190,115);
-    static readonly Font LandingHeading=new("Palatino Linotype",25,FontStyle.Bold,GraphicsUnit.Pixel),
-        LandingItem=new("Segoe UI",15,FontStyle.Bold,GraphicsUnit.Pixel),
-        LandingCopy=new("Segoe UI",14,GraphicsUnit.Pixel),
-        LandingPortraitName=new("Palatino Linotype",19,FontStyle.Bold,GraphicsUnit.Pixel);
+    static readonly Font LandingHeading=UiFont.Pixels(25,UiFont.Weight.Bold),
+        LandingItem=UiFont.Pixels(15,UiFont.Weight.Bold),
+        LandingCopy=UiFont.Pixels(14),
+        LandingPortraitName=UiFont.Pixels(19,UiFont.Weight.Bold);
     static readonly (string Title,string Detail)[] LandingNotes={
         ("Character profiles","Keep stash, plans and raids separate per hero."),
         ("Overview and reminder","Pick a hero here. Buddy reminds you in-game."),
@@ -197,10 +197,11 @@ partial class Loot {
         landingNotesButton.Show();
 
         int bodyTop=r.Top+54, noteStep=(r.Height-62)/LandingNotes.Length;
+        int bulletIndent=inset<24?11:15;
         for(int i=0;i<LandingNotes.Length;i++){
             int y=bodyTop+i*noteStep+(noteStep-44)/2;
-            landingNoteNames[i].SetBounds(left+15,y,width-15,22);
-            landingNoteDetails[i].SetBounds(left+15,y+22,width-15,22);
+            landingNoteNames[i].SetBounds(left+bulletIndent,y,width-bulletIndent,22);
+            landingNoteDetails[i].SetBounds(left+bulletIndent,y+22,width-bulletIndent,22);
             landingNoteNames[i].Show();
             landingNoteDetails[i].Show();
         }

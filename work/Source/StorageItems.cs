@@ -61,7 +61,7 @@ partial class Loot {
             using var rule=new Pen(AtlasRule);
             using var rail=new SolidBrush(AtlasRail);
             using var band=new SolidBrush(Color.FromArgb(44,43,41));
-            using var timeFont=new Font("Segoe UI",cap,FontStyle.Regular,GraphicsUnit.Pixel);
+            using var timeFont=UiFont.Pixels(cap);
             using var selectedRow=new SolidBrush(Color.FromArgb(53,45,32));
             g.FillRectangle(rail,Pad,head,TableWidth,bottom-head);
             g.FillRectangle(band,Pad,head,TableWidth,StockButton);
@@ -174,7 +174,7 @@ partial class Loot {
             int titleY=iconY+size+4;
             int titleSize=Math.Min(px+7,21);
             while(titleSize>12){
-                using var font=new Font("Segoe UI",titleSize,FontStyle.Bold,GraphicsUnit.Pixel);
+                using var font=UiFont.Pixels(titleSize,UiFont.Weight.Bold);
                 if(TextRenderer.MeasureText(h.Name,font).Width<=centerWidth)break;
                 titleSize--;
             }

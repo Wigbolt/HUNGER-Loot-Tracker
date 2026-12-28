@@ -67,16 +67,15 @@ partial class Loot {
             g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             using var format=new StringFormat(StringFormat.GenericTypographic){
                 LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter};
-            using var mono=new Font("Consolas",11,FontStyle.Regular,GraphicsUnit.Pixel);
             Font Face(int size,bool bold=false){
                 if(!dashboardFonts.TryGetValue((size,bold),out var f))
-                    dashboardFonts[(size,bold)]=f=new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+                    dashboardFonts[(size,bold)]=f=UiFont.Pixels(size,bold?UiFont.Weight.Bold:UiFont.Weight.Regular);
                 return f;
             }
             void TextAt(string text,int x,int y,int w,int h,Color color,int size=14,bool bold=false,bool right=false){
                 format.Alignment=right?StringAlignment.Far:StringAlignment.Near;
                 using var brush=new SolidBrush(color);
-                g.DrawString(text,size==0?mono:Face(size,bold),brush,new RectangleF(x,y,w,h),format);
+                g.DrawString(text,Face(size==0?11:size,bold),brush,new RectangleF(x,y,w,h),format);
             }
             void Box(int x,int y,int w,int h,Color color,bool outline=false){
                 using var brush=new SolidBrush(color);

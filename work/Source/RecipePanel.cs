@@ -191,7 +191,7 @@ partial class Loot {
                 using var g=Graphics.FromImage(bmp);
                 SlotFrame(g,new Rectangle(Point.Empty,bmp.Size));
                 using var gold=new SolidBrush(Gold);
-                using var face=GameFace(16);
+                using var face=UiFont.Pixels(16);
                 using var pen=new Pen(Gold,2);
                 using var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
                 FaceText(g,"USED IN CRAFTING",face,gold,new Rectangle(0,0,width,Header),format);
@@ -211,8 +211,8 @@ partial class Loot {
             try{
                 using var g=Graphics.FromImage(bmp);
                 SlotFrame(g,new Rectangle(Point.Empty,bmp.Size));
-                using var title=GameFace(20);
-                using var text=GameFace(16);
+                using var title=UiFont.Pixels(20,UiFont.Weight.Bold);
+                using var text=UiFont.Pixels(16);
                 using var gold=new SolidBrush(Gold);
                 using var fmt=new StringFormat{LineAlignment=StringAlignment.Center,
                     FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter};

@@ -346,7 +346,7 @@ partial class Loot
             g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
             int px=Math.Max(8,(int)Math.Round((17+sizeIndex*2)*zoom));
             using var numbers=look==Look.Engraved ? GameFace(px*.9f) :
-                new Font("Calibri",px,FontStyle.Bold,GraphicsUnit.Pixel);
+                UiFont.Pixels(px,UiFont.Weight.Bold);
             using var fmt=(StringFormat)StringFormat.GenericTypographic.Clone();
             fmt.LineAlignment=StringAlignment.Center;
             using var bg=new SolidBrush(Color.FromArgb(235,15,13,11));

@@ -2116,7 +2116,7 @@ partial class Loot : Form
                 using var background=new SolidBrush(AtlasInk);
                 g.FillRectangle(background,0,0,326,26);
                 using var brush=new SolidBrush(SuccessInk);
-                using var face=new Font("Segoe UI",15,FontStyle.Bold,GraphicsUnit.Pixel);
+                using var face=UiFont.Pixels(15,UiFont.Weight.Bold);
                 g.DrawString(estimate,face,brush,7,3);
                 g.TranslateTransform((326-target.Width)/2,26);
             }
@@ -2146,11 +2146,10 @@ partial class Loot : Form
         } catch(Exception) { }
         return null;
     }
-    static Font GameFace(float px)
-    {
-        return frizFace==null ? new Font("Palatino Linotype",px,FontStyle.Bold,GraphicsUnit.Pixel) :
-            new Font(exportFace??frizFace,px,FontStyle.Regular,GraphicsUnit.Pixel);
-    }
+    // Keep the game-like engraving and the simulated game text used by OCR fixtures.
+    static Font GameFace(float px)=>frizFace==null
+        ? new Font("Palatino Linotype",px,FontStyle.Bold,GraphicsUnit.Pixel)
+        : new Font(frizFace,px,FontStyle.Regular,GraphicsUnit.Pixel);
     static void SlotFrame(Graphics g, Rectangle r, bool hot=false)
     {
         var state=g.Save();
@@ -2177,7 +2176,7 @@ partial class Loot : Form
         }
         g.Restore(state);
     }
-    // Draw the small opaque labels as outlines to retain the fine strokes of the OTF.
+    // Draw the small opaque labels as outlines for consistent antialiasing on translucent panels.
     static void FaceText(Graphics g,string text,Font font,Brush ink,RectangleF bounds,StringFormat format)
     {
         if(string.IsNullOrEmpty(text)) return;
@@ -2192,7 +2191,7 @@ partial class Loot : Form
     static void PaintAction(Graphics g,Rectangle bounds,string label,bool hot)
     {
         SlotFrame(g,bounds,hot);
-        using(var f=GameFace(14))
+        using(var f=UiFont.Pixels(14,UiFont.Weight.Semibold))
         using(var brush=new SolidBrush(hot ? Color.White : Paper))
         using(var fmt=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center})
             FaceText(g,label,f,brush,bounds,fmt);
@@ -2582,7 +2581,7 @@ partial class Loot : Form
             g.DrawLine(divider,56,y-24,547,y-24);
             CardText(g,"0"+(i+1),17,74,y,i==0?accent:Muted);
             bool image=FindIcon(g,find.name,y);
-            using(var f=GameFace(19))
+            using(var f=UiFont.Pixels(19))
             using(var ink=new SolidBrush(i==0?accent:Paper))
             using(var fmt=new StringFormat{LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter})
                 g.DrawString(find.name,f,ink,new RectangleF(image?138:103,y-22,image?176:211,44),fmt);
@@ -2734,7 +2733,7 @@ partial class Loot : Form
     {
         var dialog = ReportWindow(Brand+"  /  End raid",470,204);
         dialog.Controls.Add(new Label { Text = "How did your raid end?", Bounds = new Rectangle(0,20,470,40),
-            TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Georgia",23,GraphicsUnit.Pixel), ForeColor = Gold });
+            TextAlign = ContentAlignment.MiddleCenter, Font = UiFont.Pixels(23), ForeColor = Gold });
         dialog.Controls.Add(new Label { Text = "Save your last scan and pause tracking.", Bounds = new Rectangle(0,67,470,28),
             TextAlign = ContentAlignment.MiddleCenter });
         ReportButton(dialog,"Extracted",23,126,140,true).DialogResult = DialogResult.Yes;
@@ -5485,7 +5484,7 @@ partial class Loot : Form
             g.DrawLines(pen,new[]{new Point(x,10),new Point(x+7,12),new Point(x+14,10),
                 new Point(x+14,21),new Point(x+7,23),new Point(x,21),new Point(x,10)});
             g.DrawLine(pen,x+7,12,x+7,23);
-            using var font=GameFace(15);
+            using var font=UiFont.Pixels(15,UiFont.Weight.Semibold);
             using var ink=new SolidBrush(Gold);
             using var fmt=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
             FaceText(g,label,font,ink,new Rectangle(x+16,0,96,32),fmt);
@@ -5504,7 +5503,7 @@ partial class Loot : Form
         {
             using var fontStep=new PriceStep(Part.Fonts);
             ReadOnlySpan<long> part=stackalloc long[]{value/10000,value/100%100,value%100};
-            using (var face = GameFace(itemSize)) using (
+            using (var face = UiFont.Pixels(itemSize,UiFont.Weight.Semibold)) using (
                 var fmt = (StringFormat)StringFormat.GenericTypographic.Clone())
             {
                 fmt.LineAlignment = StringAlignment.Center;
@@ -5539,7 +5538,6 @@ partial class Loot : Form
                     {
                         string s = part[i].ToString();
                         g.DrawString(s, face, ink, left, 0, fmt);
-                        if(!large) g.DrawString(s,face,ink,left+.55f,0,fmt);
                         left += g.MeasureString(s, face, 1000, fmt).Width + space;
                         using(new PriceStep(Part.Bitmap))Coin(g,i,(int)Math.Round(left),-dot/2,dot);
                         left+=dot+gap;
@@ -5562,7 +5560,7 @@ partial class Loot : Form
             int left = 1006, right = 0;
             long sum = 0;
             bool estimate = false;
-            using (var title=GameFace(17))
+            using (var title=UiFont.Pixels(17,UiFont.Weight.Semibold))
             using(var muted=new SolidBrush(Muted))
             using(var center=new StringFormat {
                 Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center
@@ -5634,10 +5632,10 @@ partial class Loot : Form
     }
     class HudStyle
     {
-        public static readonly string[] Families = { "Segoe UI", "Tahoma", "Arial", "Georgia", "Verdana", "Cambria", "Constantia", "Palatino Linotype", "Bahnschrift", "Candara", "Trebuchet MS", "Sitka Display", Friz };
+        public static readonly string[] Families = { UiFont.FamilyName, "Segoe UI", "Tahoma", "Arial", "Georgia", "Verdana", "Cambria", "Constantia", "Palatino Linotype", "Bahnschrift", "Candara", "Trebuchet MS", "Sitka Display", Friz };
         public static readonly string[] Sides = { "Left", "Right", "Above" };
         public static readonly string[] Modes = { "Always", "Inventory + loot", "Inventory only", "Raid + panels" };
-        public string family = Friz, side = Sides[0];
+        public string family = UiFont.FamilyName, side = Sides[0];
         public int counter = 19, gains = 17;
         public bool bold, above, frame;
         public int mode, spacing=12, iconPercent=100, opacity=92, duration=2100;
@@ -5650,8 +5648,9 @@ partial class Loot : Form
             new PanelState(inventory,container).ShowsHud(mode,raid);
         public Font Face(int size)
         {
+            if(family==UiFont.FamilyName || (family==Friz && frizFace==null))
+                return UiFont.Pixels(size,bold?UiFont.Weight.Bold:UiFont.Weight.Regular);
             if(family!=Friz) return new Font(family,size,Weight,GraphicsUnit.Pixel);
-            if(frizFace==null) return new Font("Palatino Linotype",size,Weight,GraphicsUnit.Pixel);
             return new Font(frizFace,size,Embolden?FontStyle.Regular:Weight,GraphicsUnit.Pixel);
         }
         // Some private desktop fonts only ship a medium face.
@@ -6313,9 +6312,9 @@ partial class Loot : Form
         {
             var state=g.Save();
             if(modern)g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-            using var face=GameFace(px);
+            using var face=UiFont.Pixels(px,UiFont.Weight.Semibold);
             float width=g.MeasureString(text,face).Width;
-            using var fit=width>bounds.Width?GameFace(px*bounds.Width/width):null;
+            using var fit=width>bounds.Width?UiFont.Pixels(px*bounds.Width/width,UiFont.Weight.Semibold):null;
             OverlayShadow(g,text,fit??face,bounds,primary,modern);
             OverlayText(g,text,fit??face,bounds,primary,Brushes.White);
             g.Restore(state);
@@ -6399,7 +6398,7 @@ partial class Loot : Form
             g.TranslateTransform(bounds.Left,bounds.Top);
             DrawMoney(g,displayedValue,false,bounds.Width,bounds.Height,style,modern);
             if (displayedEstimate)
-                using (var f = GameFace(17)){
+                using (var f = UiFont.Pixels(17,UiFont.Weight.Semibold)){
                     var mark=new Rectangle(6,bounds.Height-28,23,22);
                     if(style.mode==0)OverlayShadow(g,"~",f,mark,false,modern);
                     OverlayText(g,"~",f,mark);
@@ -6418,7 +6417,7 @@ partial class Loot : Form
     long initialCash, cash, total, loot;
     string folder =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "HUNGER Loot Tracker");
-    static readonly Font AtlasBody=new Font("Segoe UI",15,GraphicsUnit.Pixel);
+    static readonly Font AtlasBody=UiFont.Pixels(15);
     static readonly Color Gold = Color.FromArgb(229, 193, 128);
     static readonly Color Muted = Color.FromArgb(183,176,160);
     static readonly Color Paper = Color.FromArgb(244,238,225);
@@ -7154,8 +7153,8 @@ partial class Loot : Form
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
         BackColor = Color.FromArgb(19,16,15);
         ForeColor = Paper;
-        Font = GameFace(15);
-        Caption("H U N G E R", 94, 13, 253, 35).Font = new Font("Georgia",25,GraphicsUnit.Pixel);
+        Font = UiFont.Pixels(15);
+        Caption("H U N G E R", 94, 13, 253, 35).Font = UiFont.Pixels(25);
         Heading("B U D D Y    /    1.0 RC120", 96, 47, 300);
         automatic.SetBounds(726, 25, 122, 34);
         Controls.Add(automatic);
@@ -7194,7 +7193,7 @@ partial class Loot : Form
                 g.Restore(state);
             }
         };
-        Caption("Inventory", 26, 100, 236, 48).Font = GameFace(24);
+        Caption("Inventory", 26, 100, 236, 48).Font = UiFont.Pixels(24,UiFont.Weight.Bold);
         summary = Caption("Open Tab or a loot panel to begin.", 300, 98, 368, 54);
         summary.TextAlign = ContentAlignment.MiddleRight;
         summary.ForeColor = Muted;
@@ -7206,14 +7205,14 @@ partial class Loot : Form
         Heading("S C A N S", 724, 404, 260);
         Heading("D I A G N O S T I C S", 724, 534, 268);
         Heading("S H O R T C U T S", 724, 654, 260);
-        Caption("Ctrl + F8     Scan      ·      Ctrl + F9     HUD", 724, 676, 278, 26).Font = new Font("Segoe UI",12,GraphicsUnit.Pixel);
+        Caption("Ctrl + F8     Scan      ·      Ctrl + F9     HUD", 724, 676, 278, 26).Font = UiFont.Pixels(12);
         table.SetBounds(28, 162, 640, 342);
         table.BackgroundColor = Surface;
         table.DefaultCellStyle.SelectionForeColor = Color.White;
         table.Paint += delegate(object sender, PaintEventArgs args) {
             if (table.Rows.Count != 0) return;
             var g = args.Graphics;
-            using (var title = new Font("Georgia",21,GraphicsUnit.Pixel))
+            using (var title = UiFont.Pixels(21))
             using (var brush = new SolidBrush(Gold))
             using (var format = new StringFormat { Alignment = StringAlignment.Center })
             {
@@ -7226,7 +7225,7 @@ partial class Loot : Form
         table.EnableHeadersVisualStyles = false;
         table.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(52,48,42);
         table.ColumnHeadersDefaultCellStyle.ForeColor = Color.Wheat;
-        table.ColumnHeadersDefaultCellStyle.Font = GameFace(14);
+        table.ColumnHeadersDefaultCellStyle.Font = UiFont.Pixels(14,UiFont.Weight.Semibold);
         table.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
         table.ColumnHeadersHeight = 34;
         table.RowTemplate.Height = 28;
@@ -7266,7 +7265,7 @@ partial class Loot : Form
                                      BackColor = BackColor,
                                      ForeColor = Color.Ivory,
                                      BorderStyle = BorderStyle.FixedSingle,
-                                     Font = new Font("Georgia",17,GraphicsUnit.Pixel),
+                                     Font = UiFont.Pixels(17),
                                      TextAlign = HorizontalAlignment.Center };
             money[i].SetBounds(x + 57, 546, 60, 28);
             Controls.Add(money[i]);
@@ -7286,13 +7285,13 @@ partial class Loot : Form
             check.FlatStyle = FlatStyle.Standard;
             check.BackColor = Color.Transparent;
             check.ForeColor = Paper;
-            check.Font = GameFace(14);
+            check.Font = UiFont.Pixels(14);
             check.UseCompatibleTextRendering=true;
         }
         baseline.Enabled = false;
         totals = Caption("Waiting for scan", 26, 610, 642, 38);
         totals.ForeColor = Color.Wheat;
-        totals.Font = new Font("Georgia",17,GraphicsUnit.Pixel);
+        totals.Font = UiFont.Pixels(17);
         status = Caption("Minimize this window to keep only the overlay visible.", 26, 651, 640, 46);
         ActionButton("Open image", 724, 432, 132, delegate {
             using (var d = new OpenFileDialog {
@@ -7330,7 +7329,7 @@ partial class Loot : Form
         });
         Caption("Base prices via MetaForge   •   Edit item, quantity or unit price to correct a scan.", 26, 704, 640,
                 30)
-            .Font = new Font("Segoe UI",12,GraphicsUnit.Pixel);
+            .Font = UiFont.Pixels(12);
         logLabel = Caption("", 724, 702, 270, 28);
         if(!NeedsCharacter)BeginLog();
         ActionButton("Open log", 724, 597, 112, delegate {
@@ -7346,7 +7345,7 @@ partial class Loot : Form
         });
         exportLabels = ActionButton("Save labels", 724, 475, 272, delegate { ExportLabels(); });
         exportLabels.Enabled = false;
-        logLabel.Font = new Font("Segoe UI",12,GraphicsUnit.Pixel);
+        logLabel.Font = UiFont.Pixels(12);
         showPrices.SetBounds(724, 249, 156, 32);
         showGain.SetBounds(880, 250, 116, 32);
         ActionButton("Learn coins", 394, 542, 115, delegate { LearnCoins(); });
@@ -7372,7 +7371,7 @@ partial class Loot : Form
             gain.Stop();
         };
         hoverEnabled.SetBounds(724, 340, 137, 36);
-        hoverEnabled.Font = GameFace(14);
+        hoverEnabled.Font = UiFont.Pixels(14);
         hoverEnabled.UseCompatibleTextRendering=true;
         hoverEnabled.BackColor = Color.Transparent;
         hoverEnabled.ForeColor = Paper;

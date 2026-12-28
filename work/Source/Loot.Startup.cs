@@ -27,6 +27,7 @@ partial class Loot {
             return;
         }
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        UiFont.SetApplicationDefault();
         Init();
         if(Bench=="G" && args.Length==0){
             using var guard=new System.Threading.Mutex(false,"Local\\HungerLootTracker.UI",out bool first);

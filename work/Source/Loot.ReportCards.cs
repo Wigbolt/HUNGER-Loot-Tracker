@@ -9,7 +9,7 @@ using System.Collections.Generic;
 partial class Loot {
     static void CardText(Graphics g, string text, float size, int x, int y, Color color, bool title = false)
     {
-        using (var f = GameFace(size))
+        using (var f = UiFont.Pixels(size,UiFont.Weight.Semibold))
         using (var ink = new SolidBrush(color))
         using (var align = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
             FaceText(g,text,f,ink,new RectangleF(x,y,0,0),align);
@@ -23,7 +23,7 @@ partial class Loot {
         int pad=headline?8:4,gap=headline?22:9,width=-gap;
         if(compact){coin=Math.Max(10,size*9/10);pad=2;gap=Math.Max(3,size/4);width=-gap;}
         string sign=signed && amount!=0?(amount>0?"+":"−"):"";
-        using var font=new Font("Segoe UI Semibold",size,GraphicsUnit.Pixel);
+        using var font=UiFont.Pixels(size,UiFont.Weight.Semibold);
         using var ink=new SolidBrush(color??AtlasPaper);
         using var fmt=(StringFormat)StringFormat.GenericTypographic.Clone();
         fmt.LineAlignment=StringAlignment.Center;

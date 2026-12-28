@@ -24,7 +24,7 @@ partial class Loot {
                 AutoScaleMode=AutoScaleMode.None,ShowInTaskbar=false,TopMost=true,
                 Bounds=screenBounds,BackColor=Color.FromArgb(32,31,28)
             };
-            var font=new Font("Segoe UI",Math.Clamp(screenBounds.Height*.48f,8,36),GraphicsUnit.Pixel);
+            var font=UiFont.Pixels(Math.Clamp(screenBounds.Height*.48f,8,36));
             var input=new TextBox {
                 BorderStyle=BorderStyle.None,BackColor=window.BackColor,ForeColor=Color.FromArgb(240,235,222),
                 Font=font,Text=search,PlaceholderText="Find an item..."

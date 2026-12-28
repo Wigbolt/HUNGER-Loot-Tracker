@@ -77,9 +77,9 @@ partial class Loot {
         form.BackColor=AtlasInk;
         form.AutoScroll=true;
         form.AutoScrollMinSize=new Size(w-24,600);
-        var normal=new Font("Segoe UI",14,GraphicsUnit.Pixel);
-        var title=new Font("Palatino Linotype",28,FontStyle.Bold,GraphicsUnit.Pixel);
-        var small=new Font("Segoe UI Semibold",12,GraphicsUnit.Pixel);
+        var normal=UiFont.Pixels(14);
+        var title=UiFont.Pixels(28,UiFont.Weight.Bold);
+        var small=UiFont.Pixels(12,UiFont.Weight.Semibold);
         form.Font=normal;
         form.Paint+=(_,e)=>{
             var g=e.Graphics;
@@ -126,7 +126,7 @@ partial class Loot {
         void RefreshSample(){
             timer.Stop();showing=true;
             fontButton.Text=(draft.family==Friz?"Hunger":draft.family)+"    ▾";
-            note.Text=draft.family==Friz && frizFace==null?"Hunger font unavailable. Using Palatino Linotype.":"";
+            note.Text=draft.family==Friz && frizFace==null?"Hunger font unavailable. Using "+UiFont.FamilyName+".":"";
             if(!overlayEnabled)note.Text="Overlay is off. Choose Overlay in the dashboard or press Ctrl + F9 to show it.";
             hint.Text=page==1?"Replay to check the display time.":page==2?"In Tab, drag the arrows to move the HUD.":"Click the eye to toggle the background.";
             form.Invalidate(true);

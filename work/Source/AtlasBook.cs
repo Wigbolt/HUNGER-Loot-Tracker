@@ -29,7 +29,7 @@ partial class Loot {
     sealed partial class AtlasBook:UserControl {
         readonly TextBox query=new(){BorderStyle=BorderStyle.None,ForeColor=AtlasPaper,BackColor=Color.FromArgb(21,21,20),
             PlaceholderText="Recipe or ingredient",AccessibleName="Recipe or ingredient"};
-        readonly Font searchFont=new("Segoe UI",15,GraphicsUnit.Pixel);
+        readonly Font searchFont=UiFont.Pixels(15);
         readonly Dictionary<(string,int),Bitmap> tiles=new();
         readonly List<(Rectangle rect,Action open,string pin)> hits=new();
         readonly Stack<string> back=new();
@@ -190,7 +190,7 @@ partial class Loot {
         int WishY=>Height-29-55-BreathingRoom;
         BatchSlider CraftSlider=>new(new Rectangle(Split+25,WishY-46-BreathingRoom,Width-Split-26,32),Assist?assistant.Preset(detail):0);
         string dragRecipe;
-        readonly ToolTip hints=new();
+        readonly ToolTip hints=new UiToolTip();
         Rectangle PlanBox=>new(Width-113,78+SearchY-77,112,25);
         bool OnSlider(Point p)=>(!Assist || assistant.Scanned && assistant.Planning) && detail!=null && detail==Plain(detail) && CraftSlider.Track.Contains(p);
         void SetCrafts(string name,int value){
@@ -263,7 +263,7 @@ partial class Loot {
             g.Clear(AtlasInk);
             using var rule=new Pen(AtlasRule);
             void BookText(Graphics canvas,string text,Rectangle rect,int size,Color ink,bool centered=false,bool bold=false){
-                using var font=new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+                using var font=UiFont.Pixels(size,bold?UiFont.Weight.Bold:UiFont.Weight.Regular);
                 TextRenderer.DrawText(canvas,text,font,rect,ink,AtlasFlags|(centered?TextFormatFlags.HorizontalCenter:0));
             }
             void BookTitle(Graphics canvas,string text,Rectangle rect,int size)=>BookText(canvas,text,rect,size,AtlasPaper,bold:true);

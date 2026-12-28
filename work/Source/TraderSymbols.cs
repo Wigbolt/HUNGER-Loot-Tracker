@@ -47,8 +47,8 @@ partial class Loot {
             var counts=MarkCounts();
             var active=EffectiveFilter(counts);
             g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
-            using var face=new Font("Segoe UI Semibold",24,FontStyle.Regular,GraphicsUnit.Pixel);
-            using var small=new Font("Segoe UI Semibold",22,FontStyle.Regular,GraphicsUnit.Pixel);
+            using var face=UiFont.Pixels(24,UiFont.Weight.Semibold);
+            using var small=UiFont.Pixels(22,UiFont.Weight.Semibold);
             using var format=new StringFormat(StringFormat.GenericTypographic){
                 LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap
             };
@@ -99,7 +99,7 @@ partial class Loot {
             using var edge=new Pen(Color.FromArgb(255,230,165),4);
             using var pointer=new SolidBrush(Color.FromArgb(255,228,165));
             using var shade=new SolidBrush(Color.FromArgb(37,34,27));
-            using var face=new Font("Segoe UI",22,FontStyle.Bold,GraphicsUnit.Pixel);
+            using var face=UiFont.Pixels(22,UiFont.Weight.Bold);
             using var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
             g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
             g.SmoothingMode=SmoothingMode.None;

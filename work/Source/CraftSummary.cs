@@ -56,7 +56,7 @@ partial class Loot {
         using var fmt=new StringFormat{LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap,
             Trimming=StringTrimming.EllipsisCharacter};
         void Text(string s,int left,int y,int width,int h,int size,Color color,bool far=false){
-            using var font=new Font("Segoe UI",size,color==AtlasGold || (color==accent && size==px)?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+            using var font=UiFont.Pixels(size,color==AtlasGold || (color==accent && size==px)?UiFont.Weight.Bold:UiFont.Weight.Regular);
             using var brush=new SolidBrush(color);
             fmt.Alignment=far?StringAlignment.Far:StringAlignment.Near;
             FaceText(g,s,font,brush,new Rectangle(left,y,Math.Max(width,1),h),fmt);

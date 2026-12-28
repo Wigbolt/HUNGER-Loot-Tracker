@@ -212,7 +212,7 @@ partial class Loot {
             search.BorderStyle=BorderStyle.None;
             search.BackColor=Color.FromArgb(21,21,20);
             search.ForeColor=Paper;
-            search.Font=new Font("Segoe UI",18*zoom,GraphicsUnit.Pixel);
+            search.Font=UiFont.Pixels(18*zoom);
             search.PlaceholderText="Recipe or ingredient";
             search.SetBounds((int)(391*zoom),(int)(111*zoom),(int)(390*zoom),(int)(32*zoom));
             search.TextChanged+=delegate{Filter();};
@@ -427,7 +427,7 @@ partial class Loot {
             using var fmt=new StringFormat{LineAlignment=StringAlignment.Center,
                 FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter};
             void Label(string text,Rectangle rect,int size,Brush ink,bool center=false,bool bold=false){
-                using var font=new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+                using var font=UiFont.Pixels(size,bold?UiFont.Weight.Bold:UiFont.Weight.Regular);
                 fmt.Alignment=center?StringAlignment.Center:StringAlignment.Near;
                 FaceText(g,text,font,ink,rect,fmt);
             }

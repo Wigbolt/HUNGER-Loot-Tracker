@@ -72,7 +72,7 @@ partial class Loot {
         void PaintMenu(Graphics g){
             if(menuKey==null)return;
             DashBox(g,popup,AtlasRail,AtlasRule);
-            using var font=new Font("Segoe UI",17,GraphicsUnit.Pixel);
+            using var font=UiFont.Pixels(17);
             using var gold=new SolidBrush(AtlasGold);
             using var fmt=new StringFormat{LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap,
                 Trimming=StringTrimming.EllipsisCharacter};

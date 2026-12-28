@@ -29,7 +29,7 @@ partial class Loot {
     }
     static ContextMenuStrip QuickMenu()=>new ContextMenuStrip{ShowImageMargin=false,ShowCheckMargin=false,
         Renderer=new ToolStripProfessionalRenderer(new MenuColors()){RoundedEdges=false},
-        BackColor=DashPanel,ForeColor=Paper,Padding=new Padding(3)};
+        Font=Control.DefaultFont,BackColor=DashPanel,ForeColor=Paper,Padding=new Padding(3)};
     void OverlayMenu(){
         var menu=QuickMenu();
         void Choice(string label,int mode){
@@ -60,7 +60,7 @@ partial class Loot {
     static readonly Dictionary<(int,bool),Font> dashboardFonts=new();
     static void DashText(Graphics g,string text,Rectangle rect,int px,Color ink,bool bold=false,bool center=false,bool right=false){
         if(!dashboardFonts.TryGetValue((px,bold),out var face))
-            dashboardFonts[(px,bold)]=face=new Font("Segoe UI",px,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+            dashboardFonts[(px,bold)]=face=UiFont.Pixels(px,bold?UiFont.Weight.Bold:UiFont.Weight.Regular);
         TextRenderer.DrawText(g,text,face,rect,ink,TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|
             TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|TextFormatFlags.VerticalCenter|
             (center?TextFormatFlags.HorizontalCenter:right?TextFormatFlags.Right:TextFormatFlags.Left));
@@ -96,7 +96,7 @@ partial class Loot {
     }
 
     Button filterButton,shortcuts,bestLink;
-    readonly ToolTip dashTips=new(){InitialDelay=250,ReshowDelay=75,AutoPopDelay=10000};
+    readonly ToolTip dashTips=new UiToolTip{InitialDelay=250,ReshowDelay=75,AutoPopDelay=10000};
 
     int filter;
     int hoveredBar=-1;
@@ -226,7 +226,7 @@ partial class Loot {
         AtlasTitle(g,partial>0?"Estimated values":"Raid summary",new(x+17,top+10,w-34,32),19);
         var stats=CurrentStats;
         string note=partial>0?$"{partial} "+(partial==1?"raid has":"raids have")+" uncertain values. Hover over the row for details.":"All saved values are complete.";
-        using var f=new Font("Segoe UI",13,GraphicsUnit.Pixel);
+        using var f=UiFont.Pixels(13);
         TextRenderer.DrawText(g,note,f,new Rectangle(x+17,top+46,w-34,48),DashMuted,TextFormatFlags.WordBreak|TextFormatFlags.NoPadding);
         if(space>=145){
             g.DrawLine(rule,x+17,top+94,x+w-17,top+94);

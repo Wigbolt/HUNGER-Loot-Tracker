@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 partial class Loot {
     // UI-owned journal and sprites must never be touched by the encoder.
     [ThreadStatic] static Bitmap[] exportCoins;
-    [ThreadStatic] static FontFamily exportFace;
     Task pngWriter=Task.CompletedTask;
     void FlushPng()=>pngWriter.GetAwaiter().GetResult();
 
@@ -38,13 +37,8 @@ partial class Loot {
         var run=SnapshotReport(current);
         var prior=history.ConvertAll(SnapshotReport);
         var icons=new Bitmap[3];
-        FontFamily face=null;
         try{
             for(int i=0;i<icons.Length;i++)icons[i]=(Bitmap)CoinSprite(i,64).Clone();
-            if(frizFace!=null){
-                using var font=GameFace(16);
-                face=font.FontFamily;
-            }
         }catch(Exception error){
             foreach(var icon in icons)icon?.Dispose();
             Failure(error);
@@ -56,7 +50,6 @@ partial class Loot {
             string temp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
             try{
                 exportCoins=icons;
-                exportFace=face;
                 using var card=RunCard(run,prior);
                 card.Save(temp,System.Drawing.Imaging.ImageFormat.Png);
                 File.Move(temp,file,true);
@@ -64,8 +57,6 @@ partial class Loot {
                 Failure(error);
             }finally{
                 exportCoins=null;
-                exportFace=null;
-                face?.Dispose();
                 foreach(var icon in icons)icon.Dispose();
                 try{File.Delete(temp);}catch(IOException){}catch(UnauthorizedAccessException){}
             }

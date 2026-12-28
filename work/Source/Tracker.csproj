@@ -34,6 +34,7 @@
     <EmbeddedResource Include="BuddySans.dat" LogicalName="buddy-sans.br"/>
     <EmbeddedResource Include="../../THIRD_PARTY_NOTICES.md" LogicalName="third-party-notices" Condition="'$(Harness)'==''"/>
     <EmbeddedResource Include="CharacterPortraits/*.jpg" LogicalName="character-%(Filename)"/>
+    <EmbeddedResource Include="ShopPortraits.jpg" LogicalName="shop-portraits"/>
     <EmbeddedResource Include="guide.dat;eyes.dat;digits.dat;currency.dat;finds.dat;chateau.jpg;maps.dat;wordmark.dat;notification.wav;trader.dat;trader90.dat">
       <LogicalName>%(Filename)</LogicalName>
     </EmbeddedResource>

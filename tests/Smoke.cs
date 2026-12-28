@@ -25,16 +25,17 @@ class Smoke
         if(File.Exists(Path.Combine(args[2],"crafting.json")))resources=[..resources,"crafting.json"];
         if(File.Exists(Path.Combine(args[2],"skins.json")))resources=[..resources,"skins.json"];
         var portraits = new[]{"Eva","Gabriel","Hugo","Marie","Otto","Serine"};
-        var typography = new[]{("buddy-sans.br","BuddySans.dat"),
-            ("third-party-notices",Path.Combine("..","..","THIRD_PARTY_NOTICES.md"))};
-        if (asm.GetManifestResourceNames().Length != resources.Length+portraits.Length+typography.Length) throw new Exception("Resource count");
+        var assets = new[]{("buddy-sans.br","BuddySans.dat"),
+            ("third-party-notices",Path.Combine("..","..","THIRD_PARTY_NOTICES.md")),
+            ("shop-portraits","ShopPortraits.jpg")};
+        if (asm.GetManifestResourceNames().Length != resources.Length+portraits.Length+assets.Length) throw new Exception("Resource count");
         foreach (var file in resources)
             CheckResource(Path.GetFileNameWithoutExtension(file),file,file is "crafting.json" or "skins.json" or "catalog.dat");
         foreach (var hero in portraits)
             CheckResource("character-"+hero,Path.Combine("CharacterPortraits",hero+".jpg"));
-        foreach (var (name,file) in typography) CheckResource(name,file);
+        foreach (var (name,file) in assets) CheckResource(name,file);
         Console.WriteLine("PASS embedded portraits: "+string.Join(", ",portraits));
-        Console.WriteLine("PASS bundled UI font and third-party notices");
+        Console.WriteLine("PASS bundled UI font, third-party notices and shop portraits");
 
         void CheckResource(string name,string file,bool compressed=false)
         {

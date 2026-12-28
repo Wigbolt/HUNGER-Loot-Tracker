@@ -264,7 +264,7 @@ partial class Loot {
         }
 
         (string Title,string Detail) EmptyMessage(){
-            bool saved=prices is {Length:>0};
+            bool saved=HasRankOffers;
             return readState switch{
                 CommunityReadState.Off=>("Community prices are off","Enable them in Settings → Trading Post → Community prices."),
                 CommunityReadState.Ready or CommunityReadState.Loading when !saved=>
@@ -280,7 +280,7 @@ partial class Loot {
             int count=selected?.Offers.Length??0;
             var content=Rectangle.Inflate(foot,-OfferInset,0);
             if(readState==CommunityReadState.Off ||
-                prices is not {Length:>0} && readState is CommunityReadState.Ready or CommunityReadState.Loading or CommunityReadState.Offline)return;
+                !HasRankOffers && readState is CommunityReadState.Ready or CommunityReadState.Loading or CommunityReadState.Offline)return;
             string label=$"{count} confirmed offer"+(count==1?"":"s");
             bool stack=foot.Height==Px(59);
             TextAt(g,label,new Rectangle(content.X,content.Y,content.Width,stack?Px(28):content.Height),

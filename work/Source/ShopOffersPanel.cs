@@ -130,7 +130,7 @@ partial class Loot {
 
         void InvalidateCountdowns(long previous){
             if(selected?.Until.HasValue==true)Invalidate(header);
-            if(!traders.IsHandleCreated)return;
+            if(shown.Length==0 || !traders.IsHandleCreated)return;
             for(int i=traders.TopIndex;i<shown.Length;i++){
                 var bounds=traders.GetItemRectangle(i);
                 if(bounds.Top>=traders.ClientSize.Height)break;
@@ -272,8 +272,10 @@ partial class Loot {
             Invalidate(Rectangle.Union(oldPanel,panel));
         }
 
+        bool HasRankOffers=>catalog.Any(trader=>trader.Offers.Length>0);
+
         void UpdateFeedback(){
-            bool saved=prices is {Length:>0};
+            bool saved=HasRankOffers;
             status.Text=readState switch{
                 CommunityReadState.Ready or CommunityReadState.Loading when saved=>"Syncing · Showing saved data",
                 CommunityReadState.Saved when saved=>"Showing saved data",

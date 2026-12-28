@@ -54,9 +54,8 @@ partial class Loot {
         landingChoices=new LandingRosterButton[LandingCapacity], landingRemoveSlots=new LandingRosterButton[LandingCapacity];
     Label landingRosterHeading, landingRosterHint, landingNotesHeading, landingVersion, landingCommunityHeading;
     LandingRosterButton landingBack;
-    LandingNotesButton landingNotesToggle;
-    RichTextBox landingNotesText;
-    bool landingNotesExpanded;
+    LandingNotesButton landingNotesButton;
+    LandingNotesWindow landingNotesWindow;
     LandingButton landingDiscord, landingCoffee;
     Rectangle landingRoster, landingNotesCard, landingCommunityCard;
     int landingPickerSlot=-1;
@@ -93,13 +92,8 @@ partial class Loot {
         int rc=version.IndexOf("-rc.",StringComparison.Ordinal);
         if(rc>=0)version="RC"+version[(rc+4)..].Split('+')[0];
         landingVersion=Caption(version,LandingCopy,AtlasSoft,ContentAlignment.MiddleRight);
-        landingNotesToggle=Add(new LandingNotesButton());
-        landingNotesToggle.Click+=(_,_)=>ToggleLandingNotes();
-        landingNotesText=Add(new RichTextBox {
-            AccessibleName="Patch notes for RC195 and RC194", BackColor=LandingPanel, ForeColor=AtlasSoft,
-            Font=LandingCopy, BorderStyle=BorderStyle.None, ReadOnly=true, DetectUrls=false,
-            ScrollBars=RichTextBoxScrollBars.Vertical, WordWrap=true
-        });
+        landingNotesButton=Add(new LandingNotesButton("View all ↗","View all patch notes in a new window"));
+        landingNotesButton.Click+=(_,_)=>OpenLandingNotes();
         for(int i=0;i<LandingNotes.Length;i++){
             landingNoteNames[i]=Caption(LandingNotes[i].Title,LandingItem,AtlasPaper);
             landingNoteDetails[i]=Caption(LandingNotes[i].Detail,LandingCopy,AtlasSoft);
@@ -192,51 +186,24 @@ partial class Loot {
         landingCoffee.Show();
     }
 
-    void ToggleLandingNotes(){
-        landingNotesExpanded=!landingNotesExpanded;
-        if(landingNotesExpanded && landingNotesText.TextLength==0){
-            void Append(string text,Font font,Color ink,bool bullet=false){
-                landingNotesText.Select(landingNotesText.TextLength,0);
-                landingNotesText.SelectionFont=font;
-                landingNotesText.SelectionColor=ink;
-                landingNotesText.SelectionBullet=bullet;
-                landingNotesText.AppendText(text+"\n");
-            }
-            landingNotesText.BulletIndent=11;
-            foreach(var (version,entries) in LandingReleaseNotes){
-                if(landingNotesText.TextLength>0)Append("",LandingCopy,AtlasSoft);
-                Append(version,LandingItem,LandingAccent);
-                foreach(string entry in entries)Append(entry,LandingCopy,AtlasSoft,true);
-            }
-        }
-        LayoutHome();
-        if(landingNotesExpanded){
-            landingNotesText.Select(0,0);
-            landingNotesText.ScrollToCaret();
-        }
-    }
-
     void LayoutLandingNotes(int inset){
         var r=landingNotesCard;
         int left=r.Left+inset, width=r.Width-2*inset;
         landingNotesHeading.SetBounds(left,r.Top+11,width-159,39);
         landingVersion.SetBounds(r.Right-inset-149,r.Top+14,51,35);
-        landingNotesToggle.SetBounds(r.Right-inset-88,r.Top+15,88,32);
-        landingNotesToggle.Text=landingNotesExpanded?"Show less":"Show all";
-        landingNotesToggle.AccessibleName=landingNotesExpanded?"Show fewer patch notes":"Show all patch notes";
+        landingNotesButton.SetBounds(r.Right-inset-88,r.Top+15,88,32);
         landingNotesHeading.Show();
         landingVersion.Show();
-        landingNotesToggle.Show();
+        landingNotesButton.Show();
 
         int bodyTop=r.Top+54, noteStep=(r.Height-62)/LandingNotes.Length;
         for(int i=0;i<LandingNotes.Length;i++){
             int y=bodyTop+i*noteStep+(noteStep-44)/2;
             landingNoteNames[i].SetBounds(left+15,y,width-15,22);
             landingNoteDetails[i].SetBounds(left+15,y+22,width-15,22);
-            landingNoteNames[i].Visible=landingNoteDetails[i].Visible=!landingNotesExpanded;
+            landingNoteNames[i].Show();
+            landingNoteDetails[i].Show();
         }
-        landingNotesText.SetBounds(left,bodyTop+6,width,r.Bottom-bodyTop-17);
-        landingNotesText.Visible=landingNotesExpanded;
     }
 
     void LayoutLandingRoster(int inset){
@@ -294,11 +261,6 @@ partial class Loot {
         int inset=landingRoster.Width<750?17:24;
         using var rule=new Pen(LandingRule);
         int x=landingNotesCard.Left+inset, noteTop=landingNotesCard.Top+54;
-        if(landingNotesExpanded){
-            g.DrawLine(rule,x,noteTop,landingNotesCard.Right-inset,noteTop);
-            return;
-        }
-
         using var accent=new SolidBrush(LandingAccent);
         int step=(landingNotesCard.Height-62)/LandingNotes.Length;
         for(int i=0;i<LandingNotes.Length;i++){
@@ -336,6 +298,11 @@ partial class Loot {
     }
 
     sealed class LandingNotesButton:LandingControl {
+        public LandingNotesButton(string text,string name=null){
+            Text=text;
+            AccessibleName=name??text;
+        }
+
         protected override void OnPaint(PaintEventArgs e){
             e.Graphics.Clear(LandingPanel);
             PaintLauncherButton(e.Graphics,ClientRectangle,Text,Hot,Enabled,false);

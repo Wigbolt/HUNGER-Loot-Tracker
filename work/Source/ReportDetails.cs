@@ -233,7 +233,7 @@ partial class Loot
             return;
         }
         if(details)WriteDetails(run);
-        if(clock)WriteGameTime(run,retryMinutes);
+        if(clock)WriteGameTime(run,retryMinutes,recoverMalformed:immediate);
     }
 
     void SaveDetails(Expedition run)

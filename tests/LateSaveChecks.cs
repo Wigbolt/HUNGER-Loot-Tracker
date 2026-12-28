@@ -59,6 +59,44 @@ partial class Loot {
                 CheckPendingSwitch(fixtures.CreateSubdirectory("locked-"+automaticRetries),automaticRetries,removed:false);
             }
             CheckPendingSwitch(fixtures.CreateSubdirectory("removed"),3,removed:true);
+            CheckMalformedClock(fixtures.CreateSubdirectory("malformed"),competingValue:false);
+            CheckMalformedClock(fixtures.CreateSubdirectory("competing"),competingValue:true);
+        }
+
+        static void CheckMalformedClock(DirectoryInfo reports,bool competingValue){
+            const string id="Run-20261224-101400-000-ff03";
+            using var app=new Loot(reports);
+            string root=reports.FullName;
+            app.logFile=Path.Combine(root,id+".txt");
+            app.runStarted=DateTime.UtcNow.AddSeconds(-245);
+            app.CheckReading("late results",true,0,0,[]);
+            app.FinishRun(DialogResult.Yes,DateTime.UtcNow).GetAwaiter().GetResult();
+            app.FlushPng();
+            string clock=TimeFile(root,id);
+            byte[] malformed=[0xef,0xbb,0xbf,(byte)'c',(byte)'o',(byte)'r',(byte)'r',(byte)'u',(byte)'p',(byte)'t'];
+            File.WriteAllBytes(clock,malformed);
+            app.timedRun=app.detailRun;
+            app.ApplyGameTime(4);
+            app.RetryReportWrites(app.detailRun);
+            if(!File.ReadAllBytes(clock).AsSpan().SequenceEqual(malformed) ||
+               Directory.GetFiles(root,"*.corrupt.bak").Length!=0)
+                throw new Exception("Automatic clock retries archived or replaced the malformed file.");
+            using(var locked=File.Open(clock,FileMode.Open,FileAccess.Read,FileShare.None)){
+                try { app.FlushCharacterWrites();throw new Exception("Switching ignored a locked duration file."); }
+                catch(IOException){}
+                if(app.retryClock!=app.detailRun || Directory.GetFiles(root,"*.corrupt.bak").Length!=0)
+                    throw new Exception("Recovery touched a locked duration.");
+            }
+            if(competingValue)File.WriteAllText(clock,"7");
+            app.FlushCharacterWrites();
+            app.FlushCharacterWrites();
+            var backups=Directory.GetFiles(root,"*.corrupt.bak");
+            bool preserved=competingValue?backups.Length==0:
+                backups.Length==1 && File.ReadAllBytes(backups[0]).AsSpan().SequenceEqual(malformed);
+            if(app.retryClock!=null || File.ReadAllText(clock)!=(competingValue?"7":"4") || !preserved)
+                throw new Exception("Recovery lost the original malformed file or overwrote a valid duration.");
+            Console.WriteLine("PASS explicit malformed duration recovery "+(competingValue?
+                "preserves a competing valid result":"keeps exactly one byte-for-byte backup"));
         }
 
         static void CheckPendingSwitch(DirectoryInfo reports,int automaticRetries,bool removed){

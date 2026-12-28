@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
+using System.Buffers.Binary;
+using System.ComponentModel;
 using System.IO;
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using System.Collections.Generic;
+using Microsoft.Win32.SafeHandles;
 
 partial class Loot
 {
@@ -134,11 +138,51 @@ partial class Loot
 
     static int? SavedGameTime(string file){
         try {
-            if(File.Exists(file) && int.TryParse(File.ReadAllText(file),out int minutes) && minutes is >=0 and <=99)
-                return minutes;
+            if(File.Exists(file))return ParseGameTime(File.ReadAllText(file));
         } catch(IOException) { }
           catch(UnauthorizedAccessException) { }
         return null;
+    }
+
+    static int? ParseGameTime(string text)=>int.TryParse(text,out int minutes) && minutes is >=0 and <=99?minutes:null;
+
+    [DllImport("kernel32.dll",EntryPoint="CreateFileW",ExactSpelling=true,CharSet=CharSet.Unicode,SetLastError=true)]
+    static extern SafeFileHandle OpenClockFile(string path,uint access,uint share,IntPtr security,
+        uint disposition,uint flags,IntPtr template);
+
+    [DllImport("kernel32.dll",ExactSpelling=true,SetLastError=true)]
+    [return:MarshalAs(UnmanagedType.Bool)]
+    static extern bool SetFileInformationByHandle(SafeFileHandle file,int infoClass,[In] byte[] info,int size);
+
+    static bool ArchiveMalformedGameTime(string file){
+        const uint read=0x80000000,delete=0x00010000,openExisting=3,openReparsePoint=0x00200000;
+        const int fileNotFound=2,fileRenameInfo=3;
+        // Deny competing writes and renames while checking the same handle
+        // that will be renamed. A missing file needs no backup.
+        using var handle=OpenClockFile(file,read|delete,0,IntPtr.Zero,openExisting,openReparsePoint,IntPtr.Zero);
+        if(handle.IsInvalid){
+            int error=Marshal.GetLastPInvokeError();
+            if(error==fileNotFound)return true;
+            throw new IOException("Could not open game time for recovery.",new Win32Exception(error));
+        }
+        if((File.GetAttributes(handle)&(FileAttributes.ReparsePoint|FileAttributes.Directory))!=0)
+            throw new IOException("Game time recovery requires a regular file.");
+        using var stream=new FileStream(handle,FileAccess.Read);
+        if(stream.Length>4096)throw new IOException("Game time file is too large to inspect for recovery.");
+        using var reader=new StreamReader(stream);
+        if(ParseGameTime(reader.ReadToEnd()).HasValue)return false;
+
+        string backup=file+"."+Guid.NewGuid().ToString("N")+".corrupt.bak";
+        var name=MemoryMarshal.AsBytes(backup.AsSpan());
+        // FILE_RENAME_INFO starts with zeroed flags and a null RootDirectory.
+        int lengthOffset=IntPtr.Size*2;
+        int nameOffset=lengthOffset+sizeof(uint);
+        var info=new byte[nameOffset+name.Length+sizeof(char)];
+        BinaryPrimitives.WriteInt32LittleEndian(info.AsSpan(lengthOffset),name.Length);
+        name.CopyTo(info.AsSpan(nameOffset));
+        if(!SetFileInformationByHandle(handle,fileRenameInfo,info,info.Length))
+            throw new IOException("Could not archive malformed game time.",new Win32Exception(Marshal.GetLastPInvokeError()));
+        return true;
     }
 
     void ReadClock(bool death)
@@ -196,7 +240,7 @@ partial class Loot
         WriteGameTime(run,minutes);
     }
 
-    void WriteGameTime(Expedition run,int minutes)
+    void WriteGameTime(Expedition run,int minutes,bool recoverMalformed=false)
     {
         if(clockAttempts>0)clockAttempts--;
         retryClock=null;
@@ -208,7 +252,11 @@ partial class Loot
         string temp=sidecar+"."+Guid.NewGuid().ToString("N")+".tmp";
         try {
             File.WriteAllText(temp,minutes.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            File.Move(temp,sidecar); // Publish complete minutes without replacing an earlier result.
+            try { File.Move(temp,sidecar); }
+            catch(IOException ex) when(recoverMalformed && (ex.HResult&0xffff) is 80 or 183){
+                if(!ArchiveMalformedGameTime(sidecar))return;
+                File.Move(temp,sidecar); // A result published in the meantime still wins.
+            }
         } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){
             if(SavedGameTime(sidecar)==null){
                 retryClock=run;

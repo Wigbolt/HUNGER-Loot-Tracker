@@ -111,8 +111,8 @@ partial class Loot {
         void UpdateOffers(PilotResult[] snapshot,CommunityReadState state,long seconds){
             bool changed=!ReferenceEquals(prices,snapshot);
             bool expiry=catalog.Any(trader=>trader.Until<=seconds+5);
-            bool timeChanged=now!=seconds;
-            if(timeChanged)now=seconds;
+            long previous=now;
+            now=seconds;
             bool statusChanged=readState!=state;
             readState=state;
             if(changed || expiry){
@@ -125,9 +125,17 @@ partial class Loot {
                 UpdateFeedback();
                 Invalidate();
             }
-            if(timeChanged){
-                traders.Invalidate();
-                Invalidate(header);
+            if(previous!=seconds && !changed && !expiry)InvalidateCountdowns(previous);
+        }
+
+        void InvalidateCountdowns(long previous){
+            if(selected?.Until.HasValue==true)Invalidate(header);
+            if(!traders.IsHandleCreated)return;
+            for(int i=traders.TopIndex;i<shown.Length;i++){
+                var bounds=traders.GetItemRectangle(i);
+                if(bounds.Top>=traders.ClientSize.Height)break;
+                if(shown[i].Until is long until && ShortClock(until-previous)!=ShortClock(until-now))
+                    traders.Invalidate(bounds);
             }
         }
 
@@ -252,9 +260,16 @@ partial class Loot {
             }
             offers.AccessibleDescription=(trader?.Vendor??"All traders")+
                 $", Reputation {rank}, {rows.Length} confirmed buy offers. "+StockNote;
+            if(prior?.Vendor!=trader?.Vendor){
+                int oldIndex=Array.FindIndex(shown,x=>x.Vendor==prior?.Vendor);
+                if(oldIndex>=0)traders.Invalidate(traders.GetItemRectangle(oldIndex));
+                if(traders.SelectedIndex>=0)traders.Invalidate(traders.GetItemRectangle(traders.SelectedIndex));
+            }
+            var oldPanel=panel;
             LayoutOfferPanel();
             UpdateFeedback();
-            Invalidate(panel);
+            // A shorter list exposes part of the old surface, including its footer.
+            Invalidate(Rectangle.Union(oldPanel,panel));
         }
 
         void UpdateFeedback(){
@@ -289,7 +304,7 @@ partial class Loot {
                 bounds.Y+=dy;
                 bounds.Height-=dy;
             }
-            TextRenderer.DrawText(g,value,face,bounds,color,(wrap?Wrap:AtlasFlags)|align);
+            TextRenderer.DrawText(g,value,face,bounds,color,(wrap?Wrap:AtlasFlags)|align|TextFormatFlags.PreserveGraphicsClipping);
         }
 
         void LayoutContent(int dpi){
@@ -346,9 +361,8 @@ partial class Loot {
             if(uiScale<=0 || panel.Width<=0)return;
             int maxHeight=traders.Height;
             int inset=Px(compact?12:24);
-            string caption="Shop resets in";
-            int timerW=Px(25)+Math.Max(Measure(caption,Face(14)),Measure("Next reset unknown",Face(14)))+
-                Px(14)+Measure("000:00:00",Face(22,UiFont.Weight.Semibold));
+            int timerW=Px(25)+Measure(ResetCaption(selected),Face(14))+Px(14)+
+                Measure(selected?.Until.HasValue==true?"0d 00:00:00":"—",Face(22,UiFont.Weight.Semibold));
             int nameW=Measure(selected?.Vendor??"Traders",Face(compact?20:23,UiFont.Weight.Bold));
             bool stack=nameW+Px(16)+timerW>panel.Width-2*inset;
             header=new Rectangle(panel.X,panel.Y,panel.Width,Px(stack?82:62));
@@ -386,10 +400,18 @@ partial class Loot {
             AccessibleName=name,BackColor=Ink,TrackColor=PanelInk,ThumbColor=Color.FromArgb(0x78,0x68,0x4f),TrackWidth=5
         };
 
-        static string ShortClock(long seconds)=>seconds<60?seconds.ToString(ClockCulture)+"s":
-            FormattableString.Invariant($"{seconds/60}:{seconds%60:00}");
-        static string LongClock(long seconds)=>FormattableString.Invariant(
-            $"{seconds/3600:00}:{seconds/60%60:00}:{seconds%60:00}");
+        static string ShortClock(long seconds)=>seconds switch{
+            <60=>seconds.ToString(ClockCulture)+"s",
+            <3600=>FormattableString.Invariant($"{seconds/60}:{seconds%60:00}"),
+            <86400=>FormattableString.Invariant($"{seconds/3600}h {seconds/60%60:00}m"),
+            _=>FormattableString.Invariant($"{seconds/86400}d {seconds/3600%24}h")
+        };
+        static string LongClock(long seconds){
+            string clock=FormattableString.Invariant($"{seconds/3600%24:00}:{seconds/60%60:00}:{seconds%60:00}");
+            return seconds<86400?clock:FormattableString.Invariant($"{seconds/86400}d {clock}");
+        }
+        static string ResetCaption(ShopTrader trader)=>trader?.Until==null?"Next reset unknown":
+            trader.Offers.Length==0?"Reported reset in":"Shop resets in";
         long? Remaining(ShopTrader trader)=>trader?.Until-now;
 
         sealed class RankChoice:RadioButton {

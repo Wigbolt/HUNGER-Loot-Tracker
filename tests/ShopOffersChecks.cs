@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -71,6 +72,7 @@ partial class Loot {
                 Row("Eloise",3,508,visible),Row("Claude",3,688,gold),Row("Piro",3,808,Ask("Thin Mead",null,52,2)),
                 Row("Doctor Lucien Moreau",3,1080,Ask("Thin Gruel",2,223,2)),Row("Reynauld",3,1288),
                 Row("Louis",3,1400),Row("Mr Sweet",3,1500),Row("Henriette",3,1600),Row("Grillard",3,2000),
+                Row("Hector",3,39*3600+6*60+32),Row("White Hat Crone",3,536,visible[..3]),
                 Row("Voyant the Rifleman",4,2300,Ask("Cloth Armour Plate",null,1288,3))
             };
             wire.Response=JsonSerializer.Serialize(data,JsonSerializerOptions.Web);
@@ -91,6 +93,7 @@ partial class Loot {
             ranks[2].PerformClick();
             CheckShop(rank==3 && ranks[2].Checked && selected.Vendor=="Eloise" && offers.Items.Count==8,
                 "rank change retained the selected trader");
+            CheckSwitchPainting(view,previews);
             var longRow=offers.GetItemRectangle(1);
             SetOfferTip(OfferHintAt(new Point(longRow.Left+1,longRow.Top+1)));
             CheckShop(offerTip.GetToolTip(offers)==longItem,"clipped offer exposes its full name at minimum size");
@@ -161,6 +164,69 @@ partial class Loot {
             ReadOffers();
             CheckShop(emptyTitle.Text=="Community prices are off" && client.Prices.Length==0 && wire.Writes==0,
                 "turning off community prices clears the page");
+        }
+
+        void CheckSwitchPainting(Loot view,string previews){
+            var size=view.ClientSize;
+            view.ClientSize=new Size(1254,900);
+            using var frame=new Bitmap(Width,Height);
+            DrawToBitmap(frame,new Rectangle(Point.Empty,frame.Size));
+            var pageDamage=new List<Rectangle>();
+            var cardDamage=new List<Rectangle>();
+            void RecordPage(object sender,InvalidateEventArgs e)=>pageDamage.Add(e.InvalidRect);
+            void RecordCards(object sender,InvalidateEventArgs e)=>cardDamage.Add(e.InvalidRect);
+            var oldFooter=foot;
+            Invalidated+=RecordPage;
+            traders.Invalidated+=RecordCards;
+            try{
+                int eloise=traders.SelectedIndex;
+                Pick("Hector");
+                CheckShop(offers.Items.Count==0 && selected.Until.HasValue && emptyTitle.Visible,
+                    "Hector has a reported reset and no confirmed buy items");
+                CheckShop(ResetCaption(selected)=="Reported reset in" && ShortClock(140792)=="1d 15h" &&
+                    LongClock(140792)=="1d 15:06:32" && ShortClock(3660)=="1h 01m",
+                    "reported resets distinguish missing offers and long durations");
+                CheckShop(cardDamage.Any(r=>r.Contains(traders.GetItemRectangle(eloise))) &&
+                    cardDamage.Any(r=>r.Contains(traders.GetItemRectangle(traders.SelectedIndex))),
+                    "trader switch invalidates old and new highlight immediately");
+                CheckClearedFooter(frame,pageDamage,oldFooter,"eight offers to Hector");
+                if(previews!=null)SaveAtlasFrame(view,previews,"shop-hector-1254");
+                oldFooter=foot;
+                pageDamage.Clear();
+                Pick("White Hat Crone");
+                CheckShop(offers.Items.Count==3 && !emptyTitle.Visible,"show only the three offers for White Hat Crone");
+                CheckClearedFooter(frame,pageDamage,oldFooter,"Hector to three offers");
+                if(previews!=null)SaveAtlasFrame(view,previews,"shop-crone-1254");
+                int top=traders.TopIndex, current=traders.SelectedIndex;
+                pageDamage.Clear();
+                cardDamage.Clear();
+                UpdateOffers(prices,readState,now+1);
+                CheckShop(traders.TopIndex==top && traders.SelectedIndex==current && offers.Items.Count==3,
+                    "timer tick preserves scroll, selection and offers");
+                CheckShop(cardDamage.Count>0 && cardDamage.All(r=>r.Height<=traders.ItemHeight) &&
+                    pageDamage.Count>0 && pageDamage.All(r=>header.Contains(r)),
+                    "timer tick invalidates ticking cards and heading only");
+            }finally{
+                traders.Invalidated-=RecordCards;
+                Invalidated-=RecordPage;
+                view.ClientSize=size;
+                Pick("Eloise");
+            }
+        }
+
+        void CheckClearedFooter(Bitmap frame,List<Rectangle> invalidated,Rectangle previous,string scenario){
+            var pixel=new Point(previous.Left+8,previous.Bottom-5);
+            CheckShop(panel.Bottom<=pixel.Y && frame.GetPixel(pixel.X,pixel.Y).ToArgb()!=Ink.ToArgb(),
+                "fixture must have a painted footer beyond the smaller panel, "+scenario);
+            // Apply just the invalidated pixels over the existing frame, as on an incremental window paint.
+            using var g=Graphics.FromImage(frame);
+            foreach(var rect in invalidated){
+                g.SetClip(rect);
+                var paint=new PaintEventArgs(g,rect);
+                OnPaintBackground(paint);
+                OnPaint(paint);
+            }
+            CheckShop(frame.GetPixel(pixel.X,pixel.Y).ToArgb()==Ink.ToArgb(),"stale footer cleared, "+scenario);
         }
 
         void Pick(string vendor){

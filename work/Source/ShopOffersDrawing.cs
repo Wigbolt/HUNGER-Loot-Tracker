@@ -24,7 +24,7 @@ partial class Loot {
             TextAt(g,"Traders",legendText,19,Paper,UiFont.Weight.Bold);
             legendText.Width-=Px(22);
             TextAt(g,"Reset ↑",legendText,13,Soft,align:TextFormatFlags.Right);
-            DrawOffers(g);
+            DrawOffers(g,e.ClipRectangle);
         }
 
         GraphicsPath Rounded(Rectangle bounds,int radius){
@@ -58,7 +58,7 @@ partial class Loot {
             var g=e.Graphics;
             var trader=shown[e.Index];
             var r=e.Bounds;
-            bool active=e.Index==traders.SelectedIndex;
+            bool active=(e.State&DrawItemState.Selected)!=0;
             using(var clear=new SolidBrush(Ink))g.FillRectangle(clear,r);
             r.Height-=Px(6);
             Round(g,r,5,active?ActiveInk:PanelInk,active?Accent:Rule);
@@ -111,24 +111,33 @@ partial class Loot {
                 new Rectangle(r.Right-priceWidth,r.Y,priceWidth,r.Height));
         }
 
-        void DrawOffers(Graphics g){
+        void DrawOffers(Graphics g,Rectangle dirty){
+            if(!dirty.IntersectsWith(panel))return;
             Round(g,panel,6,PanelInk,Rule);
             using var clip=Rounded(panel,6);
             var state=g.Save();
-            g.SetClip(clip);
-            using(var gradient=new LinearGradientBrush(header,Color.FromArgb(0x32,0x2c,0x23),
-                Color.FromArgb(0x22,0x20,0x1d),10f))g.FillRectangle(gradient,header);
-            DrawHeader(g);
-            using(var shade=new SolidBrush(Color.FromArgb(0x1d,0x1c,0x1a)))g.FillRectangle(shade,headings);
-            var area=new Rectangle(headings.X+1,headings.Y,offers.Visible?offers.ClientSize.Width:headings.Width-2,headings.Height);
-            var columns=Columns(area);
-            ColumnLabel(g,"ITEM",columns.Item,0);
-            ColumnLabel(g,"VOTES",columns.Votes,TextFormatFlags.HorizontalCenter);
-            ColumnLabel(g,"BUY PRICE",columns.Price,TextFormatFlags.Right);
+            g.SetClip(clip,CombineMode.Intersect);
+            if(dirty.IntersectsWith(header)){
+                using var gradient=new LinearGradientBrush(header,Color.FromArgb(0x32,0x2c,0x23),
+                    Color.FromArgb(0x22,0x20,0x1d),10f);
+                g.FillRectangle(gradient,header);
+                DrawHeader(g);
+            }
             using var line=new Pen(RowRule);
-            g.DrawLine(line,headings.Left,headings.Bottom-1,headings.Right,headings.Bottom-1);
-            DrawFooter(g);
-            g.DrawLine(line,foot.Left,foot.Top,foot.Right,foot.Top);
+            if(dirty.IntersectsWith(headings)){
+                using var shade=new SolidBrush(Color.FromArgb(0x1d,0x1c,0x1a));
+                g.FillRectangle(shade,headings);
+                var area=new Rectangle(headings.X+1,headings.Y,offers.Visible?offers.ClientSize.Width:headings.Width-2,headings.Height);
+                var columns=Columns(area);
+                ColumnLabel(g,"ITEM",columns.Item,0);
+                ColumnLabel(g,"VOTES",columns.Votes,TextFormatFlags.HorizontalCenter);
+                ColumnLabel(g,"BUY PRICE",columns.Price,TextFormatFlags.Right);
+                g.DrawLine(line,headings.Left,headings.Bottom-1,headings.Right,headings.Bottom-1);
+            }
+            if(dirty.IntersectsWith(foot)){
+                DrawFooter(g);
+                g.DrawLine(line,foot.Left,foot.Top,foot.Right,foot.Top);
+            }
             g.Restore(state);
             using var edge=new Pen(Rule);
             var old=g.SmoothingMode;
@@ -142,7 +151,7 @@ partial class Loot {
             var content=Rectangle.Inflate(header,-OfferInset,0);
             bool stack=header.Height==Px(82);
             long? seconds=Remaining(selected);
-            string caption=seconds.HasValue?"Shop resets in":"Next reset unknown";
+            string caption=ResetCaption(selected);
             string clock=seconds is long s?LongClock(s):"—";
             int clockW=Measure(clock,Face(22,UiFont.Weight.Semibold))+Px(2);
             int labelW=Measure(caption,Face(14))+Px(2);

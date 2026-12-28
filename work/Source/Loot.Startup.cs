@@ -83,7 +83,10 @@ partial class Loot {
         }
     }
     bool startupReady,trackingStarted;
-    void CharacterChosen()=>StartTracking();
+    void CharacterChosen(){
+        StopCharacterReminder();
+        StartTracking();
+    }
 
     void StartTracking(){
         if(!startupReady || trackingStarted || NeedsCharacter || IsDisposed || Disposing)return;

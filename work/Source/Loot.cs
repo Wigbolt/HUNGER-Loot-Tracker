@@ -7396,12 +7396,14 @@ partial class Loot : Form
         hover.recipes.MouseClick+=(_,e)=>{if(e.Button==MouseButtons.Left)OpenRecipeBook();};
         Shown += delegate
         {
+            StartCharacterReminder(ReminderGameArea);
             if(!StartupWelcome()){ Close(); return; }
             startupReady=true;
             StartTracking();
         };
         FormClosed += delegate
         {
+            StopCharacterReminder();
             if(panelWake!=null)inventoryLog.Add(panelWake.Summary());
             panelWake?.Dispose();
             panelWake=null;

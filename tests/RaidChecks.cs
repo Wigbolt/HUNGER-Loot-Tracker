@@ -96,6 +96,7 @@ class RaidChecks
         if(args.Length==2 && args[0]=="--bezoar-frame"){Loot.CheckBezoarFrame(args[1]);return 0;}
         if(args.Length==2 && args[0]=="--stash-frames")return Loot.StorageFrames(args[1]);
         if(args.Length==2 && args[0]=="--panels")return Loot.AtlasPreview(args[1],panelsOnly:true);
+        if(args is ["--character-reminder",var preview]){Loot.CheckCharacterReminder(preview);return 0;}
         if(args.Length==2 && args[0]=="--atlas")return Loot.AtlasPreview(args[1]);
         if(args.Length==2 && args[0]=="--book")return Loot.CheckBook(args[1]);
         if(args.Length==2 && args[0]=="--layout")return Loot.CheckLayout(args[1]);

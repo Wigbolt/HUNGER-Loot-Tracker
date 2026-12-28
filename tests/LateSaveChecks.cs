@@ -47,10 +47,70 @@ partial class Loot {
             using(var locked=new FileStream(details,FileMode.Open,FileAccess.Read,FileShare.None)){
                 app.SaveDetails(run);
                 for(int i=0;i<8;i++)app.RetryReportWrites(run);
-                if(app.detailAttempts!=0 || app.retryDetails!=null)throw new Exception("Unbounded retry");
+                if(app.detailAttempts!=0 || app.retryDetails!=run)throw new Exception("Unbounded retry or lost pending details");
             }
             Console.WriteLine("PASS locked details, blocked minutes, isolated report, first clock preserved, retries bounded");
             return row.map==Bridge && row.party==2 && row.minutes==4 && row.result=="Extracted" && app.journal.Count==1?0:1;
+        }
+
+        internal static void CheckPendingSwitch(DirectoryInfo fixtures){
+            Init();
+            foreach(int automaticRetries in new[]{2,3}){
+                CheckPendingSwitch(fixtures.CreateSubdirectory("locked-"+automaticRetries),automaticRetries,removed:false);
+            }
+            CheckPendingSwitch(fixtures.CreateSubdirectory("removed"),3,removed:true);
+        }
+
+        static void CheckPendingSwitch(DirectoryInfo reports,int automaticRetries,bool removed){
+            const string id="Run-20261224-101400-000-ff02";
+            using var app=new Loot(reports);
+            string root=reports.FullName;
+            app.logFile=Path.Combine(root,id+".txt");
+            app.runStarted=DateTime.UtcNow.AddSeconds(-245);
+            app.CheckReading("late results",true,0,0,[]);
+            app.FinishRun(DialogResult.Yes,DateTime.UtcNow).GetAwaiter().GetResult();
+            app.FlushPng();
+            var run=app.detailRun;
+            string details=Path.Combine(root,id+".details"),clock=TimeFile(root,id);
+            string before=File.ReadAllText(details);
+            Directory.CreateDirectory(clock);
+            using(var locked=File.Open(details,FileMode.Open,FileAccess.Read,FileShare.None)){
+                run.map=Bridge;
+                run.party=2;
+                app.SaveDetails(run);
+                app.timedRun=run;
+                app.ApplyGameTime(4);
+                for(int i=0;i<automaticRetries;i++)app.RetryReportWrites(run);
+                if(app.detailAttempts!=3-automaticRetries || app.clockAttempts!=3-automaticRetries)
+                    throw new Exception("Incorrect remaining retry budget.");
+                try { app.FlushCharacterWrites();throw new Exception("Pending report data allowed a character switch."); }
+                catch(IOException){}
+                if(app.retryDetails!=run || app.retryClock!=run || app.detailAttempts!=0 || app.clockAttempts!=0)
+                    throw new Exception("Failure on the last retry lost a pending report write.");
+            }
+            Directory.Delete(clock);
+            app.RetryReportWrites(run);
+            if(File.Exists(clock) || File.ReadAllText(details)!=before)
+                throw new Exception("An exhausted retry re-opened automatic polling.");
+            app.detailsUntil=DateTime.UtcNow.AddSeconds(-1);
+            if(removed){
+                // Preserve the stale in-memory row to exercise the retry's
+                // on-disk verification even without a journal refresh.
+                UserData.Write(Path.Combine(root,"history.txt"),"");
+                File.Delete(details);
+                File.Delete(app.lastReport);
+            }
+            app.FlushCharacterWrites();
+            if(app.retryDetails!=null || app.retryClock!=null)
+                throw new Exception("A deliberate retry did not settle the pending writes.");
+            if(removed){
+                if(File.Exists(details) || File.Exists(clock) || File.Exists(app.lastReport))
+                    throw new Exception("Switching recreated sidecars or a card for a deleted raid.");
+            }else if(!File.ReadAllText(details).StartsWith(Bridge+"|2|") || File.ReadAllText(clock)!="4"){
+                throw new Exception("Unlocking did not recover exhausted sidecar writes.");
+            }
+            Console.WriteLine("PASS pending character switch retries "+(removed?"respect raid removal":
+                "settle after unlocking with "+automaticRetries+" automatic retries"));
         }
     }
 }

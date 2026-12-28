@@ -3,6 +3,7 @@ using System;
 using System.Drawing;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 
 partial class Loot
@@ -216,14 +217,23 @@ partial class Loot
         return ReportCalculations.Protected(box.count,original,find?.quantity,find?.value??0,run.value-run.pouch);
     }
 
-    // Retry confirmed data even when the next frame adds no OCR changes.
-    // Only the active report can retry, within its existing detail window.
-    void RetryReportWrites(Expedition run)
+    // Automatic retries are bounded by the attempt count and detail window.
+    // A deliberate switch can retry known pending writes after either expires.
+    void RetryReportWrites(Expedition run,bool immediate=false)
     {
-        if(!reported || run==null || run!=detailRun || DateTime.UtcNow>detailsUntil ||
+        if(!reported || run==null || run!=detailRun || (!immediate && DateTime.UtcNow>detailsUntil) ||
            Path.GetFileNameWithoutExtension(lastReport)!=run.id)return;
-        if(run==retryDetails && detailAttempts>0)WriteDetails(run);
-        if(run==retryClock && clockAttempts>0)WriteGameTime(run,retryMinutes);
+        bool details=run==retryDetails && (immediate || detailAttempts>0);
+        bool clock=run==retryClock && (immediate || clockAttempts>0);
+        if(!details && !clock)return;
+        if(immediate && !File.ReadLines(Path.Combine(reportFolder,"history.txt")).Contains(run.Record())){
+            // A removed report has no sidecars to recover.
+            if(details)retryDetails=null;
+            if(clock)retryClock=null;
+            return;
+        }
+        if(details)WriteDetails(run);
+        if(clock)WriteGameTime(run,retryMinutes);
     }
 
     void SaveDetails(Expedition run)
@@ -233,13 +243,13 @@ partial class Loot
     }
     void WriteDetails(Expedition run)
     {
-        detailAttempts--;
+        if(detailAttempts>0)detailAttempts--;
         retryDetails=null;
         try {
             UserData.Write(Path.Combine(reportFolder,run.id+".details"),
                 String.Join("|",run.map??"",run.party,run.result!="Died"?"False":run.cause=="Brute"?"True":run.cause??"False",run.protectedLoot,run.cachedSplit));
         } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){
-            if(detailAttempts>0)retryDetails=run;
+            retryDetails=run;
             WriteLog("Could not save report details "+run.id+" "+ex.Message);
             return;
         }

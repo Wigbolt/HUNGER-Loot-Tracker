@@ -49,8 +49,7 @@ internal sealed class CharacterProfiles {
         try {
             return new(root,Validate(UserData.ReadJson<Registry>(Path.Combine(root,RegistryFile))));
         } catch(Exception e) when(e is FileNotFoundException or DirectoryNotFoundException){
-            // A missing list permits a first legacy assignment only before
-            // Buddy has ever created another data root.
+            // The profile folder also marks a legacy-only assignment.
             if(Attributes(Path.Combine(root,ProfileFolder))!=null)
                 throw new InvalidDataException("Character list is missing.",e);
             return new(root,new(2,LegacyId,[],[]));
@@ -69,10 +68,12 @@ internal sealed class CharacterProfiles {
     }
 
     internal void PrepareActiveDirectory(){
-        if(ActiveId==LegacyId)return;
-        CheckDirectory(Path.Combine(root,ProfileFolder));
-        CheckDirectory(DataRoot);
-        Directory.CreateDirectory(DataRoot);
+        if(FirstAssignment)return;
+        string folder=Path.Combine(root,ProfileFolder);
+        string active=ActiveId==LegacyId?folder:DataRoot;
+        CheckDirectory(folder);
+        if(active!=folder)CheckDirectory(active);
+        Directory.CreateDirectory(active);
     }
 
     internal CharacterProfiles Add(string hero){
@@ -112,8 +113,12 @@ internal sealed class CharacterProfiles {
         if(saved.ActiveId!=ActiveId || !saved.Profiles.SequenceEqual(state.Profiles) ||
            !saved.Archived.SequenceEqual(state.Archived))
             throw new IOException("Character list changed. Reopen Buddy and try again.");
+        string path=Path.Combine(root,RegistryFile);
+        // Publish a valid unassigned list before creating the durable marker.
+        // If the final replacement fails, the first choice can still be retried.
+        if(FirstAssignment && next.Active!=null && Attributes(path)==null)UserData.SaveJson(path,state);
         next.PrepareActiveDirectory();
-        UserData.SaveJson(Path.Combine(root,RegistryFile),next.state);
+        UserData.SaveJson(path,next.state);
         return next;
     }
 }

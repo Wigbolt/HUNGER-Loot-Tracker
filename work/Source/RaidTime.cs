@@ -129,13 +129,16 @@ partial class Loot
     static string TimeFile(string folder,string id) { return Path.Combine(folder,id+".minutes"); }
     static void LoadGameTime(string folder,Expedition run)
     {
+        if(SavedGameTime(TimeFile(folder,run.id)) is int minutes)run.minutes=minutes;
+    }
+
+    static int? SavedGameTime(string file){
         try {
-            string file=TimeFile(folder,run.id);
-            int minutes;
-            if(File.Exists(file) && int.TryParse(File.ReadAllText(file),out minutes) && minutes>=0 && minutes<=99)
-                run.minutes=minutes;
+            if(File.Exists(file) && int.TryParse(File.ReadAllText(file),out int minutes) && minutes is >=0 and <=99)
+                return minutes;
         } catch(IOException) { }
           catch(UnauthorizedAccessException) { }
+        return null;
     }
 
     void ReadClock(bool death)
@@ -195,7 +198,7 @@ partial class Loot
 
     void WriteGameTime(Expedition run,int minutes)
     {
-        clockAttempts--;
+        if(clockAttempts>0)clockAttempts--;
         retryClock=null;
         if(run==null || !reported || run.id!=Path.GetFileNameWithoutExtension(lastReport))return;
         var record=run.Record();
@@ -207,7 +210,7 @@ partial class Loot
             File.WriteAllText(temp,minutes.ToString(System.Globalization.CultureInfo.InvariantCulture));
             File.Move(temp,sidecar); // Publish complete minutes without replacing an earlier result.
         } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){
-            if(clockAttempts>0 && !File.Exists(sidecar)){
+            if(SavedGameTime(sidecar)==null){
                 retryClock=run;
                 retryMinutes=minutes;
             }

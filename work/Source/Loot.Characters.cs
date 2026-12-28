@@ -89,8 +89,7 @@ partial class Loot {
     void FlushCharacterWrites(){
         // Retry known pending sidecars and stash saves before discarding their
         // in-memory payloads. Normal FormClosed drains diagnostics again.
-        if(retryDetails is { } details)WriteDetails(details);
-        if(retryClock is { } clock)WriteGameTime(clock,retryMinutes);
+        RetryReportWrites(detailRun,immediate:true);
         FlushPng();
         hubPerf.Drain();
         long now=Environment.TickCount64;

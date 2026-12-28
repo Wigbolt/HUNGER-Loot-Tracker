@@ -46,6 +46,9 @@ partial class Loot {
             try { first.Add("Main");throw new Exception("An unknown hero accepted a slot."); }
             catch(ArgumentException){}
             string initialRegistry=File.ReadAllText(registry);
+            File.Delete(registry);
+            CheckWrongCharacterRejected(root);
+            UserData.Write(registry,initialRegistry);
             using(var locked=File.Open(prefs,FileMode.Open,FileAccess.Read,FileShare.None))
                 RestartFixture(root,"add","Eva","Eva",-1);
             CheckProfile(File.ReadAllText(registry)==initialRegistry,"Locked preferences changed the selected hero.");
@@ -90,9 +93,28 @@ partial class Loot {
             CheckWrongCharacterRejected(root);
             File.Delete(registry);
             CheckWrongCharacterRejected(root);
+            CheckFirstAssignmentRetry(fixture.CreateSubdirectory("first-lock").FullName);
             CheckDeliberateStashRetry(root);
+            LateSaveChecks.CheckPendingSwitch(fixture.CreateSubdirectory("report-switch"));
         } finally { fixture.Delete(true); }
         Console.WriteLine("PASS fixed character roster, first legacy claim, guarded restart, offline archives and fresh reselection");
+    }
+
+    static void CheckFirstAssignmentRetry(string root){
+        // A crash after the unassigned bootstrap and before the first
+        // replacement leaves a valid list. Lock that replacement on retry.
+        string path=Path.Combine(root,"characters.json");
+        UserData.Write(path,"{\"Version\":2,\"ActiveId\":\"legacy\",\"Profiles\":[],\"Archived\":[]}");
+        var original=CharacterProfiles.Load(root);
+        using(var locked=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.Read)){
+            try { original.Save(original.Add("Hugo"));throw new Exception("Locked first assignment succeeded."); }
+            catch(Exception e) when(e is IOException or UnauthorizedAccessException){}
+            CheckProfile(Directory.Exists(Path.Combine(root,"Characters")) && CharacterProfiles.Load(root).Active==null,
+                "A failed first assignment wedged an unassigned registry or lost its marker.");
+        }
+        var chosen=original.Save(original.Add("Hugo"));
+        CheckProfile(chosen.Active is {Id:CharacterProfiles.LegacyId,Name:"Hugo"} && chosen.DataRoot==root,
+            "The first hero could not be assigned after unlocking.");
     }
 
     static void CheckDeliberateStashRetry(string root){

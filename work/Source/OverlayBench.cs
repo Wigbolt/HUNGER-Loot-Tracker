@@ -19,7 +19,7 @@ partial class Loot {
         using var timer=new System.Windows.Forms.Timer{Interval=250};
         using var panel=new Hud{message="Likely Château"};
         panel.Location=Hud.DefaultAnchor(Screen.PrimaryScreen.Bounds,panel.Size);
-        var folder=Path.Combine(Path.GetDirectoryName(positionFile),"Logs");
+        var folder=Path.Combine(CharacterRoot,"Logs");
         Directory.CreateDirectory(folder);
         string file=Path.Combine(folder,"Overlay-test-G.txt");
         void Record(string state){

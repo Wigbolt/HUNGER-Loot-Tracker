@@ -64,7 +64,7 @@ partial class Loot {
             dirty=false;
             void Save(){
                 try{
-                    string dir=Path.Combine(Path.GetDirectoryName(positionFile),"Logs");
+                    string dir=Path.Combine(CharacterRoot,"Logs");
                     Directory.CreateDirectory(dir);
                     string path=Path.Combine(dir,name);
                     File.WriteAllLines(path,rows);

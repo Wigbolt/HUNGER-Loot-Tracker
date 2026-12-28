@@ -16,7 +16,7 @@ partial class Loot {
         }
     }
     static string CreateSession(){
-        var root=Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(positionFile),"Logs","Sessions"));
+        var root=Directory.CreateDirectory(Path.Combine(CharacterRoot,"Logs","Sessions"));
         string name=DateTime.UtcNow.ToString("yyyyMMdd-HHmmssfff")+"-"+Environment.ProcessId;
         var current=root.CreateSubdirectory(name);
         foreach(var old in root.GetDirectories().Where(d=>d.Name!=name &&

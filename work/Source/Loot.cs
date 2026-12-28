@@ -2448,7 +2448,7 @@ partial class Loot : Form
         if(awaitingGain || hud.pending || preview!=null || hud.pickup>0) return "A pickup was still unconfirmed when the raid ended.";
         return uncertain ? valueNote : "";
     }
-    readonly string reportFolder = Path.Combine(Path.GetDirectoryName(positionFile), "Reports");
+    readonly string reportFolder = Path.Combine(CharacterRoot, "Reports");
     class Expedition
     {
         public readonly List<FindValue> finds=new List<FindValue>();

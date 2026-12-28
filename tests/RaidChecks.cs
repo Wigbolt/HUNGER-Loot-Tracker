@@ -10,6 +10,9 @@ class RaidChecks
     [STAThread]
     static int Main(string[] args)
     {
+        if(args is ["--character-profiles"]){Loot.CheckCharacterProfiles();return 0;}
+        if(args is ["--character-profile-relay",var id])return Loot.RelayCharacterRestart(id);
+        if(args.Length==4 && args[0]=="--switch-character")return Loot.CheckRestartedCharacter(args);
         if(args.Length==1 && args[0]=="--raid-persistence")return Loot.RaidPersistenceChecks.Main();
         if(args.Length==1 && args[0]=="--price-cycles"){Loot.CheckInventoryPriceCycles();return 0;}
         if(args.Length==2 && args[0]=="--recipe-frames")return Loot.CheckUnresolvedSlots(args[1]);
@@ -124,7 +127,9 @@ partial class Loot
             "--writer-checks"=>"writers", "--storage-atomic"=>"atomic", "--market-cache"=>"orders", "--panel-recovery"=>"panels", "--trader-reload"=>"reload",
             "--trader-schedule"=>"schedule", _=>""
         };
-        positionFile=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,subdir,"position.txt");
+        var characterRoot=args.ElementAtOrDefault(1) is CharacterRelay or CharacterRestartFlag?
+            Environment.GetEnvironmentVariable(CharacterFixtureRoot):null;
+        positionFile=Path.Combine(characterRoot??Path.Combine(AppDomain.CurrentDomain.BaseDirectory,subdir),"position.txt");
     }
 
     static Entry TestItem(string name,int slot,int count)

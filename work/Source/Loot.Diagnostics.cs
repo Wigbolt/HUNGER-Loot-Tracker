@@ -40,7 +40,7 @@ partial class Loot {
         panelMeter.NewRaid();
         if (logFile != null)
             WriteLog("END  New run requested");
-        logFile = Path.Combine(Path.GetDirectoryName(positionFile), "Logs",
+        logFile = Path.Combine(CharacterRoot, "Logs",
                                "Run-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" +
                                    Guid.NewGuid().ToString("N").Substring(0, 4) + ".txt");
         lastHover = "";

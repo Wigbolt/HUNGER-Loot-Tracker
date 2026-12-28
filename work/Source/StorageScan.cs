@@ -33,8 +33,8 @@ partial class Loot {
         public int Missing=>Used-Slots.Count;
         public bool Complete=>Capacity>0 && Missing==0;
         public bool Confirmed(int id)=>Slots.ContainsKey(id) && !Cached.Contains(id);
-        public static string FileName=>Path.Combine(Path.GetDirectoryName(positionFile),"general-storage.json");
-        public static string WeaponFile=>Path.Combine(Path.GetDirectoryName(positionFile),"weapon-storage.json");
+        public static string FileName=>Path.Combine(CharacterRoot,"general-storage.json");
+        public static string WeaponFile=>Path.Combine(CharacterRoot,"weapon-storage.json");
         public static Storage LoadWeapons()=>Read(WeaponFile);
         public static Storage Load(){
             var current=Read(FileName);

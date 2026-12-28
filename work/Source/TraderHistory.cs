@@ -18,7 +18,7 @@ partial class Loot {
         DateTimeOffset? Restock,TraderQuote[] Inventory,TraderQuote[] Stock,bool InventorySeen=true);
     // At 0h 0m 0s the game can keep showing the previous offers until the shop refreshes.
     static bool AtReset(TraderSnapshot s)=>s!=null&&s.Restock==s.Seen;
-    static string TraderProfileFile=>Path.Combine(Path.GetDirectoryName(positionFile),"TraderProfile.txt");
+    static string TraderProfileFile=>Path.Combine(CharacterRoot,"TraderProfile.txt");
     string traderProfile;
     int traderProfileVersion;
     static string ReadTraderProfile(bool allowDefault=true){
@@ -33,7 +33,7 @@ partial class Loot {
     // file as Main. A temporarily missing profile could belong to Second.
     string ActiveTraderProfile=>traderProfile is "Main" or "Second"?traderProfile:
         traderProfile=ReadTraderProfile(allowDefault:traderProfile==null);
-    string HistoryDirectory=>Path.Combine(Path.GetDirectoryName(positionFile),ActiveTraderProfile switch {
+    string HistoryDirectory=>Path.Combine(CharacterRoot,ActiveTraderProfile switch {
         "Main"=>"TraderHistory",
         "Second"=>"TraderHistory-2",
         _=>throw new IOException("Choose a trader profile in Settings / Trading Post.")

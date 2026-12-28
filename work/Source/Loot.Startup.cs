@@ -12,6 +12,12 @@ partial class Loot {
     {
         // Existing shortcuts remain valid. All launches allow recording.
         if(args is ["--recording"])args=[];
+        string switchedTo=null;
+        if(args.Length>0 && args[0]==CharacterRestartFlag){
+            switchedTo=WaitForCharacterParent(args);
+            if(switchedTo==null){Environment.ExitCode=1;return;}
+            args=[];
+        }
         bootTick=System.Diagnostics.Stopwatch.GetTimestamp();
         bootBytes=PrivateBytes();
         TestPowerMode();
@@ -25,33 +31,39 @@ partial class Loot {
         if(Bench=="G" && args.Length==0){
             using var guard=new System.Threading.Mutex(false,"Local\\HungerLootTracker.UI",out bool first);
             if(!first){Environment.ExitCode=2;return;}
+            if(!LoadCharacters(switchedTo,true)){Environment.ExitCode=1;return;}
             Application.EnableVisualStyles();
             RunStaticHud();
             return;
         }
         LoadDigits();
-        // An update must finish its readiness handshake without a modal prompt.
-        bool RetrySetup()=>MessageBox.Show("Could not read your preferences. Close any program using quick-setup.json and try again. Cancel exits without changing your settings.",
-            Brand,MessageBoxButtons.RetryCancel,MessageBoxIcon.Warning)==DialogResult.Retry;
-        if(!LoadSetup(args.Length==0?RetrySetup:null)){Environment.ExitCode=1;return;}
-        LoadWishlist(WishlistPath);
         Application.EnableVisualStyles();
         bool restarting=RestartRequested(args);
         if (args.Length > 0 && !restarting)
         {
+            if(!LoadTrackerState(null,false)){Environment.ExitCode=1;return;}
             using var t=new Loot();
             t.RunScreenshots(args);
             return;
         }
         if(restarting) {
+            // An update keeps its readiness handshake without a modal prompt.
+            if(!LoadTrackerState(null,false)){Environment.ExitCode=1;return;}
             using(var next=new Loot()) {
                 var handle=next.Handle;
                 try {
                     using(var ready=System.Threading.EventWaitHandle.OpenExisting(ReadyPrefix+args[1])) ready.Set();
                 } catch(System.Threading.WaitHandleCannotBeOpenedException) { return; }
-                RunSingle(next);
+                RunSingle(next,null);
             }
-        } else RunSingle(null);
+        } else RunSingle(null,switchedTo);
+    }
+    static bool LoadTrackerState(string expectedId,bool interactive){
+        bool RetrySetup()=>MessageBox.Show("Could not read your preferences. Close any program using quick-setup.json and try again. Cancel exits without changing your settings.",
+            Brand,MessageBoxButtons.RetryCancel,MessageBoxIcon.Warning)==DialogResult.Retry;
+        if(!LoadCharacters(expectedId,interactive) || !LoadSetup(interactive?RetrySetup:null))return false;
+        LoadWishlist(WishlistPath);
+        return true;
     }
     void RunScreenshots(string[] files){
         try{
@@ -65,19 +77,28 @@ partial class Loot {
             hubPerf.Drain();
         }
     }
-    static void RunSingle(Loot next)
+    static void RunSingle(Loot next,string expectedId)
     {
         for(int i=0;i<300;i++) {
             bool firstInstance;
             using(var guard=new System.Threading.Mutex(false,"Local\\HungerLootTracker.UI",out firstInstance)) {
                 if(firstInstance) {
-                    Application.Run(next??new Loot());
+                    if(next!=null){
+                        // The earlier readiness handshake ran while the old
+                        // Buddy still owned the process guard.
+                        if(!LoadCharacters(characters.Active.Id,true)){Environment.ExitCode=1;return;}
+                        Application.Run(next);
+                        return;
+                    }
+                    if(!LoadTrackerState(expectedId,true)){Environment.ExitCode=1;return;}
+                    using var current=new Loot();
+                    Application.Run(current);
                     return;
                 }
             }
             if(next==null) break;
             System.Threading.Thread.Sleep(100);
         }
-        MessageBox.Show(Brand+" is already running. Check the taskbar.",Brand);
+        if(expectedId==null)MessageBox.Show(Brand+" is already running. Check the taskbar.",Brand);
     }
 }

@@ -41,7 +41,7 @@ partial class Loot {
         CraftingRules.Estimate(Catalog.Recipes[name].Parts,plan.Crafts,ValueOf(name),ValueOf);
     static Dictionary<string,Plan> wishes=new();
     static Dictionary<string,int> needed=new();
-    static string WishlistPath=>Path.Combine(Path.GetDirectoryName(positionFile),"wishlist.json");
+    static string WishlistPath=>Path.Combine(CharacterRoot,"wishlist.json");
     static bool wishReadError;
     static Dictionary<string,int> MaterialTargets(){
         var totals=new Dictionary<string,int>();

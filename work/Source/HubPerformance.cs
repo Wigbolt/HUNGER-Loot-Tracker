@@ -124,7 +124,7 @@ partial class Loot
             if(n==0)return;
             long begin=Stopwatch.GetTimestamp();
             try {
-                var folder=Path.Combine(Path.GetDirectoryName(positionFile),"Logs");
+                var folder=Path.Combine(CharacterRoot,"Logs");
                 var path=Path.Combine(folder,profile==null?"Overlay-performance.txt":$"Overlay-test-{profile}.txt");
                 var stamp=DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz",CultureInfo.InvariantCulture);
                 string body=stamp+" "+Summary()+Environment.NewLine;

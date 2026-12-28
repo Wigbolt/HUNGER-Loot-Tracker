@@ -168,6 +168,8 @@ partial class Loot
             for(int j=0;j<i;j++)
                 if(header[i].Bounds.IntersectsWith(header[j].Bounds))
                     throw new Exception("Overlapping notes header at "+view.ClientSize);
+        if(view.landingVersion.GetPreferredSize(Size.Empty).Width>view.landingVersion.Width)
+            throw new Exception("Wrapped patch notes version at "+view.ClientSize);
         foreach(var label in view.landingNoteDetails)
             if(label.Visible){
                 var measured=TextRenderer.MeasureText(label.Text,label.Font);
@@ -238,6 +240,14 @@ partial class Loot
             foreach(var size in new[]{new Size(1250,856),new Size(826,572)}){
                 view.ClientSize=size;
                 CheckLandingBounds(view);
+                var normalVersionFont=view.landingVersion.Font;
+                using(var largerVersion=UiFont.Pixels(normalVersionFont.Size*1.5f)){
+                    view.landingVersion.Font=largerVersion;
+                    view.LayoutLanding(true);
+                    CheckLandingBounds(view);
+                    view.landingVersion.Font=normalVersionFont;
+                    view.LayoutLanding(true);
+                }
                 CheckButtons(view.landingSlots,6);
                 CheckButtons(view.landingRemoveSlots,0);
                 SaveAtlasFrame(view,path,"Overview-first-run-"+size.Width);

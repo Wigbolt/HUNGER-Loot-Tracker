@@ -189,8 +189,10 @@ partial class Loot {
     void LayoutLandingNotes(int inset){
         var r=landingNotesCard;
         int left=r.Left+inset, width=r.Width-2*inset;
-        landingNotesHeading.SetBounds(left,r.Top+11,width-159,39);
-        landingVersion.SetBounds(r.Right-inset-149,r.Top+14,51,35);
+        int versionWidth=Math.Max(51,landingVersion.GetPreferredSize(Size.Empty).Width);
+        int versionLeft=r.Right-inset-98-versionWidth;
+        landingNotesHeading.SetBounds(left,r.Top+11,versionLeft-left-10,39);
+        landingVersion.SetBounds(versionLeft,r.Top+14,versionWidth,35);
         landingNotesButton.SetBounds(r.Right-inset-88,r.Top+15,88,32);
         landingNotesHeading.Show();
         landingVersion.Show();

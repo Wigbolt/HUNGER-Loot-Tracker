@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 partial class Loot {
@@ -75,7 +76,7 @@ partial class Loot {
             queryHint.BringToFront();
             traderScroll.scroll=next=>traders.ScrollTo(next);
             offerScroll.scroll=next=>offers.ScrollTo(next);
-            traders.Scrolled=()=>BindScrollBar(traders,traderScroll);
+            traders.Scrolled=()=>{if(!binding)BindScrollBar(traders,traderScroll);};
             offers.Scrolled=()=>{
                 BindScrollBar(offers,offerScroll);
                 if(offers.Visible)SetOfferTip(OfferHintAt(offers.PointToClient(Cursor.Position)));
@@ -129,15 +130,22 @@ partial class Loot {
         }
 
         void InvalidateCountdowns(long previous){
-            if(selected?.Until.HasValue==true)Invalidate(header);
+            if(selected?.Until.HasValue==true)Invalidate(ResetDigits());
             if(shown.Length==0 || !traders.IsHandleCreated)return;
             for(int i=traders.TopIndex;i<shown.Length;i++){
                 var bounds=traders.GetItemRectangle(i);
                 if(bounds.Top>=traders.ClientSize.Height)break;
-                if(shown[i].Until is long until && ShortClock(until-previous)!=ShortClock(until-now))
-                    traders.Invalidate(bounds);
+                if(shown[i].Until is not long until || ShortClock(until-previous)==ShortClock(until-now))continue;
+                var digits=Rectangle.Intersect(traders.ClientRectangle,TraderTextBounds(shown[i],bounds).Digits);
+                if(digits.Width>0 && digits.Height>0){
+                    var rect=new NativeRect{left=digits.Left,top=digits.Top,right=digits.Right,bottom=digits.Bottom};
+                    InvalidateRect(traders.Handle,in rect,false);
+                }
             }
         }
+
+        [DllImport("user32.dll")]
+        static extern bool InvalidateRect(IntPtr window,in NativeRect bounds,bool erase);
 
         protected override void OnVisibleChanged(EventArgs e){
             base.OnVisibleChanged(e);
@@ -202,14 +210,15 @@ partial class Loot {
                 choice.TabStop=choice.Checked;
             }
             catalog=ShopTraders(prices??[],names,rank,now);
-            BindTraders(reveal:term.Length>0,resetOffers:true);
+            BindTraders(resetOffers:true,rankChanged:true);
         }
 
         string TopVendor()=>traders.Items.Count==0?null:(string)traders.Items[traders.TopIndex];
 
-        void BindTraders(string restore=null,string first=null,bool reveal=false,bool resetOffers=false){
+        void BindTraders(string restore=null,string first=null,bool reveal=false,bool resetOffers=false,bool rankChanged=false){
             var old=selected;
             var top=first??TopVendor();
+            int traderTop=traders.TopIndex,offerTop=offers.TopIndex;
             shown=SearchShopTraders(catalog,term);
             int next=Array.FindIndex(shown,trader=>trader.Vendor==(restore??old?.Vendor));
             if(next<0 && shown.Length>0)next=0;
@@ -222,21 +231,22 @@ partial class Loot {
                 }
                 if(traders.SelectedIndex!=next)traders.SelectedIndex=next;
                 if(shown.Length>0 && (!reveal || first!=null)){
-                    int offset=Array.FindIndex(shown,trader=>trader.Vendor==top);
-                    if(offset>=0)traders.TopIndex=offset;
+                    int offset=rankChanged?traderTop:Array.FindIndex(shown,trader=>trader.Vendor==top);
+                    if(offset>=0)traders.ScrollTo(offset);
                 }
                 if(reveal && next>=0 && (next<traders.TopIndex ||
                     next>=traders.TopIndex+Math.Max(1,traders.ClientSize.Height/traders.ItemHeight)))
-                    traders.TopIndex=next;
+                    traders.ScrollTo(next);
             }finally{
                 traders.EndUpdate();
                 binding=false;
             }
             BindScrollBar(traders,traderScroll);
-            SelectTrader(shown.ElementAtOrDefault(next),resetOffers);
+            var nextTrader=shown.ElementAtOrDefault(next);
+            SelectTrader(nextTrader,resetOffers,rankChanged && old?.Vendor==nextTrader?.Vendor?offerTop:null);
         }
 
-        void SelectTrader(ShopTrader trader,bool reset=false){
+        void SelectTrader(ShopTrader trader,bool reset=false,int? rankTop=null){
             var prior=selected;
             selected=trader;
             var rows=trader?.Offers??[];
@@ -245,18 +255,18 @@ partial class Loot {
             reset|=prior?.Vendor!=trader?.Vendor || newRestock;
             if(!offers.Items.Cast<ShopOffer>().SequenceEqual(rows)){
                 SetOfferTip(null);
-                int top=reset || offers.Items.Count==0?0:offers.TopIndex;
+                int top=rankTop??(reset || offers.Items.Count==0?0:offers.TopIndex);
                 int focused=offers.SelectedIndex;
                 offers.BeginUpdate();
                 try{
                     offers.Items.Clear();
                     offers.Items.AddRange(rows);
                     if(!reset && focused>=0 && focused<rows.Length)offers.SelectedIndex=focused;
-                    if(rows.Length>0)offers.TopIndex=Math.Min(top,rows.Length-1);
+                    offers.ScrollTo(top);
                 }finally{offers.EndUpdate();}
             }else if(reset && rows.Length>0){
                 offers.ClearSelected();
-                offers.TopIndex=0;
+                if(!rankTop.HasValue)offers.ScrollTo(0);
             }
             offers.AccessibleDescription=(trader?.Vendor??"All traders")+
                 $", Reputation {rank}, {rows.Length} confirmed buy offers. "+StockNote;
@@ -266,7 +276,7 @@ partial class Loot {
                 if(traders.SelectedIndex>=0)traders.Invalidate(traders.GetItemRectangle(traders.SelectedIndex));
             }
             var oldPanel=panel;
-            LayoutOfferPanel();
+            LayoutOfferPanel(rankTop);
             UpdateFeedback();
             // A shorter list exposes part of the old surface, including its footer.
             Invalidate(Rectangle.Union(oldPanel,panel));
@@ -352,14 +362,14 @@ partial class Loot {
             int scrollW=Px(13);
             traders.SetBounds(margin,body,rail-scrollW,Height-body-Px(compact?16:44));
             traderScroll.SetBounds(traders.Right,body,scrollW,traders.Height);
-            if(traders.Items.Count>0)traders.TopIndex=oldTop;
+            traders.ScrollTo(oldTop);
             BindScrollBar(traders,traderScroll);
             panel=new Rectangle(bodyLeft,body,right-bodyLeft,0);
             LayoutOfferPanel();
             Invalidate();
         }
 
-        void LayoutOfferPanel(){
+        void LayoutOfferPanel(int? restoreTop=null){
             if(uiScale<=0 || panel.Width<=0)return;
             int maxHeight=traders.Height;
             int inset=Px(compact?12:24);
@@ -376,7 +386,7 @@ partial class Loot {
             int listH=Math.Min(need,Math.Max(rowH,maxHeight-header.Height-headings.Height-footerH));
             foot=new Rectangle(panel.X,headings.Bottom+listH,panel.Width,footerH);
             panel.Height=foot.Bottom-panel.Top;
-            int top=offers.Items.Count==0?0:offers.TopIndex;
+            int top=restoreTop??offers.TopIndex;
             offers.ItemHeight=rowH;
             int scrollW=offers.Items.Count*rowH>listH?Px(13):0;
             offers.SetBounds(panel.X+1,headings.Bottom,panel.Width-2-scrollW,listH);
@@ -386,15 +396,19 @@ partial class Loot {
             int y=headings.Bottom+listH/2;
             emptyTitle.SetBounds(panel.Left+inset,y-Px(31),panel.Width-2*inset,Px(29));
             emptyDetail.SetBounds(panel.Left+inset,y,panel.Width-2*inset,Px(44));
-            if(offers.Items.Count>0)offers.TopIndex=top;
+            offers.ScrollTo(top);
             BindScrollBar(offers,offerScroll);
         }
 
         static void BindScrollBar(ShopList list,RaidScroll bar){
-            bar.total=list.Items.Count;
-            bar.capacity=list.PageSize;
-            bar.first=list.TopIndex;
-            bar.Visible=bar.total*list.ItemHeight>list.ClientSize.Height && bar.Width>0;
+            int total=list.Items.Count,capacity=list.PageSize;
+            int first=Math.Clamp(list.TopIndex,0,Math.Max(0,total-capacity));
+            bool visible=total>capacity && bar.Width>0;
+            if(bar.first==first && bar.total==total && bar.capacity==capacity && bar.Visible==visible)return;
+            bar.total=total;
+            bar.capacity=capacity;
+            bar.first=first;
+            bar.Visible=visible;
             bar.Invalidate();
         }
 
@@ -472,7 +486,8 @@ partial class Loot {
             }
 
             public void ScrollTo(int target){
-                if(Items.Count>0)TopIndex=Math.Clamp(target,0,Math.Max(0,Items.Count-PageSize));
+                int next=Math.Clamp(target,0,Math.Max(0,Items.Count-PageSize));
+                if(Items.Count>0 && TopIndex!=next)TopIndex=next;
             }
 
             protected override void OnMouseWheel(MouseEventArgs e){

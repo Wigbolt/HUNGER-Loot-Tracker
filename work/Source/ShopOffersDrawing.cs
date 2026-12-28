@@ -2,6 +2,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 partial class Loot {
@@ -10,6 +11,12 @@ partial class Loot {
             base.OnPaint(e);
             if(panel.Width<=0 || panel.Height<=0)return;
             var g=e.Graphics;
+            var digits=ResetDigits();
+            if(digits.Contains(e.ClipRectangle)){
+                FillHeader(g,digits);
+                DrawResetDigits(g,digits);
+                return;
+            }
             TextAt(g,"Shop offers",title,25,Paper,UiFont.Weight.Bold);
             Round(g,search,5,PanelInk,query.Focused?Accent:Rule);
             int x=search.X+Px(20),y=search.Y+search.Height/2,r=Px(5);
@@ -57,31 +64,54 @@ partial class Loot {
             if(e.Index<0 || e.Index>=shown.Length)return;
             var g=e.Graphics;
             var trader=shown[e.Index];
-            var r=e.Bounds;
+            var row=e.Bounds;
+            var (face,name,digits)=TraderTextBounds(trader,row);
             bool active=(e.State&DrawItemState.Selected)!=0;
-            using(var clear=new SolidBrush(Ink))g.FillRectangle(clear,r);
-            r.Height-=Px(6);
-            Round(g,r,5,active?ActiveInk:PanelInk,active?Accent:Rule);
-            int faceSize=Px(40),inset=Px(compact?9:12);
-            var face=new Rectangle(r.X+inset,r.Y+(r.Height-faceSize)/2,faceSize,faceSize);
-            DrawPortrait(g,trader.Vendor,face,active);
             long? seconds=Remaining(trader);
+            var ink=active || seconds is <=900?Accent:Soft;
             string clock=seconds is long s?ShortClock(s):"—";
-            int timeWidth=Measure(clock,Face(13))+Px(3);
-            var timerBounds=new Rectangle(r.Right-inset-timeWidth,r.Y,timeWidth,r.Height);
-            int nameX=face.Right+Px(compact?9:12);
-            var nameBounds=new Rectangle(nameX,r.Y,timerBounds.X-nameX-Px(8),r.Height);
-            var nameFont=Face(14,UiFont.Weight.Semibold);
-            if(TextRenderer.MeasureText(g,trader.Vendor,nameFont,nameBounds.Size,Wrap).Height>nameFont.Height*2){
-                // At the minimum width an unusually long name and timer use separate lines.
-                nameBounds.Width=r.Right-nameX-inset;
-                nameBounds.Height-=Px(17);
-                timerBounds.Y=r.Bottom-Px(20);
-                timerBounds.Height=Px(17);
+            if(digits.Contains(NativePaintBounds(g))){
+                using var buffer=BufferedGraphicsManager.Current.Allocate(g,digits);
+                buffer.Graphics.ResetTransform();
+                buffer.Graphics.Clear(active?ActiveInk:PanelInk);
+                TextAt(buffer.Graphics,clock,new Rectangle(Point.Empty,digits.Size),13,ink,align:TextFormatFlags.Right);
+                buffer.Render();
+                return;
             }
-            TextAt(g,trader.Vendor,nameBounds,14,active?Accent:Paper,UiFont.Weight.Semibold,wrap:true);
-            TextAt(g,clock,timerBounds,13,active || seconds is <=900?Accent:Soft,align:TextFormatFlags.Right);
-            if((e.State&DrawItemState.Focus)!=0)FocusRing(g,r);
+            using(var clear=new SolidBrush(Ink))g.FillRectangle(clear,row);
+            row.Height-=Px(6);
+            Round(g,row,5,active?ActiveInk:PanelInk,active?Accent:Rule);
+            DrawPortrait(g,trader.Vendor,face,active);
+            TextAt(g,trader.Vendor,name,14,active?Accent:Paper,UiFont.Weight.Semibold,wrap:true);
+            TextAt(g,clock,digits,13,ink,align:TextFormatFlags.Right);
+            if((e.State&DrawItemState.Focus)!=0)FocusRing(g,row);
+        }
+
+        (Rectangle Face,Rectangle Name,Rectangle Digits) TraderTextBounds(ShopTrader trader,Rectangle row){
+            row.Height-=Px(6);
+            int faceSize=Px(40),inset=Px(compact?9:12);
+            var face=new Rectangle(row.X+inset,row.Y+(row.Height-faceSize)/2,faceSize,faceSize);
+            int nameX=face.Right+Px(compact?9:12),timeWidth=Measure("00h 00m",Face(13))+Px(3);
+            int digitH=Face(13).Height+Px(2);
+            var digits=new Rectangle(row.Right-inset-timeWidth,row.Y+(row.Height-digitH)/2,timeWidth,digitH);
+            var name=new Rectangle(nameX,row.Y,digits.X-nameX-Px(8),row.Height);
+            var nameFont=Face(14,UiFont.Weight.Semibold);
+            if(TextRenderer.MeasureText(trader.Vendor,nameFont,new Size(Math.Max(1,name.Width),0),Wrap).Height>nameFont.Height*2){
+                name.Width=row.Right-nameX-inset;
+                name.Height-=Px(18);
+                digits.Y=row.Bottom-digits.Height-Px(5);
+            }
+            return (face,name,digits);
+        }
+
+        [DllImport("gdi32.dll")]
+        static extern int GetClipBox(IntPtr device,out NativeRect bounds);
+
+        static Rectangle NativePaintBounds(Graphics g){
+            IntPtr device=g.GetHdc();
+            try{
+                return GetClipBox(device,out var rect)>1?Rectangle.FromLTRB(rect.left,rect.top,rect.right,rect.bottom):Rectangle.Empty;
+            }finally{g.ReleaseHdc(device);}
         }
 
         static void DrawPortrait(Graphics g,string vendor,Rectangle face,bool selected){
@@ -120,9 +150,7 @@ partial class Loot {
             var state=g.Save();
             g.SetClip(clip,CombineMode.Intersect);
             if(dirty.IntersectsWith(header)){
-                using var gradient=new LinearGradientBrush(header,Color.FromArgb(0x32,0x2c,0x23),
-                    Color.FromArgb(0x22,0x20,0x1d),10f);
-                g.FillRectangle(gradient,header);
+                FillHeader(g,header);
                 DrawHeader(g);
             }
             using var line=new Pen(RowRule);
@@ -148,16 +176,30 @@ partial class Loot {
             g.SmoothingMode=old;
         }
 
+        void FillHeader(Graphics g,Rectangle bounds){
+            using var gradient=new LinearGradientBrush(header,Color.FromArgb(0x32,0x2c,0x23),
+                Color.FromArgb(0x22,0x20,0x1d),10f);
+            g.FillRectangle(gradient,bounds);
+        }
+
+        Rectangle ResetDigits(){
+            int h=Face(22,UiFont.Weight.Semibold).Height+Px(2);
+            int width=Measure(selected?.Until.HasValue==true?"0d 00:00:00":"—",Face(22,UiFont.Weight.Semibold))+Px(2);
+            int middle=header.Top+(header.Height==Px(82)?Px(57):header.Height/2);
+            return new Rectangle(header.Right-OfferInset-width,middle-h/2,width,h);
+        }
+
+        void DrawResetDigits(Graphics g,Rectangle digits)=>TextAt(g,
+            Remaining(selected) is long seconds?LongClock(seconds):"—",digits,22,Accent,UiFont.Weight.Semibold,TextFormatFlags.Right);
+
         void DrawHeader(Graphics g){
             var title=selected?.Vendor??"Traders";
             var content=Rectangle.Inflate(header,-OfferInset,0);
             bool stack=header.Height==Px(82);
-            long? seconds=Remaining(selected);
             string caption=ResetCaption(selected);
-            string clock=seconds is long s?LongClock(s):"—";
-            int clockW=Measure(clock,Face(22,UiFont.Weight.Semibold))+Px(2);
+            var digits=ResetDigits();
             int labelW=Measure(caption,Face(14))+Px(2);
-            int timerW=Px(25)+labelW+Px(compact?8:12)+clockW;
+            int timerW=Px(25)+labelW+Px(compact?8:12)+digits.Width;
             var timerBounds=new Rectangle(content.Right-timerW,stack?content.Y+Px(40):content.Y,
                 timerW,stack?Px(34):content.Height);
             var titleBounds=new Rectangle(content.X,content.Y,stack?content.Width:timerBounds.Left-content.X-Px(12),
@@ -165,8 +207,7 @@ partial class Loot {
             TextAt(g,title,titleBounds,compact?20:23,Paper,UiFont.Weight.Bold,wrap:!stack);
             DrawClock(g,new Rectangle(timerBounds.X,timerBounds.Y+(timerBounds.Height-Px(16))/2,Px(16),Px(16)));
             TextAt(g,caption,new Rectangle(timerBounds.X+Px(25),timerBounds.Y,labelW,timerBounds.Height),14,Soft);
-            TextAt(g,clock,new Rectangle(content.Right-clockW,timerBounds.Y,clockW,timerBounds.Height),
-                22,Accent,UiFont.Weight.Semibold,TextFormatFlags.Right);
+            DrawResetDigits(g,digits);
             using var line=new Pen(Color.FromArgb(0x61,0x51,0x3d));
             g.DrawLine(line,header.Left,header.Bottom-1,header.Right,header.Bottom-1);
         }

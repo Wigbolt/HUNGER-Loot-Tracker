@@ -5,6 +5,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows.Forms;
 
@@ -141,6 +142,7 @@ partial class Loot {
             CheckShop(Visible && rank==3 && selected.Vendor=="Eloise" && traders.TopIndex==left &&
                 offers.TopIndex==right,"retained state when returning from another launcher tool");
 
+            CheckRankScroll();
             CheckGeometry(view,previews);
             ranks[0].PerformClick();
             query.Text="Gold Key";
@@ -198,20 +200,44 @@ partial class Loot {
                 CheckClearedFooter(frame,pageDamage,oldFooter,"Hector to three offers");
                 if(previews!=null)SaveAtlasFrame(view,previews,"shop-crone-1254");
                 int top=traders.TopIndex, current=traders.SelectedIndex;
-                pageDamage.Clear();
-                cardDamage.Clear();
+                traders.Update();
+                offers.Update();
+                Update();
                 UpdateOffers(prices,readState,now+1);
                 CheckShop(traders.TopIndex==top && traders.SelectedIndex==current && offers.Items.Count==3,
                     "timer tick preserves scroll, selection and offers");
-                CheckShop(cardDamage.Count>0 && cardDamage.All(r=>r.Height<=traders.ItemHeight) &&
-                    pageDamage.Count>0 && pageDamage.All(r=>header.Contains(r)),
-                    "timer tick invalidates ticking cards and heading only");
+                var digits=TraderTextBounds(selected,traders.GetItemRectangle(current)).Digits;
+                CheckShop(GetUpdateRect(traders.Handle,out var left,false) && left.left>=digits.Left && left.right<=digits.Right &&
+                    GetUpdateRect(Handle,out var right,false) && ResetDigits().Contains(Rectangle.FromLTRB(right.left,right.top,right.right,right.bottom)) &&
+                    !GetUpdateRect(offers.Handle,out _,false),"timer damage is restricted to clock digits");
             }finally{
                 traders.Invalidated-=RecordCards;
                 Invalidated-=RecordPage;
                 view.ClientSize=size;
                 Pick("Eloise");
             }
+        }
+
+        [DllImport("user32.dll")]
+        static extern bool GetUpdateRect(IntPtr window,out NativeRect bounds,bool erase);
+
+        void CheckRankScroll(){
+            var baseline=prices;
+            var eloise=prices.Single(row=>row.Vendor=="Eloise" && row.Rank==3);
+            UpdateOffers([..prices,eloise with {Rank=2}],readState,now);
+            Pick("Eloise");
+            traders.ScrollTo(7);
+            offers.ScrollTo(2);
+            int left=traders.TopIndex,right=offers.TopIndex;
+            CheckShop(left>0 && right>0,"fixture must scroll both lists");
+            foreach(int rep in new[]{2,3,2,3}){
+                ranks[rep-1].PerformClick();
+                CheckShop(rank==rep && selected.Vendor=="Eloise" && traders.TopIndex==left && offers.TopIndex==right &&
+                    traderScroll.first==left && offerScroll.first==right &&
+                    traderScroll.first<=traderScroll.total-traderScroll.capacity && offerScroll.first<=offerScroll.total-offerScroll.capacity,
+                    "reputation changes keep both scrollbar thumbs in range without resetting the viewport");
+            }
+            UpdateOffers(baseline,readState,now);
         }
 
         void CheckClearedFooter(Bitmap frame,List<Rectangle> invalidated,Rectangle previous,string scenario){

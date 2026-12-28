@@ -9,8 +9,10 @@ partial class Loot
     [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SendMessageW")]
     static extern IntPtr AtlasTestMessage(IntPtr target,int message,IntPtr wp,IntPtr lp);
     sealed class PreviewLauncher:Loot {
+        public int TrackingStarts{get;private set;}
         protected override bool ShowWithoutActivation=>true;
-        protected override void OnShown(EventArgs e){} // Skip startup scans, updates and hotkeys.
+        protected override void OnShown(EventArgs e){} // Exercise the post-setup lifecycle separately.
+        private protected override void StartTrackerSession()=>TrackingStarts++;
     }
     sealed partial class AtlasBook {
         public void CheckSpacing(string path,int width){
@@ -155,9 +157,138 @@ partial class Loot
         }
         Console.WriteLine("PASS Always fade, background toggle, color key and panel frames");
     }
+    static void CheckLandingBounds(Loot view){
+        var area=new Rectangle(view.AtlasLeft,0,view.AtlasWidth,view.ClientSize.Height-46);
+        var reserve=new Rectangle(area.Right-120,0,120,70);
+        foreach(var control in view.landingControls)
+            if(control.Visible && (!area.Contains(control.Bounds) || reserve.IntersectsWith(control.Bounds)))
+                throw new Exception("Overview control layout "+control.Text+" at "+view.ClientSize);
+    }
+    static void SaveAtlasFrame(Loot view,string path,string name){
+        using var frame=new Bitmap(view.ClientSize.Width,view.ClientSize.Height);
+        using(var g=Graphics.FromImage(frame)){
+            view.PaintHome(g);
+            for(int i=view.Controls.Count-1;i>=0;i--){
+                var c=view.Controls[i];
+                if(!c.Visible)continue;
+                if(!view.ClientRectangle.Contains(c.Bounds))throw new Exception("Outside: "+c.Text);
+                using var bmp=new Bitmap(c.Width,c.Height);
+                c.DrawToBitmap(bmp,c.ClientRectangle);
+                g.DrawImageUnscaled(bmp,c.Location);
+            }
+        }
+        frame.Save(System.IO.Path.Combine(path,name+".png"));
+    }
+    static void CheckFirstCharacter(string path){
+        var previous=characters;
+        var folder=System.IO.Directory.CreateTempSubdirectory("buddy-roster-");
+        try{
+            characters=CharacterProfiles.Load(folder.FullName);
+            using(var pending=new PreviewLauncher{Opacity=0,ShowInTaskbar=false}){
+                pending.Show();
+                pending.Close();
+                if(!pending.IsDisposed)throw new Exception("Unassigned launcher must be closable");
+            }
+            using var view=new PreviewLauncher{Opacity=0,ShowInTaskbar=false};
+            view.Show();
+            view.startupReady=true;
+            view.StartTracking();
+            if(!view.NeedsCharacter || view.page!=OverviewPage || view.TrackingStarts!=0 ||
+               view.trackingStarted || view.pulse.Enabled || view.logFile!=null || view.shortcuts.Visible ||
+               !view.helpButton.Visible || !view.atlasMenu[0].Enabled)
+                throw new Exception("First launch must wait for a character");
+            bool overlay=view.overlayEnabled;
+            AtlasTestMessage(view.Handle,0x312,(IntPtr)2,IntPtr.Zero);
+            if(view.overlayEnabled!=overlay)throw new Exception("Hotkeys available before character choice");
+            for(int i=1;i<view.atlasMenu.Length;i++)
+                if(view.atlasMenu[i].Enabled)throw new Exception("Tool available before character choice");
+            view.SelectPage(1);
+            view.SetDeveloper(true);
+            if(view.page!=OverviewPage || view.developerMode)throw new Exception("First character gate bypass");
+            void CheckButtons(Button[] buttons,int count){
+                int visible=0;
+                for(int i=0;i<buttons.Length;i++){
+                    if(!buttons[i].Visible)continue;
+                    visible++;
+                    for(int j=0;j<i;j++)
+                        if(buttons[j].Visible && buttons[i].Bounds.IntersectsWith(buttons[j].Bounds))
+                            throw new Exception("Overlapping character controls");
+                }
+                if(visible!=count)throw new Exception("Expected "+count+" visible character controls");
+            }
+            foreach(var size in new[]{new Size(1250,856),new Size(826,572)}){
+                view.ClientSize=size;
+                CheckLandingBounds(view);
+                CheckButtons(view.landingSlots,6);
+                CheckButtons(view.landingRemoveSlots,0);
+                SaveAtlasFrame(view,path,"Overview-first-run-"+size.Width);
+                view.landingSlots[0].PerformClick();
+                CheckButtons(view.landingChoices,6);
+                CheckLandingBounds(view);
+                SaveAtlasFrame(view,path,"Overview-character-picker-"+size.Width);
+                if(!view.landingBack.Visible)throw new Exception("Missing roster return");
+                view.landingBack.PerformClick();
+                CheckButtons(view.landingSlots,6);
+            }
+            view.landingSlots[0].PerformClick();
+            var hugo=Array.Find(view.landingChoices,b=>b.Visible && b.Text=="Hugo");
+            if(hugo==null)throw new Exception("Hugo missing from first choice");
+            void Confirm(string answer){
+                bool clicked=false;
+                view.BeginInvoke(new Action(()=>{
+                    foreach(Form dialog in Application.OpenForms){
+                        if(dialog.Owner!=view)continue;
+                        foreach(Control control in dialog.Controls)
+                            if(control is Button button && button.Text==answer){
+                                clicked=true;
+                                button.PerformClick();
+                                return;
+                            }
+                        dialog.Close();
+                        return;
+                    }
+                }));
+                hugo.PerformClick();
+                if(!clicked)throw new Exception("Missing first character confirmation");
+            }
+            Confirm("No");
+            if(!view.NeedsCharacter || view.TrackingStarts!=0)
+                throw new Exception("Declining confirmation started tracking");
+            Confirm("Yes");
+            if(view.NeedsCharacter || view.ActiveCharacterName!="Hugo" || view.CharacterNames is not ["Hugo"] ||
+               view.TrackingStarts!=1 || !view.trackingStarted || !view.shortcuts.Visible ||
+               !view.atlasMenu[1].Enabled || !view.landingRemoveSlots[0].Visible)
+                throw new Exception("Hugo did not unlock the launcher");
+            view.CharacterChosen();
+            view.StartTracking();
+            if(view.TrackingStarts!=1)throw new Exception("Tracking began more than once");
+            foreach(var size in new[]{new Size(826,572),new Size(1250,856)}){
+                view.ClientSize=size;
+                CheckButtons(view.landingSlots,6);
+                CheckLandingBounds(view);
+                SaveAtlasFrame(view,path,"Overview-Hugo-"+size.Width);
+            }
+            view.ClientSize=new Size(826,572);
+            view.landingSlots[1].PerformClick();
+            CheckButtons(view.landingChoices,5);
+            CheckLandingBounds(view);
+            if(Array.Exists(view.landingChoices,b=>b.Visible && b.Text=="Hugo"))
+                throw new Exception("Assigned character offered twice");
+            SaveAtlasFrame(view,path,"Overview-remaining-heroes-826");
+            view.landingBack.PerformClick();
+            view.atlasMenu[1].PerformClick();
+            if(view.page!=0)throw new Exception("Expeditions unavailable after character confirmation");
+            view.Close();
+        }finally{
+            characters=previous;
+            folder.Delete(true);
+        }
+        Console.WriteLine("PASS first character gates tools and tracking until confirmed, then starts once");
+    }
     public static int AtlasPreview(string path,bool panelsOnly=false){
         Init();
         CheckDashboardStats(path);
+        if(!panelsOnly)CheckFirstCharacter(path);
         using Loot v=new PreviewLauncher();
         SampleStash(v);
         var orders=v.marketSnapshot["Jacques Folly Key"];
@@ -187,21 +318,18 @@ partial class Loot
                v.bestLink.Visible || v.shareRecap.Visible || v.endRaid.Visible || v.newRun.Visible ||
                !v.shortcuts.Visible || !v.helpButton.Visible)
                 throw new Exception("Overview visibility "+width);
-            var landingArea=new Rectangle(v.AtlasLeft,0,v.AtlasWidth,v.ClientSize.Height-46);
-            var reserve=new Rectangle(landingArea.Right-120,0,120,70);
-            foreach(var control in v.landingControls)
-                if(!control.Visible || !landingArea.Contains(control.Bounds) || reserve.IntersectsWith(control.Bounds))
-                    throw new Exception("Overview control layout "+control.Text+" at "+width);
+            var reserve=new Rectangle(v.AtlasLeft+v.AtlasWidth-120,0,120,70);
+            CheckLandingBounds(v);
             if(width==826 && !panelsOnly){
                 v.SetDeveloper(true);
                 if(v.shortcuts.Visible || v.helpButton.Visible || v.atlasMenu[0].Visible ||
-                   !v.endRaid.Visible || !v.newRun.Visible || v.landingSwitch.Visible ||
+                   !v.endRaid.Visible || !v.newRun.Visible || v.landingSlots[0].Visible ||
                    v.landingDiscord.Visible || v.landingCoffee.Visible)
                     throw new Exception("Developer controls");
                 v.SetDeveloper(false);
                 if(v.page!=OverviewPage || !v.shortcuts.Visible || !v.helpButton.Visible ||
                    !v.atlasMenu[0].Visible || v.endRaid.Visible || v.newRun.Visible ||
-                   !v.landingSwitch.Visible || !v.landingDiscord.Visible || !v.landingCoffee.Visible)
+                   !v.landingSlots[0].Visible || !v.landingDiscord.Visible || !v.landingCoffee.Visible)
                     throw new Exception("Return from developer controls");
             }
             v.reported=true;
@@ -273,7 +401,7 @@ partial class Loot
                     v.shortcuts.Right>=v.helpButton.Left)
                     throw new Exception("Sidebar layout "+width+" page "+page);
                 foreach(var control in v.landingControls)
-                    if(control.Visible!=(page==OverviewPage))throw new Exception("Overview control visibility "+control.Text);
+                    if(control.Visible && page!=OverviewPage)throw new Exception("Overview control visibility "+control.Text);
                 if(page==0){
                     if(v.discord.Right!=v.AtlasLeft+v.AtlasWidth || v.discord.Width<150 || v.discord.Bottom>=88 ||
                        v.koFi.Top!=v.helpButton.Top || v.koFi.Right>=v.helpButton.Left ||
@@ -289,18 +417,7 @@ partial class Loot
                 if((v.atlasStorage?.Visible==true)!=(page==4) || !v.atlasMenu[0].Visible ||
                     (v.atlasTrade?.Visible==true)!=(page==3) || (v.atlasBook?.Visible==true)!=(page==2) || v.recipeBook!=null)
                     throw new Exception("Atlas navigation "+page);
-                using var frame=new System.Drawing.Bitmap(width,v.ClientSize.Height);
-                using(var g=System.Drawing.Graphics.FromImage(frame)){
-                    v.PaintHome(g);
-                    foreach(System.Windows.Forms.Control c in v.Controls){
-                        if(!c.Visible)continue;
-                        if(!v.ClientRectangle.Contains(c.Bounds))throw new Exception("Outside: "+c.Text);
-                        using var bmp=new System.Drawing.Bitmap(c.Width,c.Height);
-                        c.DrawToBitmap(bmp,c.ClientRectangle);
-                        g.DrawImageUnscaled(bmp,c.Location);
-                    }
-                }
-                frame.Save(System.IO.Path.Combine(path,"Atlas-"+width+"-"+page+".png"));
+                SaveAtlasFrame(v,path,"Atlas-"+width+"-"+page);
             }
         }
         const string recipe="Physician Recipe - Pressurised Bloodbag";

@@ -25,6 +25,7 @@ partial class Loot {
 
     void SyncOverlay(bool focused,bool inventory=false,bool container=false)
     {
+        if(NeedsCharacter)return;
         if(!focused || !overlayEnabled || !hud.locked)ClearTrader();
         if(!focused || !overlayEnabled)CloseBuddyTools();
         if(!focused || !overlayEnabled || !hud.locked || HubOnly || (!inventory && !container))

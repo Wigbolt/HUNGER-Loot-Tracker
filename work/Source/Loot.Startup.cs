@@ -42,6 +42,11 @@ partial class Loot {
         if (args.Length > 0 && !restarting)
         {
             if(!LoadTrackerState(null,false)){Environment.ExitCode=1;return;}
+            if(characters is { Active:null }){
+                Console.Error.WriteLine("Open HUNGER Buddy and choose a character before scanning.");
+                Environment.ExitCode=1;
+                return;
+            }
             using var t=new Loot();
             t.RunScreenshots(args);
             return;
@@ -77,6 +82,51 @@ partial class Loot {
             hubPerf.Drain();
         }
     }
+    bool startupReady,trackingStarted;
+    void CharacterChosen()=>StartTracking();
+
+    void StartTracking(){
+        if(!startupReady || trackingStarted || NeedsCharacter || IsDisposed || Disposing)return;
+        trackingStarted=true;
+        StartTrackerSession();
+    }
+
+    private protected virtual void StartTrackerSession(){
+        if(logFile==null){
+            BeginLog();
+            WriteLog("DISPLAY "+DisplayLabel(Screen.PrimaryScreen.Bounds.Size));
+        }
+        StartMarketSync();
+        if(Pilot.Mode!=0){
+            _=Pilot.Refresh();
+            _=LoadPilotRanks();
+        }
+        SyncOverlay(HungerFocused(GetForegroundWindow()));
+        prices.VisibleChanged+=delegate {
+            if(prices.Visible)RaiseBid();
+            WriteLog("PRICE OVERLAY "+(prices.Visible?"shown via "+panelMode:"hidden"));
+        };
+        clickProbe.Tick+=delegate { CheckClick(); };
+        if(DefaultOn("LOOT_PANEL_WAKE"))panelWake=new PanelWake(WakeScan);
+        pulse.Tick+=delegate {
+            panelWake?.Cancel();
+            if(resumeInterval!=0){pulse.Interval=resumeInterval;resumeInterval=0;}
+            ScanTick();
+        };
+        if(usePrepare){PrepareActions();if(showPrices.Checked)prices.PrepareWindow();}
+        WarmScanner();
+        pulse.Start();
+        if(!File.Exists(NoAutoCheck))BeginInvoke(new Action(()=>{if(!IsDisposed)CheckUpdates(true);}));
+        var unavailable=new List<string>();
+        for(int i=1;i<=4;i++)
+            if(!RegisterHotKey(Handle,i,0x4002,(uint)(118+i)))unavailable.Add("F"+(7+i));
+        if(unavailable.Count>0){
+            shortcutWarning="Shortcut busy. Ctrl + "+String.Join(", ",unavailable)+". Close conflicting apps and restart.";
+            status.Text=shortcutWarning;
+            WriteLog(shortcutWarning);
+        }
+    }
+
     static void RunSingle(Loot next,string expectedId)
     {
         for(int i=0;i<300;i++) {
@@ -86,7 +136,7 @@ partial class Loot {
                     if(next!=null){
                         // The earlier readiness handshake ran while the old
                         // Buddy still owned the process guard.
-                        if(!LoadCharacters(characters.Active.Id,true)){Environment.ExitCode=1;return;}
+                        if(!LoadCharacters(characters.ActiveId,true)){Environment.ExitCode=1;return;}
                         Application.Run(next);
                         return;
                     }

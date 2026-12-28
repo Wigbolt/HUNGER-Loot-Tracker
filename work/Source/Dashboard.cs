@@ -121,6 +121,7 @@ partial class Loot {
         Resize+=delegate { if(!developerMode && WindowState!=FormWindowState.Minimized)LayoutHome(); };
     }
     void SelectPage(int index){
+        if(NeedsCharacter && index!=OverviewPage)return;
         region=-1;
         page=index;
         filter=0;

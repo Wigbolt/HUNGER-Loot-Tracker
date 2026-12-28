@@ -141,7 +141,7 @@ partial class Loot {
         public Action<Graphics,Rectangle,bool> draw;
         public AtlasAction(){DoubleBuffered=true;FlatStyle=FlatStyle.Flat;Cursor=Cursors.Hand;}
         protected override void OnPaint(PaintEventArgs e){
-            draw(e.Graphics,ClientRectangle,(Focused && ShowFocusCues) || ClientRectangle.Contains(PointToClient(Cursor.Position)));
+            draw(e.Graphics,ClientRectangle,Enabled && ((Focused && ShowFocusCues) || ClientRectangle.Contains(PointToClient(Cursor.Position))));
         }
     }
     readonly AtlasAction[] atlasMenu=new AtlasAction[8],regions=new AtlasAction[3];
@@ -221,9 +221,12 @@ partial class Loot {
         }
     }
     void AtlasVisible(bool visible){
-        foreach(var b in atlasMenu)b.Visible=visible;
+        for(int i=0;i<atlasMenu.Length;i++){
+            atlasMenu[i].Visible=visible;
+            atlasMenu[i].Enabled=i==0 || !NeedsCharacter;
+        }
         foreach(var b in regions)b.Visible=visible && page==0;
-        shortcuts.Visible=visible;
+        shortcuts.Visible=visible && !NeedsCharacter;
         koFi.Visible=visible && page!=OverviewPage;
         if(!visible){
             discord.Hide();

@@ -2324,6 +2324,7 @@ partial class Loot : Form
     }
     async void ScanTick(string wake=null,long signalAt=0)
     {
+        if(NeedsCharacter)return;
         if(recipeBook!=null){
             ClearTrader();
             hubPerf.Stop();
@@ -6967,6 +6968,7 @@ partial class Loot : Form
     }
     void ScanScreen()
     {
+        if(NeedsCharacter)return;
         double alpha = Opacity;
         try
         {
@@ -7038,6 +7040,7 @@ partial class Loot : Form
     void OpenDiagnostics() { OpenLocalFolder(IssueFolder); }
     void SetDeveloper(bool show)
     {
+        if(show && NeedsCharacter)return;
         SuspendLayout();
         if(show && !developerMode) normalHome=WindowState==FormWindowState.Normal?ClientSize:Size.Empty;
         developerMode=AllowDrop=show;
@@ -7329,7 +7332,7 @@ partial class Loot : Form
                 30)
             .Font = new Font("Segoe UI",12,GraphicsUnit.Pixel);
         logLabel = Caption("", 724, 702, 270, 28);
-        BeginLog();
+        if(!NeedsCharacter)BeginLog();
         ActionButton("Open log", 724, 597, 112, delegate {
             try
             {
@@ -7394,37 +7397,8 @@ partial class Loot : Form
         Shown += delegate
         {
             if(!StartupWelcome()){ Close(); return; }
-            StartMarketSync();
-            if(Pilot.Mode!=0){
-                _=Pilot.Refresh();
-                _=LoadPilotRanks();
-            }
-            SyncOverlay(HungerFocused(GetForegroundWindow()));
-            prices.VisibleChanged += delegate
-            {
-                if(prices.Visible)RaiseBid();
-                WriteLog("PRICE OVERLAY " + (prices.Visible ? "shown via " + panelMode : "hidden"));
-            };
-            clickProbe.Tick += delegate { CheckClick(); };
-            if(DefaultOn("LOOT_PANEL_WAKE"))panelWake=new PanelWake(WakeScan);
-            pulse.Tick += delegate
-            {
-                panelWake?.Cancel();
-                if(resumeInterval!=0){pulse.Interval=resumeInterval;resumeInterval=0;}
-                ScanTick();
-            };
-            if(usePrepare){PrepareActions();if(showPrices.Checked)prices.PrepareWindow();}
-            WarmScanner();
-            pulse.Start();
-            if(!File.Exists(NoAutoCheck))BeginInvoke(new Action(()=>{if(!IsDisposed)CheckUpdates(true);}));
-            var unavailable=new List<string>();
-            for(int i=1;i<=4;i++)
-                if(!RegisterHotKey(Handle,i,0x4002,(uint)(118+i))) unavailable.Add("F"+(7+i));
-            if(unavailable.Count>0) {
-                shortcutWarning="Shortcut busy. Ctrl + "+String.Join(", ",unavailable)+". Close conflicting apps and restart.";
-                status.Text=shortcutWarning;
-                WriteLog(shortcutWarning);
-            }
+            startupReady=true;
+            StartTracking();
         };
         FormClosed += delegate
         {
@@ -7508,6 +7482,7 @@ partial class Loot : Form
             displayDirty=true;
             nextDisplayCheck=0;
         }
+        if(m.Msg==0x312 && NeedsCharacter)return;
         if(m.Msg==0x312 && m.WParam.ToInt32() is StorageKeyId or TradeKeyId or RecipeKeyId){
             OpenShortcut(m.WParam.ToInt32());
             return;

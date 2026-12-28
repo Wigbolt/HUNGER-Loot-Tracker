@@ -256,6 +256,7 @@ partial class Loot {
             AtlasMoney(g,Runs[hoveredBar].value,new(x+w-Sidebar+140,286,Sidebar-154,30),16,true);
         if(atlasDetail==null && LastRaidOffset>0)DashText(g,$"{raidOffset+1} – {raidOffset+atlasRows} of {matchingRuns.Count}",
             new(x+TableWidth-248,raidY-48,122,36),13,AtlasSoft,false,false,true);
+        if(NeedsCharacter && displayWarning.Length==0)return;
         string footer=displayWarning.Length>0?displayWarning:shortcutWarning.Length>0?shortcutWarning:
             overlayEnabled?(w<690 && hud.style.mode!=0?"":"Overlay   ·   ")+HudStyle.Modes[hud.style.mode]:"Overlay off";
         int footerEnd=page==0?koFi.Left:helpButton.Left;

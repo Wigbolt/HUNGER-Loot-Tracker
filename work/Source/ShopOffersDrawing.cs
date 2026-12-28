@@ -195,18 +195,36 @@ partial class Loot {
             int size=Px(36);
             var tile=new Rectangle(cells.Item.X,r.Y+(r.Height-size)/2,size,size);
             g.DrawImageUnscaled(ItemTile(offer.Name,size),tile.Location);
-            int x=tile.Right+Px(compact?8:14);
-            var name=new Rectangle(x,r.Y,cells.Item.Right-x-Px(7),r.Height);
-            if(offer.Badge is int badge){
-                name.Height-=Px(14);
-                TextAt(g,$"Badge {badge}",new Rectangle(x,name.Bottom-Px(2),name.Width,Px(14)),11,Soft);
-            }
+            var name=OfferNameBounds(r,cells.Item,offer.Badge.HasValue);
+            if(offer.Badge is int badge)
+                TextAt(g,$"Badge {badge}",new Rectangle(name.X,name.Bottom-Px(2),name.Width,Px(14)),11,Soft);
             TextAt(g,offer.Name,name,compact?14:16,Paper,wrap:true);
             TextAt(g,offer.Votes.ToString(ClockCulture),cells.Votes,14,Soft,align:TextFormatFlags.HorizontalCenter);
             BuyPrice(g,offer.Copper,cells.Price);
             using var edge=new Pen(RowRule);
             g.DrawLine(edge,r.Left,r.Bottom-1,r.Right,r.Bottom-1);
             if(focused)FocusRing(g,r);
+        }
+
+        Rectangle OfferNameBounds(Rectangle row,Rectangle item,bool hasBadge){
+            int x=item.Left+Px(36)+Px(compact?8:14);
+            return new Rectangle(x,row.Y,item.Right-x-Px(7),row.Height-(hasBadge?Px(14):0));
+        }
+
+        string OfferHintAt(Point point){
+            if(!offers.ClientRectangle.Contains(point))return null;
+            int index=offers.IndexFromPoint(point);
+            if(index<0)return null;
+            var offer=(ShopOffer)offers.Items[index];
+            var row=offers.GetItemRectangle(index);
+            var bounds=OfferNameBounds(row,Columns(row).Item,offer.Badge.HasValue);
+            var size=TextRenderer.MeasureText(offer.Name,Face(compact?14:16),
+                new Size(Math.Max(1,bounds.Width),0),Wrap&~TextFormatFlags.EndEllipsis);
+            return size.Width>bounds.Width || size.Height>bounds.Height?offer.Name:null;
+        }
+
+        void SetOfferTip(string text){
+            if(offerTip.GetToolTip(offers)!=(text??""))offerTip.SetToolTip(offers,text);
         }
 
         Bitmap ItemTile(string name,int size){

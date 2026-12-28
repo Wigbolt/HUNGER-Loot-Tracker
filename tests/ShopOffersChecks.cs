@@ -54,7 +54,8 @@ partial class Loot {
             UpdateOffers([],client.ReadState,started);
             CheckShop(EmptyMessage().Title=="Syncing community prices","loading state");
 
-            var items=new[]{"Bag of Maratha","Burgundy Ragout","Drooler Jaw","Gold Key","Thin Mead",
+            const string longItem="A Miner’s Guide to Lead: Sombre Forest";
+            var items=new[]{"Bag of Maratha",longItem,"Drooler Jaw","Gold Key","Thin Mead",
                 "Cloth Armour Plate","Leather Armour Plate","Thin Gruel"};
             CheckShop(items.All(names.ContainsValue),"fixture names must resolve through the catalog");
             PilotAsk Ask(string name,int? badge,int copper,int votes)=>new(PilotItem(name),badge,copper,votes);
@@ -90,6 +91,12 @@ partial class Loot {
             ranks[2].PerformClick();
             CheckShop(rank==3 && ranks[2].Checked && selected.Vendor=="Eloise" && offers.Items.Count==8,
                 "rank change retained the selected trader");
+            var longRow=offers.GetItemRectangle(1);
+            SetOfferTip(OfferHintAt(new Point(longRow.Left+1,longRow.Top+1)));
+            CheckShop(offerTip.GetToolTip(offers)==longItem,"clipped offer exposes its full name at minimum size");
+            SetOfferTip(null);
+            CheckShop(queryHint.Text=="Search items" && query.AccessibleName==SearchHint,
+                "shortened visual search cue keeps its full accessible name");
             query.Text="   gOlD KeY ";
             CheckShop(selected.Vendor=="Eloise" && shown.Length==2 && offers.Items.Count==1,"search across traders at Rep 3");
             Pick("Claude");
@@ -102,6 +109,13 @@ partial class Loot {
             CheckShop(selected==null && shown.Length==0 && offers.Items.Count==0 && EmptyMessage().Title=="No matching items",
                 "unmatched item empty state");
             query.Clear();
+            query.Focus();
+            CheckShop(SelectNextControl(query,true,true,false,false) && ranks[1].Focused && rank==2,
+                "Tab enters the reputation group at the current rank");
+            CheckShop(SelectNextControl(ranks[1],true,true,false,false) && traders.Focused && rank==2,
+                "Tab leaves reputation unchanged and moves to traders");
+            CheckShop(SelectNextControl(traders,false,true,false,false) && ranks[1].Focused && rank==2,
+                "Shift+Tab returns to the current rank without changing it");
             Press(ranks[1],Keys.Right);
             CheckShop(rank==3 && ranks[2].Checked,"keyboard reputation change");
             Pick("Reynauld");
@@ -184,7 +198,7 @@ partial class Loot {
                         foot.Bottom<=Height && itemArea.Width>=Px(77),"grid bounds at "+width+" / "+dpi);
                     CheckShop(ranks.All(radio=>reputation.Contains(radio.Bounds)) && ranks[2].Checked &&
                         !search.IntersectsWith(reputation) && search.Contains(query.Bounds) &&
-                        !title.IntersectsWith(search) && ranks.All(radio=>radio.TabStop),
+                        !title.IntersectsWith(search) && ranks.All(radio=>radio.TabStop==radio.Checked),
                         $"reputation layout at {width} / {dpi}, title {title}, search {search}, query {query.Bounds}, group {reputation}, "+
                         "choices "+string.Join(", ",ranks.Select(radio=>$"{radio.Bounds} checked={radio.Checked} tab={radio.TabStop}")));
                 }

@@ -36,6 +36,7 @@ partial class Loot {
         readonly TraderPilot pilot;
         readonly Dictionary<string,string> names;
         readonly Timer timer=new(){Interval=1000};
+        readonly ToolTip offerTip=new UiToolTip();
         readonly TextBox query=new(){BorderStyle=BorderStyle.None,ForeColor=Paper,BackColor=PanelInk,
             AccessibleName=SearchHint};
         readonly Label queryHint=new(){Text=SearchHint,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft,
@@ -75,10 +76,15 @@ partial class Loot {
             traderScroll.scroll=next=>traders.ScrollTo(next);
             offerScroll.scroll=next=>offers.ScrollTo(next);
             traders.Scrolled=()=>BindScrollBar(traders,traderScroll);
-            offers.Scrolled=()=>BindScrollBar(offers,offerScroll);
+            offers.Scrolled=()=>{
+                BindScrollBar(offers,offerScroll);
+                if(offers.Visible)SetOfferTip(OfferHintAt(offers.PointToClient(Cursor.Position)));
+            };
+            offers.MouseMove+=(_,e)=>SetOfferTip(OfferHintAt(e.Location));
+            offers.MouseLeave+=(_,_)=>SetOfferTip(null);
             for(int i=0;i<ranks.Length;i++){
                 int level=i+1;
-                var button=new RankChoice(this,level){TabIndex=level,Checked=level==rank};
+                var button=new RankChoice(this,level){TabIndex=level,Checked=level==rank,TabStop=level==rank};
                 button.Click+=(_,_)=>SelectRank(level);
                 ranks[i]=button;
                 Controls.Add(button);
@@ -155,6 +161,7 @@ partial class Loot {
         protected override void Dispose(bool disposing){
             if(disposing){
                 timer.Dispose();
+                offerTip.Dispose();
                 foreach(var tile in tiles.Values)tile.Dispose();
             }
             base.Dispose(disposing);
@@ -181,7 +188,11 @@ partial class Loot {
         void SelectRank(int value){
             if(rank==value)return;
             rank=value;
-            for(int i=0;i<ranks.Length;i++)ranks[i].Checked=i==rank-1;
+            for(int i=0;i<ranks.Length;i++){
+                var choice=ranks[i];
+                choice.Checked=i==rank-1;
+                choice.TabStop=choice.Checked;
+            }
             catalog=ShopTraders(prices??[],names,rank,now);
             BindTraders(reveal:term.Length>0,resetOffers:true);
         }
@@ -225,6 +236,7 @@ partial class Loot {
                 (prior?.Until is not long before || trader?.Until is not long after || Math.Abs(before-after)>5);
             reset|=prior?.Vendor!=trader?.Vendor || newRestock;
             if(!offers.Items.Cast<ShopOffer>().SequenceEqual(rows)){
+                SetOfferTip(null);
                 int top=reset || offers.Items.Count==0?0:offers.TopIndex;
                 int focused=offers.SelectedIndex;
                 offers.BeginUpdate();
@@ -312,6 +324,7 @@ partial class Loot {
             query.SetBounds(search.X+Px(42),search.Y+(search.Height-query.PreferredHeight)/2,
                 Math.Max(1,search.Width-Px(54)),query.PreferredHeight);
             queryHint.SetBounds(query.Left,search.Top+Px(2),query.Width,search.Height-Px(4));
+            queryHint.Text=Measure(SearchHint,queryHint.Font)<=queryHint.Width?SearchHint:"Search items";
             int legendTop=search.Bottom+Px(compact?11:17);
             int legendHeight=Math.Max(Face(19,UiFont.Weight.Bold).Height,Face(13).Height)+Px(16);
             legend=new Rectangle(margin,legendTop,rail,legendHeight);
@@ -391,14 +404,13 @@ partial class Loot {
                 AccessibleName="Reputation "+Text;
                 Appearance=Appearance.Button;
                 FlatStyle=FlatStyle.Flat;
-                TabStop=true;
                 DoubleBuffered=true;
             }
             protected override bool ProcessCmdKey(ref Message msg,Keys key){
                 int next=key switch{Keys.Left=>Math.Max(1,level-1),Keys.Right=>Math.Min(4,level+1),_=>0};
                 if(next==0)return base.ProcessCmdKey(ref msg,key);
-                shop.ranks[next-1].Focus();
                 shop.SelectRank(next);
+                shop.ranks[next-1].Focus();
                 return true;
             }
             protected override void OnPaint(PaintEventArgs e){

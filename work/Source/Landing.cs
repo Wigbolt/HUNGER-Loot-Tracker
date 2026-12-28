@@ -175,9 +175,9 @@ partial class Loot {
         landingRosterHeading.Text=picker?"Choose a character":"Characters";
         landingRosterHint.Text=picker?"Select a portrait to add its character.":NeedsCharacter?
             "Add your first character before opening your stash in game.":"Switch before opening your stash in game.";
-        landingRosterHeading.SetBounds(r.Left+inset,r.Top+10,r.Width-inset-224,36);
+        landingRosterHeading.SetBounds(r.Left+inset,r.Top+10,r.Width-inset-224,35);
         landingRosterHint.SetBounds(r.Left+inset,r.Top+45,r.Width-2*inset-120,22);
-        landingBack.SetBounds(r.Right-206,r.Top+16,77,32);
+        landingBack.SetBounds(r.Right-206,r.Top+11,77,32);
         landingBack.Visible=picker;
 
         int cardGap=r.Width<750?8:12;

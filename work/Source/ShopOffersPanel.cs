@@ -46,7 +46,7 @@ partial class Loot {
         readonly Label emptyTitle=new(){TextAlign=ContentAlignment.MiddleCenter,ForeColor=Paper,BackColor=PanelInk};
         readonly Label emptyDetail=new(){TextAlign=ContentAlignment.MiddleCenter,ForeColor=Soft,BackColor=PanelInk};
         readonly RadioButton[] ranks=new RadioButton[4];
-        readonly Dictionary<(int,ShopWeight),Font> fonts=new();
+        readonly Dictionary<(int,UiFont.Weight),Font> fonts=new();
         readonly Dictionary<(string,int),Bitmap> tiles=new();
         Rectangle title,search,reputation,legend,panel,header,headings,foot,ranksLabel;
         string term="",beforeSearch,topBeforeSearch;
@@ -58,7 +58,6 @@ partial class Loot {
         long now;
         float uiScale;
         bool compact,binding,pickedTrader;
-        enum ShopWeight { Regular, Semibold, Bold }
 
         public ShopOffersPanel(TraderPilot pilot){
             this.pilot=pilot;
@@ -257,21 +256,18 @@ partial class Loot {
             (emptyTitle.Text,emptyDetail.Text)=EmptyMessage();
         }
 
-        static Font CreateShopFont(float size,ShopWeight weight)=>new(weight==ShopWeight.Semibold?"Segoe UI Semibold":"Segoe UI",
-            size,weight==ShopWeight.Bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
-
         int Px(float n)=>(int)Math.Round(n*uiScale);
-        Font Face(int size,ShopWeight weight=ShopWeight.Regular){
+        Font Face(int size,UiFont.Weight weight=UiFont.Weight.Regular){
             size=Math.Max(1,Px(size));
             if(!fonts.TryGetValue((size,weight),out var face))
-                fonts[(size,weight)]=face=CreateShopFont(size,weight);
+                fonts[(size,weight)]=face=UiFont.Pixels(size,weight);
             return face;
         }
 
         static int Measure(string text,Font face)=>TextRenderer.MeasureText(text,face,Size.Empty,
             TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine).Width;
 
-        void TextAt(Graphics g,string value,Rectangle bounds,int size,Color color,ShopWeight weight=ShopWeight.Regular,
+        void TextAt(Graphics g,string value,Rectangle bounds,int size,Color color,UiFont.Weight weight=UiFont.Weight.Regular,
             TextFormatFlags align=0,bool wrap=false){
             if(bounds.Width<=0 || bounds.Height<=0)return;
             var face=Face(size,weight);
@@ -292,9 +288,9 @@ partial class Loot {
                 uiScale=scale;
                 queryHint.Font=query.Font=Face(15);
                 status.Font=Face(13);
-                emptyTitle.Font=Face(18,ShopWeight.Bold);
+                emptyTitle.Font=Face(18,UiFont.Weight.Bold);
                 emptyDetail.Font=Face(13);
-                traders.Font=Face(14,ShopWeight.Semibold);
+                traders.Font=Face(14,UiFont.Weight.Semibold);
                 offers.Font=Face(16);
             }
             compact=(Width+Left)/uiScale<=1100;
@@ -302,9 +298,9 @@ partial class Loot {
             int rail=compact?Px(220):Math.Clamp((int)(inner*.29f),Px(258),Px(330));
             int right=Width-margin,bodyLeft=margin+rail+gap;
             int choice=Px(compact?31:34),groupInset=Px(4),fieldH=Px(40);
-            int groupLabel=Measure("Reputation",Face(13,ShopWeight.Semibold))+Px(24);
+            int groupLabel=Measure("Reputation",Face(13,UiFont.Weight.Semibold))+Px(24);
             int groupW=groupLabel+4*choice+2*groupInset;
-            title=new Rectangle(margin,top,Measure("Shop offers",Face(25,ShopWeight.Bold))+Px(3),fieldH);
+            title=new Rectangle(margin,top,Measure("Shop offers",Face(25,UiFont.Weight.Bold))+Px(3),fieldH);
             reputation=new Rectangle(right-groupW,top+Px(1),groupW,fieldH-Px(2));
             ranksLabel=new Rectangle(reputation.Left+Px(12),reputation.Top,groupLabel-Px(16),reputation.Height);
             for(int i=0;i<ranks.Length;i++)
@@ -317,7 +313,7 @@ partial class Loot {
                 Math.Max(1,search.Width-Px(54)),query.PreferredHeight);
             queryHint.SetBounds(query.Left,search.Top+Px(2),query.Width,search.Height-Px(4));
             int legendTop=search.Bottom+Px(compact?11:17);
-            int legendHeight=Math.Max(Face(19,ShopWeight.Bold).Height,Face(13).Height)+Px(16);
+            int legendHeight=Math.Max(Face(19,UiFont.Weight.Bold).Height,Face(13).Height)+Px(16);
             legend=new Rectangle(margin,legendTop,rail,legendHeight);
             status.SetBounds(bodyLeft,legendTop,right-bodyLeft,legendHeight-Px(8));
             int body=legend.Bottom;
@@ -339,13 +335,13 @@ partial class Loot {
             int inset=Px(compact?12:24);
             string caption="Shop resets in";
             int timerW=Px(25)+Math.Max(Measure(caption,Face(14)),Measure("Next reset unknown",Face(14)))+
-                Px(14)+Measure("000:00:00",Face(22,ShopWeight.Semibold));
-            int nameW=Measure(selected?.Vendor??"Traders",Face(compact?20:23,ShopWeight.Bold));
+                Px(14)+Measure("000:00:00",Face(22,UiFont.Weight.Semibold));
+            int nameW=Measure(selected?.Vendor??"Traders",Face(compact?20:23,UiFont.Weight.Bold));
             bool stack=nameW+Px(16)+timerW>panel.Width-2*inset;
             header=new Rectangle(panel.X,panel.Y,panel.Width,Px(stack?82:62));
             headings=new Rectangle(panel.X,header.Bottom,panel.Width,Px(34));
             int rowH=Px(51);
-            int noteLine=Measure(StockNote,Face(13))+Measure("20 confirmed offers",Face(13,ShopWeight.Semibold))+Px(14);
+            int noteLine=Measure(StockNote,Face(13))+Measure("20 confirmed offers",Face(13,UiFont.Weight.Semibold))+Px(14);
             int footerH=Px(noteLine>panel.Width-2*inset?59:45);
             int need=selected is {Offers.Length:>0}?rowH*selected.Offers.Length:Px(176);
             int listH=Math.Min(need,Math.Max(rowH,maxHeight-header.Height-headings.Height-footerH));
@@ -412,7 +408,7 @@ partial class Loot {
                 bool hot=bounds.Contains(PointToClient(Cursor.Position));
                 if(Checked || hot)shop.Round(g,bounds,5,Checked?Color.FromArgb(0x46,0x38,0x24):ActiveInk,
                     Checked?Color.FromArgb(0xd4,0xa5,0x57):Rule);
-                shop.TextAt(g,Text,bounds,14,Checked?Accent:Soft,ShopWeight.Semibold,TextFormatFlags.HorizontalCenter);
+                shop.TextAt(g,Text,bounds,14,Checked?Accent:Soft,UiFont.Weight.Semibold,TextFormatFlags.HorizontalCenter);
                 if(Focused && ShowFocusCues)shop.FocusRing(g,bounds);
             }
         }

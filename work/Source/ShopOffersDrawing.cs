@@ -10,7 +10,7 @@ partial class Loot {
             base.OnPaint(e);
             if(panel.Width<=0 || panel.Height<=0)return;
             var g=e.Graphics;
-            TextAt(g,"Shop offers",title,25,Paper,ShopWeight.Bold);
+            TextAt(g,"Shop offers",title,25,Paper,UiFont.Weight.Bold);
             Round(g,search,5,PanelInk,query.Focused?Accent:Rule);
             int x=search.X+Px(20),y=search.Y+search.Height/2,r=Px(5);
             using(var pen=new Pen(Soft,Math.Max(1,Px(1)))){
@@ -18,10 +18,10 @@ partial class Loot {
                 g.DrawLine(pen,x+r-1,y+r-2,x+r+Px(4),y+r+Px(3));
             }
             Round(g,reputation,5,PanelInk,Rule);
-            TextAt(g,"Reputation",ranksLabel,13,Soft,ShopWeight.Semibold);
+            TextAt(g,"Reputation",ranksLabel,13,Soft,UiFont.Weight.Semibold);
             var legendText=Rectangle.Inflate(legend,-Px(2),0);
             legendText.Height-=Px(8);
-            TextAt(g,"Traders",legendText,19,Paper,ShopWeight.Bold);
+            TextAt(g,"Traders",legendText,19,Paper,UiFont.Weight.Bold);
             legendText.Width-=Px(22);
             TextAt(g,"Reset ↑",legendText,13,Soft,align:TextFormatFlags.Right);
             DrawOffers(g);
@@ -71,7 +71,7 @@ partial class Loot {
             var timerBounds=new Rectangle(r.Right-inset-timeWidth,r.Y,timeWidth,r.Height);
             int nameX=face.Right+Px(compact?9:12);
             var nameBounds=new Rectangle(nameX,r.Y,timerBounds.X-nameX-Px(8),r.Height);
-            var nameFont=Face(14,ShopWeight.Semibold);
+            var nameFont=Face(14,UiFont.Weight.Semibold);
             if(TextRenderer.MeasureText(g,trader.Vendor,nameFont,nameBounds.Size,Wrap).Height>nameFont.Height*2){
                 // At the minimum width an unusually long name and timer use separate lines.
                 nameBounds.Width=r.Right-nameX-inset;
@@ -79,7 +79,7 @@ partial class Loot {
                 timerBounds.Y=r.Bottom-Px(20);
                 timerBounds.Height=Px(17);
             }
-            TextAt(g,trader.Vendor,nameBounds,14,active?Accent:Paper,ShopWeight.Semibold,wrap:true);
+            TextAt(g,trader.Vendor,nameBounds,14,active?Accent:Paper,UiFont.Weight.Semibold,wrap:true);
             TextAt(g,clock,timerBounds,13,active || seconds is <=900?Accent:Soft,align:TextFormatFlags.Right);
             if((e.State&DrawItemState.Focus)!=0)FocusRing(g,r);
         }
@@ -100,7 +100,7 @@ partial class Loot {
 
         int OfferInset=>Px(compact?12:24);
         int PriceFontSize=>compact?15:17;
-        int DenominationWidth(int index)=>Measure(index==0?"1000":"00",Face(PriceFontSize,ShopWeight.Bold))+Px(24);
+        int DenominationWidth(int index)=>Measure(index==0?"1000":"00",Face(PriceFontSize,UiFont.Weight.Bold))+Px(24);
 
         (Rectangle Item,Rectangle Votes,Rectangle Price) Columns(Rectangle r){
             r=Rectangle.Inflate(r,-OfferInset,0);
@@ -144,18 +144,18 @@ partial class Loot {
             long? seconds=Remaining(selected);
             string caption=seconds.HasValue?"Shop resets in":"Next reset unknown";
             string clock=seconds is long s?LongClock(s):"—";
-            int clockW=Measure(clock,Face(22,ShopWeight.Semibold))+Px(2);
+            int clockW=Measure(clock,Face(22,UiFont.Weight.Semibold))+Px(2);
             int labelW=Measure(caption,Face(14))+Px(2);
             int timerW=Px(25)+labelW+Px(compact?8:12)+clockW;
             var timerBounds=new Rectangle(content.Right-timerW,stack?content.Y+Px(40):content.Y,
                 timerW,stack?Px(34):content.Height);
             var titleBounds=new Rectangle(content.X,content.Y,stack?content.Width:timerBounds.Left-content.X-Px(12),
                 stack?Px(44):content.Height);
-            TextAt(g,title,titleBounds,compact?20:23,Paper,ShopWeight.Bold,wrap:!stack);
+            TextAt(g,title,titleBounds,compact?20:23,Paper,UiFont.Weight.Bold,wrap:!stack);
             DrawClock(g,new Rectangle(timerBounds.X,timerBounds.Y+(timerBounds.Height-Px(16))/2,Px(16),Px(16)));
             TextAt(g,caption,new Rectangle(timerBounds.X+Px(25),timerBounds.Y,labelW,timerBounds.Height),14,Soft);
             TextAt(g,clock,new Rectangle(content.Right-clockW,timerBounds.Y,clockW,timerBounds.Height),
-                22,Accent,ShopWeight.Semibold,TextFormatFlags.Right);
+                22,Accent,UiFont.Weight.Semibold,TextFormatFlags.Right);
             using var line=new Pen(Color.FromArgb(0x61,0x51,0x3d));
             g.DrawLine(line,header.Left,header.Bottom-1,header.Right,header.Bottom-1);
         }
@@ -228,7 +228,7 @@ partial class Loot {
                 if(value>0){
                     Coin(g,i,right-coin,r.Y+(r.Height-coin)/2,coin);
                     TextAt(g,value.ToString(ClockCulture),new Rectangle(right-width,r.Y,width-coin-Px(4),r.Height),
-                        PriceFontSize,Paper,ShopWeight.Bold,TextFormatFlags.Right);
+                        PriceFontSize,Paper,UiFont.Weight.Bold,TextFormatFlags.Right);
                 }
                 right-=width+Px(5);
             }
@@ -255,7 +255,7 @@ partial class Loot {
             string label=$"{count} confirmed offer"+(count==1?"":"s");
             bool stack=foot.Height==Px(59);
             TextAt(g,label,new Rectangle(content.X,content.Y,content.Width,stack?Px(28):content.Height),
-                13,Accent,ShopWeight.Semibold);
+                13,Accent,UiFont.Weight.Semibold);
             int detailY=stack?content.Y+Px(25):content.Y;
             TextAt(g,StockNote,new Rectangle(content.X,detailY,content.Width,content.Bottom-detailY),13,Soft,
                 align:stack?0:TextFormatFlags.Right,wrap:stack);

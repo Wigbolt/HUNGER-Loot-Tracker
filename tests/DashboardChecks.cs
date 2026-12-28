@@ -304,7 +304,7 @@ partial class Loot
                 if(view.landingNotesWindow!=popout)throw new Exception("Patch notes opened a duplicate window");
 
                 var notes=popout.Content;
-                if(!notes.TabStop || !notes.ReadOnly || notes.ScrollBars!=RichTextBoxScrollBars.Vertical ||
+                if(!notes.TabStop || !notes.ReadOnly || notes.ScrollBars!=RichTextBoxScrollBars.ForcedVertical ||
                    !notes.Text.StartsWith("RC195\n",StringComparison.Ordinal) || !notes.Text.Contains("\nRC194\n",StringComparison.Ordinal))
                     throw new Exception("Patch notes lack version headings or keyboard scroll");
                 foreach(var (_,entries) in LandingReleaseNotes)
@@ -313,23 +313,75 @@ partial class Loot
                 if(LandingReleaseNotes[0].Entries.Length!=6 || LandingReleaseNotes[1].Entries.Length!=8)
                     throw new Exception("Missing versioned patch note entries");
 
-                var original=popout.Size;
+                IntPtr MousePoint(Point point)=>(IntPtr)unchecked((point.Y<<16)|(ushort)point.X);
+                IntPtr Hit(Point point)=>AtlasTestMessage(popout.Handle,0x84,IntPtr.Zero,MousePoint(popout.PointToScreen(point)));
+                if(Hit(new Point(34,18)).ToInt32()!=2 || Hit(new Point(popout.Width-2,popout.Height-2)).ToInt32()!=17)
+                    throw new Exception("Custom caption and resizing corner did not pass hit testing");
+                void SaveNotesChrome(string suffix){
+                    using var frame=new Bitmap(popout.Width,popout.Height);
+                    popout.DrawToBitmap(frame,new Rectangle(Point.Empty,frame.Size));
+                    if(frame.GetPixel(20,6).GetBrightness()>.35f)
+                        throw new Exception("Patch notes capture has a light caption");
+                    for(int x=popout.Viewport.Right;x<popout.DocumentBounds.Right-2;x++)
+                        if(frame.GetPixel(x,popout.Viewport.Top+30).GetBrightness()>.35f)
+                            throw new Exception("Patch notes capture has a light scrollbar");
+                    frame.Save(System.IO.Path.Combine(path,"Overview-notes-"+suffix+size.Width+".png"));
+                }
+
+                var original=popout.Bounds;
+                popout.MaximizeControl.PerformClick();
+                var maximizedClient=new Rectangle(popout.PointToScreen(Point.Empty),popout.ClientSize);
+                if(popout.WindowState!=FormWindowState.Maximized ||
+                   !Screen.FromControl(popout).WorkingArea.Contains(maximizedClient) ||
+                   !popout.MaximizeControl.AccessibleName.StartsWith("Restore",StringComparison.Ordinal))
+                    throw new Exception("Patch notes did not maximize into the work area");
+                notes.ScrollTo(0);
+                int lastLine=notes.GetPositionFromCharIndex(notes.TextLength-2).Y;
+                if(lastLine>=0 && lastLine+notes.Font.Height<=notes.Height && popout.Track.Visible)
+                    throw new Exception("A fully visible document still shows a scrollbar");
+                popout.MaximizeControl.PerformClick();
+                if(popout.WindowState!=FormWindowState.Normal || popout.Bounds!=original)
+                    throw new Exception("Restore did not recover the original notes bounds");
+
                 var textBounds=notes.Bounds;
                 popout.Size=popout.MinimumSize;
-                if(notes.Width>=textBounds.Width || notes.Height>=textBounds.Height || !popout.ClientRectangle.Contains(notes.Bounds))
-                    throw new Exception("Patch notes did not reflow when resized");
+                var track=popout.Track;
+                if(notes.Width>=textBounds.Width || notes.Height>=textBounds.Height ||
+                   !popout.DocumentBounds.Contains(popout.Viewport.Bounds) || !track.Visible ||
+                   popout.DocumentBounds.IntersectsWith(track.Bounds) || notes.Width<=popout.Viewport.Width ||
+                   notes.ClientSize.Width!=popout.Viewport.Width)
+                    throw new Exception("Patch notes did not reflow with a separate scrollbar");
+
+                notes.Select(0,0);
+                notes.ScrollToCaret();
+                SaveNotesChrome("small-");
+                AtlasTestMessage(notes.Handle,0x100,(IntPtr)Keys.PageDown,IntPtr.Zero);
+                if(track.first<=0)throw new Exception("Page Down did not move the thumb");
+                notes.ScrollTo(0);
+                AtlasTestMessage(track.Handle,0x20A,(IntPtr)(-120<<16),MousePoint(track.PointToScreen(new Point(8,20))));
+                if(SystemInformation.MouseWheelScrollLines!=0 && track.first<=0)
+                    throw new Exception("Mouse wheel did not move the thumb");
+                notes.ScrollTo(0);
+                var trackBottom=MousePoint(new Point(track.Width/2,track.Height-1));
+                AtlasTestMessage(track.Handle,0x201,(IntPtr)1,trackBottom);
+                AtlasTestMessage(track.Handle,0x202,IntPtr.Zero,trackBottom);
+                if(track.first<=0)throw new Exception("Track click did not scroll the notes");
+                notes.ScrollTo(0);
+                var thumbTop=MousePoint(new Point(track.Width/2,10));
+                AtlasTestMessage(track.Handle,0x201,(IntPtr)1,thumbTop);
+                AtlasTestMessage(track.Handle,0x200,(IntPtr)1,trackBottom);
+                AtlasTestMessage(track.Handle,0x202,IntPtr.Zero,trackBottom);
+                if(track.first<track.total-track.capacity-25)throw new Exception("Dragging the thumb did not reach the bottom");
+
                 notes.Select(notes.TextLength-2,0);
                 notes.ScrollToCaret();
                 int endY=notes.GetPositionFromCharIndex(notes.SelectionStart).Y;
                 if(endY<0 || endY>=notes.Height)throw new Exception("Last patch note cannot scroll into view");
 
-                popout.Size=original;
+                popout.Bounds=original;
                 notes.Select(0,0);
                 notes.ScrollToCaret();
-                using(var frame=new Bitmap(popout.Width,popout.Height)){
-                    popout.DrawToBitmap(frame,new Rectangle(Point.Empty,frame.Size));
-                    frame.Save(System.IO.Path.Combine(path,"Overview-notes-"+size.Width+".png"));
-                }
+                SaveNotesChrome("");
 
                 view.SelectPage(0);
                 if(!popout.Visible || !view.Enabled || view.landingNotesButton.Visible)
@@ -340,7 +392,8 @@ partial class Loot
                 var reopened=view.landingNotesWindow;
                 if(reopened==null || !reopened.Visible || reopened==popout)
                     throw new Exception("Patch notes window did not reopen after closing");
-                reopened.Close();
+                reopened.CaptionCloseControl.PerformClick();
+                if(!reopened.IsDisposed)throw new Exception("Caption close did not close the notes");
             }
             view.ClientSize=new Size(826,572);
             view.landingSlots[1].PerformClick();
@@ -364,7 +417,7 @@ partial class Loot
             folder.Delete(true);
         }
         Console.WriteLine("PASS first character gates tools and tracking until confirmed, then starts once");
-        Console.WriteLine("PASS owned patch notes open, resize, scroll, close with Escape, and clean up with the owner");
+        Console.WriteLine("PASS dark owned patch notes hit-test, maximize, resize, scroll, close, and clean up with the owner");
     }
     public static int AtlasPreview(string path,bool panelsOnly=false){
         Init();

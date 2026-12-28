@@ -2,7 +2,7 @@
 
 Previously HUNGER Loot Tracker. The download and executable still use the LootTracker name so existing clients can update.
 
-**1.0.0-rc.195** · Windows x64 local candidate by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.195** · Windows x64 · Unsigned pre-release by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. Loot tracking runs locally and works offline.
 
@@ -10,21 +10,21 @@ If startup reports that it cannot read your preferences, close any program using
 
 ## Overview
 
-Buddy opens on **Overview**. Read **Patch notes**, join the community on **Discord** or use **Buy me a coffee** to leave an optional tip. All features are free.
+Buddy opens on **Overview**. In the **Patch notes** card, select **View all ↗** to read the RC195 and RC194 notes offline in a resizable window. Join the community on **Discord** or use **Buy me a coffee** to leave an optional tip. All features are free.
 
 [Join Discord](https://discord.gg/RTkhmy8ZMt) · [Buy me a coffee](https://ko-fi.com/wigbolt)
 
 ## Switch characters
 
-**Overview** shows six hero portraits for **Eva**, **Gabriel**, **Hugo**, **Marie**, **Otto** and **Serine**. Each profile uses its hero's name.
+**Overview** offers slots for **Eva**, **Gabriel**, **Hugo**, **Marie**, **Otto** and **Serine**.
 
-1. On your first launch, click the leftmost **+**, choose a hero and confirm before you start tracking. This links your existing RC194 data to that hero until you remove the profile.
-2. Use another **+** to add an unused hero and switch to them. To switch to a saved hero, click their portrait. The active portrait has a gold outline.
-3. Pick your hero before opening the in-game stash. You can switch between raids. Buddy restarts automatically and HUNGER stays open.
+1. After Quick setup, click the first **+** and confirm the hero who should use your existing Buddy files, including files from RC193. Your first hero uses those files in place. Tracking stays paused until confirmation. If HUNGER is in the foreground, a small reminder asks you to **Alt + Tab** back to Buddy.
+2. Use another **+** to add and switch to an unused hero. Click a saved portrait to switch to it. A gold outline marks the active hero.
+3. Switch between raids, before opening your in-game stash. Buddy restarts with the selected profile while HUNGER stays open.
 
-To remove a profile, click the **X** on its portrait and confirm. Buddy keeps the profile's old data on disk for recovery. Adding the same hero again starts with an empty profile.
+Click the **X** on a portrait and confirm to remove its slot. Buddy archives the profile and leaves its files in place. Adding the hero again starts empty. Removing the active hero restarts Buddy into another saved profile or returns to character selection if none remain.
 
-Each hero has separate stash scans and value history, expedition reports, crafting plans and wishlists, and personal trader history and reputation. Buddy preferences are shared across heroes.
+Stash scans and value history, expedition reports, crafting plans and wishlists, and personal trader history and reputation belong to each hero. HUD and Quick setup preferences are shared.
 
 ## Trading Assistant
 
@@ -81,15 +81,19 @@ You can read, build and change the code, and share free forks under the HUNGER B
 
 **Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) before launching Buddy or using Update & Restart in RC61.** Choose **.NET Desktop Runtime → Windows → x64**. RC61 cannot check this prerequisite before replacing its executable.
 
-The launcher checks GitHub once at startup for a newer Windows ZIP, including pre-releases. **Settings → Updates** shows your installed version and lets you check manually or turn startup checks off. **Update available** opens the same dialog. Select **Open GitHub** to review the release. Once your raid is finished, select **Update & Restart** to download the Windows ZIP, verify its SHA-256 against GitHub release metadata and start the new version. This requires a writable folder and a published ZIP digest. Without a digest, use Open GitHub for a manual download.
+The launcher checks GitHub once after startup and character selection for a newer Windows ZIP, including pre-releases. **Settings → Updates** shows your installed version and lets you check manually or turn startup checks off. **Update available** opens the same dialog. Select **Open GitHub** to review the release. Once your raid is finished, select **Update & Restart** to download the Windows ZIP, verify its SHA-256 against GitHub release metadata and start the new version. This requires a writable folder and a published ZIP digest. Without a digest, use Open GitHub for a manual download.
 
-Only the executable is replaced. Its filename stays the same for shortcuts, so check the version below Check for updates. The previous executable is saved beside it as a timestamped .bak file. If the new launcher fails the startup check, the tracker attempts to restore the previous file. To revert manually, close the tracker and rename the desired backup to a separate .exe filename. Saved settings and history are retained. Session-only settings reset at restart.
+Finish your raid and close Buddy before backing up `%LOCALAPPDATA%\HungerLootTracker`. Keep that pre-upgrade backup and the old executable.
 
-GitHub receives a standard request with the app name and your IP address. No game data, screenshots or logs are included. For offline use from the first launch, create an empty file called `updates-off` in `%LOCALAPPDATA%\HungerLootTracker` before starting the tracker and disable **Market data** in Trading Post during setup.
+Update & Restart replaces the executable and saves a timestamped `.bak` beside it. The filename stays the same for shortcuts, so check the version below **Check for updates**. If the new launcher fails its startup check, Buddy attempts to restore the previous executable. Session-only settings reset at restart.
+
+**Rolling back to RC193:** Keep a separate copy of your current RC195 data and use the pre-upgrade backup with RC193. RC193 reads the original data folder and cannot open additional RC195 hero profiles. Restoring an executable alone does not restore or merge character data.
+
+GitHub receives a standard request with the app name and your IP address. No game data, screenshots or logs are included. For offline use from the first launch, create an empty file called `updates-off` in `%LOCALAPPDATA%\HungerLootTracker` before starting Buddy, disable **Market data** in Trading Post during setup, and leave Community Prices off.
 
 ## Download and verify
 
-Download the Windows ZIP and SHA256SUMS.txt from the same GitHub release. Verify the archive before extraction.
+Download the [Windows x64 ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.195/LootTracker-1.0.0-rc.195-win-x64.zip) and [SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.195/SHA256SUMS.txt) from the same GitHub release. Verify the archive before extraction.
 
 ```powershell
 Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.195-win-x64.zip
@@ -156,7 +160,7 @@ Set the number of crafts to compare total vendor sale value with the ingredients
 
 ## HUNGER Buddy launcher
 
-Use the sidebar to open **Crafting Assistant**, **My Stash** or **Trading Post** inside the launcher. **Expeditions** brings the raid Atlas and Session together. Review all-time stats and saved reports or see how your current session is going. Select a map to filter the Atlas and open a raid to view its report.
+Use the sidebar to open **Crafting Assistant**, **My Stash** or **Trading Post** inside the launcher. Open **Expeditions** for the Atlas, saved reports, and the **View session** button. Select a map to filter the Atlas or select a raid to view its report. During a raid, **Overview** shows **End raid** once Buddy has your starting inventory. After saving, open **Expeditions** to view the report.
 
 ## Setup and support
 
@@ -164,7 +168,7 @@ Help and support shows the primary display and any shortcut conflicts. Copy setu
 
 Exclusive fullscreen may cause freezes or crashes when opening F6, F7 or F8. Use English, default UI scale and borderless fullscreen on the primary display. 2560 × 1440 is the reference layout. The 5120 × 1440 scanner supports a split inventory and centered stash. A 5120 × 2160 recording also covered matchmaking, automatic raid start, containers, inventory, solo extraction on Sarlat Farm and the stash. Other maps and party sizes at that resolution still need testing, as do live capture and GPU-stretched modes. Automatic scanning requires a matching game window and a landscape display at least 640 × 480 and 5:4 or wider. Small digits can be missed.
 
-The default HUD sits near the right edge of the central 16:9 area on ultrawide monitors. Existing custom positions are preserved. For display issues, include game and desktop resolutions, GPU scaling mode and the relevant time in `%LOCALAPPDATA%\\HungerLootTracker\\Logs\\Overlay-performance.txt`. The timing log measures Buddy scans.
+The default HUD sits near the right edge of the central 16:9 area on ultrawide monitors. Existing custom positions are preserved. For display issues, include game and desktop resolutions, GPU scaling mode and the relevant time in `Logs\Overlay-performance.txt` under the active hero's data folder. The timing log measures Buddy scans.
 
 ## Start a run
 
@@ -220,11 +224,11 @@ SCAN TIME log entries show median and 95th percentile processing time by scanner
 
 ## Local data
 
-Buddy saves each character's stash scans and value history in general-storage.json and weapon-storage.json. New reports include a .loot.json file beside the PNG. Back up the full %LOCALAPPDATA%/HungerLootTracker folder to keep character data and shared preferences together.
+Buddy stores its data under `%LOCALAPPDATA%\HungerLootTracker`. The first assigned hero uses the existing files in that folder. Additional heroes use separate folders under `Characters`. The root `characters.json` records the roster, active profile, and archived profiles. Back up the entire root to keep profiles and shared preferences together.
 
-Quick setup saves your sound, recipe filters and setup completion in %LOCALAPPDATA%/HungerLootTracker/quick-setup.json. Recipe and skin data are bundled locally. No Companion key is required.
+Each hero's data folder contains `general-storage.json`, `weapon-storage.json`, `wishlist.json`, and the hero's reports, logs and personal trader history. New reports include a `.loot.json` file beside the PNG. Quick setup saves sound, recipe filters and setup completion in the shared `quick-setup.json` at the root. Recipe and skin data are bundled locally. No Companion key is required.
 
-Before a test, open **Settings** and enable **Save issue screenshots this session**. It starts off each launch. Press **Ctrl + F10** during an issue or within 60 seconds of closing the panel. **Settings → Open diagnostics** opens the current run folder under %LOCALAPPDATA%/HungerLootTracker/Logs. Leave the tracker running until the images finish saving.
+Before a test, open **Settings** and enable **Save issue screenshots this session**. It starts off each launch. Press **Ctrl + F10** during an issue or within 60 seconds of closing the panel. **Settings → Open diagnostics** opens the current run folder under the active hero's `Logs` folder. Leave Buddy running until the images finish saving.
 
 With diagnostics enabled, unknown-items.txt groups distinct samples by the closest candidate for review. These guesses never assign prices. The tracker keeps up to two recent inventory and two loot views in memory, sampled from the normalized scan regions. Other areas are black. Another chest can replace the earlier views. Repeated recognition failures, unstable hover matches and rejected scans can trigger a save without a hotkey. Overlapping windows can appear in the images. Review files before sharing. Turning capture off or starting a new run clears the buffer. Saved images remain on disk until deleted.
 
@@ -234,7 +238,7 @@ Each run allows 24 automatic panel images and 40 total, plus up to 90 automatic 
 
 In the source archive, run work/Source/build.cmd on Windows with the .NET 10 SDK installed. The first build may restore SDK components. The compiler embeds Tracker.ico, currency.dat, chateau.jpg, catalog.dat, digits.dat, eyes.dat and finds.dat. The executable runs without them alongside it.
 
-This candidate still needs live testing. OCR, fast transfers, tooltips, scroll position and hidden slots can cause incomplete or delayed readings. No compatibility or endorsement by the game developer is implied. Before public distribution, review game rules and redistribution rights for HUNGER coin artwork, catalog and recognition data. Base prices and low-resolution matching descriptors derive from [MetaForge](https://metaforge.app/hunger/database/all), dated 2026-12-14. Digit and search-state templates are derived from supplied screenshots.
+OCR, fast transfers, tooltips, scroll position and hidden slots can cause incomplete or delayed readings. No compatibility or endorsement by the game developer is implied. Before public distribution, review game rules and redistribution rights for HUNGER coin artwork, catalog and recognition data. Base prices and low-resolution matching descriptors derive from [MetaForge](https://metaforge.app/hunger/database/all), dated 2026-12-14. Digit and search-state templates are derived from supplied screenshots.
 HOVER entries in the local run log record visibility transitions, cursor coordinates over slots, match source, fallback scores and scan state. Stable states repeat every two seconds. A weak match can retain a visible price for up to 360 ms since the last positive reading.
 
 ## Settings → Customize HUD
@@ -281,4 +285,4 @@ Buddy keeps the latest confirmed prices in `TraderCommunity/quotes.json` until e
 
 Community estimates require two matching sources. Every two minutes the service checks for matches and removes raw reports that have reached six hours or the trader's restock. The RC192 service update keeps confirmed prices without source IDs until restock and ignores timers outside the confirmed cycle. It requires a separate server rollout. Buddy checks for updates every five minutes during play and normally hides prices five seconds before restock. When a successful refresh omits a shop, its prices can disappear up to five seconds earlier to allow for timer corrections. Turning sharing off does not retract reports already sent. The separate Trading Post market data setting is unchanged.
 
-To remove local data, close Buddy and delete the visits you want to clear from `TraderHistory` (Main) or `TraderHistory-2` (Second). Removing the `TraderCommunity` folder resets the choice and local ID. Previous private test keys and preferences in `TraderPilot` are ignored.
+To clear personal trader history, close Buddy and remove the visits you want to clear from `TraderHistory` (Main) or `TraderHistory-2` (Second) in that hero's data folder. These trader history choices are separate from Overview hero slots. Removing the shared `TraderCommunity` folder at the data root resets the sharing choice and local ID. Previous private test keys and preferences in `TraderPilot` are ignored.

@@ -1,13 +1,28 @@
 # HUNGER Buddy 1.0.0-rc.195
 
-Windows x64 · Unsigned local test build · LootTracker-1.0.0-rc.195.exe
+Windows x64 · Unsigned pre-release · LootTracker-1.0.0-rc.195.exe
 
-- **Overview** opens by default and puts **Patch notes**, **Join Discord** and **Buy me a coffee** up front. Tips are optional and go to the same Ko-fi page.
-- **Hero portraits** on Overview let you choose Eva, Gabriel, Hugo, Marie, Otto or Serine. On first launch, click the leftmost **+** and confirm a hero before tracking. Your existing RC194 data stays linked to that profile until you remove it.
-- Use another **+** to add and switch to an unused hero, or click an occupied portrait to switch. A gold outline marks the active hero. Choose before opening the in-game stash. Switch between raids. Buddy restarts automatically, and HUNGER stays open.
-- Click a portrait's **X** and confirm to remove its profile. Buddy keeps the old data on disk for recovery. Re-adding the hero starts empty.
-- Before a hero is selected, Buddy shows a reminder in HUNGER to return to the launcher and choose a character.
-- Fixed a **View report** button that stayed on Overview after a raid.
+## Overview and character profiles
+
+- **Overview** opens by default with hero slots, **Patch notes**, **Join Discord**, and the optional **Buy me a coffee** link. **View all ↗** opens the RC195 and RC194 patch notes offline in a resizable window.
+- After Quick setup, click the first **+** and confirm Eva, Gabriel, Hugo, Marie, Otto or Serine. Your first hero uses the Buddy data already on this PC, including data from RC193. Stash scans, crafting plans, raid reports, and personal trader history are separate for each hero. HUD and Quick setup preferences are shared.
+- Tracking waits for your first choice. If HUNGER is in the foreground, a small reminder asks you to return to Buddy and choose a hero.
+- Use another **+** to add and switch to an unused hero, or click a saved portrait to switch. Switch between raids before opening your in-game stash. Buddy restarts with the selected profile while HUNGER stays open.
+- Click a portrait's **X** and confirm to remove its slot. Buddy archives the profile and leaves its files in place. Adding the hero again starts empty. Removing the active hero restarts Buddy into another saved profile or returns to character selection if none remain.
+- Overview clears the raid action once a report is saved. **View report** remains available in **Expeditions**. Buddy retries pending report writes before switching heroes and can recover malformed raid duration files.
+
+## Raid, trader and stash fixes
+
+This release includes the work from the unreleased RC194 development build.
+
+- Buddy requires two matching readings for starting pouch coins. Item tracking can start during that check. A brief inventory misread no longer becomes a permanent pickup. A report saved during verification uses the last settled inventory and is marked partial.
+- Repeated capture frames count once. Item recognition checks the icon rim. Unidentified Epic Keys and unreadable transfers through the lockbox are handled more conservatively.
+- Trader visits made while history loads remain in comparisons. Buddy retries locked history files and withholds uncertain reputation hints. Trading Post, Crafting and My Stash agree on item names regardless of capitalization. Invalid order directions leave the last usable market snapshot in place.
+- F7 waits for a scan in progress. A stash refresh clears stale click targets. Pending stash saves survive busy diagnostic logs, and a failed write no longer blocks later jobs.
+
+## Before upgrading
+
+Finish your raid and close Buddy before backing up `%LOCALAPPDATA%\HungerLootTracker`. Keep the old executable and the pre-upgrade backup. RC193 reads the original data folder and cannot open the additional hero profiles. Before using RC193 again, keep a separate copy of your RC195 data and use the pre-upgrade backup. See the [installation and data guide](README.md#updates).
 
 [Join Discord](https://discord.gg/RTkhmy8ZMt) · [Buy me a coffee](https://ko-fi.com/wigbolt)
 

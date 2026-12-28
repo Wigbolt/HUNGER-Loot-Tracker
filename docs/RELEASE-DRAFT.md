@@ -1,35 +1,30 @@
-# HUNGER Buddy RC193 · Compare offers and sell from your stash
+# HUNGER Buddy RC195 · A profile for each character
 
-**[Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.193/LootTracker-1.0.0-rc.193-win-x64.zip)** · [SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.193/SHA256SUMS.txt) · Unsigned pre-release
+**[Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.195/LootTracker-1.0.0-rc.195-win-x64.zip)** · [SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.195/SHA256SUMS.txt) · Unsigned pre-release
 
-You can now compare offers on items in your stash without moving them into your bag. Check who pays more before you cross the Château.
+Keep stash scans, crafting plans, raid reports, and personal trader history separate for each hero. Buddy now opens on **Overview**, with character slots, patch notes, Discord, and an optional **Buy me a coffee** link. Select **View all ↗** to read the RC195 and RC194 notes offline in a resizable window.
 
-## Sell from your stash
+## Choose your first character
 
-1. Open a trader and select the **Stash** tab on the right. Buddy switches to **Sell Stash**.
-2. Scroll slowly and pause after each move. Buddy adds stacks as it confirms them. Prices are **per unit**.
-3. Pick an item and choose **Compare**. Your visits take priority. If Community Prices is on, Buddy can also show estimates from other players for your reputation rank and the current restock.
-4. Sell in the game as usual. If the contents change, let Buddy rescan. Switching back to **Inventory** clears the trader’s stash list.
+1. After Quick setup, click the first **+** and confirm your hero before tracking. **Upgrading from RC193?** Choose the hero who should keep your existing Buddy data. The first hero uses those files where they already are.
+2. Use another **+** to add an unused hero, or click a saved portrait to switch. A gold outline marks the active hero. Switch between raids, before opening your in-game stash. Buddy restarts with the selected profile while HUNGER stays open.
+3. Click the **X** on a portrait and confirm to remove its slot. Buddy archives the profile and leaves its files in place. Adding that hero again starts empty. Removing the active hero restarts Buddy into another saved profile or returns you to character selection if none remain.
 
-Visit each trader once so Buddy can learn your rank. A missing offer can mean the scan is incomplete or there are too few matching reports. Check the in-game price before selling, especially at 720p.
+Until you confirm a hero, tracking stays paused. If HUNGER is in the foreground, a small reminder asks you to **Alt + Tab** back to Buddy and choose a character.
 
-## Stash and trading fixes
+## Fixes since RC193
 
-- **Over capacity after crafting?** General and Weapon Storage now count the extra slots. At 290/264, scroll through all 290 slots and press **F8** to review them.
-- Empty backpack slots are less likely to appear as bags. Shop tooltips stay visible as you move onto a price. **Buy Items** can recover your selection after a brief interruption.
-- If you turn price sharing off and back on while the upload queue is locked, Buddy discards reports from the earlier session.
-- **View all bids** follows your latest stash count. Resizing the order list keeps the visible orders in range. A refreshed order can no longer trigger an old click action.
+This update includes the fixes developed for RC194, which was never released separately.
 
-## Raids, displays and stability
+- **Raid totals.** Buddy verifies the starting pouch balance with two matching readings while item tracking can already begin. A brief misread no longer becomes a permanent pickup. If a raid ends during verification, the report uses the last settled inventory and marks the result as partial.
+- **Scanning and stash.** Repeated capture frames count once. Unreadable lockbox transfers and unidentified Epic Keys are handled more conservatively. Pending stash saves can finish even when diagnostic logs are busy.
+- **Trading.** Visits made while history loads stay in comparisons. Buddy retries locked history files, withholds uncertain reputation hints, and keeps the last usable market snapshot if it receives an invalid order direction. F7 waits for scans in progress, and a stash refresh clears stale click targets.
+- **After a raid.** Overview offers **End raid** while the raid is active. Open **Expeditions** to review saved reports.
 
-- Split stacks moving through the lockbox get another check before Buddy counts them. Heavy Ammunition prices leave the ammo count visible.
-- Improved matchmaking, spawn and extraction detection at **5120 × 2160**, with better text scaling on the stash bar and highest bid card.
-- Buddy handles interrupted window capture, a busy raid history file and a stalled update more safely. Adding the first material to an empty wishlist no longer crashes the overlay.
+## Update and back up
 
-## Update
+Finish your raid, close Buddy, and copy `%LOCALAPPDATA%\HungerLootTracker` to a separate location. Then reopen Buddy and use **Settings → Updates → Update & Restart**. For a manual install, verify the ZIP against `SHA256SUMS.txt`, extract it to a writable folder, and run `LootTracker-1.0.0-rc.195.exe`. Buddy requires the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
 
-Finish your raid and choose **Settings → Updates → Update & Restart**. For a manual install, close Buddy, extract the Windows ZIP into a writable folder and run `LootTracker-1.0.0-rc.193.exe`. New users need the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Use the English game UI, default scale and borderless fullscreen on your primary display.
+**Rolling back to RC193:** Keep a separate copy of your RC195 data and use the pre-upgrade backup with RC193. RC193 reads the original data folder and cannot open the additional hero profiles. Changing the executable alone does not restore or merge data.
 
-**Before going back to RC192**, close Buddy and back up `%LOCALAPPDATA%\HungerLootTracker`. RC192 can show an over-capacity stash as empty and overwrite it on the next save. It also ignores pending changes in `quotes.json.next`.
-
-[Report a problem](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose) with your resolution, display mode and the steps that triggered it. A screenshot helps with recognition issues.
+[Report a problem](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose) with your version, resolution, and steps to reproduce it. Review screenshots and logs before sharing.

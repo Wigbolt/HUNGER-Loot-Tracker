@@ -147,6 +147,7 @@ partial class Loot {
 
     void BuildDashboardTools(){
         BuildAtlas();
+        BuildLanding();
         BuildRaidList();
         MouseMove+=(_,e)=>{
             int n=Math.Min(8,Runs.Count),left=AtlasLeft+AtlasWidth-Sidebar+16;
@@ -262,7 +263,7 @@ partial class Loot {
     }
     void DrawStatistics(Graphics g,int x,int w,int h){
         var stats=CurrentStats;
-        AtlasTitle(g,sessionOffset==0?"Latest session":"Past session",new(x,12,w-316,58),w<710?29:35);
+        AtlasTitle(g,sessionOffset==0?"Latest session":"Past session",new(x,34,w-316,51),w<710?29:35);
         using var rule=new Pen(AtlasRule);
         foreach(int y in new[]{87,176})g.DrawLine(rule,x,y,x+w,y);
         for(int i=0;i<4;i++)AtlasStat(g,AtlasMetric(i),i);

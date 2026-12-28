@@ -145,9 +145,17 @@ partial class Loot {
         }
     }
     readonly AtlasAction[] atlasMenu=new AtlasAction[8],regions=new AtlasAction[3];
-    const string KoFiLabel="Support me on Ko-fi";
+    const string KoFiLabel="Buy me a coffee";
     AtlasAction discord,koFi;
     int region=-1;
+    bool AtlasLinkSelected(int i)=>i switch{
+        0=>page==OverviewPage,
+        1=>page is 0 or 1,
+        2=>page==2,
+        6=>page==3,
+        7=>page==4,
+        _=>false
+    };
     void BuildAtlas(){
         AtlasAction Add(string text,Action click,Action<Graphics,Rectangle,bool> paint){
             var b=new AtlasAction{Text=text,AccessibleName=text,draw=paint};
@@ -157,7 +165,7 @@ partial class Loot {
         }
         void Link(int i,string glyph,string label,Action click){
             atlasMenu[i]=Add(label,click,(g,r,hot)=>{
-                bool selected=(i==7?4:i==6?3:i<3?i:-1)==page;
+                bool selected=AtlasLinkSelected(i);
                 g.Clear(hot?Color.FromArgb(52,46,36):AtlasRail);
                 if(selected){
                     using var active=new LinearGradientBrush(r,Color.FromArgb(61,49,32),Color.FromArgb(34,32,27),0f);
@@ -171,8 +179,8 @@ partial class Loot {
                 AtlasText(g,atlasMenu[i].Text,new(left,0,r.Width-left,r.Height),r.Width<172?12:i==5 || i==2?14:15,ink);
             });
         }
-        Link(0,"\uE80A","Overview",()=>NavigateAtlas(0));
-        Link(1,"\uE916","Session",()=>NavigateAtlas(1));
+        Link(0,"\uE80A","Overview",()=>SelectPage(OverviewPage));
+        Link(1,"\uE826","Expeditions",()=>NavigateAtlas(0));
         Link(2,"\uE8F1","Crafting Assistant",()=>{SelectPage(2);atlasBook.OpenAssistant();});
         Link(7,"\uE7B8","My Stash",()=>SelectPage(4));
         Link(6,"\uE719","Trading Post",()=>SelectPage(3));
@@ -185,15 +193,9 @@ partial class Loot {
                 (g,r,hot)=>DrawRegion(g,r,map,hot));
             dashTips.SetToolTip(regions[i],"Filter recent expeditions by "+Regions[i]+" · Click again to clear");
         }
-        void OpenLink(string url,string title){
-            try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url){UseShellExecute=true});}
-            catch(Exception e)when(e is System.ComponentModel.Win32Exception or InvalidOperationException){
-                MessageBox.Show(this,"Open this link in your browser:\n"+url,title);
-            }
-        }
         discord=Add("Join Discord",()=>OpenLink(CommunityInvite,"Join Discord"),DrawDiscord);
         dashTips.SetToolTip(discord,"Join HUNGER Buddy on Discord · "+CommunityInvite);
-        koFi=Add(KoFiLabel,()=>OpenLink(KoFiUrl,"Ko-fi"),(g,r,hot)=>{
+        koFi=Add(KoFiLabel,()=>OpenLink(KoFiUrl,KoFiLabel),(g,r,hot)=>{
             if(page==0){
                 g.Clear(hot?Color.FromArgb(52,46,36):AtlasInk);
                 DashText(g,"♥",new(0,0,24,r.Height),17,AtlasGold,false,true);
@@ -212,12 +214,27 @@ partial class Loot {
         });
         dashTips.SetToolTip(koFi,KoFiLabel+" · "+KoFiUrl);
     }
+    void OpenLink(string url,string title){
+        try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url){UseShellExecute=true});}
+        catch(Exception e)when(e is System.ComponentModel.Win32Exception or InvalidOperationException){
+            MessageBox.Show(this,"Open this link in your browser:\n"+url,title);
+        }
+    }
     void AtlasVisible(bool visible){
         foreach(var b in atlasMenu)b.Visible=visible;
         foreach(var b in regions)b.Visible=visible && page==0;
-        discord.Visible=visible;
-        koFi.Visible=visible;
-        if(!visible){DismissDetail();atlasStorage?.Hide();atlasTrade?.Hide();raidScroll.Hide();LayoutAtlasBook(Rectangle.Empty,-1);}
+        shortcuts.Visible=visible;
+        koFi.Visible=visible && page!=OverviewPage;
+        if(!visible){
+            discord.Hide();
+            sessionNav.Hide();
+            LayoutLanding(false);
+            DismissDetail();
+            atlasStorage?.Hide();
+            atlasTrade?.Hide();
+            raidScroll.Hide();
+            LayoutAtlasBook(Rectangle.Empty,-1);
+        }
     }
     void AtlasUpdate(){
         if(atlasMenu[5]!=null)atlasMenu[5].Text=available!=null?"Update available":checking?"Checking…":"Check for updates";
@@ -248,7 +265,6 @@ partial class Loot {
     }
     void DrawRegion(Graphics g,Rectangle r,int i,bool hot){
         Landscape(g,i,r);
-        if(winterAtlas)WinterSky(g,r,i);
         using var dark=new LinearGradientBrush(r,Color.Transparent,Color.Black,90f);
         dark.InterpolationColors=new ColorBlend{
             Positions=new[]{0f,.16f,.61f,1f},
@@ -295,6 +311,9 @@ partial class Loot {
         shortcuts.SetBounds(AtlasLeft,h-39,176,30);
         LayoutAtlasBook(new Rectangle(AtlasLeft,0,AtlasWidth,h-46),page);
         LayoutTrading(new Rectangle(RailWidth,0,ClientSize.Width-RailWidth,h-46));
+        sessionNav.Visible=page<=1 && atlasDetail==null;
+        sessionNav.Text=page==1?"‹  Back to expeditions":"View session";
+        sessionNav.SetBounds(page==1?AtlasLeft:right-282,page==1?7:28,page==1?170:112,page==1?28:36);
         shareRecap.Visible=page==1 && session.Count>0;
         older.Visible=newer.Visible=page==1 && journal.Count>session.Count;
         older.Enabled=sessionOffset+session.Count<journal.Count;
@@ -322,11 +341,11 @@ partial class Loot {
             foreach(var b in reports)b.Hide();
             foreach(var b in regions)b.Hide();
             bestLink.Visible=filterButton.Visible=raidScroll.Visible=shareRecap.Visible=older.Visible=newer.Visible=false;
-            if(page==0)discord.Hide();
-            endRaid.Hide();
             atlasDetail.SetBounds(AtlasLeft,0,AtlasWidth,h-46);
             atlasDetail.BringToFront();
         }
+        UpdateOverview();
+        LayoutLanding(page==OverviewPage);
     }
     int atlasRows;
     void AtlasStat(Graphics g,Rectangle r,int i){
@@ -361,18 +380,17 @@ partial class Loot {
         using var line=new Pen(AtlasRule);
         g.FillRectangle(rail,0,0,RailWidth,h);
         AtlasBrand(g,RailWidth,Math.Clamp(LinkTop(0)-95,2,20));
-        AtlasLabel(g,"EXPEDITIONS",new(31,LinkTop(0)-28,145,22),11,Color.FromArgb(175,167,149),2);
         AtlasLabel(g,"TOOLS",new(31,LinkTop(2)-28,145,22),11,Color.FromArgb(175,167,149),2);
-        if(page!=0){
+        if(page!=0 && page!=OverviewPage){
             g.DrawLine(line,16,h-61,RailWidth-16,h-61);
             g.DrawLine(line,RailWidth/2,h-43,RailWidth/2,h-21);
         }
         g.DrawLine(line,x,h-46,x+w,h-46);
         DashText(g,"v"+Application.ProductVersion,new(RailWidth<190?46:60,h-86,RailWidth-67,19),12,Color.FromArgb(153,153,148));
+        if(page==OverviewPage){DrawLanding(g);return;}
         if(page>=2||atlasDetail!=null)return;
-        if(page!=0){DrawStatistics(g,x,w,h);return;}
-        if(winterAtlas)WinterHeader(g,x,w);
-        AtlasTitle(g,"Expedition atlas",new(x,15,w-174,60),w<725?30:37);
+        if(page==1){DrawStatistics(g,x,w,h);return;}
+        AtlasTitle(g,"Expedition atlas",new(x,15,w-294,60),w<725?30:37);
         for(int i=0;i<4;i++)AtlasStat(g,AtlasMetric(i),i);
         foreach(int y in new[]{87,176})g.DrawLine(line,x,y,x+w,y);
         AtlasTitle(g,region<0?"Recent expeditions":Regions[region]+"  ·  Recent expeditions",new(x,RecentTop+5,w-(LastRaidOffset>0?246:135),37),w<740?19:25);

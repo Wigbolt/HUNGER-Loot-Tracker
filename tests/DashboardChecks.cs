@@ -168,17 +168,52 @@ partial class Loot
             orders.Add(key with{Side="sell",Price=ask,Quantity=2,Expires=key.Expires.AddMinutes(ask/12)});
         v.journal.Clear();
         for(int i=0;i<8;i++)v.journal.Add(new Expedition{
-            id="Run-20261216-"+(19-i)+"0000-000-a123",result=i%3==1?"Died":"Extracted",
+            id="Run-"+(i==7?"20261215":"20261216")+"-"+(19-i)+"0000-000-a123",result=i%3==1?"Died":"Extracted",
             value=i%3==1?0:17516-i*1841,seconds=720,party=i%3+1,map=Regions[(i+2)%3]});
         v.RefreshStats();
         v.Opacity=0;
         v.ShowInTaskbar=false;
         v.Show();
+        if(v.page!=OverviewPage || !v.AtlasLinkSelected(0) || v.AtlasLinkSelected(1) ||
+           v.atlasMenu[0].Text!="Overview" || v.atlasMenu[1].Text!="Expeditions")
+            throw new Exception("Launcher must start on Overview");
         foreach(int width in new[]{826,1060,1200,1460,1250}){
             v.ClientSize=new System.Drawing.Size(width,width==1460?900:width==826?572:width==1250?856:760);
             v.journal[0].partial=width==1250;
             v.RefreshStats();
-            v.SelectPage(0);
+            v.atlasMenu[0].PerformClick();
+            if(v.page!=OverviewPage || v.koFi.Visible || v.discord.Visible || v.raidScroll.Visible ||
+               v.reports[0].Visible || v.filterButton.Visible || v.regions[0].Visible || v.sessionNav.Visible ||
+               v.bestLink.Visible || v.shareRecap.Visible || v.endRaid.Visible || v.newRun.Visible ||
+               !v.shortcuts.Visible || !v.helpButton.Visible)
+                throw new Exception("Overview visibility "+width);
+            var landingArea=new Rectangle(v.AtlasLeft,0,v.AtlasWidth,v.ClientSize.Height-46);
+            var reserve=new Rectangle(landingArea.Right-120,0,120,70);
+            foreach(var control in v.landingControls)
+                if(!control.Visible || !landingArea.Contains(control.Bounds) || reserve.IntersectsWith(control.Bounds))
+                    throw new Exception("Overview control layout "+control.Text+" at "+width);
+            if(width==826 && !panelsOnly){
+                v.SetDeveloper(true);
+                if(v.shortcuts.Visible || v.helpButton.Visible || v.atlasMenu[0].Visible ||
+                   !v.endRaid.Visible || !v.newRun.Visible || v.landingSwitch.Visible ||
+                   v.landingDiscord.Visible || v.landingCoffee.Visible)
+                    throw new Exception("Developer controls");
+                v.SetDeveloper(false);
+                if(v.page!=OverviewPage || !v.shortcuts.Visible || !v.helpButton.Visible ||
+                   !v.atlasMenu[0].Visible || v.endRaid.Visible || v.newRun.Visible ||
+                   !v.landingSwitch.Visible || !v.landingDiscord.Visible || !v.landingCoffee.Visible)
+                    throw new Exception("Return from developer controls");
+            }
+            v.reported=true;
+            v.UpdateOverview();
+            if(!v.endRaid.Visible || !reserve.Contains(v.endRaid.Bounds))
+                throw new Exception("Overview end raid slot "+width);
+            v.atlasMenu[1].PerformClick();
+            if(v.page!=0 || !v.AtlasLinkSelected(1) || v.AtlasLinkSelected(0) ||
+               !v.sessionNav.Visible || !v.endRaid.Visible || v.discord.Visible)
+                throw new Exception("Expedition entry "+width);
+            v.reported=false;
+            v.UpdateOverview();
             if(!v.discord.Visible || v.newRun.Visible || v.atlasRows==0)throw new Exception("Atlas visibility");
             if(v.Text!="HUNGER Buddy by Wigbolt" || !v.raidScroll.Visible)throw new Exception("Title or scrollbar");
             if(panelsOnly){
@@ -209,19 +244,44 @@ partial class Loot
             if(v.raidOffset!=0 || v.region!=0 || v.atlasRows==0 || ((RunButton)v.reports[0]).run.map!=Farm)throw new Exception("Map filter");
             v.regions[0].PerformClick();
             if(v.region!=-1)throw new Exception("Clear map");
-            for(int page=0;page<=4;page++){
+            v.sessionNav.PerformClick();
+            if(v.page!=1 || !v.AtlasLinkSelected(1) || v.AtlasLinkSelected(0) ||
+               v.regions[0].Visible || !v.sessionNav.Visible || !v.shareRecap.Visible ||
+               !v.older.Visible || !v.older.Enabled || !v.newer.Visible || v.newer.Enabled)
+                throw new Exception("Session entry "+width);
+            v.older.PerformClick();
+            if(v.Runs.Count!=1 || v.Runs[0]!=v.journal[^1] || !v.newer.Enabled)
+                throw new Exception("Older session "+width);
+            v.newer.PerformClick();
+            v.filter=2;
+            v.LayoutHome();
+            if(v.Runs.Count!=7 || v.matchingRuns.Count!=2 || ((RunButton)v.reports[0]).run.result!="Died")
+                throw new Exception("Session results filter "+width);
+            v.reports[0].PerformClick();
+            if(v.atlasDetail?.SourcePage!=1 || v.sessionNav.Visible || v.shareRecap.Visible)
+                throw new Exception("Report from Session "+width);
+            v.BackToRuns();
+            if(v.page!=1 || v.filter!=2 || !v.sessionNav.Visible || !v.shareRecap.Visible)
+                throw new Exception("Return to Session results "+width);
+            v.sessionNav.PerformClick();
+            if(v.page!=0 || !v.regions[0].Visible || !v.AtlasLinkSelected(1))
+                throw new Exception("Return to Expeditions "+width);
+            for(int page=0;page<=OverviewPage;page++){
                 v.SelectPage(page);
-                if(!v.koFi.Visible || !v.discord.Visible || v.atlasMenu.Length!=8 ||
+                if(v.koFi.Visible!=(page!=OverviewPage) || v.discord.Visible!=(page!=OverviewPage) || v.atlasMenu.Length!=8 ||
                     v.atlasMenu[7].Bottom>v.atlasMenu[3].Top || !v.atlasMenu[7].Visible ||
                     v.shortcuts.Right>=v.helpButton.Left)
                     throw new Exception("Sidebar layout "+width+" page "+page);
+                foreach(var control in v.landingControls)
+                    if(control.Visible!=(page==OverviewPage))throw new Exception("Overview control visibility "+control.Text);
                 if(page==0){
                     if(v.discord.Right!=v.AtlasLeft+v.AtlasWidth || v.discord.Width<150 || v.discord.Bottom>=88 ||
                        v.koFi.Top!=v.helpButton.Top || v.koFi.Right>=v.helpButton.Left ||
-                       v.koFi.Left-v.shortcuts.Right<130 || v.koFi.Text!="Support me on Ko-fi")
-                        throw new Exception("Overview links "+width);
-                }else if(v.discord.Right>v.koFi.Left || v.koFi.Right>v.RailWidth || v.discord.Width<77 ||
-                    v.discord.Top!=v.koFi.Top || v.atlasMenu[5].Bottom+20>v.discord.Top)
+                       v.koFi.Left-v.shortcuts.Right<130 || v.koFi.Text!="Buy me a coffee" ||
+                       v.sessionNav.Right>=v.discord.Left)
+                        throw new Exception("Expedition links "+width);
+                }else if(page!=OverviewPage && (v.discord.Right>v.koFi.Left || v.koFi.Right>v.RailWidth || v.discord.Width<77 ||
+                    v.discord.Top!=v.koFi.Top || v.atlasMenu[5].Bottom+20>v.discord.Top))
                     throw new Exception("Sidebar links "+width+" page "+page);
                 if(page==3 && (v.atlasTrade.Left!=v.RailWidth || v.atlasTrade.Right!=v.ClientSize.Width))
                     throw new Exception("Trading Post has an outer gutter");
@@ -323,7 +383,7 @@ partial class Loot
                 view.ClientSize=size;
                 using var frame=new System.Drawing.Bitmap(size.Width,size.Height);
                 using var g=System.Drawing.Graphics.FromImage(frame);
-                for(int tab=0;tab<3;tab++){
+                foreach(int tab in new[]{OverviewPage,0,1,2}){
                     view.SelectPage(tab);
                     view.PaintHome(g);
                     var cached=view.dashboard;

@@ -83,10 +83,11 @@ partial class Loot {
         }
     }
 
-    Button shareRecap,older,newer;
+    const int OverviewPage=5;
+    Button sessionNav,shareRecap,older,newer;
     readonly Stack<int> newerSessions=new();
     int sessionOffset;
-    int page;
+    int page=OverviewPage;
     Size normalHome;
     Bitmap dashboard;
     List<Expedition> session;
@@ -104,6 +105,7 @@ partial class Loot {
     void CreateNavigation(){
         ThemeFrame(this);
         BuildDashboardTools();
+        sessionNav=ActionButton("View session",0,0,112,delegate { SelectPage(page==0?1:0); });
         shareRecap=ActionButton("Share session",0,0,146,delegate { PreviewSession(); });
         older=ActionButton("Older",0,0,80,delegate {
             if(sessionOffset+session.Count>=journal.Count)return;

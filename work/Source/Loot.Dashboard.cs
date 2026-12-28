@@ -10,8 +10,11 @@ partial class Loot {
     void UpdateOverview()
     {
         if(newRun==null)return;
-        endRaid.Visible=developerMode || (page==0 && (reported || start!=null));
+        bool raidOpen=reported || start!=null;
+        endRaid.Visible=developerMode || ((page is 0 or OverviewPage) && atlasDetail==null && raidOpen);
         newRun.Visible=developerMode;
+        if(discord!=null)
+            discord.Visible=!developerMode && page!=OverviewPage && (page!=0 || atlasDetail==null && !raidOpen);
     }
     void BuildHome()
     {

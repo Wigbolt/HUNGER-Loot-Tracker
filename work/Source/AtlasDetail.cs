@@ -22,7 +22,7 @@ partial class Loot {
         UpdateOverview();
         LayoutHome();
         foreach(RunButton b in reports)if(b.Visible && b.run==run){b.Focus();return;}
-        atlasMenu[page].Focus();
+        atlasMenu[1].Focus();
     }
 
     sealed class AtlasDetail:UserControl {

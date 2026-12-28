@@ -203,6 +203,8 @@ partial class Loot {
                 traders.Update();
                 offers.Update();
                 Update();
+                using var cardPaint=new EraseProbe(traders);
+                using var headerPaint=new EraseProbe(this);
                 UpdateOffers(prices,readState,now+1);
                 CheckShop(traders.TopIndex==top && traders.SelectedIndex==current && offers.Items.Count==3,
                     "timer tick preserves scroll, selection and offers");
@@ -210,6 +212,9 @@ partial class Loot {
                 CheckShop(GetUpdateRect(traders.Handle,out var left,false) && left.left>=digits.Left && left.right<=digits.Right &&
                     GetUpdateRect(Handle,out var right,false) && ResetDigits().Contains(Rectangle.FromLTRB(right.left,right.top,right.right,right.bottom)) &&
                     !GetUpdateRect(offers.Handle,out _,false),"timer damage is restricted to clock digits");
+                traders.Update();
+                Update();
+                CheckShop(cardPaint.Count==0 && headerPaint.Count==0,"countdown repaint must not erase the background");
             }finally{
                 traders.Invalidated-=RecordCards;
                 Invalidated-=RecordPage;
@@ -220,6 +225,16 @@ partial class Loot {
 
         [DllImport("user32.dll")]
         static extern bool GetUpdateRect(IntPtr window,out NativeRect bounds,bool erase);
+
+        sealed class EraseProbe:NativeWindow,IDisposable {
+            public int Count{get;private set;}
+            public EraseProbe(Control control)=>AssignHandle(control.Handle);
+            protected override void WndProc(ref Message message){
+                if(message.Msg==0x14)Count++;
+                base.WndProc(ref message);
+            }
+            public void Dispose()=>ReleaseHandle();
+        }
 
         void CheckRankScroll(){
             var baseline=prices;

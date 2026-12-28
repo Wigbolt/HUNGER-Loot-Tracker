@@ -130,18 +130,21 @@ partial class Loot {
         }
 
         void InvalidateCountdowns(long previous){
-            if(selected?.Until.HasValue==true)Invalidate(ResetDigits());
+            if(selected?.Until.HasValue==true)InvalidateDigits(this,ResetDigits());
             if(shown.Length==0 || !traders.IsHandleCreated)return;
             for(int i=traders.TopIndex;i<shown.Length;i++){
                 var bounds=traders.GetItemRectangle(i);
                 if(bounds.Top>=traders.ClientSize.Height)break;
                 if(shown[i].Until is not long until || ShortClock(until-previous)==ShortClock(until-now))continue;
-                var digits=Rectangle.Intersect(traders.ClientRectangle,TraderTextBounds(shown[i],bounds).Digits);
-                if(digits.Width>0 && digits.Height>0){
-                    var rect=new NativeRect{left=digits.Left,top=digits.Top,right=digits.Right,bottom=digits.Bottom};
-                    InvalidateRect(traders.Handle,in rect,false);
-                }
+                InvalidateDigits(traders,Rectangle.Intersect(traders.ClientRectangle,TraderTextBounds(shown[i],bounds).Digits));
             }
+        }
+
+        static void InvalidateDigits(Control control,Rectangle digits){
+            if(!control.IsHandleCreated || digits.Width<=0 || digits.Height<=0)return;
+            // Timer frames replace the text in place without a separate background erase.
+            var rect=new NativeRect{left=digits.Left,top=digits.Top,right=digits.Right,bottom=digits.Bottom};
+            InvalidateRect(control.Handle,in rect,false);
         }
 
         [DllImport("user32.dll")]

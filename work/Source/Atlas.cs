@@ -30,12 +30,12 @@ partial class Loot {
     const TextFormatFlags AtlasFlags=TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|
         TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis;
     static void AtlasText(Graphics g,string text,Rectangle rect,int px,Color ink,bool centered=false){
-        using var font=new Font("Segoe UI",px,FontStyle.Bold,GraphicsUnit.Pixel);
+        using var font=UiFont.Pixels(px,UiFont.Weight.Bold);
         TextRenderer.DrawText(g,text,font,rect,ink,AtlasFlags|(centered?TextFormatFlags.HorizontalCenter:0));
     }
     // WinForms labels have no letter spacing. Measure the short captions at their actual pixel size.
     static void AtlasLabel(Graphics g,string text,Rectangle rect,int px,Color ink,float spacing){
-        using var font=new Font("Segoe UI Semibold",px,GraphicsUnit.Pixel);
+        using var font=UiFont.Pixels(px,UiFont.Weight.Semibold);
         var widths=new int[text.Length];
         int total=0;
         for(int i=0;i<text.Length;i++){
@@ -55,7 +55,7 @@ partial class Loot {
         int first=amount>=10000?0:amount>=100?1:2;
         string Part(int i)=>(gain && amount>0 && i==first?"+ ":"")+parts[i];
         for(;;px--){
-            using var font=new Font(bold?"Segoe UI":"Segoe UI Semibold",px*textScale,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+            using var font=UiFont.Pixels(px*textScale,bold?UiFont.Weight.Bold:UiFont.Weight.Semibold);
             bool tight=tint.HasValue && area.Width<135;
             int coin=Math.Min(px,tight?11:bold?19:16),gap=tight?4:Math.Min(12,px/2+3),width=-gap,pad=tight?2:5;
             if(compact){coin=Math.Max(10,px*9/10);gap=Math.Max(3,px/4);width=-gap;pad=2;}
@@ -133,7 +133,7 @@ partial class Loot {
         g.Restore(state);
     }
     static void AtlasTitle(Graphics g,string text,Rectangle rect,int px){
-        using var font=new Font("Palatino Linotype",px,FontStyle.Bold,GraphicsUnit.Pixel);
+        using var font=UiFont.Pixels(px,UiFont.Weight.Bold);
         TextRenderer.DrawText(g,text,font,rect,AtlasPaper,TextFormatFlags.NoPadding|
             TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis);
     }

@@ -2,7 +2,6 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 partial class Loot {
@@ -41,11 +40,11 @@ partial class Loot {
             return path;
         }
 
-        void Round(Graphics g,Rectangle bounds,int radius,Color fill,Color stroke){
+        void Round(Graphics g,Rectangle bounds,int radius,Color fill,Color stroke,int strokeWidth=1){
             if(bounds.Width<2 || bounds.Height<2)return;
             using var path=Rounded(bounds,radius);
             using var background=new SolidBrush(fill);
-            using var line=new Pen(stroke);
+            using var line=new Pen(stroke,strokeWidth);
             var old=g.SmoothingMode;
             g.SmoothingMode=SmoothingMode.AntiAlias;
             g.FillPath(background,path);
@@ -67,24 +66,28 @@ partial class Loot {
             var row=e.Bounds;
             var (face,name,digits)=TraderTextBounds(trader,row);
             bool active=(e.State&DrawItemState.Selected)!=0;
-            long? seconds=Remaining(trader);
-            var ink=active || seconds is <=900?Accent:Soft;
-            string clock=seconds is long s?ShortClock(s):"—";
-            if(digits.Contains(NativePaintBounds(g,row))){
-                using var buffer=BufferedGraphicsManager.Current.Allocate(g,digits);
-                buffer.Graphics.ResetTransform();
-                buffer.Graphics.Clear(active?ActiveInk:PanelInk);
-                TextAt(buffer.Graphics,clock,new Rectangle(Point.Empty,digits.Size),13,ink,align:TextFormatFlags.Right);
-                buffer.Render();
-                return;
-            }
+            bool showKeyboardFocus=(e.State&(DrawItemState.Focus|DrawItemState.NoFocusRect))==DrawItemState.Focus;
             using(var clear=new SolidBrush(Ink))g.FillRectangle(clear,row);
             row.Height-=Px(6);
-            Round(g,row,5,active?ActiveInk:PanelInk,active?Accent:Rule);
+            Round(g,row,5,active?ActiveInk:PanelInk,active || showKeyboardFocus?Accent:Rule,showKeyboardFocus?Px(2):1);
             DrawPortrait(g,trader.Vendor,face,active);
             TextAt(g,trader.Vendor,name,14,active?Accent:Paper,UiFont.Weight.Semibold,wrap:true);
-            TextAt(g,clock,digits,13,ink,align:TextFormatFlags.Right);
-            if((e.State&DrawItemState.Focus)!=0)FocusRing(g,row);
+            DrawTraderClock(g,trader,digits,active);
+        }
+
+        void DrawTraderClock(Graphics g,ShopTrader trader,Rectangle digits,bool active){
+            long? seconds=Remaining(trader);
+            TextAt(g,seconds is long s?ShortClock(s):"—",digits,13,active || seconds is <=900?Accent:Soft,
+                align:TextFormatFlags.Right);
+        }
+
+        void DrawTraderClockPatch(Graphics g,ShopTrader trader,Rectangle digits,Rectangle visible,bool active){
+            using var buffer=BufferedGraphicsManager.Current.Allocate(g,visible);
+            buffer.Graphics.ResetTransform();
+            buffer.Graphics.Clear(active?ActiveInk:PanelInk);
+            digits.Offset(-visible.X,-visible.Y);
+            DrawTraderClock(buffer.Graphics,trader,digits,active);
+            buffer.Render();
         }
 
         (Rectangle Face,Rectangle Name,Rectangle Digits) TraderTextBounds(ShopTrader trader,Rectangle row){
@@ -102,29 +105,6 @@ partial class Loot {
                 digits.Y=row.Bottom-digits.Height-Px(5);
             }
             return (face,name,digits);
-        }
-
-        [DllImport("gdi32.dll")]
-        static extern int GetClipBox(IntPtr device,out NativeRect bounds);
-        [DllImport("gdi32.dll")]
-        static extern int SaveDC(IntPtr device);
-        [DllImport("gdi32.dll")]
-        static extern bool RestoreDC(IntPtr device,int saved);
-        [DllImport("gdi32.dll")]
-        static extern int IntersectClipRect(IntPtr device,int left,int top,int right,int bottom);
-
-        static Rectangle NativePaintBounds(Graphics g,Rectangle row){
-            IntPtr device=g.GetHdc();
-            int saved=0;
-            try{
-                // A native paint can contain the disjoint clock regions of several rows.
-                saved=SaveDC(device);
-                if(saved==0 || IntersectClipRect(device,row.Left,row.Top,row.Right,row.Bottom)<=1)return Rectangle.Empty;
-                return GetClipBox(device,out var rect)>1?Rectangle.FromLTRB(rect.left,rect.top,rect.right,rect.bottom):Rectangle.Empty;
-            }finally{
-                if(saved!=0)RestoreDC(device,saved);
-                g.ReleaseHdc(device);
-            }
         }
 
         static void DrawPortrait(Graphics g,string vendor,Rectangle face,bool selected){

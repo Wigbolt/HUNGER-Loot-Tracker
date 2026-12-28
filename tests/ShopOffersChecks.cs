@@ -199,6 +199,7 @@ partial class Loot {
                 CheckShop(offers.Items.Count==3 && !emptyTitle.Visible,"show only the three offers for White Hat Crone");
                 CheckClearedFooter(frame,pageDamage,oldFooter,"Hector to three offers");
                 if(previews!=null)SaveAtlasFrame(view,previews,"shop-crone-1254");
+                CheckShop(traders.Focus() && traders.Focused,"trader countdown fixture needs real list focus");
                 int top=traders.TopIndex, current=traders.SelectedIndex;
                 var hovered=traders.GetItemRectangle(current);
                 var mouse=(IntPtr)(((hovered.Top+hovered.Height/2)<<16)+16);
@@ -209,26 +210,21 @@ partial class Loot {
                 Update();
                 using var cardPaint=new EraseProbe(traders);
                 using var headerPaint=new EraseProbe(this);
-                UpdateOffers(prices,readState,now+1);
+                int rowPaints=0;
+                void CountTraderPaint(object sender,DrawItemEventArgs e)=>rowPaints++;
+                traders.DrawItem+=CountTraderPaint;
+                try{
+                    UpdateOffers(prices,readState,now+1);
+                    CheckShop(!GetUpdateRect(traders.Handle,out _,false),"timer must not invalidate the focused trader list");
+                    traders.Update();
+                }finally{traders.DrawItem-=CountTraderPaint;}
                 CheckShop(traders.TopIndex==top && traders.SelectedIndex==current && offers.Items.Count==3,
                     "timer tick preserves scroll, selection and offers");
-                var digits=TraderTextBounds(selected,traders.GetItemRectangle(current)).Digits;
-                CheckShop(GetUpdateRect(traders.Handle,out var left,false) && left.left>=digits.Left && left.right<=digits.Right &&
-                    GetUpdateRect(Handle,out var right,false) && ResetDigits().Contains(Rectangle.FromLTRB(right.left,right.top,right.right,right.bottom)) &&
-                    !GetUpdateRect(offers.Handle,out _,false),"timer damage is restricted to clock digits");
-                int buffered=0;
-                void CheckTimerClip(object sender,DrawItemEventArgs e){
-                    var clip=NativePaintBounds(e.Graphics,e.Bounds);
-                    if(clip.IsEmpty)return;
-                    var clock=TraderTextBounds(shown[e.Index],e.Bounds).Digits;
-                    CheckShop(clock.Contains(clip),"simultaneous countdowns must still buffer each row separately");
-                    buffered++;
-                }
-                traders.DrawItem+=CheckTimerClip;
-                try{traders.Update();}
-                finally{traders.DrawItem-=CheckTimerClip;}
+                CheckShop(GetUpdateRect(Handle,out var right,false) &&
+                    ResetDigits().Contains(Rectangle.FromLTRB(right.left,right.top,right.right,right.bottom)) &&
+                    !GetUpdateRect(offers.Handle,out _,false),"header timer damage is restricted to clock digits");
                 Update();
-                CheckShop(buffered>=2,"hovered timer fixture must draw multiple clock rectangles");
+                CheckShop(rowPaints==0 && traders.Focused,"timer must preserve focus without drawing native list rows");
                 CheckShop(cardPaint.Count==0 && headerPaint.Count==0,"countdown repaint must not erase the background");
             }finally{
                 traders.Invalidated-=RecordCards;

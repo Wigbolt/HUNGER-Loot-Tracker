@@ -126,17 +126,24 @@ partial class Loot {
                 UpdateFeedback();
                 Invalidate();
             }
-            if(previous!=seconds && !changed && !expiry)InvalidateCountdowns(previous);
+            if(previous!=seconds && !changed && !expiry)UpdateCountdowns(previous);
         }
 
-        void InvalidateCountdowns(long previous){
+        void UpdateCountdowns(long previous){
             if(selected?.Until.HasValue==true)InvalidateDigits(this,ResetDigits());
-            if(shown.Length==0 || !traders.IsHandleCreated)return;
+            if(shown.Length==0 || !traders.Visible || !traders.IsHandleCreated)return;
+            // Clock ticks must not send the native list through its focused-row paint cycle.
+            // Normal draws always reconstruct the current text from the same clock state.
+            using var surface=traders.CreateGraphics();
+            int selectedIndex=traders.SelectedIndex;
             for(int i=traders.TopIndex;i<shown.Length;i++){
                 var bounds=traders.GetItemRectangle(i);
                 if(bounds.Top>=traders.ClientSize.Height)break;
-                if(shown[i].Until is not long until || ShortClock(until-previous)==ShortClock(until-now))continue;
-                InvalidateDigits(traders,Rectangle.Intersect(traders.ClientRectangle,TraderTextBounds(shown[i],bounds).Digits));
+                var trader=shown[i];
+                if(trader.Until is not long until || ShortClock(until-previous)==ShortClock(until-now))continue;
+                var digits=TraderTextBounds(trader,bounds).Digits;
+                var visible=Rectangle.Intersect(traders.ClientRectangle,digits);
+                if(visible.Width>0 && visible.Height>0)DrawTraderClockPatch(surface,trader,digits,visible,i==selectedIndex);
             }
         }
 

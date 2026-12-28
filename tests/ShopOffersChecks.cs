@@ -200,6 +200,10 @@ partial class Loot {
                 CheckClearedFooter(frame,pageDamage,oldFooter,"Hector to three offers");
                 if(previews!=null)SaveAtlasFrame(view,previews,"shop-crone-1254");
                 int top=traders.TopIndex, current=traders.SelectedIndex;
+                var hovered=traders.GetItemRectangle(current);
+                var mouse=(IntPtr)(((hovered.Top+hovered.Height/2)<<16)+16);
+                AtlasTestMessage(traders.Handle,0x200,IntPtr.Zero,mouse);
+                AtlasTestMessage(traders.Handle,0x2a1,IntPtr.Zero,mouse);
                 traders.Update();
                 offers.Update();
                 Update();
@@ -212,8 +216,19 @@ partial class Loot {
                 CheckShop(GetUpdateRect(traders.Handle,out var left,false) && left.left>=digits.Left && left.right<=digits.Right &&
                     GetUpdateRect(Handle,out var right,false) && ResetDigits().Contains(Rectangle.FromLTRB(right.left,right.top,right.right,right.bottom)) &&
                     !GetUpdateRect(offers.Handle,out _,false),"timer damage is restricted to clock digits");
-                traders.Update();
+                int buffered=0;
+                void CheckTimerClip(object sender,DrawItemEventArgs e){
+                    var clip=NativePaintBounds(e.Graphics,e.Bounds);
+                    if(clip.IsEmpty)return;
+                    var clock=TraderTextBounds(shown[e.Index],e.Bounds).Digits;
+                    CheckShop(clock.Contains(clip),"simultaneous countdowns must still buffer each row separately");
+                    buffered++;
+                }
+                traders.DrawItem+=CheckTimerClip;
+                try{traders.Update();}
+                finally{traders.DrawItem-=CheckTimerClip;}
                 Update();
+                CheckShop(buffered>=2,"hovered timer fixture must draw multiple clock rectangles");
                 CheckShop(cardPaint.Count==0 && headerPaint.Count==0,"countdown repaint must not erase the background");
             }finally{
                 traders.Invalidated-=RecordCards;

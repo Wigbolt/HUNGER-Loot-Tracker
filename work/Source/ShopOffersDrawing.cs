@@ -70,7 +70,7 @@ partial class Loot {
             long? seconds=Remaining(trader);
             var ink=active || seconds is <=900?Accent:Soft;
             string clock=seconds is long s?ShortClock(s):"—";
-            if(digits.Contains(NativePaintBounds(g))){
+            if(digits.Contains(NativePaintBounds(g,row))){
                 using var buffer=BufferedGraphicsManager.Current.Allocate(g,digits);
                 buffer.Graphics.ResetTransform();
                 buffer.Graphics.Clear(active?ActiveInk:PanelInk);
@@ -106,12 +106,25 @@ partial class Loot {
 
         [DllImport("gdi32.dll")]
         static extern int GetClipBox(IntPtr device,out NativeRect bounds);
+        [DllImport("gdi32.dll")]
+        static extern int SaveDC(IntPtr device);
+        [DllImport("gdi32.dll")]
+        static extern bool RestoreDC(IntPtr device,int saved);
+        [DllImport("gdi32.dll")]
+        static extern int IntersectClipRect(IntPtr device,int left,int top,int right,int bottom);
 
-        static Rectangle NativePaintBounds(Graphics g){
+        static Rectangle NativePaintBounds(Graphics g,Rectangle row){
             IntPtr device=g.GetHdc();
+            int saved=0;
             try{
+                // A native paint can contain the disjoint clock regions of several rows.
+                saved=SaveDC(device);
+                if(saved==0 || IntersectClipRect(device,row.Left,row.Top,row.Right,row.Bottom)<=1)return Rectangle.Empty;
                 return GetClipBox(device,out var rect)>1?Rectangle.FromLTRB(rect.left,rect.top,rect.right,rect.bottom):Rectangle.Empty;
-            }finally{g.ReleaseHdc(device);}
+            }finally{
+                if(saved!=0)RestoreDC(device,saved);
+                g.ReleaseHdc(device);
+            }
         }
 
         static void DrawPortrait(Graphics g,string vendor,Rectangle face,bool selected){

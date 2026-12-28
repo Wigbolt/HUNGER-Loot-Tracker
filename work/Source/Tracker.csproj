@@ -31,6 +31,7 @@
     <EmbeddedResource Include="$(IntermediateOutputPath)crafting.br" Condition="Exists('crafting.json')" LogicalName="crafting"/>
     <EmbeddedResource Include="$(IntermediateOutputPath)skins.br" Condition="Exists('skins.json')" LogicalName="skins"/>
     <EmbeddedResource Include="$(IntermediateOutputPath)catalog.br" LogicalName="catalog"/>
+    <EmbeddedResource Include="CharacterPortraits/*.jpg" LogicalName="character-%(Filename)"/>
     <EmbeddedResource Include="guide.dat;eyes.dat;digits.dat;currency.dat;finds.dat;chateau.jpg;maps.dat;wordmark.dat;notification.wav;trader.dat;trader90.dat">
       <LogicalName>%(Filename)</LogicalName>
     </EmbeddedResource>

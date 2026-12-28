@@ -11,6 +11,7 @@ The HUNGER Buddy Community License 1.0 grant covers Wigbolt's original program c
 | `work/Source/finds.dat` | Item thumbnails packed for report previews from the local game icon collection. The archive maps names to PNG data. |
 | `work/Source/currency.dat` | Display icons adapted from a user-supplied screenshot of World of Warcraft currency. World of Warcraft is a trademark of Blizzard Entertainment. |
 | `work/Source/coins.png`, `digits.dat`, `eyes.dat` | Coin sprites and recognition samples derived from game screenshots. |
+| `work/Source/CharacterPortraits/*.jpg` | Eva, Gabriel, Hugo, Marie, Otto and Serine default portraits from the [HUNGER Companion character roster](https://hunger-companion.com/characters), cropped and reduced to 216 × 288 pixels for the character picker. Otto is listed as Abel in the source filename. The character artwork belongs to the HUNGER rights holders. |
 | `work/Source/chateau.png`, `chateau.jpg` | Generated château illustration and its compact JPEG for the launcher and reports. |
 | `work/Source/Tracker.ico` | Skull emblem adapted from a supplied image for the Windows icon. |
 | `work/Source/wordmark.dat` | HUNGER Buddy lettering rendered in [Manrope](https://fonts.google.com/specimen/Manrope) by Mikhail Sharanda. Only the rendered artwork is embedded. |

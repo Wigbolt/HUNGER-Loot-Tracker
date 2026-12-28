@@ -11,7 +11,7 @@ class RaidChecks
     static int Main(string[] args)
     {
         if(args is ["--character-profiles"]){Loot.CheckCharacterProfiles();return 0;}
-        if(args is ["--character-profile-relay",var id])return Loot.RelayCharacterRestart(id);
+        if(args is ["--character-profile-relay",var operation,var hero])return Loot.RelayCharacterRestart(operation,hero);
         if(args.Length==4 && args[0]=="--switch-character")return Loot.CheckRestartedCharacter(args);
         if(args.Length==1 && args[0]=="--raid-persistence")return Loot.RaidPersistenceChecks.Main();
         if(args.Length==1 && args[0]=="--price-cycles"){Loot.CheckInventoryPriceCycles();return 0;}

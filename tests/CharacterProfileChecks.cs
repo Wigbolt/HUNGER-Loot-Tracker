@@ -10,6 +10,8 @@ using System.Windows.Forms;
 
 partial class Loot {
     const string CharacterFixtureRoot="HB_TEST_CHARACTER_ROOT";
+    const string CharacterFixtureHero="HB_TEST_CHARACTER_HERO";
+    const string CharacterFixtureValue="HB_TEST_CHARACTER_VALUE";
     const string CharacterRelay="--character-profile-relay";
     const string CharacterFixtureRaid="Run-20261228-aaaa";
 
@@ -29,43 +31,96 @@ partial class Loot {
             string root=fixture.FullName;
             string registry=Path.Combine(root,"characters.json");
             var original=CharacterProfiles.Load(root);
-            CheckProfile(original.DataRoot==root && original.Active.Name=="Main" &&
-                !File.Exists(registry),"Legacy data should remain in place on first launch.");
+            CheckProfile(original.DataRoot==root && original.Active==null && original.Profiles.Count==0 &&
+                !File.Exists(registry),"Legacy data should remain unassigned on first launch.");
             SaveCharacterFixture(root,7,"Second",2);
-            SetupStore.Save(Path.Combine(root,"quick-setup.json"),new SetupOptions {Sound=false});
+            string prefs=Path.Combine(root,"quick-setup.json");
+            SetupStore.Save(prefs,new SetupOptions {Sound=false});
             UserData.Write(Path.Combine(root,"TraderCommunity","participation.txt"),"0");
 
-            var added=original.Add("Alt / 夜",out var alternate);
-            CheckProfile(added.NameError("ALT / 夜")!=null &&
-                added.NameError(new string('m',CharacterProfiles.NameLimit+1))!=null,"Invalid names accepted.");
-            var renamed=added.Rename(alternate.Id,new string('W',CharacterProfiles.NameLimit));
-            CheckProfile(CharacterProfiles.Load(root).Profiles.Single(p=>p.Id==alternate.Id).Name.Length==
-                CharacterProfiles.NameLimit,"Renaming changed the ID or truncated the name.");
-            CheckProfile(renamed.Active.Id==CharacterProfiles.LegacyId,"Adding and renaming should keep the active selection.");
+            var first=original.Save(original.Add("Hugo"));
+            CheckProfile(first.Active is {Id:CharacterProfiles.LegacyId,Name:"Hugo"} && first.DataRoot==root,
+                "The first hero did not claim legacy data in place.");
+            try { first.Add("Hugo");throw new Exception("A used hero accepted a second slot."); }
+            catch(InvalidOperationException){}
+            try { first.Add("Main");throw new Exception("An unknown hero accepted a slot."); }
+            catch(ArgumentException){}
+            string initialRegistry=File.ReadAllText(registry);
+            using(var locked=File.Open(prefs,FileMode.Open,FileAccess.Read,FileShare.None))
+                RestartFixture(root,"add","Eva","Eva",-1);
+            CheckProfile(File.ReadAllText(registry)==initialRegistry,"Locked preferences changed the selected hero.");
 
-            string alternateRoot=Path.Combine(root,"Characters",alternate.Id);
-            CheckProfile(!Directory.Exists(alternateRoot),"Adding a character copied existing data.");
-            RestartFixture(root,alternate.Id);
-            CheckProfile(CharacterProfiles.Load(root).DataRoot==alternateRoot,"Active alternate was not remembered.");
+            RestartFixture(root,"add","Eva","Eva",0);
+            var alternate=CharacterProfiles.Load(root);
+            string alternateRoot=alternate.DataRoot;
+            CheckProfile(alternate.Active.Name=="Eva" && alternateRoot!=root &&
+                alternate.Profiles.Select(p=>p.Name).SequenceEqual(new[]{"Hugo","Eva"}),"Hero order changed.");
             SaveCharacterFixture(alternateRoot,11,"Main",4);
-            RestartFixture(root,CharacterProfiles.LegacyId);
-            RestartFixture(root,alternate.Id);
-            CheckProfile(UserData.ReadJson<Storage>(Path.Combine(root,"general-storage.json")).Vendor==7,
-                "Alternate writes reached the legacy stash.");
+            RestartFixture(root,"select","Hugo","Hugo",7);
+            RestartFixture(root,"add","Serine","Serine",0);
+            RestartFixture(root,"select","Eva","Eva",11);
+            RestartFixture(root,"remove","Eva","Hugo",7);
+            var current=CharacterProfiles.Load(root);
+            var removed=current.Save(current.Remove("Serine"));
+            CheckProfile(removed.Active==current.Active && removed.Profiles.Single().Name=="Hugo",
+                "Deleting an inactive hero changed the current selection.");
+            RestartFixture(root,"remove","Hugo","",0);
+            var vacant=CharacterProfiles.Load(root);
+            CheckProfile(vacant.Active==null && vacant.DataRoot!=root && vacant.DataRoot!=alternateRoot &&
+                vacant.Profiles.Count==0 && !File.Exists(Path.Combine(vacant.DataRoot,"general-storage.json")),
+                "Deleting the last hero did not create an empty unassigned data root.");
+            CheckProfile(UserData.ReadJson<Storage>(Path.Combine(root,"general-storage.json")).Vendor==7 &&
+                UserData.ReadJson<Storage>(Path.Combine(alternateRoot,"general-storage.json")).Vendor==11,
+                "Deleting a legacy or alternate hero destroyed its archive.");
+            var fresh=vacant.Save(vacant.Add("Eva"));
+            CheckProfile(fresh.Active.Name=="Eva" && fresh.ActiveId==vacant.ActiveId &&
+                fresh.ActiveId!=alternate.ActiveId && !File.Exists(Path.Combine(fresh.DataRoot,"general-storage.json")),
+                "Adding a deleted hero reattached retired data or changed the empty root.");
 
             string saved=File.ReadAllText(registry);
             using(var locked=File.Open(registry,FileMode.Open,FileAccess.Read,FileShare.None))
                 CheckWrongCharacterRejected(root);
             UserData.Write(registry,"{");
             CheckWrongCharacterRejected(root);
-            UserData.Write(registry,saved.Replace("\"ActiveId\":\""+alternate.Id+"\"","\"ActiveId\":\"missing\""));
+            UserData.Write(registry,saved.Replace("\"Version\":2","\"Version\":1"));
             CheckWrongCharacterRejected(root);
-            UserData.Write(registry,saved.Replace(alternate.Id,"../escape"));
+            UserData.Write(registry,saved.Replace(fresh.ActiveId,"../escape"));
+            CheckWrongCharacterRejected(root);
+            UserData.Write(registry,saved.Replace(fresh.ActiveId,alternate.ActiveId));
             CheckWrongCharacterRejected(root);
             File.Delete(registry);
             CheckWrongCharacterRejected(root);
+            CheckDeliberateStashRetry(root);
         } finally { fixture.Delete(true); }
-        Console.WriteLine("PASS character restart, legacy paths, isolated personal data, and invalid selection");
+        Console.WriteLine("PASS fixed character roster, first legacy claim, guarded restart, offline archives and fresh reselection");
+    }
+
+    static void CheckDeliberateStashRetry(string root){
+        string path=Path.Combine(root,"stash-retry.json");
+        var old=new Storage {Used=1,Capacity=3,Slots=new(){[1]=new("Flour",1,1)}};
+        var next=new Storage {Used=1,Capacity=3,Slots=new(){[1]=new("Flour",1,2)}};
+        var writer=new HubPerformance();
+        UserData.SaveJson(path,old);
+        foreach(bool complete in new[]{true,false}){
+            next.Used=complete?1:2;
+            var save=new StorageSave(path,next,false,null);
+            long now=0;
+            using(var locked=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.Read)){
+                save.Queue(writer);
+                writer.Drain();
+                for(int attempt=0;attempt<3;attempt++){
+                    save.Retry(writer,now+=20000);
+                    writer.Drain();
+                }
+            }
+            save.Retry(writer,now+=20000);
+            writer.Drain();
+            CheckProfile(save.Status==StorageSave.State.Failed,"Automatic stash retries exceeded their budget.");
+            save.Retry(writer,now,immediate:true);
+            writer.Drain();
+            CheckProfile(save.Status==(complete?StorageSave.State.Saved:StorageSave.State.Failed),
+                "A deliberate attempt failed to recover a complete snapshot or retried a partial one.");
+        }
     }
 
     static void SaveCharacterFixture(string root,int value,string trader,int rank){
@@ -86,32 +141,46 @@ partial class Loot {
         UserData.Write(Path.Combine(root,"Logs",CharacterFixtureRaid+".txt"),"  VALUE NOTE  "+value);
     }
 
-    static void RestartFixture(string root,string id){
-        string marker=Path.Combine(root,"restarted-"+id);
-        string released=Path.Combine(root,"released-"+id);
+    static void RestartFixture(string root,string operation,string hero,string expectedHero,int value){
+        string marker=Path.Combine(root,"replacement-started");
+        string released=Path.Combine(root,"replacement-released");
         File.Delete(marker);
         File.Delete(released);
         var info=new ProcessStartInfo(Application.ExecutablePath){
             UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true
         };
         info.ArgumentList.Add(CharacterRelay);
-        info.ArgumentList.Add(id);
+        info.ArgumentList.Add(operation);
+        info.ArgumentList.Add(hero);
         info.Environment[CharacterFixtureRoot]=root;
+        info.Environment[CharacterFixtureHero]=expectedHero;
+        info.Environment[CharacterFixtureValue]=value.ToString();
         using var relay=Process.Start(info);
         try {
             string ready=relay.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(15)).GetAwaiter().GetResult();
-            CheckProfile(ready=="ready","Could not commit character handoff.");
+            CheckProfile(ready==(value<0?"blocked":"ready"),"Character handoff reached the wrong outcome.");
             CheckProfile(!SpinWait.SpinUntil(()=>File.Exists(released),TimeSpan.FromMilliseconds(300)) &&
-                !relay.HasExited,"Child opened profile before parent exited.");
+                (value<0 || !relay.HasExited),"Child opened profile before parent exited.");
         } finally { relay.StandardInput.Close(); }
         CheckProfile(relay.WaitForExit(15000) && relay.ExitCode==0,"Restart parent did not exit.");
-        CheckProfile(SpinWait.SpinUntil(()=>File.Exists(marker),TimeSpan.FromSeconds(15)),
+        if(value>=0)CheckProfile(SpinWait.SpinUntil(()=>File.Exists(marker),TimeSpan.FromSeconds(15)),
             "Restart child did not open selected fixture.");
     }
 
-    internal static int RelayCharacterRestart(string id){
+    internal static int RelayCharacterRestart(string operation,string hero){
         var profiles=CharacterProfiles.Load(Path.GetDirectoryName(positionFile));
-        StartCharacterRestart(Application.ExecutablePath,id,()=>profiles.Select(id));
+        var target=operation switch {
+            "add"=>profiles.Add(hero),
+            "select"=>profiles.Select(hero),
+            "remove"=>profiles.Remove(hero),
+            _=>throw new ArgumentException("Unknown fixture operation.")
+        };
+        try {
+            StartCharacterRestart(Application.ExecutablePath,target.ActiveId,()=>SaveCharacterSelection(profiles,target));
+        } catch(IOException) when(Environment.GetEnvironmentVariable(CharacterFixtureValue)=="-1"){
+            Console.WriteLine("blocked");
+            return 0;
+        }
         Console.WriteLine("ready");
         Console.ReadLine();
         return 0;
@@ -121,29 +190,32 @@ partial class Loot {
         string id=WaitForCharacterParent(args);
         if(id==null)return 1;
         string root=Path.GetDirectoryName(positionFile);
-        UserData.Write(Path.Combine(root,"released-"+id),"released");
+        UserData.Write(Path.Combine(root,"replacement-released"),"released");
         Init();
         LoadDigits();
         CheckProfile(LoadTrackerState(id,false),"Replacement could not read selected character.");
         bool legacy=id==CharacterProfiles.LegacyId;
         string expected=legacy?root:Path.Combine(root,"Characters",id);
+        string hero=Environment.GetEnvironmentVariable(CharacterFixtureHero)??"";
+        int value=int.Parse(Environment.GetEnvironmentVariable(CharacterFixtureValue));
         using var tracker=new Loot();
         try {
+            bool matchingLog=hero.Length==0?tracker.logFile==null:
+                Path.GetDirectoryName(tracker.logFile)==Path.Combine(expected,"Logs");
             CheckProfile(tracker.reportFolder==Path.Combine(expected,"Reports") &&
-                Path.GetDirectoryName(tracker.logFile)==Path.Combine(expected,"Logs") &&
+                matchingLog &&
                 sessionDir.Value.StartsWith(Path.Combine(expected,"Logs","Sessions")+Path.DirectorySeparatorChar),
                 "Logs and reports diverged from selected character.");
             CheckProfile(!setup.Sound && tracker.Pilot.Configured && tracker.Pilot.Mode==0 &&
                 SetupPath==Path.Combine(root,"quick-setup.json"),"App preferences or public consent switched with character.");
-            CheckProfile(tracker.ActiveCharacterName==(legacy?"Main":new string('W',CharacterProfiles.NameLimit)),
-                "Displayed character does not match the saved name.");
-            int value=legacy?7:11;
-            if(!legacy && !File.Exists(Storage.FileName)){
+            CheckProfile(tracker.ActiveCharacterName==hero && tracker.NeedsCharacter==(hero.Length==0),
+                "Displayed hero does not match the saved selection.");
+            if(value==0){
                 CheckProfile(tracker.storage.Capacity==0 && tracker.weaponStorage.Capacity==0 &&
                     tracker.journal.Count==0 && wishes.Count==0 &&
                     TraderJournal.Load(tracker.HistoryDirectory,out _).Length==0,"Fresh character inherited personal data.");
             }else{
-                CheckProfile(tracker.storage is { } storage && storage.Vendor==value && storage.History.Single().Vendor==value &&
+                CheckProfile(tracker.storage.Vendor==value && tracker.storage.History.Single().Vendor==value &&
                     tracker.weaponStorage.Vendor==value && tracker.weaponStorage.History.Single().Vendor==value &&
                     wishes["Flour"].Crafts==value,"Stash, history or wishlist read the wrong character.");
                 var raid=tracker.journal.Single();
@@ -155,6 +227,11 @@ partial class Loot {
                     "Trader selection, ranks or history read the wrong character.");
             }
             CheckProfile(!tracker.CharacterSwitchBlocked,"Idle launch blocked switching.");
+            var now=DateTime.UtcNow;
+            tracker.cycle.Observe(EntrySignal.Queue,true,now);
+            tracker.cycle.Observe(EntrySignal.Queue,true,now.AddMilliseconds(120));
+            CheckProfile(tracker.CharacterSwitchBlocked,"A pending raid queue allowed switching.");
+            tracker.cycle=new();
             tracker.start=new();
             CheckProfile(tracker.CharacterSwitchBlocked,"Active raid allowed switching.");
             tracker.reported=true;
@@ -164,7 +241,7 @@ partial class Loot {
             tracker.pilot?.Dispose();
             tracker.hubPerf.Drain();
         }
-        UserData.Write(Path.Combine(root,"restarted-"+id),"started");
+        UserData.Write(Path.Combine(root,"replacement-started"),"started");
         return 0;
     }
 }

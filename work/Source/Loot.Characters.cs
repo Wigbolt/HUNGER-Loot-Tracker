@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: LicenseRef-HUNGER-Buddy-Community-1.0
 using System;
 using System.Diagnostics;
-using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Windows.Forms;
 
 partial class Loot {
     static CharacterProfiles characters;
+    internal static readonly string[] CharacterRoster=CharacterProfiles.Roster.ToArray();
     static string CharacterRoot=>characters?.DataRoot??Path.GetDirectoryName(positionFile);
-    internal string ActiveCharacterName=>characters?.Active.Name??CharacterProfiles.DefaultName;
+    internal bool NeedsCharacter=>characters is {Active:null};
+    internal string[] CharacterNames=>characters?.Profiles.Select(profile=>profile.Name).ToArray()??[];
+    internal string ActiveCharacterName=>characters?.Active?.Name??"";
 
     static bool CharacterFileError(Exception e)=>e is IOException or UnauthorizedAccessException or
         InvalidDataException or JsonException or System.Security.SecurityException;
@@ -18,7 +21,7 @@ partial class Loot {
     static bool LoadCharacters(string expectedId,bool interactive){
         try {
             var next=CharacterProfiles.Load(Path.GetDirectoryName(positionFile));
-            if(expectedId!=null && next.Active.Id!=expectedId)
+            if(expectedId!=null && next.ActiveId!=expectedId)
                 throw new InvalidDataException("Character selection changed during restart.");
             next.PrepareActiveDirectory();
             characters=next;
@@ -27,14 +30,14 @@ partial class Loot {
             WarnOnce("Character profiles",e);
             if(interactive)MessageBox.Show(
                 "Buddy could not open the saved character selection. Close any program using the character files and try again. "+
-                "If the list is missing or damaged, restore characters.json from your backup.",
+                "If the list is missing, damaged, or from an earlier preview, restore a compatible characters.json from your backup.",
                 Brand,MessageBoxButtons.OK,MessageBoxIcon.Warning);
             return false;
         }
     }
 
-    bool CharacterSwitchBlocked=>UpdateInRaid || ending || savingRun ||
-        arrival!=null || cycle.Phase is EntryPhase.Found or EntryPhase.Loading || (!reported && readyForBag);
+    internal bool CharacterSwitchBlocked=>UpdateInRaid || ending || savingRun || arrival!=null ||
+        cycle.Phase is EntryPhase.Searching or EntryPhase.Found or EntryPhase.Loading || (!reported && readyForBag);
 
     // The replacement can acknowledge that it holds the correct process handle
     // without loading settings, resolving data paths or starting any tracker UI.
@@ -100,156 +103,85 @@ partial class Loot {
             throw new IOException("Character data could not finish saving.");
     }
 
-    internal void ManageCharacters(){
-        if(!LoadCurrentCharacterList())return;
-        string activeId=characters.Active.Id;
-        using var dialog=ReportWindow(Brand+"  /  Characters",516,418);
+    internal void ChooseCharacter(string hero){
+        var before=characters;
+        if(before==null || !CharacterProfiles.Roster.Contains(hero) || before.Active?.Name==hero ||
+           !CanChangeCharacter())return;
+        if(before.Find(hero) is not null){
+            ApplyCharacterChange(before,()=>before.Select(hero));
+            return;
+        }
+        bool unassigned=before.Active==null;
+        string question=before.FirstAssignment?$"Is {hero} your first character?":
+            unassigned?$"Play as {hero}?":$"Add and play as {hero}?";
+        string details=before.FirstAssignment?$"{hero} will inherit any stash, raid history, crafting plans and personal trader data already saved by Buddy.":
+            unassigned?$"{hero} will start with empty character data.":$"{hero} will start with empty character data. Buddy will restart.";
+        if(ConfirmCharacter(question,details) && CanChangeCharacter())
+            ApplyCharacterChange(before,()=>before.Add(hero));
+    }
+
+    internal void DeleteCharacter(string hero){
+        var before=characters;
+        if(before?.Find(hero)==null || !CanChangeCharacter())return;
+        string details="The slot will be removed. Its saved data will be archived on this PC.";
+        if(before.Active?.Name==hero){
+            var remaining=before.Profiles.FirstOrDefault(p=>p.Name!=hero);
+            details+=remaining==null?" Buddy will restart at character selection.":$" Buddy will restart as {remaining.Name}.";
+        }
+        if(ConfirmCharacter($"Delete {hero}?",details) && CanChangeCharacter())
+            ApplyCharacterChange(before,()=>before.Remove(hero));
+    }
+
+    bool CanChangeCharacter(){
+        if(!CharacterSwitchBlocked)return true;
+        MessageBox.Show(this,"Finish the current raid before changing characters.",
+            Brand,MessageBoxButtons.OK,MessageBoxIcon.Information);
+        return false;
+    }
+
+    bool ConfirmCharacter(string question,string details){
+        using var dialog=ReportWindow(question,454,172);
         dialog.StartPosition=FormStartPosition.CenterParent;
         dialog.TopMost=false;
-        var list=new ListBox { Bounds=new(25,142,466,124),BackColor=AtlasRail,ForeColor=AtlasPaper,
-            AccessibleName="Saved characters",IntegralHeight=false,BorderStyle=BorderStyle.None,
-            DrawMode=DrawMode.OwnerDrawFixed,ItemHeight=31 };
-        var active=CharacterLabel("",24,85,468,49);
-        var selection=CharacterLabel("",24,274,468,41);
-        var notice=CharacterLabel("",24,321,468,33);
-        dialog.Controls.AddRange([active,list,selection,notice]);
-        var add=ReportButton(dialog,"Add character",24,364,123);
-        var rename=ReportButton(dialog,"Rename",155,364,83);
-        var close=ReportButton(dialog,"Close",246,364,70);
-        var activate=ReportButton(dialog,"Switch & restart",324,364,168,true);
-        activate.UseMnemonic=false;
-        close.DialogResult=DialogResult.Cancel;
-        dialog.CancelButton=close;
-        dialog.ActiveControl=list;
         dialog.Paint+=(_,e)=>{
-            AtlasTitle(e.Graphics,"Characters",new(24,12,468,40),29);
-            DashText(e.Graphics,"Choose your character before opening your stash or starting a raid.",
-                new(24,55,468,26),14,AtlasSoft);
-            DashBox(e.Graphics,new(24,141,468,126),AtlasRail,AtlasRule,2);
+            AtlasTitle(e.Graphics,question,new(24,12,406,36),24);
+            TextRenderer.DrawText(e.Graphics,details,dialog.Font,new System.Drawing.Rectangle(24,52,406,56),
+                AtlasSoft,TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.WordBreak);
         };
-        list.DrawItem+=(_,e)=>{
-            if(e.Index<0)return;
-            var item=(CharacterListItem)list.Items[e.Index];
-            bool selected=(e.State&DrawItemState.Selected)!=0;
-            using var background=new SolidBrush(selected?Color.FromArgb(69,55,40):AtlasRail);
-            e.Graphics.FillRectangle(background,e.Bounds);
-            var name=new Rectangle(e.Bounds.X+10,e.Bounds.Y,e.Bounds.Width-84,e.Bounds.Height);
-            DashText(e.Graphics,item.Profile.Name,name,15,selected?AtlasGold:AtlasPaper);
-            if(item.Active)DashText(e.Graphics,"Active",new(e.Bounds.Right-64,e.Bounds.Y,54,e.Bounds.Height),
-                13,AtlasGold,right:true);
-            if((e.State&DrawItemState.Focus)!=0)ControlPaint.DrawFocusRectangle(e.Graphics,
-                Rectangle.Inflate(e.Bounds,-2,-2),AtlasGold,background.Color);
-        };
-        string error=null;
-        CharacterProfile Selected()=> (list.SelectedItem as CharacterListItem)?.Profile;
-        void RefreshActions(){
-            var selected=Selected();
-            rename.Enabled=selected!=null;
-            bool blocked=CharacterSwitchBlocked;
-            activate.Enabled=selected!=null && selected.Id!=activeId && !blocked;
-            active.Text="Active character  ·  "+ActiveCharacterName;
-            selection.Text=selected is { } && selected.Id!=activeId?"Selected  ·  "+selected.Name:"";
-            notice.Text=error??(blocked?"Finish the current raid before switching characters.":
-                "Buddy remembers your selection. Switching restarts Buddy.");
-        }
-        void FillList(string selectId){
-            list.BeginUpdate();
-            try {
-                list.Items.Clear();
-                foreach(var profile in characters.Profiles)
-                    list.Items.Add(new CharacterListItem(profile,profile.Id==activeId));
-                for(int i=0;i<list.Items.Count;i++)
-                    if(((CharacterListItem)list.Items[i]).Profile.Id==selectId){list.SelectedIndex=i;break;}
-            } finally { list.EndUpdate(); }
-            RefreshActions();
-        }
-        void Edit(CharacterProfile profile){
-            if(EditCharacterName(dialog,profile) is not string name)return;
-            try {
-                characters=profile==null?characters.Add(name,out profile):characters.Rename(profile.Id,name);
-                error=null;
-                FillList(profile.Id);
-            } catch(Exception e) when(CharacterFileError(e)){
-                WarnOnce("Save character profiles",e);
-                error="Could not save your character list. Try again.";
-                RefreshActions();
-            }
-        }
-        list.SelectedIndexChanged+=(_,_)=>{error=null;RefreshActions();};
-        add.Click+=(_,_)=>Edit(null);
-        rename.Click+=(_,_)=>{if(Selected() is CharacterProfile profile)Edit(profile);};
-        activate.Click+=(_,_)=>{
-            if(CharacterSwitchBlocked || Selected() is not CharacterProfile profile || profile.Id==activeId)return;
-            try {
-                FlushCharacterWrites();
-            } catch(IOException e){
-                WarnOnce("Finish character writes",e);
-                error="Could not finish saving this character. Resolve the file access issue and try again.";
-                RefreshActions();
-                return;
-            }
-            try {
-                StartCharacterRestart(Application.ExecutablePath,profile.Id,()=>characters.Select(profile.Id));
-                dialog.DialogResult=DialogResult.OK;
-            } catch(Exception e) when(CharacterFileError(e) || e is InvalidOperationException or
-                System.ComponentModel.Win32Exception or TimeoutException){
-                WarnOnce("Switch character",e);
-                error="Could not switch characters. Try again.";
-                RefreshActions();
-            }
-        };
-        using var watch=new System.Windows.Forms.Timer {Interval=250};
-        watch.Tick+=(_,_)=>RefreshActions();
-        FillList(activeId);
-        watch.Start();
-        if(dialog.ShowDialog(this)==DialogResult.OK)Close();
-        else LayoutHome();
+        var yes=ReportButton(dialog,"Yes",224,112,96);
+        var no=ReportButton(dialog,"No",334,112,96,true);
+        yes.DialogResult=DialogResult.Yes;
+        no.DialogResult=DialogResult.No;
+        dialog.AcceptButton=dialog.CancelButton=no;
+        dialog.ActiveControl=no;
+        return dialog.ShowDialog(this)==DialogResult.Yes;
     }
 
-    bool LoadCurrentCharacterList(){
+    void ApplyCharacterChange(CharacterProfiles before,Func<CharacterProfiles> createNext){
+        bool restart;
         try {
-            var next=CharacterProfiles.Load(Path.GetDirectoryName(positionFile));
-            if(next.Active.Id!=(characters?.Active.Id??CharacterProfiles.LegacyId))
-                throw new InvalidDataException("Character selection changed while Buddy was running.");
-            characters=next;
-            return true;
-        } catch(Exception e) when(CharacterFileError(e)){
-            WarnOnce("Open character manager",e);
-            MessageBox.Show(this,"Buddy could not read the character list. Close any program using it and try again.",
+            var next=createNext();
+            restart=next.ActiveId!=before.ActiveId;
+            if(restart){
+                FlushCharacterWrites();
+                StartCharacterRestart(Application.ExecutablePath,next.ActiveId,()=>SaveCharacterSelection(before,next));
+            }else characters=SaveCharacterSelection(before,next);
+        } catch(Exception e) when(CharacterFileError(e) || e is InvalidOperationException or
+            System.ComponentModel.Win32Exception or TimeoutException){
+            WarnOnce("Change character",e);
+            MessageBox.Show(this,"Buddy could not apply the character change. Close any program using your Buddy files and try again.",
                 Brand,MessageBoxButtons.OK,MessageBoxIcon.Warning);
-            return false;
+            return;
         }
+        if(restart){Close();return;}
+        LayoutHome();
+        if(before.Active==null)CharacterChosen();
     }
 
-    sealed record CharacterListItem(CharacterProfile Profile,bool Active){
-        public override string ToString()=>Profile.Name+(Active?"  ·  Active":"");
-    }
-
-    static Label CharacterLabel(string text,int x,int y,int width,int height)=>new(){
-        Text=text,UseMnemonic=false,Bounds=new(x,y,width,height),ForeColor=AtlasSoft,
-        TextAlign=ContentAlignment.MiddleLeft
-    };
-
-    string EditCharacterName(Form owner,CharacterProfile profile){
-        string title=profile==null?"Add character":"Rename character";
-        using var dialog=ReportWindow(title,426,191);
-        dialog.StartPosition=FormStartPosition.CenterParent;
-        dialog.TopMost=false;
-        var name=new TextBox { Bounds=new(24,49,378,31),BackColor=AtlasRail,ForeColor=AtlasPaper,
-            MaxLength=CharacterProfiles.NameLimit,Text=profile?.Name??"",AccessibleName="Character name" };
-        var error=CharacterLabel("",24,85,378,39);
-        dialog.Controls.AddRange([CharacterLabel("Character name",24,16,378,27),name,error]);
-        var cancel=ReportButton(dialog,"Cancel",207,132,88);
-        var save=ReportButton(dialog,"Save",307,132,95,true);
-        cancel.DialogResult=DialogResult.Cancel;
-        dialog.CancelButton=cancel;
-        dialog.AcceptButton=save;
-        dialog.ActiveControl=name;
-        save.Click+=(_,_)=>{
-            string message=characters.NameError(name.Text.Trim(),profile?.Id);
-            if(message==null)dialog.DialogResult=DialogResult.OK;
-            else error.Text=message;
-        };
-        return dialog.ShowDialog(owner)==DialogResult.OK?name.Text.Trim():null;
+    static CharacterProfiles SaveCharacterSelection(CharacterProfiles before,CharacterProfiles next){
+        // Reopening preferences must succeed before publishing the replacement's
+        // selection. This check reads the current file without changing preferences.
+        if(before.ActiveId!=next.ActiveId || before.Active==null)_=SetupStore.Load(SetupPath);
+        return before.Save(next);
     }
 }

@@ -178,9 +178,11 @@ partial class Loot {
         }
         public void Retry(HubPerformance writer,long now,bool immediate=false){
             // Next tick, then after 3s and 6s. A permanent denial must not poll the disk forever.
-            if(!retry || retries>=3 || (!immediate && now<next))return;
+            // A deliberate switch can retry a complete snapshot once after the
+            // user resolves a lock, without giving automatic polling a new budget.
+            if(!retry || (!immediate && (retries>=3 || now<next)))return;
             retry=false;
-            next=now+(3000L<<retries++);
+            if(retries<3)next=now+(3000L<<retries++);
             Queue(writer);
         }
     }

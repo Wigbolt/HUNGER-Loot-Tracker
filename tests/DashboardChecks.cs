@@ -416,9 +416,12 @@ partial class Loot
             if(view.landingSlots[1].AccessibleName!="Switch to Serine" ||
                 view.landingSlots[0].AccessibleName!="Hugo, active character")
                 throw new Exception("Roster must distinguish active, saved and new heroes");
-            foreach(var size in new[]{new Size(826,572),new Size(1246,852)}){
+            foreach(var size in new[]{new Size(826,572),new Size(850,1080),new Size(1246,852)}){
                 view.ClientSize=size;
                 CheckLandingBounds(view);
+                CheckButtons(view.landingSlots,6);
+                if(size.Height>size.Width && view.landingSlots[3].Top<view.landingSlots[0].Bottom)
+                    throw new Exception("Tall windows need two rows of portraits");
                 SaveAtlasFrame(view,path,"Overview-roster-"+size.Width);
             }
             view.atlasMenu[1].PerformClick();

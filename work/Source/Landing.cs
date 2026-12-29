@@ -121,17 +121,18 @@ partial class Loot {
 
         int height=ClientSize.Height-46, width=AtlasWidth;
         int top=Math.Clamp(height/32+2,18,28), gap=Math.Clamp(height/40+3,16,24);
-        int rosterHeight=Math.Clamp(height*49/100-12,220,414);
+        bool twoRows=height>=760 && height>width*1.15;
+        int rosterHeight=twoRows?Math.Min(height-370,width+62):Math.Clamp(height*49/100-12,220,414);
         landingRoster=new(AtlasLeft,top,width,rosterHeight);
 
-        int cardTop=landingRoster.Bottom+gap, cardHeight=Math.Max(0,height-cardTop-Math.Clamp(height/20-8,16,34));
+        int cardTop=landingRoster.Bottom+gap;
+        int cardHeight=Math.Clamp(height-cardTop-Math.Clamp(height/20-8,16,34),0,360);
         int communityWidth=Math.Clamp(width*37/100,222,344);
         landingNotesCard=new(AtlasLeft,cardTop,width-communityWidth-gap,cardHeight);
         landingCommunityCard=new(landingNotesCard.Right+gap,cardTop,communityWidth,cardHeight);
 
         int inset=width<750?13:22;
-        LayoutLandingRoster();
-
+        LayoutLandingRoster(twoRows);
         LayoutLandingNotes(inset);
 
         int communityLeft=landingCommunityCard.Left+inset;
@@ -168,7 +169,7 @@ partial class Loot {
         }
     }
 
-    void LayoutLandingRoster(){
+    void LayoutLandingRoster(bool twoRows){
         var r=landingRoster;
         var saved=CharacterNames;
         var heroes=saved.Concat(CharacterRoster.Except(saved)).ToArray();
@@ -181,15 +182,19 @@ partial class Loot {
         landingRosterHint.Show();
 
         int gap=r.Width<750?8:12;
-        int rowWidth=r.Width-(LandingCapacity-1)*gap;
-        int y=Math.Max(71,r.Top+62);
+        int columns=twoRows?LandingCapacity/2:LandingCapacity;
+        int rowWidth=r.Width-(columns-1)*gap;
+        int top=r.Top+62;
+        int height=twoRows?(r.Bottom-top-gap)/2:r.Bottom-top;
         for(int i=0;i<LandingCapacity;i++){
-            int x=r.Left+rowWidth*i/LandingCapacity+gap*i;
-            int width=rowWidth*(i+1)/LandingCapacity-rowWidth*i/LandingCapacity;
+            int column=i%columns;
+            int x=r.Left+rowWidth*column/columns+gap*column;
+            int y=top+i/columns*(height+gap);
+            int width=rowWidth*(column+1)/columns-rowWidth*column/columns;
             string hero=heroes[i];
             var slot=landingSlots[i];
             slot.Configure(hero,i<saved.Length,hero==ActiveCharacterName);
-            slot.SetBounds(x,y,width,r.Bottom-y);
+            slot.SetBounds(x,y,width,height);
             slot.Show();
 
             var remove=landingRemoveSlots[i];
@@ -372,7 +377,7 @@ partial class Loot {
                 :hot?Color.FromArgb(78,56,35):Color.FromArgb(54,43,31);
             Color edge=discordAction?Color.FromArgb(78,84,133):Color.FromArgb(109,83,50);
             DashBox(g,r,fill,hot?accent:edge,7);
-            bool compact=r.Width<248;
+            bool compact=r.Width<256;
             int icon=compact?10:17, left=compact?41:64;
             int middle=r.Height/2;
             var state=g.Save();

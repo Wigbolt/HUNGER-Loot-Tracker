@@ -53,7 +53,8 @@ partial class Loot {
     readonly LandingRosterButton[] landingSlots=new LandingRosterButton[LandingCapacity],
         landingRemoveSlots=new LandingRosterButton[LandingCapacity];
     Label landingRosterHeading, landingRosterHint, landingNotesHeading, landingVersion, landingCommunityHeading;
-    LandingNotesButton landingNotesButton;
+    LandingNotesButton landingNotesButton,landingBack;
+    int landingPickerSlot=-1;
     LandingNotesWindow landingNotesWindow;
     LandingButton landingDiscord, landingCoffee;
     Rectangle landingRoster, landingNotesCard, landingCommunityCard;
@@ -71,15 +72,13 @@ partial class Loot {
 
         landingRosterHeading=Caption("Characters",LandingHeading,AtlasPaper);
         landingRosterHint=Caption("",LandingCopy,AtlasSoft);
+        landingBack=Add(new LandingNotesButton("Back","Back to character slots"));
+        landingBack.BackColor=AtlasInk;
+        landingBack.Click+=(_,_)=>CloseLandingPicker();
         for(int i=0;i<LandingCapacity;i++){
             int slot=i;
             landingSlots[i]=Add(new LandingRosterButton());
-            landingSlots[i].Click+=(_,_)=>{
-                string hero=landingSlots[slot].Hero;
-                ChooseCharacter(hero);
-                if(!IsDisposed && !Disposing && ActiveCharacterName==hero)
-                    Array.Find(landingSlots,button=>button.Hero==hero)?.Focus();
-            };
+            landingSlots[i].Click+=(_,_)=>OpenLandingSlot(slot);
             landingRemoveSlots[i]=Add(new LandingRosterButton(remove:true));
             landingRemoveSlots[i].Click+=(_,_)=>RemoveLandingCharacter(slot);
         }
@@ -106,6 +105,35 @@ partial class Loot {
         dashTips.SetToolTip(landingCoffee,KoFiUrl);
     }
 
+    void OpenLandingSlot(int slot){
+        string hero=landingSlots[slot].Hero;
+        if(hero.Length==0){
+            if(!CanChangeCharacter())return;
+            landingPickerSlot=slot;
+            LayoutHome();
+            landingSlots[0].Focus();
+            return;
+        }
+        ChooseCharacter(hero);
+        if(!IsDisposed && !Disposing && ActiveCharacterName==hero && landingPickerSlot>=0)
+            CloseLandingPicker(Array.IndexOf(CharacterNames,hero));
+    }
+
+    void CloseLandingPicker(int focus=-1){
+        int slot=focus<0?landingPickerSlot:focus;
+        landingPickerSlot=-1;
+        LayoutHome();
+        if(slot>=0)landingSlots[slot].Focus();
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg,Keys keyData){
+        if(keyData==Keys.Escape && landingPickerSlot>=0 && page==OverviewPage && !developerMode){
+            CloseLandingPicker();
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg,keyData);
+    }
+
     void RemoveLandingCharacter(int slot){
         string hero=landingRemoveSlots[slot].Hero;
         if(hero.Length==0)return;
@@ -115,6 +143,7 @@ partial class Loot {
 
     void LayoutLanding(bool visible){
         if(!visible){
+            landingPickerSlot=-1;
             foreach(var control in landingControls)control.Hide();
             return;
         }
@@ -172,14 +201,19 @@ partial class Loot {
     void LayoutLandingRoster(bool twoRows){
         var r=landingRoster;
         var saved=CharacterNames;
-        var heroes=saved.Concat(CharacterRoster.Except(saved)).ToArray();
-        landingRosterHeading.Text=NeedsCharacter?"Choose your character":"Characters";
-        landingRosterHint.Text=NeedsCharacter?"Select your first hero to start tracking.":"Switch before opening your stash in game.";
+        bool picker=landingPickerSlot>=0;
+        var heroes=picker?CharacterRoster.Except(saved).ToArray():saved;
+        landingRosterHeading.Text=picker?"Choose a character":"Characters";
+        landingRosterHint.Text=picker?"Select a portrait to add a hero.":NeedsCharacter?
+            "Click + to add your first character and start tracking.":"Switch before opening your stash in game.";
         landingRosterHeading.BackColor=landingRosterHint.BackColor=AtlasInk;
-        landingRosterHeading.SetBounds(r.Left,r.Top-4,r.Width-128,32);
-        landingRosterHint.SetBounds(r.Left,r.Top+28,r.Width-128,22);
+        int textWidth=r.Width-(picker?220:128);
+        landingRosterHeading.SetBounds(r.Left,r.Top-4,textWidth,32);
+        landingRosterHint.SetBounds(r.Left,r.Top+28,textWidth,22);
         landingRosterHeading.Show();
         landingRosterHint.Show();
+        landingBack.SetBounds(r.Right-210,r.Top,80,32);
+        landingBack.Visible=picker;
 
         int gap=r.Width<750?8:12;
         int columns=twoRows?LandingCapacity/2:LandingCapacity;
@@ -191,16 +225,17 @@ partial class Loot {
             int x=r.Left+rowWidth*column/columns+gap*column;
             int y=top+i/columns*(height+gap);
             int width=rowWidth*(column+1)/columns-rowWidth*column/columns;
-            string hero=heroes[i];
+            string hero=i<heroes.Length?heroes[i]:"";
+            bool assigned=!picker && hero.Length>0;
             var slot=landingSlots[i];
-            slot.Configure(hero,i<saved.Length,hero==ActiveCharacterName);
+            slot.Configure(hero,assigned,assigned && hero==ActiveCharacterName);
             slot.SetBounds(x,y,width,height);
-            slot.Show();
+            slot.Visible=!picker || hero.Length>0;
 
             var remove=landingRemoveSlots[i];
-            remove.Configure(hero,i<saved.Length,false);
+            remove.Configure(hero,assigned,false);
             remove.SetBounds(x+width-32,y+6,26,26);
-            remove.Visible=i<saved.Length;
+            remove.Visible=assigned;
             if(remove.Visible)remove.BringToFront();
             dashTips.SetToolTip(remove,remove.Visible?"Remove "+hero:null);
         }
@@ -279,12 +314,13 @@ partial class Loot {
 
     sealed class LandingNotesButton:LandingControl {
         public LandingNotesButton(string text,string name=null){
+            BackColor=LandingPanel;
             Text=text;
             AccessibleName=name??text;
         }
 
         protected override void OnPaint(PaintEventArgs e){
-            e.Graphics.Clear(LandingPanel);
+            e.Graphics.Clear(BackColor);
             PaintLauncherButton(e.Graphics,ClientRectangle,Text,Hot,Enabled,false);
             DrawFocus(e.Graphics);
         }
@@ -297,6 +333,7 @@ partial class Loot {
 
         public LandingRosterButton(bool remove=false){
             this.remove=remove;
+            if(!remove)Text=AccessibleName="Add character";
         }
 
         public void Configure(string hero,bool saved,bool active){
@@ -304,8 +341,8 @@ partial class Loot {
             Hero=hero;
             this.active=active;
             this.saved=saved;
-            Text=remove?"Remove "+hero:hero;
-            AccessibleName=remove?Text:active?hero+", active character":(saved?"Switch to ":"Add ")+hero;
+            Text=remove?"Remove "+hero:hero.Length==0?"Add character":hero;
+            AccessibleName=remove || hero.Length==0?Text:active?hero+", active character":(saved?"Switch to ":"Add ")+hero;
             Cursor=active?Cursors.Default:Cursors.Hand;
             Invalidate();
         }
@@ -319,7 +356,23 @@ partial class Loot {
                 DrawFocus(g);
             }else if(Hero.Length>0){
                 DrawPortrait(g,r,Focused && ShowFocusCues);
+            }else{
+                DrawEmpty(g,r,Focused && ShowFocusCues);
             }
+        }
+
+        void DrawEmpty(Graphics g,Rectangle r,bool keyboardFocus){
+            bool hot=Hot || keyboardFocus;
+            g.Clear(hot?Color.FromArgb(56,53,48):Color.FromArgb(45,45,44));
+            using var edge=new Pen(hot?LandingAccent:Color.FromArgb(73,73,71),keyboardFocus?3:1){Alignment=PenAlignment.Inset};
+            g.DrawRectangle(edge,0,0,r.Width-1,r.Height-1);
+            int x=r.Width/2,y=r.Height/2,radius=Math.Clamp(r.Width/5,16,23);
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            using var ring=new Pen(hot?LandingAccent:Color.FromArgb(111,110,105));
+            using var plus=new Pen(hot?LandingAccent:AtlasSoft,2){StartCap=LineCap.Round,EndCap=LineCap.Round};
+            g.DrawEllipse(ring,x-radius,y-radius,radius*2,radius*2);
+            g.DrawLine(plus,x-6,y,x+6,y);
+            g.DrawLine(plus,x,y-6,x,y+6);
         }
 
         void DrawPortrait(Graphics g,Rectangle r,bool keyboardFocus){

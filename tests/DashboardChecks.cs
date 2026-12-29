@@ -165,6 +165,9 @@ partial class Loot
             if(control.Visible && (!area.Contains(control.Bounds) || reserve.IntersectsWith(control.Bounds)))
                 throw new Exception("Overview control layout "+control.Text+" at "+view.ClientSize);
         Control[] header={view.landingNotesHeading,view.landingVersion,view.landingNotesButton};
+        if(view.landingBack.Visible && (view.landingBack.Bounds.IntersectsWith(view.landingRosterHeading.Bounds) ||
+            view.landingBack.Bounds.IntersectsWith(view.landingRosterHint.Bounds)))
+            throw new Exception("Character picker covers the Back button");
         for(int i=0;i<header.Length;i++)
             for(int j=0;j<i;j++)
                 if(header[i].Bounds.IntersectsWith(header[j].Bounds))
@@ -252,6 +255,11 @@ partial class Loot
                 CheckButtons(view.landingSlots,6);
                 CheckButtons(view.landingRemoveSlots,0);
                 SaveAtlasFrame(view,path,"Overview-first-run-"+size.Width);
+                if(view.landingSlots.Any(b=>b.Hero.Length!=0 || b.AccessibleName!="Add character"))
+                    throw new Exception("Unassigned slots must be empty add buttons");
+                view.landingSlots[3].PerformClick();
+                CheckLandingBounds(view);
+                SaveAtlasFrame(view,path,"Overview-character-picker-"+size.Width);
                 if(!view.landingSlots.Select(b=>b.Text).SequenceEqual(CharacterRoster) ||
                     view.landingSlots.Any(b=>b.AccessibleName!="Add "+b.Text))
                     throw new Exception("Every available hero needs a direct, labeled action");
@@ -260,7 +268,11 @@ partial class Loot
                 CheckLandingBounds(view);
                 if(view.landingNotesWindow?.Visible!=true)throw new Exception("Patch notes unavailable during character selection");
                 EscapeNotes(view.landingNotesWindow);
+                view.landingBack.PerformClick();
+                if(!view.landingSlots[3].Focused || view.landingBack.Visible)
+                    throw new Exception("Back must focus the original empty slot");
             }
+            view.landingSlots[0].PerformClick();
             var hugo=Array.Find(view.landingSlots,b=>b.Visible && b.Text=="Hugo");
             if(hugo==null)throw new Exception("Hugo missing from first choice");
             void Confirm(string answer){
@@ -406,9 +418,16 @@ partial class Loot
                 if(!reopened.IsDisposed)throw new Exception("Caption close did not close the notes");
             }
             view.ClientSize=new Size(826,572);
-            if(view.landingSlots.Count(b=>b.Hero=="Hugo")!=1 ||
-                view.landingSlots.Count(b=>b.AccessibleName.StartsWith("Add "))!=5)
+            if(view.landingSlots.Count(b=>b.Hero=="Hugo")!=1 || view.landingSlots.Count(b=>b.Hero=="")!=5)
+                throw new Exception("Expected one portrait and five empty slots");
+            view.landingSlots[5].PerformClick();
+            CheckButtons(view.landingSlots,5);
+            CheckButtons(view.landingRemoveSlots,0);
+            if(view.landingSlots.Any(b=>b.Visible && b.Hero=="Hugo"))
                 throw new Exception("Assigned character offered twice");
+            var escapePicker=Message.Create(view.Handle,0x100,(IntPtr)Keys.Escape,IntPtr.Zero);
+            if(!view.PreProcessMessage(ref escapePicker) || !view.landingSlots[5].Focused || view.landingBack.Visible)
+                throw new Exception("Escape must return to the original slot");
             characters=characters.Save(characters.Add("Serine"));
             characters=characters.Save(characters.Select("Hugo"));
             view.LayoutHome();
@@ -423,6 +442,11 @@ partial class Loot
                 if(size.Height>size.Width && view.landingSlots[3].Top<view.landingSlots[0].Bottom)
                     throw new Exception("Tall windows need two rows of portraits");
                 SaveAtlasFrame(view,path,"Overview-roster-"+size.Width);
+                view.landingSlots[2].PerformClick();
+                CheckButtons(view.landingSlots,4);
+                CheckLandingBounds(view);
+                SaveAtlasFrame(view,path,"Overview-add-"+size.Width);
+                view.landingBack.PerformClick();
             }
             view.atlasMenu[1].PerformClick();
             if(view.page!=0)throw new Exception("Expeditions unavailable after character confirmation");

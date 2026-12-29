@@ -23,7 +23,7 @@ partial class Loot {
         LandingItem=UiFont.Pixels(16,UiFont.Weight.Bold),
         LandingCopy=UiFont.Pixels(14);
     static readonly (string Title,string Detail)[] LandingNotes={
-        ("Character selection","Use a gray + slot to pick a hero."),
+        ("Refreshed Overview","Clearer hero cards and prompts."),
         ("Shop offers","Search shops by item and rank."),
         ("Safer saves","Retry pending saves across raids.")
     };
@@ -34,7 +34,7 @@ partial class Loot {
             ("","Compare prices, icons, badges and votes. Hover for full item names. Quantities are unknown and more items may be available."),
             ("","Portraits are sorted by reset time. Saved offers, unknown timers and resets without confirmed offers at your rank are labeled separately."),
             ("","Timers update only the digits. Changing rank keeps your scroll position. Price updates preserve the selected item and badge when available. Switching traders clears the previous offers."),
-            ("Overview","Select a gray + slot to see available heroes. Back or Esc returns to your roster. The active portrait has a gold outline. Tall windows can show two rows."),
+            ("Overview","The character cards introduced in RC195 now show Active, Switch or Add below each portrait. Tall windows can display two rows."),
             ("","Add and remove prompts show the hero and action. Keyboard focus, screen reader prompts, patch notes and Discord and Ko-fi links are clearer."),
             ("","A bundled Inter-based font improves readability in the launcher, prices, tooltips and report images."),
             ("Profiles and saves","Buddy protects the active character folder and asks you to restore missing profiles instead of starting empty."),

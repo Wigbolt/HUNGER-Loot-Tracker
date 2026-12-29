@@ -12,7 +12,7 @@ Windows x64 · Unsigned pre-release · LootTracker-1.0.0-rc.196.exe
 
 ## Overview and readability
 
-- Saved heroes show their portraits. The active hero has a gold outline and status label. Select **+** in a gray slot to see available heroes, then choose a portrait. **Back** or **Esc** returns to your roster.
+- The character picker introduced in RC195 has a new layout. Portraits now show **Active**, **Switch** or **Add** so you can see what each card does. Empty slots keep their **+** button and match the darker Overview colors.
 - Add and remove confirmations show the hero and the action. Keyboard focus and screen reader prompts are clearer. Tall windows can show two rows of portraits.
 - Patch notes have illustrated highlights, a single-line version badge and grouped offline notes for RC196 and RC195 under **View all ↗**. **Join Discord** and **Support on Ko-fi** explain where each link goes.
 - Buddy now bundles an Inter-based typeface for the launcher, prices, tooltips and report images. The executable includes the font licenses.

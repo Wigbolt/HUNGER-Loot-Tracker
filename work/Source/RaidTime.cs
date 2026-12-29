@@ -236,31 +236,30 @@ partial class Loot
     {
         var run=timedRun;
         timedRun=null;
-        clockAttempts=4;
-        WriteGameTime(run,minutes);
+        clockAttempts=3;
+        WriteGameTime(run,minutes,ReportRetry.Automatic);
     }
 
-    void WriteGameTime(Expedition run,int minutes,bool recoverMalformed=false)
+    void WriteGameTime(Expedition run,int minutes,ReportRetry mode)
     {
-        if(clockAttempts>0)clockAttempts--;
-        retryClock=null;
-        if(run==null || !reported || run.id!=Path.GetFileNameWithoutExtension(lastReport))return;
+        if(run==null)return;
+        if(mode==ReportRetry.Automatic && (!reported || run.id!=Path.GetFileNameWithoutExtension(lastReport)))return;
         var record=run.Record();
         var row=journal.Find(r=>r.Record()==record);
-        if(row==null)return;
+        if(row==null && mode==ReportRetry.Automatic)return;
+        retryClock.Remove(run);
         string sidecar=TimeFile(reportFolder,run.id);
         string temp=sidecar+"."+Guid.NewGuid().ToString("N")+".tmp";
         try {
             File.WriteAllText(temp,minutes.ToString(System.Globalization.CultureInfo.InvariantCulture));
             try { File.Move(temp,sidecar); }
-            catch(IOException ex) when(recoverMalformed && (ex.HResult&0xffff) is 80 or 183){
+            catch(IOException ex) when(mode==ReportRetry.Switching && (ex.HResult&0xffff) is 80 or 183){
                 if(!ArchiveMalformedGameTime(sidecar))return;
                 File.Move(temp,sidecar); // A result published in the meantime still wins.
             }
         } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){
             if(SavedGameTime(sidecar)==null){
-                retryClock=run;
-                retryMinutes=minutes;
+                retryClock[run]=minutes;
             }
             WriteLog("GAME TIME ERROR  "+ex.Message);
             return;
@@ -269,13 +268,15 @@ partial class Loot
         }
         try {
             // Only the minutes file changed. Reloading a locked history would empty Atlas.
-            row.minutes=run.minutes=minutes;
+            run.minutes=minutes;
+            if(row==null)return;
+            row.minutes=minutes;
             lifetime=new ExtractionStats(System.Linq.Enumerable.Reverse(journal));
             RefreshStats();
             // The initial save queues its PNG after applying an already confirmed clock.
-            if(!savingRun)QueuePng(lastReport,run,EarlierRaids(run));
+            if(!savingRun)QueuePng(Path.Combine(reportFolder,run.id+".png"),run,EarlierRaids(run));
             WriteLog("GAME TIME  "+run.id+" "+minutes+"m");
-            if(raidReport is {IsDisposed:false,HasCard:true}) raidReport.ReplaceCard(LastOverlayCard());
+            if(run==detailRun && raidReport is {IsDisposed:false,HasCard:true}) raidReport.ReplaceCard(LastOverlayCard());
         } catch(Exception ex) { WriteLog("GAME TIME ERROR  "+ex.Message); }
     }
 }

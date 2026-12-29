@@ -133,7 +133,7 @@ partial class Loot
             Directory.CreateDirectory(Path.Combine(root.FullName,id+".png"));
             Banner(6000); Banner(6150); Banner(6300);
             await Settled(app);
-            Require(app.reported && app.retryDetails==app.detailRun && !File.Exists(app.lastReport),"Export failure not exercised");
+            Require(app.reported && app.retryDetails.Contains(app.detailRun) && !File.Exists(app.lastReport),"Export failure not exercised");
             app.RetryReportWrites(app.detailRun);
             app.ShowRaidOverlay(IntPtr.Zero,DialogResult.No);
             Require(File.ReadAllLines(file).Length==4 && !app.savingRun,"Export re-appended history");

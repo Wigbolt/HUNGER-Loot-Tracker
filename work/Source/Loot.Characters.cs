@@ -88,7 +88,7 @@ partial class Loot {
     void FlushCharacterWrites(){
         // Retry known pending sidecars and stash saves before discarding their
         // in-memory payloads. Normal FormClosed drains diagnostics again.
-        RetryReportWrites(detailRun,immediate:true);
+        FlushReportWrites(ReportRetry.Switching);
         FlushPng();
         hubPerf.Drain();
         long now=Environment.TickCount64;
@@ -97,7 +97,7 @@ partial class Loot {
         hubPerf.Drain();
         RecoverStorage();
         if(generalSave?.Status==StorageSave.State.Failed || weaponSave?.Status==StorageSave.State.Failed ||
-           retryDetails!=null || retryClock!=null)
+           PendingReportWrites)
             throw new IOException("Character data could not finish saving.");
     }
 

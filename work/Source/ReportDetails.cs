@@ -10,8 +10,12 @@ partial class Loot
 {
     string raidLocation;
     Expedition detailRun;
-    Expedition retryDetails,retryClock;
-    int detailAttempts,clockAttempts,retryMinutes;
+    // The form owns one immutable report folder. Only the current raid polls,
+    // but earlier failed writes remain available at character switch or exit.
+    readonly HashSet<Expedition> retryDetails=new();
+    readonly Dictionary<Expedition,int> retryClock=new();
+    bool PendingReportWrites=>retryDetails.Count!=0 || retryClock.Count!=0;
+    int detailAttempts,clockAttempts;
     DateTime nextDetails,detailsUntil;
     int lastParty,party;
     string cause,lastCause;
@@ -67,7 +71,6 @@ partial class Loot
     void ResetDetails(bool keepMap=false)
     {
         detailRun=null;
-        retryDetails=retryClock=null;
         if(!keepMap) raidLocation=null;
         lastParty=party=0;
         lastMap=lastFooterMap=null;
@@ -217,39 +220,62 @@ partial class Loot
         return ReportCalculations.Protected(box.count,original,find?.quantity,find?.value??0,run.value-run.pouch);
     }
 
-    // Automatic retries are bounded by the attempt count and detail window.
-    // A deliberate switch can retry known pending writes after either expires.
-    void RetryReportWrites(Expedition run,bool immediate=false)
+    void RetryReportWrites(Expedition run)
     {
-        if(!reported || run==null || run!=detailRun || (!immediate && DateTime.UtcNow>detailsUntil) ||
+        if(!reported || run==null || run!=detailRun || DateTime.UtcNow>detailsUntil ||
            Path.GetFileNameWithoutExtension(lastReport)!=run.id)return;
-        bool details=run==retryDetails && (immediate || detailAttempts>0);
-        bool clock=run==retryClock && (immediate || clockAttempts>0);
-        if(!details && !clock)return;
-        if(immediate && !File.ReadLines(Path.Combine(reportFolder,"history.txt")).Contains(run.Record())){
-            // A removed report has no sidecars to recover.
-            if(details)retryDetails=null;
-            if(clock)retryClock=null;
-            return;
+        RetryPendingReport(run,ReportRetry.Automatic);
+    }
+
+    enum ReportRetry { Automatic, Closing, Switching }
+
+    void RetryPendingReport(Expedition run,ReportRetry mode)
+    {
+        if((mode!=ReportRetry.Automatic || detailAttempts>0) && retryDetails.Contains(run)){
+            if(run==detailRun && detailAttempts>0)detailAttempts--;
+            WriteDetails(run);
         }
-        if(details)WriteDetails(run);
-        if(clock)WriteGameTime(run,retryMinutes,recoverMalformed:immediate);
+        if((mode!=ReportRetry.Automatic || clockAttempts>0) && retryClock.TryGetValue(run,out int minutes)){
+            if(run==detailRun && clockAttempts>0)clockAttempts--;
+            WriteGameTime(run,minutes,mode);
+        }
+    }
+
+    void ForgetReportWrites(string id)
+    {
+        retryDetails.RemoveWhere(r=>r.id==id);
+        foreach(var run in retryClock.Keys.Where(r=>r.id==id).ToArray())retryClock.Remove(run);
+    }
+
+    void FlushReportWrites(ReportRetry mode)
+    {
+        if(!PendingReportWrites)return;
+        // Read once before mutating the queues. A locked history must block
+        // switching, while a removed or replaced record must stay removed.
+        var history=File.ReadLines(Path.Combine(reportFolder,"history.txt")).ToHashSet();
+        foreach(var run in retryDetails.Union(retryClock.Keys).ToArray()){
+            if(!history.Contains(run.Record())){
+                retryDetails.Remove(run);
+                retryClock.Remove(run);
+                continue;
+            }
+            RetryPendingReport(run,mode);
+        }
     }
 
     void SaveDetails(Expedition run)
     {
-        detailAttempts=4;
+        detailAttempts=3;
         WriteDetails(run);
     }
     void WriteDetails(Expedition run)
     {
-        if(detailAttempts>0)detailAttempts--;
-        retryDetails=null;
         try {
             UserData.Write(Path.Combine(reportFolder,run.id+".details"),
                 String.Join("|",run.map??"",run.party,run.result!="Died"?"False":run.cause=="Brute"?"True":run.cause??"False",run.protectedLoot,run.cachedSplit));
+            retryDetails.Remove(run);
         } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){
-            retryDetails=run;
+            retryDetails.Add(run);
             WriteLog("Could not save report details "+run.id+" "+ex.Message);
             return;
         }

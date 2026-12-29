@@ -7023,6 +7023,7 @@ partial class Loot : Form
             try { File.Delete(report); }
             catch { File.Replace(backup,path,null); throw; }
         } finally { if(File.Exists(tmp)) File.Delete(tmp); }
+        ForgetReportWrites(run.id);
         try { File.Delete(Path.Combine(reportFolder,run.id+".details")); }
         catch(IOException) { WriteLog("Could not remove details for "+run.id); }
         catch(UnauthorizedAccessException) { WriteLog("Could not remove details for "+run.id); }
@@ -7406,6 +7407,8 @@ partial class Loot : Form
             if(panelWake!=null)inventoryLog.Add(panelWake.Summary());
             panelWake?.Dispose();
             panelWake=null;
+            try { FlushReportWrites(ReportRetry.Closing); }
+            catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){ WriteLog("REPORT FLUSH ERROR "+ex.Message); }
             FlushPng();
             StopMarketSync();
             ClearSearch();

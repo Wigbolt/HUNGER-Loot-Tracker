@@ -31,7 +31,7 @@ partial class Loot {
         ("RC196",[
             ("Shop offers","Open Tools → Shop offers to browse 19 traders. Enable Community prices in Settings → Trading Post. Sharing your own prices is optional."),
             ("","Choose Reputation 1–4 and press Ctrl+F to find an item across shops. Esc clears the search. Use Tab and the arrow keys to navigate."),
-            ("","Compare prices, icons, badges and votes. Hover for full item names. Quantities are unknown and more items may be available."),
+            ("","Compare prices, icons, badges and report counts. Hover for full item names. Quantities are unknown and more items may be available."),
             ("","Portraits are sorted by reset time. Saved offers, unknown timers and resets without confirmed offers at your rank are labeled separately."),
             ("","Timers update only the digits. Changing rank keeps your scroll position. Price updates preserve the selected item and badge when available. Switching traders clears the previous offers."),
             ("Overview","The character cards introduced in RC195 now show Active, Switch or Add below each portrait. Tall windows can display two rows."),

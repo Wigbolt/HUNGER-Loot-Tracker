@@ -86,6 +86,9 @@ partial class Loot {
                 "confirmed reset without buy offers");
             CheckShop(shown.Single(trader=>trader.Vendor=="Piro").Offers is [{Name:"Gold Key",Badge:5,Copper:2337,Votes:9}],
                 "preserve confirmed price and evidence");
+            CheckShop(selected.Offers[0].ToString().Contains(", 9 reports,") &&
+                (selected.Offers[0] with { Votes=1 }).ToString().Contains(", 1 report,"),
+                "announce report counts in singular and plural");
             Pick("Eloise");
             CheckShop(selected.Offers.Length==2 && selected.Offers[0].Badge!=selected.Offers[1].Badge,"distinct badges");
             offers.Focus();

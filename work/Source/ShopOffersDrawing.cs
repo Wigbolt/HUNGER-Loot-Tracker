@@ -130,7 +130,7 @@ partial class Loot {
         (Rectangle Item,Rectangle Votes,Rectangle Price) Columns(Rectangle r){
             r=Rectangle.Inflate(r,-OfferInset,0);
             int priceWidth=DenominationWidth(0)+DenominationWidth(1)+DenominationWidth(2)+Px(10);
-            int votesWidth=compact?Px(50):Math.Max(Px(50),(int)(r.Width*.15f));
+            int votesWidth=compact?Px(64):Math.Max(Px(70),(int)(r.Width*.15f));
             int width=Math.Max(0,r.Width-priceWidth-votesWidth);
             return (new Rectangle(r.X,r.Y,width,r.Height),new Rectangle(r.X+width,r.Y,votesWidth,r.Height),
                 new Rectangle(r.Right-priceWidth,r.Y,priceWidth,r.Height));
@@ -153,7 +153,7 @@ partial class Loot {
                 var area=new Rectangle(headings.X+1,headings.Y,offers.Visible?offers.ClientSize.Width:headings.Width-2,headings.Height);
                 var columns=Columns(area);
                 ColumnLabel(g,"ITEM",columns.Item,0);
-                ColumnLabel(g,"VOTES",columns.Votes,TextFormatFlags.HorizontalCenter);
+                ColumnLabel(g,"REPORTS",columns.Votes,TextFormatFlags.HorizontalCenter);
                 ColumnLabel(g,"BUY PRICE",columns.Price,TextFormatFlags.Right);
                 g.DrawLine(line,headings.Left,headings.Bottom-1,headings.Right,headings.Bottom-1);
             }

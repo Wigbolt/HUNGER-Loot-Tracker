@@ -6,7 +6,7 @@ using System.Linq;
 partial class Loot {
     sealed record ShopOffer(string Name,int? Badge,int Copper,int Votes) {
         public override string ToString()=>Name+(Badge.HasValue?$", badge {Badge}":"")+
-            $", {Votes} votes, {FormatMoney(Copper)}";
+            $", {Votes} {(Votes==1?"report":"reports")}, {FormatMoney(Copper)}";
     }
 
     sealed record ShopTrader(string Vendor,long? Until,ShopOffer[] Offers) {

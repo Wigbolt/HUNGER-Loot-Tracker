@@ -5,7 +5,7 @@
 ## Shop offers
 
 - Open **Tools → Shop offers** to browse community reports from 19 traders. Choose **Reputation 1–4** and search for an item across shops. Enable **Community prices** in **Settings → Trading Post** to read offers without sharing your own prices.
-- Compare purchase prices, item icons, badge variants and votes. Hover over a shortened name to read it in full. Stock quantities are unknown and traders may have more items.
+- Compare purchase prices, item icons, badge variants and report counts. Hover over a shortened name to read it in full. Stock quantities are unknown and traders may have more items.
 - Trader portraits are ordered by reset time. Buddy distinguishes an unknown reset from a reported reset with no confirmed offers at your rank. Saved data is labeled when offline.
 - **Ctrl+F** focuses search and **Esc** clears it. Navigate with Tab and the arrow keys. Changing reputation preserves scroll position. A price refresh keeps the same item and badge selected if still available.
 - Switching traders clears the previous list immediately. Countdown ticks redraw only the digits, keeping portraits and the gold focus border steady.

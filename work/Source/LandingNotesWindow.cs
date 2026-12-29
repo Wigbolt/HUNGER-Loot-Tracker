@@ -104,7 +104,12 @@ partial class Loot {
                 if(Content.TextLength>0)Append("",NoteFace,AtlasSoft);
                 Append(version,ReleaseFace,LandingAccent);
                 Append("",GapFace,AtlasSoft);
-                foreach(string entry in entries){
+                foreach(var (heading,entry) in entries){
+                    if(heading.Length>0){
+                        Append("",GapFace,AtlasSoft);
+                        Append(heading,LandingItem,AtlasPaper);
+                        Append("",GapFace,AtlasSoft);
+                    }
                     Append(entry,NoteFace,AtlasSoft,true);
                     Append("",GapFace,AtlasSoft);
                 }

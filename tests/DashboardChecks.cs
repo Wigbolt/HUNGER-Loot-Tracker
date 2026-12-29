@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
+using System.Linq;
 
 partial class Loot
 {
@@ -251,28 +252,25 @@ partial class Loot
                 CheckButtons(view.landingSlots,6);
                 CheckButtons(view.landingRemoveSlots,0);
                 SaveAtlasFrame(view,path,"Overview-first-run-"+size.Width);
-                view.landingSlots[0].PerformClick();
-                CheckButtons(view.landingChoices,6);
-                CheckLandingBounds(view);
-                SaveAtlasFrame(view,path,"Overview-character-picker-"+size.Width);
-                if(!view.landingBack.Visible)throw new Exception("Missing roster return");
+                if(!view.landingSlots.Select(b=>b.Text).SequenceEqual(CharacterRoster) ||
+                    view.landingSlots.Any(b=>b.AccessibleName!="Add "+b.Text))
+                    throw new Exception("Every available hero needs a direct, labeled action");
                 view.landingNotesButton.PerformClick();
-                CheckButtons(view.landingChoices,6);
+                CheckButtons(view.landingSlots,6);
                 CheckLandingBounds(view);
                 if(view.landingNotesWindow?.Visible!=true)throw new Exception("Patch notes unavailable during character selection");
                 EscapeNotes(view.landingNotesWindow);
-                CheckLandingBounds(view);
-                view.landingBack.PerformClick();
-                CheckButtons(view.landingSlots,6);
             }
-            view.landingSlots[0].PerformClick();
-            var hugo=Array.Find(view.landingChoices,b=>b.Visible && b.Text=="Hugo");
+            var hugo=Array.Find(view.landingSlots,b=>b.Visible && b.Text=="Hugo");
             if(hugo==null)throw new Exception("Hugo missing from first choice");
             void Confirm(string answer){
                 bool clicked=false;
                 view.BeginInvoke(new Action(()=>{
                     foreach(Form dialog in Application.OpenForms){
                         if(dialog.Owner!=view)continue;
+                        using var preview=new Bitmap(dialog.Width,dialog.Height);
+                        dialog.DrawToBitmap(preview,new Rectangle(Point.Empty,preview.Size));
+                        preview.Save(System.IO.Path.Combine(path,"Overview-confirm.png"));
                         foreach(Control control in dialog.Controls)
                             if(control is Button button && button.Text==answer){
                                 clicked=true;
@@ -286,11 +284,12 @@ partial class Loot
                 hugo.PerformClick();
                 if(!clicked)throw new Exception("Missing first character confirmation");
             }
-            Confirm("No");
+            Confirm("Cancel");
             if(!view.NeedsCharacter || view.TrackingStarts!=0)
                 throw new Exception("Declining confirmation started tracking");
-            Confirm("Yes");
+            Confirm("Add Hugo");
             if(view.NeedsCharacter || view.ActiveCharacterName!="Hugo" || view.CharacterNames is not ["Hugo"] ||
+               view.landingSlots[0].Hero!="Hugo" || !view.landingSlots[0].Focused ||
                view.TrackingStarts!=1 || !view.trackingStarted || !view.shortcuts.Visible ||
                !view.atlasMenu[1].Enabled || !view.landingRemoveSlots[0].Visible)
                 throw new Exception("Hugo did not unlock the launcher");
@@ -318,8 +317,9 @@ partial class Loot
                    !notes.Text.StartsWith("RC195\n",StringComparison.Ordinal) || !notes.Text.Contains("\nRC194\n",StringComparison.Ordinal))
                     throw new Exception("Patch notes lack version headings or keyboard scroll");
                 foreach(var (_,entries) in LandingReleaseNotes)
-                    foreach(string entry in entries)
-                        if(!notes.Text.Contains(entry,StringComparison.Ordinal))throw new Exception("Missing patch note: "+entry);
+                    foreach(var (heading,entry) in entries)
+                        if(!notes.Text.Contains(entry,StringComparison.Ordinal) || !notes.Text.Contains(heading,StringComparison.Ordinal))
+                            throw new Exception("Missing patch note: "+entry);
                 if(LandingReleaseNotes[0].Entries.Length!=6 || LandingReleaseNotes[1].Entries.Length!=8)
                     throw new Exception("Missing versioned patch note entries");
 
@@ -406,13 +406,21 @@ partial class Loot
                 if(!reopened.IsDisposed)throw new Exception("Caption close did not close the notes");
             }
             view.ClientSize=new Size(826,572);
-            view.landingSlots[1].PerformClick();
-            CheckButtons(view.landingChoices,5);
-            CheckLandingBounds(view);
-            if(Array.Exists(view.landingChoices,b=>b.Visible && b.Text=="Hugo"))
+            if(view.landingSlots.Count(b=>b.Hero=="Hugo")!=1 ||
+                view.landingSlots.Count(b=>b.AccessibleName.StartsWith("Add "))!=5)
                 throw new Exception("Assigned character offered twice");
-            SaveAtlasFrame(view,path,"Overview-remaining-heroes-826");
-            view.landingBack.PerformClick();
+            characters=characters.Save(characters.Add("Serine"));
+            characters=characters.Save(characters.Select("Hugo"));
+            view.LayoutHome();
+            CheckButtons(view.landingRemoveSlots,2);
+            if(view.landingSlots[1].AccessibleName!="Switch to Serine" ||
+                view.landingSlots[0].AccessibleName!="Hugo, active character")
+                throw new Exception("Roster must distinguish active, saved and new heroes");
+            foreach(var size in new[]{new Size(826,572),new Size(1246,852)}){
+                view.ClientSize=size;
+                CheckLandingBounds(view);
+                SaveAtlasFrame(view,path,"Overview-roster-"+size.Width);
+            }
             view.atlasMenu[1].PerformClick();
             if(view.page!=0)throw new Exception("Expeditions unavailable after character confirmation");
             view.SelectPage(OverviewPage);

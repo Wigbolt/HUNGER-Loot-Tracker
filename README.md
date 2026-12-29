@@ -14,7 +14,7 @@
 
 ## RC195 · A profile for each character
 
-On **Overview**, select the first **+** and confirm the hero who should keep your existing Buddy data. Tracking waits until you choose. Add another hero with **+** or select a saved portrait to switch. The gold border marks the active profile.
+On **Overview**, select a portrait and confirm the hero who should keep your existing Buddy data. Tracking waits until you choose. Add another hero with **+ Add** or select a saved portrait to switch. The gold border marks the active profile.
 
 Switch between raids, before opening your in-game stash. Buddy restarts while HUNGER stays open. Each hero has separate stash scans, crafting plans, raid reports and trader history. Removing a profile keeps its files on disk. Adding the same hero again starts empty.
 

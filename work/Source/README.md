@@ -18,8 +18,8 @@ Buddy opens on **Overview**. In the **Patch notes** card, select **View all ↗*
 
 **Overview** offers slots for **Eva**, **Gabriel**, **Hugo**, **Marie**, **Otto** and **Serine**.
 
-1. After Quick setup, click the first **+** and confirm the hero who should use your existing Buddy files, including files from RC193. Your first hero uses those files in place. Tracking stays paused until confirmation. If HUNGER is in the foreground, a small reminder asks you to **Alt + Tab** back to Buddy.
-2. Use another **+** to add and switch to an unused hero. Click a saved portrait to switch to it. A gold outline marks the active hero.
+1. After Quick setup, select a portrait and confirm the hero who should use your existing Buddy files, including files from RC193. Your first hero uses those files in place. Tracking stays paused until confirmation. If HUNGER is in the foreground, a small reminder asks you to **Alt + Tab** back to Buddy.
+2. Select **+ Add** on an unused hero to add and switch to that profile. Click a saved portrait to switch to it. A gold outline marks the active hero.
 3. Switch between raids, before opening your in-game stash. Buddy restarts with the selected profile while HUNGER stays open.
 
 Click the **X** on a portrait and confirm to remove its slot. Buddy archives the profile and leaves its files in place. Adding the hero again starts empty. Removing the active hero restarts Buddy into another saved profile or returns to character selection if none remain.

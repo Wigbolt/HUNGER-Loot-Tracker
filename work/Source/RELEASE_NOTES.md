@@ -5,9 +5,9 @@ Windows x64 · Unsigned pre-release · LootTracker-1.0.0-rc.195.exe
 ## Overview and character profiles
 
 - **Overview** opens by default with hero slots, **Patch notes**, **Join Discord**, and the optional **Buy me a coffee** link. **View all ↗** opens the RC195 and RC194 patch notes offline in a resizable window.
-- After Quick setup, click the first **+** and confirm Eva, Gabriel, Hugo, Marie, Otto or Serine. Your first hero uses the Buddy data already on this PC, including data from RC193. Stash scans, crafting plans, raid reports, and personal trader history are separate for each hero. HUD and Quick setup preferences are shared.
+- After Quick setup, select a portrait and confirm Eva, Gabriel, Hugo, Marie, Otto or Serine. Your first hero uses the Buddy data already on this PC, including data from RC193. Stash scans, crafting plans, raid reports, and personal trader history are separate for each hero. HUD and Quick setup preferences are shared.
 - Tracking waits for your first choice. If HUNGER is in the foreground, a small reminder asks you to return to Buddy and choose a hero.
-- Use another **+** to add and switch to an unused hero, or click a saved portrait to switch. Switch between raids before opening your in-game stash. Buddy restarts with the selected profile while HUNGER stays open.
+- Select **+ Add** on an unused hero to add and switch to that profile, or click a saved portrait to switch. Switch between raids before opening your in-game stash. Buddy restarts with the selected profile while HUNGER stays open.
 - Click a portrait's **X** and confirm to remove its slot. Buddy archives the profile and leaves its files in place. Adding the hero again starts empty. Removing the active hero restarts Buddy into another saved profile or returns to character selection if none remain.
 - Overview clears the raid action once a report is saved. **View report** remains available in **Expeditions**. Buddy retries pending report writes before switching heroes and can recover malformed raid duration files.
 

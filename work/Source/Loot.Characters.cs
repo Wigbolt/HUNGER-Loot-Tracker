@@ -130,7 +130,7 @@ partial class Loot {
             unassigned?$"Play as {hero}?":$"Add and play as {hero}?";
         string details=before.FirstAssignment?$"{hero} will inherit any stash, raid history, crafting plans and personal trader data already saved by Buddy.":
             unassigned?$"{hero} will start with empty character data.":$"{hero} will start with empty character data. Buddy will restart.";
-        if(ConfirmCharacter(question,details) && CanChangeCharacter())
+        if(ConfirmCharacter(hero,question,details) && CanChangeCharacter())
             ApplyCharacterChange(before,()=>before.Add(hero));
     }
 
@@ -142,7 +142,7 @@ partial class Loot {
             var remaining=before.Profiles.FirstOrDefault(p=>p.Name!=hero);
             details+=remaining==null?" Buddy will restart at character selection.":$" Buddy will restart as {remaining.Name}.";
         }
-        if(ConfirmCharacter($"Delete {hero}?",details) && CanChangeCharacter())
+        if(ConfirmCharacter(hero,$"Remove {hero}?",details,remove:true) && CanChangeCharacter())
             ApplyCharacterChange(before,()=>before.Remove(hero));
     }
 
@@ -153,17 +153,21 @@ partial class Loot {
         return false;
     }
 
-    bool ConfirmCharacter(string question,string details){
-        using var dialog=ReportWindow(question,454,172);
+    bool ConfirmCharacter(string hero,string question,string details,bool remove=false){
+        using var dialog=ReportWindow("Characters",542,208);
         dialog.StartPosition=FormStartPosition.CenterParent;
         dialog.TopMost=false;
         dialog.Paint+=(_,e)=>{
-            AtlasTitle(e.Graphics,question,new(24,12,406,36),24);
-            TextRenderer.DrawText(e.Graphics,details,dialog.Font,new System.Drawing.Rectangle(24,52,406,56),
+            var bounds=new System.Drawing.Rectangle(18,18,104,172);
+            DrawHeroImage(e.Graphics,bounds,hero);
+            using var outline=new System.Drawing.Pen(LandingEdge);
+            e.Graphics.DrawRectangle(outline,bounds);
+            AtlasTitle(e.Graphics,question,new(144,17,378,36),22);
+            TextRenderer.DrawText(e.Graphics,details,LandingCopy,new System.Drawing.Rectangle(144,62,378,80),
                 AtlasSoft,TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.WordBreak);
         };
-        var yes=ReportButton(dialog,"Yes",224,112,96);
-        var no=ReportButton(dialog,"No",334,112,96,true);
+        var no=ReportButton(dialog,"Cancel",260,152,106);
+        var yes=ReportButton(dialog,(remove?"Remove ":"Add ")+hero,378,152,144,!remove);
         yes.DialogResult=DialogResult.Yes;
         no.DialogResult=DialogResult.No;
         dialog.AcceptButton=dialog.CancelButton=no;

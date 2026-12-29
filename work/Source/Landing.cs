@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using System.Linq;
 
 partial class Loot {
     const int LandingCapacity=6;
@@ -18,47 +19,45 @@ partial class Loot {
     });
     static readonly Color LandingPanel=Color.FromArgb(32,31,28), LandingEdge=Color.FromArgb(73,65,54),
         LandingRule=Color.FromArgb(61,56,48), LandingAccent=Color.FromArgb(240,190,115);
-    static readonly Font LandingHeading=UiFont.Pixels(25,UiFont.Weight.Bold),
-        LandingItem=UiFont.Pixels(15,UiFont.Weight.Bold),
-        LandingCopy=UiFont.Pixels(14),
-        LandingPortraitName=UiFont.Pixels(19,UiFont.Weight.Bold);
+    static readonly Font LandingHeading=UiFont.Pixels(22,UiFont.Weight.Bold),
+        LandingItem=UiFont.Pixels(16,UiFont.Weight.Bold),
+        LandingCopy=UiFont.Pixels(14);
     static readonly (string Title,string Detail)[] LandingNotes={
-        ("Character profiles","Keep stash, plans and raids separate per hero."),
-        ("Overview and reminder","Pick a hero here. Buddy reminds you in-game."),
-        ("Bug fixes · RC194","Misread stacks no longer inflate raid loot.")
+        ("Character profiles","Separate stash, plans and raids per hero."),
+        ("In-game reminder","Get a reminder to choose your hero."),
+        ("Bug fixes · RC194","Fixed inflated loot from misread stacks.")
     };
-    static readonly (string Version,string[] Entries)[] LandingReleaseNotes={
+    static readonly (string Version,(string Heading,string Detail)[] Entries)[] LandingReleaseNotes={
         ("RC195",[
-            "Overview opens first with character portraits, patch notes and community links.",
-            "Your first hero keeps your previous Buddy data. Each hero has a separate stash, crafting plans and raid history.",
-            "Switch between raids before opening your stash. Buddy restarts automatically and HUNGER stays open.",
-            "Remove a hero with its X. Buddy keeps the old data for recovery, and re-adding the hero starts empty.",
-            "An in-game reminder asks you to choose a hero in Buddy before tracking starts.",
-            "Fixed a View report button that stayed on Overview after a raid."
+            ("Overview","Overview opens first with character portraits, patch notes and community links."),
+            ("","Your first hero keeps your previous Buddy data. Each hero has a separate stash, crafting plans and raid history."),
+            ("Switching characters","Switch between raids before opening your stash. Buddy restarts automatically and HUNGER stays open."),
+            ("","Use the X on a portrait to remove a hero. Buddy keeps the old data for recovery, and re-adding the hero starts empty."),
+            ("Reminders and reports","An in-game reminder asks you to choose a hero in Buddy before tracking starts."),
+            ("","Fixed a View report button that stayed on Overview after a raid.")
         ]),
         ("RC194",[
-            "Starting pouch coins need two matching reads. Loot tracking can start while coins are checked.",
-            "A misread stack can no longer become a permanent pickup. If a raid ends during verification, the report uses the last settled inventory and marks the result as partial.",
-            "Switching between a container and your inventory keeps unidentified epic keys and unreadable lockbox transfers from changing your haul.",
-            "Repeated frames no longer count as separate inventory or stash scans. Item checks include the icon rim.",
-            "Trader visits made during history loading stay in comparisons. Buddy retries locked history files and withholds uncertain reputation hints.",
-            "Trading Post, Crafting and My Stash match item names regardless of case. Invalid order directions leave the last usable market snapshot in place.",
-            "F7 waits for the current scan. Stash refreshes clear old click targets.",
-            "Pending stash saves survive busy diagnostic logs. A failed write does not block later jobs."
+            ("Loot tracking","Starting pouch coins need two matching reads. Loot tracking can start while coins are checked."),
+            ("","A misread stack can no longer become a permanent pickup. If a raid ends during verification, the report uses the last settled inventory and marks the result as partial."),
+            ("Inventory recognition","Switching between a container and your inventory keeps unidentified epic keys and unreadable lockbox transfers from changing your haul."),
+            ("","Repeated frames no longer count as separate inventory or stash scans. Item checks include the icon rim."),
+            ("Trading and search","Trader visits made during history loading stay in comparisons. Buddy retries locked history files and withholds uncertain reputation hints."),
+            ("","Trading Post, Crafting and My Stash match item names regardless of case. Invalid order directions leave the last usable market snapshot in place."),
+            ("Stash scans","F7 waits for the current scan. Stash refreshes clear old click targets."),
+            ("","Pending stash saves survive busy diagnostic logs. A failed write does not block later jobs.")
         ])
     };
 
     readonly List<Control> landingControls=new();
     readonly Label[] landingNoteNames=new Label[LandingNotes.Length], landingNoteDetails=new Label[LandingNotes.Length];
     readonly LandingRosterButton[] landingSlots=new LandingRosterButton[LandingCapacity],
-        landingChoices=new LandingRosterButton[LandingCapacity], landingRemoveSlots=new LandingRosterButton[LandingCapacity];
+        landingRemoveSlots=new LandingRosterButton[LandingCapacity];
     Label landingRosterHeading, landingRosterHint, landingNotesHeading, landingVersion, landingCommunityHeading;
-    LandingRosterButton landingBack;
     LandingNotesButton landingNotesButton;
     LandingNotesWindow landingNotesWindow;
     LandingButton landingDiscord, landingCoffee;
     Rectangle landingRoster, landingNotesCard, landingCommunityCard;
-    int landingPickerSlot=-1;
+
 
     void BuildLanding(){
         T Add<T>(T control) where T:Control {
@@ -72,26 +71,25 @@ partial class Loot {
 
         landingRosterHeading=Caption("Characters",LandingHeading,AtlasPaper);
         landingRosterHint=Caption("",LandingCopy,AtlasSoft);
-        landingBack=Add(new LandingRosterButton(LandingRosterAction.Back));
-        landingBack.Click+=(_,_)=>CloseLandingPicker();
         for(int i=0;i<LandingCapacity;i++){
             int slot=i;
-            landingSlots[i]=Add(new LandingRosterButton(LandingRosterAction.Slot,slot));
-            landingSlots[i].Click+=(_,_)=>OpenLandingSlot(slot);
-            landingRemoveSlots[i]=Add(new LandingRosterButton(LandingRosterAction.Remove));
+            landingSlots[i]=Add(new LandingRosterButton());
+            landingSlots[i].Click+=(_,_)=>{
+                string hero=landingSlots[slot].Hero;
+                ChooseCharacter(hero);
+                if(!IsDisposed && !Disposing && ActiveCharacterName==hero)
+                    Array.Find(landingSlots,button=>button.Hero==hero)?.Focus();
+            };
+            landingRemoveSlots[i]=Add(new LandingRosterButton(remove:true));
             landingRemoveSlots[i].Click+=(_,_)=>RemoveLandingCharacter(slot);
-        }
-        for(int i=0;i<LandingCapacity;i++){
-            var choice=Add(new LandingRosterButton(LandingRosterAction.Choice));
-            choice.Click+=(_,_)=>ChooseLandingCharacter(choice.Hero);
-            landingChoices[i]=choice;
         }
 
         landingNotesHeading=Caption("Patch notes",LandingHeading,AtlasPaper);
         string version=Application.ProductVersion;
         int rc=version.IndexOf("-rc.",StringComparison.Ordinal);
         if(rc>=0)version="RC"+version[(rc+4)..].Split('+')[0];
-        landingVersion=Caption(version,LandingCopy,AtlasSoft,ContentAlignment.MiddleRight);
+        landingVersion=Caption(version,LandingCopy,LandingAccent,ContentAlignment.MiddleCenter);
+        landingVersion.BackColor=LandingVersionFill;
         landingNotesButton=Add(new LandingNotesButton("View all ↗","View all patch notes in a new window"));
         landingNotesButton.Click+=(_,_)=>OpenLandingNotes();
         for(int i=0;i<LandingNotes.Length;i++){
@@ -100,35 +98,12 @@ partial class Loot {
         }
 
         landingCommunityHeading=Caption("Community",LandingHeading,AtlasPaper);
-        landingDiscord=Add(new LandingButton(LandingAction.Discord,"Join Discord","Chat and get help"));
-        landingCoffee=Add(new LandingButton(LandingAction.Coffee,"Buy me a coffee","Support the project"));
+        landingDiscord=Add(new LandingButton(LandingAction.Discord,"Join Discord","Get help and share feedback"));
+        landingCoffee=Add(new LandingButton(LandingAction.Coffee,"Support on Ko-fi","Buy Wigbolt a coffee"));
         landingDiscord.Click+=(_,_)=>OpenLink(CommunityInvite,"Join Discord");
         landingCoffee.Click+=(_,_)=>OpenLink(KoFiUrl,"Ko-fi");
         dashTips.SetToolTip(landingDiscord,CommunityInvite);
         dashTips.SetToolTip(landingCoffee,KoFiUrl);
-    }
-
-    void OpenLandingSlot(int slot){
-        string hero=landingSlots[slot].Hero;
-        if(hero.Length>0){
-            if(hero!=ActiveCharacterName)ChooseCharacter(hero);
-            return;
-        }
-        if(CharacterSwitchBlocked){
-            MessageBox.Show(this,"Finish the expedition before changing characters.","Characters",
-                MessageBoxButtons.OK,MessageBoxIcon.Information);
-            return;
-        }
-        landingPickerSlot=slot;
-        LayoutHome();
-        landingChoices[0].Focus();
-    }
-
-    void ChooseLandingCharacter(string hero){
-        if(hero.Length==0)return;
-        ChooseCharacter(hero);
-        if(IsDisposed || Disposing || ActiveCharacterName!=hero)return;
-        CloseLandingPicker(Array.IndexOf(CharacterNames,hero));
     }
 
     void RemoveLandingCharacter(int slot){
@@ -138,31 +113,15 @@ partial class Loot {
         if(!IsDisposed && !Disposing && Array.IndexOf(CharacterNames,hero)<0)landingSlots[slot].Focus();
     }
 
-    void CloseLandingPicker(int focus=-1){
-        int slot=focus<0?landingPickerSlot:focus;
-        landingPickerSlot=-1;
-        LayoutHome();
-        if(slot>=0)landingSlots[slot].Focus();
-    }
-
-    protected override bool ProcessCmdKey(ref Message msg,Keys keyData){
-        if(keyData==Keys.Escape && landingPickerSlot>=0 && page==OverviewPage && !developerMode){
-            CloseLandingPicker();
-            return true;
-        }
-        return base.ProcessCmdKey(ref msg,keyData);
-    }
-
     void LayoutLanding(bool visible){
         if(!visible){
-            landingPickerSlot=-1;
             foreach(var control in landingControls)control.Hide();
             return;
         }
 
         int height=ClientSize.Height-46, width=AtlasWidth;
         int top=Math.Clamp(height/32+2,18,28), gap=Math.Clamp(height/40+3,16,24);
-        int rosterHeight=Math.Clamp(height*51/100-25,220,414);
+        int rosterHeight=Math.Clamp(height*49/100-12,220,414);
         landingRoster=new(AtlasLeft,top,width,rosterHeight);
 
         int cardTop=landingRoster.Bottom+gap, cardHeight=Math.Max(0,height-cardTop-Math.Clamp(height/20-8,16,34));
@@ -170,15 +129,15 @@ partial class Loot {
         landingNotesCard=new(AtlasLeft,cardTop,width-communityWidth-gap,cardHeight);
         landingCommunityCard=new(landingNotesCard.Right+gap,cardTop,communityWidth,cardHeight);
 
-        int inset=width<750?17:24;
-        LayoutLandingRoster(inset);
+        int inset=width<750?13:22;
+        LayoutLandingRoster();
 
         LayoutLandingNotes(inset);
 
         int communityLeft=landingCommunityCard.Left+inset;
         landingCommunityHeading.SetBounds(communityLeft,cardTop+11,communityWidth-2*inset,39);
-        int linkTop=cardTop+62, linkGap=Math.Clamp(cardHeight/20,11,16);
-        int linkHeight=Math.Clamp((cardHeight-80-linkGap)/2,52,98);
+        int linkTop=cardTop+65, linkGap=Math.Clamp(cardHeight/20,11,16);
+        int linkHeight=(cardHeight-65-inset-linkGap)/2;
         landingDiscord.SetBounds(communityLeft,linkTop,communityWidth-2*inset,linkHeight);
         landingCoffee.SetBounds(communityLeft,linkTop+linkHeight+linkGap,communityWidth-2*inset,linkHeight);
         landingCommunityHeading.Show();
@@ -189,92 +148,105 @@ partial class Loot {
     void LayoutLandingNotes(int inset){
         var r=landingNotesCard;
         int left=r.Left+inset, width=r.Width-2*inset;
-        int versionWidth=Math.Max(51,landingVersion.GetPreferredSize(Size.Empty).Width);
-        int versionLeft=r.Right-inset-98-versionWidth;
-        landingNotesHeading.SetBounds(left,r.Top+11,versionLeft-left-10,39);
-        landingVersion.SetBounds(versionLeft,r.Top+14,versionWidth,35);
+        int versionWidth=landingVersion.GetPreferredSize(Size.Empty).Width+12;
+        int headingWidth=landingNotesHeading.GetPreferredSize(Size.Empty).Width;
+        landingNotesHeading.SetBounds(left,r.Top+11,headingWidth,39);
+        landingVersion.SetBounds(landingNotesHeading.Right+10,r.Top+16,versionWidth,30);
         landingNotesButton.SetBounds(r.Right-inset-88,r.Top+15,88,32);
         landingNotesHeading.Show();
         landingVersion.Show();
         landingNotesButton.Show();
 
         int bodyTop=r.Top+54, noteStep=(r.Height-62)/LandingNotes.Length;
-        int bulletIndent=inset<24?11:15;
+        int iconIndent=r.Width<420?31:50;
         for(int i=0;i<LandingNotes.Length;i++){
             int y=bodyTop+i*noteStep+(noteStep-44)/2;
-            landingNoteNames[i].SetBounds(left+bulletIndent,y,width-bulletIndent,22);
-            landingNoteDetails[i].SetBounds(left+bulletIndent,y+22,width-bulletIndent,22);
+            landingNoteNames[i].SetBounds(left+iconIndent,y,width-iconIndent,22);
+            landingNoteDetails[i].SetBounds(left+iconIndent,y+22,width-iconIndent,22);
             landingNoteNames[i].Show();
             landingNoteDetails[i].Show();
         }
     }
 
-    void LayoutLandingRoster(int inset){
+    void LayoutLandingRoster(){
         var r=landingRoster;
-        bool picker=landingPickerSlot>=0;
-        var names=CharacterNames;
-        string active=ActiveCharacterName;
-        landingRosterHeading.Text=picker?"Choose a character":"Characters";
-        landingRosterHint.Text=picker?"Select a portrait to add its character.":NeedsCharacter?
-            "Add your first character before opening your stash in game.":"Switch before opening your stash in game.";
-        landingRosterHeading.SetBounds(r.Left+inset,r.Top+10,r.Width-inset-224,35);
-        landingRosterHint.SetBounds(r.Left+inset,r.Top+45,r.Width-2*inset-120,22);
-        landingBack.SetBounds(r.Right-206,r.Top+11,77,32);
+        var saved=CharacterNames;
+        var heroes=saved.Concat(CharacterRoster.Except(saved)).ToArray();
+        landingRosterHeading.Text=NeedsCharacter?"Choose your character":"Characters";
+        landingRosterHint.Text=NeedsCharacter?"Select your first hero to start tracking.":"Switch before opening your stash in game.";
+        landingRosterHeading.BackColor=landingRosterHint.BackColor=AtlasInk;
+        landingRosterHeading.SetBounds(r.Left,r.Top-4,r.Width-128,32);
+        landingRosterHint.SetBounds(r.Left,r.Top+28,r.Width-128,22);
         landingRosterHeading.Show();
         landingRosterHint.Show();
-        landingBack.Visible=picker;
 
-        int cardGap=r.Width<750?8:12;
-        int rowWidth=r.Width-2*inset-(LandingCapacity-1)*cardGap;
-        int y=r.Top+76, height=r.Bottom-inset-y;
-        var choices=new string[LandingCapacity];
-        int available=0;
-        if(picker){
-            foreach(string hero in CharacterRoster)
-                if(Array.IndexOf(names,hero)<0)choices[available++]=hero;
-        }
+        int gap=r.Width<750?8:12;
+        int rowWidth=r.Width-(LandingCapacity-1)*gap;
+        int y=Math.Max(71,r.Top+62);
         for(int i=0;i<LandingCapacity;i++){
-            int x=r.Left+inset+rowWidth*i/LandingCapacity+cardGap*i;
+            int x=r.Left+rowWidth*i/LandingCapacity+gap*i;
             int width=rowWidth*(i+1)/LandingCapacity-rowWidth*i/LandingCapacity;
-            string hero=i<names.Length?names[i]:"";
+            string hero=heroes[i];
             var slot=landingSlots[i];
-            slot.Configure(hero,hero.Length>0 && hero==active,i==0 && NeedsCharacter);
-            slot.SetBounds(x,y,width,height);
-            slot.Visible=!picker;
+            slot.Configure(hero,i<saved.Length,hero==ActiveCharacterName);
+            slot.SetBounds(x,y,width,r.Bottom-y);
+            slot.Show();
 
             var remove=landingRemoveSlots[i];
-            remove.Configure(hero);
-            remove.SetBounds(x+4,y+4,26,26);
-            remove.Visible=!picker && hero.Length>0;
+            remove.Configure(hero,i<saved.Length,false);
+            remove.SetBounds(x+width-32,y+6,26,26);
+            remove.Visible=i<saved.Length;
             if(remove.Visible)remove.BringToFront();
-            dashTips.SetToolTip(remove,hero.Length>0?"Delete "+hero:null);
-
-            var choice=landingChoices[i];
-            choice.Configure(choices[i]??"");
-            choice.SetBounds(x,y,width,height);
-            choice.Visible=picker && i<available;
+            dashTips.SetToolTip(remove,remove.Visible?"Remove "+hero:null);
         }
+    }
+
+    static void DrawHeroImage(Graphics g,Rectangle bounds,string hero){
+        var portrait=LandingPortraits.Value[hero];
+        int sw=Math.Min(portrait.Width,portrait.Height*bounds.Width/bounds.Height);
+        int sh=Math.Min(portrait.Height,portrait.Width*bounds.Height/bounds.Width);
+        g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+        g.DrawImage(portrait,bounds,new Rectangle((portrait.Width-sw)/2,(portrait.Height-sh)/10,sw,sh),GraphicsUnit.Pixel);
     }
 
     void DrawLanding(Graphics g){
         if(landingRoster.IsEmpty)return;
-        DashBox(g,landingRoster,LandingPanel,LandingEdge,5);
-        DashBox(g,landingNotesCard,LandingPanel,LandingEdge,5);
-        DashBox(g,landingCommunityCard,LandingPanel,LandingEdge,5);
-        int inset=landingRoster.Width<750?17:24;
+        DashBox(g,landingNotesCard,LandingPanel,LandingEdge,7);
+        DashBox(g,landingCommunityCard,LandingPanel,LandingEdge,7);
+        var badge=landingVersion.Bounds;
+        badge.Inflate(3,1);
+        DashBox(g,badge,LandingVersionFill,Color.FromArgb(111,86,52),6);
         using var rule=new Pen(LandingRule);
-        int x=landingNotesCard.Left+inset, noteTop=landingNotesCard.Top+54;
-        using var accent=new SolidBrush(LandingAccent);
+        int x=landingNotesHeading.Left;
         int step=(landingNotesCard.Height-62)/LandingNotes.Length;
         for(int i=0;i<LandingNotes.Length;i++){
-            int y=noteTop+i*step;
-            g.DrawLine(rule,x,y,landingNotesCard.Right-inset,y);
-            int center=landingNoteNames[i].Top+11;
-            g.FillPolygon(accent,new Point[]{new(x+3,center-3),new(x+6,center),new(x+3,center+3),new(x,center)});
+            int y=landingNotesCard.Top+54+i*step;
+            if(i>0)g.DrawLine(rule,x,y,landingNotesButton.Right,y);
+            DrawNoteIcon(g,i,x,y+step/2,landingNotesCard.Width<420);
         }
     }
 
-    enum LandingRosterAction { Slot, Choice, Remove, Back }
+    static readonly Color LandingVersionFill=Color.FromArgb(59,47,32);
+    static void DrawNoteIcon(Graphics g,int index,int x,int center,bool compact){
+        var state=g.Save();
+        if(!compact)DashBox(g,new Rectangle(x,center-18,36,36),LandingVersionFill,LandingEdge,8);
+        g.TranslateTransform(x+(compact?11:18),center);
+        g.SmoothingMode=SmoothingMode.AntiAlias;
+        using var pen=new Pen(LandingAccent,1.65f){StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round};
+        if(index==0){
+            g.DrawEllipse(pen,-4,-9,8,8);
+            g.DrawArc(pen,-8,2,16,13,180,180);
+        }else if(index==1){
+            g.DrawArc(pen,-6,-8,12,12,180,180);
+            g.DrawLines(pen,new Point[]{new(-6,-2),new(-6,1),new(-8,5),new(8,5),new(6,1),new(6,-2)});
+            g.DrawArc(pen,-2,6,4,3,0,180);
+        }else{
+            g.DrawEllipse(pen,-9,-9,18,18);
+            g.DrawLines(pen,new Point[]{new(-4,0),new(-1,3),new(5,-3)});
+        }
+        g.Restore(state);
+    }
+
     enum LandingAction { Discord, Coffee }
 
     abstract class LandingControl:Button {
@@ -290,7 +262,7 @@ partial class Loot {
 
         protected void DrawFocus(Graphics g){
             if(!Focused || !ShowFocusCues)return;
-            using var focus=new Pen(AtlasPaper){DashStyle=DashStyle.Dot};
+            using var focus=new Pen(LandingAccent,2);
             g.DrawRectangle(focus,3,3,Width-7,Height-7);
         }
 
@@ -314,95 +286,57 @@ partial class Loot {
     }
 
     sealed class LandingRosterButton:LandingControl {
-        readonly LandingRosterAction action;
-        readonly int index;
-        bool active,lead;
+        readonly bool remove;
+        bool active,saved;
         public string Hero{get;private set;}="";
 
-        public LandingRosterButton(LandingRosterAction action,int index=0){
-            this.action=action;
-            this.index=index;
-            Configure("");
+        public LandingRosterButton(bool remove=false){
+            this.remove=remove;
         }
 
-        public void Configure(string hero,bool active=false,bool lead=false){
+        public void Configure(string hero,bool saved,bool active){
+            if(Hero==hero && this.active==active && this.saved==saved)return;
             Hero=hero;
             this.active=active;
-            this.lead=lead;
-            Text=action switch {
-                LandingRosterAction.Back=>"Back",
-                LandingRosterAction.Remove=>"Delete "+hero,
-                LandingRosterAction.Slot when hero.Length==0=>"Add character",
-                _=>hero
-            };
-            AccessibleName=action switch {
-                LandingRosterAction.Back=>"Back to character slots",
-                LandingRosterAction.Choice=>"Add "+hero,
-                LandingRosterAction.Slot when active=>hero+", active character",
-                LandingRosterAction.Slot when hero.Length>0=>"Switch to "+hero,
-                LandingRosterAction.Slot=>$"Add character to slot {index+1}",
-                _=>Text
-            };
+            this.saved=saved;
+            Text=remove?"Remove "+hero:hero;
+            AccessibleName=remove?Text:active?hero+", active character":(saved?"Switch to ":"Add ")+hero;
+            Cursor=active?Cursors.Default:Cursors.Hand;
             Invalidate();
         }
 
         protected override void OnPaint(PaintEventArgs e){
             var g=e.Graphics;
             var r=ClientRectangle;
-            bool hot=Hot;
-            g.Clear(LandingPanel);
-            if(action==LandingRosterAction.Back){
-                DashBox(g,r,hot?Color.FromArgb(62,51,37):AtlasRail,hot?LandingAccent:LandingEdge);
-                AtlasText(g,"‹  Back",r,14,hot?LandingAccent:AtlasPaper,true);
-            }else if(action==LandingRosterAction.Remove){
-                DrawRemove(g,r,hot);
-            }else if(Hero.Length==0){
-                DrawEmpty(g,r,hot);
-            }else{
-                DrawPortrait(g,r,hot);
+            if(remove){
+                g.Clear(AtlasRail);
+                DrawRemove(g,r,Hot);
+            }else if(Hero.Length>0){
+                DrawPortrait(g,r,Hot || (Focused && ShowFocusCues));
             }
             DrawFocus(g);
         }
 
-        void DrawEmpty(Graphics g,Rectangle r,bool hot){
-            bool emphasized=lead || hot;
-            Color fill=emphasized?Color.FromArgb(52,43,32):Color.FromArgb(36,34,30);
-            DashBox(g,r,fill,emphasized?LandingAccent:LandingEdge,5);
-            int x=r.Width/2, y=r.Height/2-(lead?10:0);
-            int radius=Math.Clamp(r.Width/5,14,22);
-            using var ring=new Pen(emphasized?LandingAccent:Color.FromArgb(113,101,83));
-            using var plus=new Pen(emphasized?LandingAccent:AtlasSoft,1.65f);
-            g.SmoothingMode=SmoothingMode.AntiAlias;
-            g.DrawEllipse(ring,x-radius,y-radius,2*radius,2*radius);
-            g.DrawLine(plus,x-6,y,x+6,y);
-            g.DrawLine(plus,x,y-6,x,y+6);
-            if(lead)AtlasText(g,Text,new(3,y+radius+7,r.Width-6,21),11,AtlasPaper,true);
-        }
-
         void DrawPortrait(Graphics g,Rectangle r,bool hot){
-            Color ink=active?LandingAccent:AtlasPaper;
+            bool compact=r.Width<122 || r.Height<200;
+            DrawHeroImage(g,r,Hero);
+            int dim=saved || hot?0:80;
+
+            using var shade=new LinearGradientBrush(r,Color.FromArgb(dim,18,17,15),Color.FromArgb(255,18,17,15),90f);
+            shade.Blend=new Blend { Positions=new[]{0f,.4f,.82f,1f}, Factors=new[]{0f,0f,.79f,1f} };
+            g.FillRectangle(shade,r);
             Color edge=active || hot?LandingAccent:LandingEdge;
-            using var baseFill=new SolidBrush(active?Color.FromArgb(55,43,29):Color.FromArgb(40,37,32));
-            g.FillRectangle(baseFill,r);
+            using var border=new Pen(edge,active?2:1){Alignment=PenAlignment.Inset};
+            g.DrawRectangle(border,0,0,r.Width-1,r.Height-1);
 
-            const int caption=40;
-            var picture=new Rectangle(2,2,r.Width-4,r.Height-caption-2);
-            var portrait=LandingPortraits.Value[Hero];
-            int sw=Math.Min(portrait.Width,portrait.Height*picture.Width/picture.Height);
-            int sh=Math.Min(portrait.Height,portrait.Width*picture.Height/picture.Width);
-            g.InterpolationMode=InterpolationMode.HighQualityBicubic;
-            g.DrawImage(portrait,picture,new Rectangle((portrait.Width-sw)/2,(portrait.Height-sh)/6,sw,sh),GraphicsUnit.Pixel);
-            using var shade=new LinearGradientBrush(picture,Color.FromArgb(0,23,20,16),Color.FromArgb(172,23,20,16),90f);
-            shade.Blend=new Blend { Positions=new[]{0f,.65f,1f}, Factors=new[]{0f,0f,1f} };
-            g.FillRectangle(shade,picture);
-            using var border=new Pen(edge,active?2:1);
-            g.DrawRectangle(border,1,1,r.Width-3,r.Height-3);
-
-            var name=new Rectangle(3,r.Bottom-caption,r.Width-6,active?23:caption);
-            TextRenderer.DrawText(g,Hero,LandingPortraitName,name,ink,AtlasFlags|TextFormatFlags.HorizontalCenter);
-            if(active)AtlasText(g,"ACTIVE",new(2,r.Bottom-19,r.Width-4,15),10,LandingAccent,true);
-            // Window previews can paint overlapping sibling controls in reverse order.
-            if(action==LandingRosterAction.Slot)DrawRemove(g,new(4,4,26,26),false);
+            int baseY=r.Bottom-(compact?25:35);
+            AtlasText(g,Hero,new(2,baseY-(compact?23:30),r.Width-4,compact?23:28),
+                compact?16:21,active?LandingAccent:AtlasPaper,true);
+            string label=active?"Active":saved?"Switch":"+  Add";
+            Color ink=active || hot?LandingAccent:AtlasSoft;
+            DashText(g,label,new(1,baseY,r.Width-2,20),compact?12:14,ink,true,true);
+            // Capture tools can paint overlapping sibling controls in reverse order.
+            if(saved)DrawRemove(g,new(r.Width-32,6,26,26),false);
         }
 
         static void DrawRemove(Graphics g,Rectangle bounds,bool hot){
@@ -431,22 +365,30 @@ partial class Loot {
             var g=e.Graphics;
             var r=ClientRectangle;
             bool hot=Hot, discordAction=action==LandingAction.Discord;
-            Color accent=discordAction?Color.FromArgb(200,204,248):LandingAccent;
+            Color accent=discordAction?Color.FromArgb(177,185,255):LandingAccent;
             g.Clear(LandingPanel);
             Color fill=discordAction
-                ?hot?Color.FromArgb(57,60,78):Color.FromArgb(43,45,57)
-                :hot?Color.FromArgb(67,51,33):Color.FromArgb(49,42,33);
-            Color edge=discordAction?Color.FromArgb(83,88,119):Color.FromArgb(94,73,45);
-            DashBox(g,r,fill,hot?accent:edge,5);
-            DrawLandingIcon(g,action,12,r.Height/2-11,accent);
-            AtlasText(g,Text,new(45,r.Height/2-20,r.Width-65,22),15,AtlasPaper);
-            DashText(g,detail,new(45,r.Height/2+3,r.Width-60,18),12,AtlasSoft);
+                ?hot?Color.FromArgb(61,65,101):Color.FromArgb(42,45,68)
+                :hot?Color.FromArgb(78,56,35):Color.FromArgb(54,43,31);
+            Color edge=discordAction?Color.FromArgb(78,84,133):Color.FromArgb(109,83,50);
+            DashBox(g,r,fill,hot?accent:edge,7);
+            bool compact=r.Width<248;
+            int icon=compact?10:17, left=compact?41:64;
+            int middle=r.Height/2;
+            var state=g.Save();
+            g.TranslateTransform(icon,middle-(compact?11:16));
+            if(!compact)g.ScaleTransform(1.45f,1.45f);
+            DrawLandingIcon(g,action,0,0,accent);
+            g.Restore(state);
+            AtlasText(g,Text,new(left,middle-24,r.Width-left-26,26),compact?14:17,AtlasPaper);
+            string sub=compact && discordAction?"Chat and get help":detail;
+            DashText(g,sub,new(left,middle+2,r.Width-left-6,21),compact?12:13,accent);
 
-            using var arrow=new Pen(accent,1.35f);
-            int x=r.Right-19,y=r.Height/2-4;
+            using var arrow=new Pen(accent,1.7f);
+            int x=r.Right-(compact?20:27),y=middle-15;
             g.SmoothingMode=SmoothingMode.AntiAlias;
-            g.DrawLine(arrow,x,y+7,x+7,y);
-            g.DrawLines(arrow,new Point[]{new(x+1,y),new(x+7,y),new(x+7,y+6)});
+            g.DrawLine(arrow,x,y+9,x+9,y);
+            g.DrawLines(arrow,new Point[]{new(x+1,y),new(x+9,y),new(x+9,y+8)});
             DrawFocus(g);
         }
     }

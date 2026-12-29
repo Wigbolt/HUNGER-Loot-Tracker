@@ -21,24 +21,23 @@ partial class Loot {
         InvalidDataException or JsonException or System.Security.SecurityException;
 
     static bool LoadCharacters(string expectedId,bool interactive){
+        SafeFileHandle folder=null;
         try {
             var next=CharacterProfiles.Load(Path.GetDirectoryName(positionFile));
             if(expectedId!=null && next.ActiveId!=expectedId)
                 throw new InvalidDataException("Character selection changed during restart.");
             // Hold the profile directory open across background writes. Without
             // this guard a moved folder can be recreated by the next log write.
-            SafeFileHandle folder=null;
             if(next.ActiveId!=CharacterProfiles.LegacyId){
                 const uint listDirectory=1,openExisting=3,backupSemantics=0x02000000,openReparsePoint=0x00200000;
                 folder=OpenNativeHandle(next.DataRoot,listDirectory,(uint)FileShare.ReadWrite,IntPtr.Zero,
                     openExisting,backupSemantics|openReparsePoint,IntPtr.Zero);
-                if(folder.IsInvalid || (File.GetAttributes(folder)&(FileAttributes.Directory|FileAttributes.ReparsePoint))!=FileAttributes.Directory){
-                    folder.Dispose();
+                if(folder.IsInvalid || (File.GetAttributes(folder)&(FileAttributes.Directory|FileAttributes.ReparsePoint))!=FileAttributes.Directory)
                     throw new IOException("Could not hold the active character directory open.");
-                }
             }
             activeFolder?.Dispose();
             activeFolder=folder;
+            folder=null;
             characters=next;
             return true;
         } catch(Exception e) when(CharacterFileError(e)){
@@ -48,7 +47,7 @@ partial class Loot {
                 "If the list is missing, damaged, or from an earlier preview, restore a compatible characters.json from your backup.",
                 Brand,MessageBoxButtons.OK,MessageBoxIcon.Warning);
             return false;
-        }
+        } finally { folder?.Dispose(); }
     }
 
     internal bool CharacterSwitchBlocked=>UpdateInRaid || ending || savingRun || arrival!=null ||
@@ -101,6 +100,10 @@ partial class Loot {
         }
     }
 
+    sealed class StashSaveFailure():IOException(
+        "Buddy could not save your stash. Close any program using the stash files and try again. "+
+        "If the problem persists, complete a fresh stash scan before switching characters.");
+
     void FlushCharacterWrites(){
         // Retry known pending sidecars and stash saves before discarding their
         // in-memory payloads. Normal FormClosed drains diagnostics again.
@@ -112,8 +115,9 @@ partial class Loot {
         weaponSave?.Retry(hubPerf,now,immediate:true);
         hubPerf.Drain();
         RecoverStorage();
-        if(generalSave?.Status==StorageSave.State.Failed || weaponSave?.Status==StorageSave.State.Failed ||
-           PendingReportWrites)
+        if(generalSave?.Status==StorageSave.State.Failed || weaponSave?.Status==StorageSave.State.Failed)
+            throw new StashSaveFailure();
+        if(PendingReportWrites)
             throw new IOException("Character data could not finish saving.");
     }
 
@@ -190,10 +194,7 @@ partial class Loot {
         } catch(Exception e) when(CharacterFileError(e) || e is InvalidOperationException or
             System.ComponentModel.Win32Exception or TimeoutException){
             WarnOnce("Change character",e);
-            string message=e is CharacterProfiles.MissingFolder?e.Message:
-                generalSave?.Status==StorageSave.State.Failed || weaponSave?.Status==StorageSave.State.Failed ?
-                "Buddy could not save your stash. Close any program using the stash files and try again. "+
-                "If the problem persists, complete a fresh stash scan before switching characters.":
+            string message=e is CharacterProfiles.MissingFolder or StashSaveFailure?e.Message:
                 "Buddy could not apply the character change. Close any program using your Buddy files and try again.";
             MessageBox.Show(this,message,
                 Brand,MessageBoxButtons.OK,MessageBoxIcon.Warning);

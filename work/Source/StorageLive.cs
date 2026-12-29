@@ -141,6 +141,8 @@ partial class Loot {
             }
         }
         volatile bool retry;
+        bool protectComplete;
+        bool Estimate=>!snapshot.Complete || snapshot.Cached.Count!=0;
         volatile Storage recovered;
         bool retain;
         int retries;
@@ -153,7 +155,7 @@ partial class Loot {
         }
         public void Write(){
             try{
-                var (saved,keep)=snapshot.ForSave(file,observed);
+                var (saved,keep)=snapshot.ForSave(file,observed,protectComplete);
                 if(!keep)UserData.SaveJson(file,saved);
                 retain=keep;
                 if(saved!=snapshot)recovered=saved;
@@ -164,8 +166,7 @@ partial class Loot {
                 Status=State.Failed;
                 // A lock may have hidden the existing file at startup. Never replay
                 // a partial or cached estimate over a potentially complete save.
-                retry=snapshot.Complete && snapshot.Cached.Count==0 &&
-                    (e is IOException or UnauthorizedAccessException) && (e.HResult&0xffff) is 5 or 32 or 33;
+                retry=Estimate || (e is IOException or UnauthorizedAccessException) && (e.HResult&0xffff) is 5 or 32 or 33;
                 throw;
             }
         }
@@ -178,9 +179,10 @@ partial class Loot {
         }
         public void Retry(HubPerformance writer,long now,bool immediate=false){
             // Next tick, then after 3s and 6s. A permanent denial must not poll the disk forever.
-            // A deliberate switch can retry a complete snapshot once after the
-            // user resolves a lock, without giving automatic polling a new budget.
-            if(!retry || (!immediate && (retries>=3 || now<next)))return;
+            // Only a deliberate switch may retry an estimate, after checking
+            // the file again on the writer thread for a complete snapshot.
+            if(!retry || (!immediate && (Estimate || retries>=3 || now<next)))return;
+            protectComplete=Estimate;
             retry=false;
             if(retries<3)next=now+(3000L<<retries++);
             Queue(writer);

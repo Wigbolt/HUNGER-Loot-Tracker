@@ -53,21 +53,21 @@ partial class Loot {
         public bool CanRetain(Storage current,Dictionary<int,Stock> observed=null)=>Complete && current.Missing>0 &&
             Used==current.Used && Capacity==current.Capacity &&
             (observed??current.Slots).All(p=>Slots.TryGetValue(p.Key,out var old) && old==p.Value);
-        // Only a failed startup read needs recovery. A second lock must reach the
-        // existing retry handler rather than being interpreted as an empty history.
-        public (Storage saved,bool retain) ForSave(string path,Dictionary<int,Stock> observed){
-            if(!HistoryPending)return (this,false);
-            var prior=Read(path,recovering:true);
-            if(observed!=null && prior.CanRetain(this,observed))return (prior,true);
+        public (Storage saved,bool retain) ForSave(string path,Dictionary<int,Stock> observed,bool protectComplete){
+            if(!HistoryPending && !protectComplete)return (this,false);
+            var prior=Read(path,recovering:true,strict:protectComplete);
+            if(protectComplete && prior.Complete || observed!=null && prior.CanRetain(this,observed))return (prior,true);
             var copy=(Storage)MemberwiseClone();
             copy.History=History.Concat(prior.History).DistinctBy(v=>v.Seen.Date)
                 .OrderBy(v=>v.Seen).TakeLast(365).ToList();
             copy.HistoryPending=false;
             return (copy,false);
         }
-        static Storage Read(string path,bool recovering=false){
+        static Storage Read(string path,bool recovering=false,bool strict=false){
             try{
-                if(File.Exists(path) && new FileInfo(path).Length<4000000){
+                // File.Exists can hide access failures. An estimate retry needs
+                // positive evidence that the file is absent or valid and partial.
+                if((strict || File.Exists(path)) && new FileInfo(path).Length<4000000){
                     bool weapons=path==WeaponFile;
                     var s=UserData.ReadJson<Storage>(path);
                     if(s is {Capacity:>0,Used:>=0,Slots:not null,History:not null} &&
@@ -82,10 +82,12 @@ partial class Loot {
                         return s;
                     }
                 }
-            }catch(Exception e) when(e is IOException or UnauthorizedAccessException){
+                if(strict)throw new InvalidDataException("Cannot verify the saved stash.");
+            }catch(FileNotFoundException) when(strict){return new();}
+            catch(Exception e) when(e is IOException or UnauthorizedAccessException){
                 if(recovering)throw;
                 return new(){HistoryPending=true};
-            }catch(System.Text.Json.JsonException){}
+            }catch(System.Text.Json.JsonException) when(!strict){}
             return new();
         }
     }

@@ -46,14 +46,17 @@ internal sealed class CharacterProfiles {
     }
 
     internal static CharacterProfiles Load(string root){
+        CharacterProfiles result;
         try {
-            return new(root,Validate(UserData.ReadJson<Registry>(Path.Combine(root,RegistryFile))));
+            result=new(root,Validate(UserData.ReadJson<Registry>(Path.Combine(root,RegistryFile))));
         } catch(Exception e) when(e is FileNotFoundException or DirectoryNotFoundException){
             // The profile folder also marks a legacy-only assignment.
             if(Attributes(Path.Combine(root,ProfileFolder))!=null)
                 throw new InvalidDataException("Character list is missing.",e);
             return new(root,new(2,LegacyId,[],[]));
         }
+        result.PrepareActiveDirectory();
+        return result;
     }
 
     static FileAttributes? Attributes(string path){
@@ -61,19 +64,25 @@ internal sealed class CharacterProfiles {
         catch(Exception e) when(e is FileNotFoundException or DirectoryNotFoundException){return null;}
     }
 
-    static void CheckDirectory(string path){
-        if(Attributes(path) is FileAttributes attributes &&
-           (attributes&(FileAttributes.Directory|FileAttributes.ReparsePoint))!=FileAttributes.Directory)
+    static void CheckDirectory(string path,bool required=false){
+        if(Attributes(path) is not FileAttributes attributes){
+            if(required)throw new MissingFolder(path);
+            return;
+        }
+        if((attributes&(FileAttributes.Directory|FileAttributes.ReparsePoint))!=FileAttributes.Directory)
             throw new InvalidDataException("Invalid character data folder.");
     }
 
-    internal void PrepareActiveDirectory(){
+    internal sealed class MissingFolder(string path):IOException(
+        $"Buddy cannot find the character folder. Restore it from your backup and try again.\n\n{path}");
+
+    internal void PrepareActiveDirectory(bool create=false){
         if(FirstAssignment)return;
         string folder=Path.Combine(root,ProfileFolder);
         string active=ActiveId==LegacyId?folder:DataRoot;
         CheckDirectory(folder);
-        if(active!=folder)CheckDirectory(active);
-        Directory.CreateDirectory(active);
+        if(active!=folder)CheckDirectory(active,required:!create);
+        if(create || ActiveId==LegacyId)Directory.CreateDirectory(active);
     }
 
     internal CharacterProfiles Add(string hero){
@@ -117,7 +126,9 @@ internal sealed class CharacterProfiles {
         // Publish a valid unassigned list before creating the durable marker.
         // If the final replacement fails, the first choice can still be retried.
         if(FirstAssignment && next.Active!=null && Attributes(path)==null)UserData.SaveJson(path,state);
-        next.PrepareActiveDirectory();
+        // Only a newly allocated ID may start empty, including the vacant
+        // slot allocated after the last character is removed.
+        next.PrepareActiveDirectory(next.ActiveId!=ActiveId && !Profiles.Any(p=>p.Id==next.ActiveId));
         UserData.SaveJson(path,next.state);
         return next;
     }

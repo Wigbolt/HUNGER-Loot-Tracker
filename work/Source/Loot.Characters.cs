@@ -23,12 +23,11 @@ partial class Loot {
             var next=CharacterProfiles.Load(Path.GetDirectoryName(positionFile));
             if(expectedId!=null && next.ActiveId!=expectedId)
                 throw new InvalidDataException("Character selection changed during restart.");
-            next.PrepareActiveDirectory();
             characters=next;
             return true;
         } catch(Exception e) when(CharacterFileError(e)){
             WarnOnce("Character profiles",e);
-            if(interactive)MessageBox.Show(
+            if(interactive)MessageBox.Show(e is CharacterProfiles.MissingFolder?e.Message:
                 "Buddy could not open the saved character selection. Close any program using the character files and try again. "+
                 "If the list is missing, damaged, or from an earlier preview, restore a compatible characters.json from your backup.",
                 Brand,MessageBoxButtons.OK,MessageBoxIcon.Warning);
@@ -162,13 +161,19 @@ partial class Loot {
             var next=createNext();
             restart=next.ActiveId!=before.ActiveId;
             if(restart){
+                before.PrepareActiveDirectory();
                 FlushCharacterWrites();
                 StartCharacterRestart(Application.ExecutablePath,next.ActiveId,()=>SaveCharacterSelection(before,next));
             }else characters=SaveCharacterSelection(before,next);
         } catch(Exception e) when(CharacterFileError(e) || e is InvalidOperationException or
             System.ComponentModel.Win32Exception or TimeoutException){
             WarnOnce("Change character",e);
-            MessageBox.Show(this,"Buddy could not apply the character change. Close any program using your Buddy files and try again.",
+            string message=e is CharacterProfiles.MissingFolder?e.Message:
+                generalSave?.Status==StorageSave.State.Failed || weaponSave?.Status==StorageSave.State.Failed ?
+                "Buddy could not save your stash. Close any program using the stash files and try again. "+
+                "If the problem persists, complete a fresh stash scan before switching characters.":
+                "Buddy could not apply the character change. Close any program using your Buddy files and try again.";
+            MessageBox.Show(this,message,
                 Brand,MessageBoxButtons.OK,MessageBoxIcon.Warning);
             return;
         }

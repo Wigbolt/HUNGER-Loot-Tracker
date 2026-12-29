@@ -59,7 +59,18 @@ partial class Loot {
             CheckProfile(alternate.Active.Name=="Eva" && alternateRoot!=root &&
                 alternate.Profiles.Select(p=>p.Name).SequenceEqual(new[]{"Hugo","Eva"}),"Hero order changed.");
             SaveCharacterFixture(alternateRoot,11,"Main",4);
+            string moved=alternateRoot+"-backup";
+            Directory.Move(alternateRoot,moved);
+            CheckWrongCharacterRejected(root);
+            CheckProfile(!Directory.Exists(alternateRoot),"Startup recreated a missing active character.");
+            Directory.Move(moved,alternateRoot);
             RestartFixture(root,"select","Hugo","Hugo",7);
+            Directory.Move(alternateRoot,moved);
+            string beforeSwitch=File.ReadAllText(registry);
+            RestartFixture(root,"select","Eva","Eva",-1);
+            CheckProfile(!Directory.Exists(alternateRoot) && File.ReadAllText(registry)==beforeSwitch,
+                "A missing switch target was recreated or selected.");
+            Directory.Move(moved,alternateRoot);
             RestartFixture(root,"add","Serine","Serine",0);
             RestartFixture(root,"select","Eva","Eva",11);
             RestartFixture(root,"remove","Eva","Hugo",7);
@@ -122,26 +133,50 @@ partial class Loot {
         var old=new Storage {Used=1,Capacity=3,Slots=new(){[1]=new("Flour",1,1)}};
         var next=new Storage {Used=1,Capacity=3,Slots=new(){[1]=new("Flour",1,2)}};
         var writer=new HubPerformance();
-        UserData.SaveJson(path,old);
-        foreach(bool complete in new[]{true,false}){
-            next.Used=complete?1:2;
+        foreach(var mode in new[]{"complete","partial","cached","partial-file","missing-file","invalid-file"}){
+            bool complete=mode=="complete";
+            old.Used=mode=="partial-file"?2:1;
+            old.History=[new(DateTime.Today,1,null,1,3)];
+            UserData.SaveJson(path,old);
+            string original=File.ReadAllText(path);
+            next.Used=complete || mode=="cached"?1:2;
+            next.Cached=mode=="cached"?[1]:[];
+            next.History=[];
+            next.HistoryPending=mode=="cached";
             var save=new StorageSave(path,next,false,null);
             long now=0;
-            using(var locked=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.Read)){
+            using(var locked=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.None)){
                 save.Queue(writer);
                 writer.Drain();
                 for(int attempt=0;attempt<3;attempt++){
                     save.Retry(writer,now+=20000);
                     writer.Drain();
                 }
+                save.Retry(writer,now,immediate:true);
+                writer.Drain();
+                CheckProfile(save.Status==StorageSave.State.Failed,"A locked stash allowed a switch.");
             }
+            if(mode=="missing-file")File.Delete(path);
+            if(mode=="invalid-file")UserData.Write(path,"{");
             save.Retry(writer,now+=20000);
             writer.Drain();
             CheckProfile(save.Status==StorageSave.State.Failed,"Automatic stash retries exceeded their budget.");
             save.Retry(writer,now,immediate:true);
             writer.Drain();
-            CheckProfile(save.Status==(complete?StorageSave.State.Saved:StorageSave.State.Failed),
-                "A deliberate attempt failed to recover a complete snapshot or retried a partial one.");
+            if(mode=="invalid-file"){
+                CheckProfile(save.Status==StorageSave.State.Failed && File.ReadAllText(path)=="{",
+                    "An estimate replaced an unreadable stash.");
+                UserData.Write(path,original);
+                save.Retry(writer,now,immediate:true);
+                writer.Drain();
+            }
+            if(mode is "partial" or "cached" or "invalid-file")
+                CheckProfile(save.Status==StorageSave.State.Retained && File.ReadAllText(path)==original &&
+                    save.Recover()?.Vendor==1,"An estimate failed to recover a complete stash.");
+            else
+                CheckProfile(save.Status==StorageSave.State.Saved && UserData.ReadJson<Storage>(path).Vendor==2 &&
+                    (mode!="partial-file" || UserData.ReadJson<Storage>(path).History.Count==1),
+                    $"A deliberate switch failed to save {mode} after unlocking.");
         }
     }
 

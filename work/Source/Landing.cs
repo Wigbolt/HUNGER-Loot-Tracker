@@ -363,13 +363,16 @@ partial class Loot {
 
         void DrawEmpty(Graphics g,Rectangle r,bool keyboardFocus){
             bool hot=Hot || keyboardFocus;
-            g.Clear(hot?Color.FromArgb(56,53,48):Color.FromArgb(45,45,44));
-            using var edge=new Pen(hot?LandingAccent:Color.FromArgb(73,73,71),keyboardFocus?3:1){Alignment=PenAlignment.Inset};
+            using var shade=new LinearGradientBrush(r,hot?LandingVersionFill:Color.FromArgb(46,44,40),LandingPanel,90f);
+            g.FillRectangle(shade,r);
+            using var edge=new Pen(hot?LandingAccent:LandingEdge,keyboardFocus?3:1){Alignment=PenAlignment.Inset};
             g.DrawRectangle(edge,0,0,r.Width-1,r.Height-1);
             int x=r.Width/2,y=r.Height/2,radius=Math.Clamp(r.Width/5,16,23);
             g.SmoothingMode=SmoothingMode.AntiAlias;
-            using var ring=new Pen(hot?LandingAccent:Color.FromArgb(111,110,105));
+            using var center=new SolidBrush(hot?LandingVersionFill:LandingPanel);
+            using var ring=new Pen(hot?LandingAccent:Color.FromArgb(111,91,62));
             using var plus=new Pen(hot?LandingAccent:AtlasSoft,2){StartCap=LineCap.Round,EndCap=LineCap.Round};
+            g.FillEllipse(center,x-radius,y-radius,radius*2,radius*2);
             g.DrawEllipse(ring,x-radius,y-radius,radius*2,radius*2);
             g.DrawLine(plus,x-6,y,x+6,y);
             g.DrawLine(plus,x,y-6,x,y+6);

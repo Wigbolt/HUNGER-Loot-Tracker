@@ -23,11 +23,26 @@ partial class Loot {
         LandingItem=UiFont.Pixels(16,UiFont.Weight.Bold),
         LandingCopy=UiFont.Pixels(14);
     static readonly (string Title,string Detail)[] LandingNotes={
-        ("Character profiles","Separate stash, plans and raids per hero."),
-        ("In-game reminder","Get a reminder to choose your hero."),
-        ("Bug fixes · RC194","Fixed inflated loot from misread stacks.")
+        ("Character selection","Use a gray + slot to pick a hero."),
+        ("Shop offers","Search shops by item and rank."),
+        ("Safer saves","Retry pending saves across raids.")
     };
     static readonly (string Version,(string Heading,string Detail)[] Entries)[] LandingReleaseNotes={
+        ("RC196",[
+            ("Shop offers","Open Tools → Shop offers to browse 19 traders. Enable Community prices in Settings → Trading Post. Sharing your own prices is optional."),
+            ("","Choose Reputation 1–4 and press Ctrl+F to find an item across shops. Esc clears the search. Use Tab and the arrow keys to navigate."),
+            ("","Compare prices, icons, badges and votes. Hover for full item names. Quantities are unknown and more items may be available."),
+            ("","Portraits are sorted by reset time. Saved offers, unknown timers and resets without confirmed offers at your rank are labeled separately."),
+            ("","Timers update only the digits. Changing rank keeps your scroll position. Price updates preserve the selected item and badge when available. Switching traders clears the previous offers."),
+            ("Overview","Select a gray + slot to see available heroes. Back or Esc returns to your roster. The active portrait has a gold outline. Tall windows can show two rows."),
+            ("","Add and remove prompts show the hero and action. Keyboard focus, screen reader prompts, patch notes and Discord and Ko-fi links are clearer."),
+            ("","A bundled Inter-based font improves readability in the launcher, prices, tooltips and report images."),
+            ("Profiles and saves","Buddy protects the active character folder and asks you to restore missing profiles instead of starting empty."),
+            ("","Switching heroes retries locked stash saves and protects the last complete scan. Rescan invalid data before switching."),
+            ("","Raid details and playtime retry separately for each raid, even after another begins. Report images stay with the right raid. Removed reports stay deleted."),
+            ("","Pending saves can block switching. Buddy retries on exit, but unsaved changes can be lost if files stay locked."),
+            ("Updates","Catalogs use lossless compression. Packages now allow 128 MiB each for the ZIP and executable. Before RC139, use the manual ZIP install to avoid the old 32 MiB limit.")
+        ]),
         ("RC195",[
             ("Overview","Overview opens first with character portraits, patch notes and community links."),
             ("","Your first hero keeps your previous Buddy data. Each hero has a separate stash, crafting plans and raid history."),
@@ -35,16 +50,6 @@ partial class Loot {
             ("","Use the X on a portrait to remove a hero. Buddy keeps the old data for recovery, and re-adding the hero starts empty."),
             ("Reminders and reports","An in-game reminder asks you to choose a hero in Buddy before tracking starts."),
             ("","Fixed a View report button that stayed on Overview after a raid.")
-        ]),
-        ("RC194",[
-            ("Loot tracking","Starting pouch coins need two matching reads. Loot tracking can start while coins are checked."),
-            ("","A misread stack can no longer become a permanent pickup. If a raid ends during verification, the report uses the last settled inventory and marks the result as partial."),
-            ("Inventory recognition","Switching between a container and your inventory keeps unidentified epic keys and unreadable lockbox transfers from changing your haul."),
-            ("","Repeated frames no longer count as separate inventory or stash scans. Item checks include the icon rim."),
-            ("Trading and search","Trader visits made during history loading stay in comparisons. Buddy retries locked history files and withholds uncertain reputation hints."),
-            ("","Trading Post, Crafting and My Stash match item names regardless of case. Invalid order directions leave the last usable market snapshot in place."),
-            ("Stash scans","F7 waits for the current scan. Stash refreshes clear old click targets."),
-            ("","Pending stash saves survive busy diagnostic logs. A failed write does not block later jobs.")
         ])
     };
 
@@ -277,9 +282,8 @@ partial class Loot {
             g.DrawEllipse(pen,-4,-9,8,8);
             g.DrawArc(pen,-8,2,16,13,180,180);
         }else if(index==1){
-            g.DrawArc(pen,-6,-8,12,12,180,180);
-            g.DrawLines(pen,new Point[]{new(-6,-2),new(-6,1),new(-8,5),new(8,5),new(6,1),new(6,-2)});
-            g.DrawArc(pen,-2,6,4,3,0,180);
+            g.DrawArc(pen,-4,-9,8,9,180,180);
+            g.DrawLines(pen,new Point[]{new(-7,-4),new(7,-4),new(8,8),new(-8,8),new(-7,-4)});
         }else{
             g.DrawEllipse(pen,-9,-9,18,18);
             g.DrawLines(pen,new Point[]{new(-4,0),new(-1,3),new(5,-3)});

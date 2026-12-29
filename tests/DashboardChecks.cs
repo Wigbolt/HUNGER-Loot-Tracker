@@ -313,7 +313,7 @@ partial class Loot
                 CheckButtons(view.landingSlots,6);
                 CheckLandingBounds(view);
                 SaveAtlasFrame(view,path,"Overview-Hugo-"+size.Width);
-                if(view.landingNotesButton.Text!="View all ↗" || view.landingNoteNames[2].Text!="Bug fixes · RC194")
+                if(view.landingNotesButton.Text!="View all ↗" || view.landingNoteNames[2].Text!="Safer saves")
                     throw new Exception("Missing patch notes link or bug-fix highlight");
                 view.landingNotesButton.PerformClick();
                 CheckLandingBounds(view);
@@ -326,13 +326,13 @@ partial class Loot
 
                 var notes=popout.Content;
                 if(!notes.TabStop || !notes.ReadOnly || notes.ScrollBars!=RichTextBoxScrollBars.ForcedVertical ||
-                   !notes.Text.StartsWith("RC195\n",StringComparison.Ordinal) || !notes.Text.Contains("\nRC194\n",StringComparison.Ordinal))
+                   !notes.Text.StartsWith("RC196\n",StringComparison.Ordinal) || !notes.Text.Contains("\nRC195\n",StringComparison.Ordinal))
                     throw new Exception("Patch notes lack version headings or keyboard scroll");
                 foreach(var (_,entries) in LandingReleaseNotes)
                     foreach(var (heading,entry) in entries)
                         if(!notes.Text.Contains(entry,StringComparison.Ordinal) || !notes.Text.Contains(heading,StringComparison.Ordinal))
                             throw new Exception("Missing patch note: "+entry);
-                if(LandingReleaseNotes[0].Entries.Length!=6 || LandingReleaseNotes[1].Entries.Length!=8)
+                if(LandingReleaseNotes[0].Entries.Length!=13 || LandingReleaseNotes[1].Entries.Length!=6)
                     throw new Exception("Missing versioned patch note entries");
 
                 IntPtr MousePoint(Point point)=>(IntPtr)unchecked((point.Y<<16)|(ushort)point.X);

@@ -1,3 +1,40 @@
+# HUNGER Buddy 1.0.0-rc.196
+
+Windows x64 · Unsigned pre-release · LootTracker-1.0.0-rc.196.exe
+
+## Shop offers
+
+- Open **Tools → Shop offers** to browse community reports from 19 traders. Choose **Reputation 1–4** and search for an item across shops. Enable **Community prices** in **Settings → Trading Post** to read offers without sharing your own prices.
+- Compare purchase prices, item icons, badge variants and votes. Hover over a shortened name to read it in full. Stock quantities are unknown and traders may have more items.
+- Trader portraits are ordered by reset time. Buddy distinguishes an unknown reset from a reported reset with no confirmed offers at your rank. Saved data is labeled when offline.
+- **Ctrl+F** focuses search and **Esc** clears it. Navigate with Tab and the arrow keys. Changing reputation preserves scroll position. A price refresh keeps the same item and badge selected if still available.
+- Switching traders clears the previous list immediately. Countdown ticks redraw only the digits, keeping portraits and the gold focus border steady.
+
+## Overview and readability
+
+- Saved heroes show their portraits. The active hero has a gold outline and status label. Select **+** in a gray slot to see available heroes, then choose a portrait. **Back** or **Esc** returns to your roster.
+- Add and remove confirmations show the hero and the action. Keyboard focus and screen reader prompts are clearer. Tall windows can show two rows of portraits.
+- Patch notes have illustrated highlights, a single-line version badge and grouped offline notes for RC196 and RC195 under **View all ↗**. **Join Discord** and **Support on Ko-fi** explain where each link goes.
+- Buddy now bundles an Inter-based typeface for the launcher, prices, tooltips and report images. The executable includes the font licenses.
+
+## Profiles, stash and raid reports
+
+- Buddy asks you to restore a missing profile folder instead of creating an empty replacement. It also guards the active character folder against moves during use.
+- Switching heroes retries a locked stash save while protecting the last complete scan from a partial estimate. If the scan is invalid, rescan before switching.
+- Pending raid details and playtime now stay with the correct raid even after another raid starts. Buddy retries saves before switching or closing, keeps report images paired with their raid and skips deleted reports. A failed save can block switching. Resolve file locks before exiting because pending changes are held in memory.
+
+## Updating from RC195 or earlier
+
+Finish your raid, close Buddy and back up `%LOCALAPPDATA%\HungerLootTracker`. Keep your old executable. RC195 profiles carry over. On RC139 or later, use **Settings → Updates → Update & Restart** once the release is available.
+
+Buddy now packages both pre-release and stable builds with a 128 MiB limit each for the ZIP and executable. Item catalogs use lossless compression. Older updaters with a 32 MiB limit may reject this build. **Before RC139**, verify the Windows ZIP against `SHA256SUMS.txt`, extract it to a new writable folder and run `LootTracker-1.0.0-rc.196.exe`. You need the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
+
+To roll back, close Buddy, keep a separate copy of the newer data and restore your pre-upgrade backup before opening the old executable. RC193 cannot read additional hero profiles.
+
+[Join Discord](https://discord.gg/RTkhmy8ZMt) · [Support on Ko-fi](https://ko-fi.com/wigbolt)
+
+## Previous releases
+
 # HUNGER Buddy 1.0.0-rc.195
 
 Windows x64 · Unsigned pre-release · LootTracker-1.0.0-rc.195.exe
@@ -5,9 +42,9 @@ Windows x64 · Unsigned pre-release · LootTracker-1.0.0-rc.195.exe
 ## Overview and character profiles
 
 - **Overview** opens by default with hero slots, **Patch notes**, **Join Discord**, and the optional **Buy me a coffee** link. **View all ↗** opens the RC195 and RC194 patch notes offline in a resizable window.
-- After Quick setup, select **+** in a gray slot, choose a portrait and confirm Eva, Gabriel, Hugo, Marie, Otto or Serine. Your first hero uses the Buddy data already on this PC, including data from RC193. Stash scans, crafting plans, raid reports, and personal trader history are separate for each hero. HUD and Quick setup preferences are shared.
+- After Quick setup, click the first **+** and confirm Eva, Gabriel, Hugo, Marie, Otto or Serine. Your first hero uses the Buddy data already on this PC, including data from RC193. Stash scans, crafting plans, raid reports, and personal trader history are separate for each hero. HUD and Quick setup preferences are shared.
 - Tracking waits for your first choice. If HUNGER is in the foreground, a small reminder asks you to return to Buddy and choose a hero.
-- Select **+** and choose an available hero to add and switch to that profile, or click a saved portrait to switch. Switch between raids before opening your in-game stash. Buddy restarts with the selected profile while HUNGER stays open.
+- Use another **+** to add and switch to an unused hero, or click a saved portrait to switch. Switch between raids before opening your in-game stash. Buddy restarts with the selected profile while HUNGER stays open.
 - Click a portrait's **X** and confirm to remove its slot. Buddy archives the profile and leaves its files in place. Adding the hero again starts empty. Removing the active hero restarts Buddy into another saved profile or returns to character selection if none remain.
 - Overview clears the raid action once a report is saved. **View report** remains available in **Expeditions**. Buddy retries pending report writes before switching heroes and can recover malformed raid duration files.
 

@@ -2,7 +2,7 @@
 
 Previously HUNGER Loot Tracker. The download and executable still use the LootTracker name so existing clients can update.
 
-**1.0.0-rc.195** · Windows x64 · Unsigned pre-release by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.196** · Windows x64 · Unsigned pre-release by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. Loot tracking runs locally and works offline.
 
@@ -10,9 +10,9 @@ If startup reports that it cannot read your preferences, close any program using
 
 ## Overview
 
-Buddy opens on **Overview**. In the **Patch notes** card, select **View all ↗** to read the RC195 and RC194 notes offline in a resizable window. Join the community on **Discord** or use **Buy me a coffee** to leave an optional tip. All features are free.
+Buddy opens on **Overview**. In the **Patch notes** card, select **View all ↗** to read the RC196 and RC195 notes offline in a resizable window. Join the community on **Discord** or use **Support on Ko-fi** to leave an optional tip. All features are free.
 
-[Join Discord](https://discord.gg/RTkhmy8ZMt) · [Buy me a coffee](https://ko-fi.com/wigbolt)
+[Join Discord](https://discord.gg/RTkhmy8ZMt) · [Support on Ko-fi](https://ko-fi.com/wigbolt)
 
 ## Switch characters
 
@@ -85,21 +85,23 @@ The launcher checks GitHub once after startup and character selection for a newe
 
 Finish your raid and close Buddy before backing up `%LOCALAPPDATA%\HungerLootTracker`. Keep that pre-upgrade backup and the old executable.
 
+Before RC139, use the manual ZIP instructions below. Older updaters can reject packages over 32 MiB. RC139 and later support up to 128 MiB each for the ZIP and executable.
+
 Update & Restart replaces the executable and saves a timestamped `.bak` beside it. The filename stays the same for shortcuts, so check the version below **Check for updates**. If the new launcher fails its startup check, Buddy attempts to restore the previous executable. Session-only settings reset at restart.
 
-**Rolling back to RC193:** Close Buddy. Move the current RC195 data folder to a separate location to preserve your profiles. Restore the pre-upgrade backup as `%LOCALAPPDATA%\HungerLootTracker` before starting RC193. RC193 reads the restored folder and cannot open additional RC195 hero profiles.
+**Rolling back to RC193:** Close Buddy. Move the current RC196 data folder to a separate location to preserve your profiles. Restore the pre-upgrade backup as `%LOCALAPPDATA%\HungerLootTracker` before starting RC193. RC193 reads the restored folder and cannot open additional RC196 hero profiles.
 
 GitHub receives a standard request with the app name and your IP address. No game data, screenshots or logs are included. For offline use from the first launch, create an empty file called `updates-off` in `%LOCALAPPDATA%\HungerLootTracker` before starting Buddy and disable **Market data** in Trading Post during setup. On the first Trading Assistant screen, clear **Share trader prices** before selecting **Continue** or **×**. Both actions save your choice. Leave **Community Prices** off.
 
 ## Download and verify
 
-Download the [Windows x64 ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.195/LootTracker-1.0.0-rc.195-win-x64.zip) and [SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.195/SHA256SUMS.txt) from the same GitHub release. Verify the archive before extraction.
+Download the [Windows x64 ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.196/LootTracker-1.0.0-rc.196-win-x64.zip) and [SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.196/SHA256SUMS.txt) from the same GitHub release. Verify the archive before extraction.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.195-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.196-win-x64.zip
 ```
 
-Compare the full hash with the matching ZIP entry. Stop if the values differ. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.195.exe as a standard user.
+Compare the full hash with the matching ZIP entry. Stop if the values differ. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.196.exe as a standard user.
 
 ## Setup and preferences
 
@@ -123,6 +125,10 @@ Open **General Storage** or **Weapon Storage** in the Château. Scroll slowly an
 - **Value history** shows the last fully confirmed scan per day over 7 or 30 days. A subtotal or a scan that still uses cached slots does not replace that day's complete reading.
 
 The launcher keeps your last inventory reading when the game closes. With market data enabled, bids refresh about every five minutes while Buddy runs. A grouped bid shows the first expiry. Offers can be filled earlier. Check Companion before trading.
+
+## Shop offers
+
+Open **Tools → Shop offers** and choose Reputation 1–4. Use **Ctrl+F** to search across traders and **Esc** to clear the search. Check reset times and saved data labels before visiting a shop. Reports show confirmed offers, not quantities or complete stock. Enable **Community prices** in **Settings → Trading Post** for read-only access.
 
 ## Trading Post
 

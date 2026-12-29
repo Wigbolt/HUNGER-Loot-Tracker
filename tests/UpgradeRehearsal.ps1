@@ -20,10 +20,12 @@ $sources=@{
     177='1efa9fdc5cbc9077d0503a8bb918ea626e7a7966'
     191='590646f9c9761ad306d51eea37c7b94b33fea560'
     192='86e9124717cb845d1e07ba33d415d35d5219746f'
+    193='5d939befeefdd8c81f90b00fc2952e339f5ad53d'
+    195='ceaf40c8806e1025abcbf214c6be88539debbe86'
 }
 # Keep the documented RC181 rehearsal and explicit -Clients selections intact.
 if(!$PSBoundParameters.ContainsKey('Clients')){
-    foreach($client in 191,192){
+    foreach($client in 191,192,193,195){
         if($Target -eq '1.0.0' -or [int]$Target.Split('.')[-1] -gt $client){$Clients+=$client}
     }
 }
@@ -51,7 +53,7 @@ try{
             if(!(Read-ClientSource Loot).Contains('AssemblyInformationalVersion("'+$version+'")')){throw "Wrong source for $version"}
             $modern=if($installer.Contains('string digest,Uri uri')){'MODERN'}else{'LEGACY'}
             # RC191 enables the atomic settings writer and its lock test in Fixture.cs.
-            if($n -in 191,192){
+            if($n -in 191,192,193,195){
                 Set-Content "$stage/UserData.cs" (Read-ClientSource UserData)
                 $modern+=';RC191'
             }

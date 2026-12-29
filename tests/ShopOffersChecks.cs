@@ -88,6 +88,14 @@ partial class Loot {
                 "preserve confirmed price and evidence");
             Pick("Eloise");
             CheckShop(selected.Offers.Length==2 && selected.Offers[0].Badge!=selected.Offers[1].Badge,"distinct badges");
+            offers.Focus();
+            offers.SelectedIndex=1;
+            UpdateOffers([Row("Eloise",1,2201,visible[0],gold,variants[1] with {Copper=42})],client.ReadState,started);
+            CheckShop(offers.Focused && offers.SelectedItem is ShopOffer {Name:"Gold Key",Badge:12,Copper:42},
+                "refresh keeps the focused badge across insertions and price changes");
+            UpdateOffers([Row("Eloise",1,2201,visible[0],gold,visible[2])],client.ReadState,started);
+            CheckShop(offers.SelectedIndex==-1,"a withdrawn offer must not select its replacement");
+            UpdateOffers(client.Prices,client.ReadState,started);
             CheckShop(ShortClock(57)=="57s" && ShortClock(754)=="12:34" && LongClock(754)=="00:12:34",
                 "short and full countdowns");
 
@@ -158,6 +166,13 @@ partial class Loot {
             ReadOffers();
             CheckShop(client.ReadState==CommunityReadState.Offline && status.Text.Contains("saved") && offers.Items.Count==2,
                 "connection failure keeps usable cached offers");
+            var resetOnly=new[]{Row("Louis",1,400)};
+            UpdateOffers(resetOnly,client.ReadState,started+301);
+            Pick("Louis");
+            CheckShop(selected.Until.HasValue && status.Text.Contains("saved reset") &&
+                emptyTitle.Text=="Could not sync community prices","offline reset is labeled without suggesting cached offers");
+            UpdateOffers(resetOnly,client.ReadState,started+395);
+            CheckShop(!selected.Until.HasValue && status.Text.Length==0,"expired reset removes the cache notice");
             clock.Advance(7200);
             ReadOffers();
             CheckShop(client.ReadState==CommunityReadState.Offline && offers.Items.Count==0 &&

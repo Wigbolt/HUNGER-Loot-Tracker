@@ -266,12 +266,17 @@ partial class Loot {
             if(!offers.Items.Cast<ShopOffer>().SequenceEqual(rows)){
                 SetOfferTip(null);
                 int top=rankTop??(reset || offers.Items.Count==0?0:offers.TopIndex);
-                int focused=offers.SelectedIndex;
+                var focused=offers.SelectedItem as ShopOffer;
                 offers.BeginUpdate();
                 try{
                     offers.Items.Clear();
                     offers.Items.AddRange(rows);
-                    if(!reset && focused>=0 && focused<rows.Length)offers.SelectedIndex=focused;
+                    if(!reset && focused!=null){
+                        int index=Array.FindIndex(rows,row=>row.Name==focused.Name && row.Badge==focused.Badge);
+                        offers.SelectedIndex=index;
+                        if(offers.Focused && index>=0)
+                            top=Math.Clamp(top,index-offers.PageSize+1,index);
+                    }
                     offers.ScrollTo(top);
                 }finally{offers.EndUpdate();}
             }else if(reset && rows.Length>0){
@@ -295,11 +300,11 @@ partial class Loot {
         bool HasRankOffers=>catalog.Any(trader=>trader.Offers.Length>0);
 
         void UpdateFeedback(){
-            bool saved=HasRankOffers;
+            string saved=HasRankOffers?"saved data":catalog.Any(trader=>trader.Until.HasValue)?"saved resets":null;
             status.Text=readState switch{
-                CommunityReadState.Ready or CommunityReadState.Loading when saved=>"Syncing · Showing saved data",
-                CommunityReadState.Saved when saved=>"Showing saved data",
-                CommunityReadState.Offline when saved=>"Could not sync · Showing saved data",
+                CommunityReadState.Ready or CommunityReadState.Loading when saved!=null=>$"Syncing · Showing {saved}",
+                CommunityReadState.Saved when saved!=null=>$"Showing {saved}",
+                CommunityReadState.Offline when saved!=null=>$"Could not sync · Showing {saved}",
                 _=>""
             };
             (emptyTitle.Text,emptyDetail.Text)=EmptyMessage();

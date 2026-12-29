@@ -253,6 +253,12 @@ partial class Loot {
         CheckProfile(LoadTrackerState(id,false),"Replacement could not read selected character.");
         bool legacy=id==CharacterProfiles.LegacyId;
         string expected=legacy?root:Path.Combine(root,"Characters",id);
+        if(!legacy){
+            try{
+                Directory.Move(expected,expected+"-moved");
+                throw new Exception("Active character directory could be moved during tracking.");
+            }catch(IOException){}
+        }
         string hero=Environment.GetEnvironmentVariable(CharacterFixtureHero)??"";
         int value=int.Parse(Environment.GetEnvironmentVariable(CharacterFixtureValue));
         using var tracker=new Loot();
@@ -297,6 +303,7 @@ partial class Loot {
         }finally{
             tracker.pilot?.Dispose();
             tracker.hubPerf.Drain();
+            activeFolder?.Dispose();
         }
         UserData.Write(Path.Combine(root,"replacement-started"),"started");
         return 0;

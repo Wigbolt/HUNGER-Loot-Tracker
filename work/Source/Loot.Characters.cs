@@ -6,9 +6,11 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Windows.Forms;
+using Microsoft.Win32.SafeHandles;
 
 partial class Loot {
     static CharacterProfiles characters;
+    static SafeFileHandle activeFolder;
     internal static readonly string[] CharacterRoster=CharacterProfiles.Roster.ToArray();
     static string CharacterRoot=>characters?.DataRoot??Path.GetDirectoryName(positionFile);
     internal bool NeedsCharacter=>characters is {Active:null};
@@ -23,6 +25,20 @@ partial class Loot {
             var next=CharacterProfiles.Load(Path.GetDirectoryName(positionFile));
             if(expectedId!=null && next.ActiveId!=expectedId)
                 throw new InvalidDataException("Character selection changed during restart.");
+            // Hold the profile directory open across background writes. Without
+            // this guard a moved folder can be recreated by the next log write.
+            SafeFileHandle folder=null;
+            if(next.ActiveId!=CharacterProfiles.LegacyId){
+                const uint listDirectory=1,openExisting=3,backupSemantics=0x02000000,openReparsePoint=0x00200000;
+                folder=OpenNativeHandle(next.DataRoot,listDirectory,(uint)FileShare.ReadWrite,IntPtr.Zero,
+                    openExisting,backupSemantics|openReparsePoint,IntPtr.Zero);
+                if(folder.IsInvalid || (File.GetAttributes(folder)&(FileAttributes.Directory|FileAttributes.ReparsePoint))!=FileAttributes.Directory){
+                    folder.Dispose();
+                    throw new IOException("Could not hold the active character directory open.");
+                }
+            }
+            activeFolder?.Dispose();
+            activeFolder=folder;
             characters=next;
             return true;
         } catch(Exception e) when(CharacterFileError(e)){

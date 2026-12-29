@@ -147,7 +147,7 @@ partial class Loot
     static int? ParseGameTime(string text)=>int.TryParse(text,out int minutes) && minutes is >=0 and <=99?minutes:null;
 
     [DllImport("kernel32.dll",EntryPoint="CreateFileW",ExactSpelling=true,CharSet=CharSet.Unicode,SetLastError=true)]
-    static extern SafeFileHandle OpenClockFile(string path,uint access,uint share,IntPtr security,
+    static extern SafeFileHandle OpenNativeHandle(string path,uint access,uint share,IntPtr security,
         uint disposition,uint flags,IntPtr template);
 
     [DllImport("kernel32.dll",ExactSpelling=true,SetLastError=true)]
@@ -159,7 +159,7 @@ partial class Loot
         const int fileNotFound=2,fileRenameInfo=3;
         // Deny competing writes and renames while checking the same handle
         // that will be renamed. A missing file needs no backup.
-        using var handle=OpenClockFile(file,read|delete,0,IntPtr.Zero,openExisting,openReparsePoint,IntPtr.Zero);
+        using var handle=OpenNativeHandle(file,read|delete,0,IntPtr.Zero,openExisting,openReparsePoint,IntPtr.Zero);
         if(handle.IsInvalid){
             int error=Marshal.GetLastPInvokeError();
             if(error==fileNotFound)return true;

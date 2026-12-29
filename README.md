@@ -1,24 +1,38 @@
 # HUNGER Buddy
 
+![HUNGER renders the game window. Windows captures pixels through DXGI or GDI. Buddy matches images and draws its overlay in a separate process.](docs/how-buddy-works.png)
+
+**How it works.** Buddy runs as a separate Windows app. It recognizes items by matching pixels captured from your screen. The overlay does not read HUNGER’s game files or memory, inject code into the game, or modify its installation.
+
+Buddy checks the foreground process name to identify the game window. You can inspect the [screen capture code](work/Source/Duplication.cs), [window checks and capture fallback](work/Source/Loot.cs), and [what the tracker can see](#what-the-tracker-can-see).
+
+HUNGER Buddy is an independent fan project by [Wigbolt](https://github.com/Wigbolt). Anti-cheat approval is unverified. Check the current game rules before using an overlay.
+
 **See what your loot is worth before you pick it up.** Hover an item during a raid to compare its vendor value with player bids. HUNGER Buddy tracks your haul as you loot.
+
+## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.196/LootTracker-1.0.0-rc.196-win-x64.zip)
+
+[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.196/SHA256SUMS.txt) · [Installation](#your-first-raid) · [RC196 release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.196)
+
+[Join Discord](https://discord.gg/RTkhmy8ZMt) · [☕ Support development on Ko-fi](https://ko-fi.com/wigbolt) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
+
+## RC196 · Shop offers and a refreshed Overview
+
+- **Shop offers.** Search across 19 traders by item and reputation. Compare prices, report counts and reset times. You can read community prices without sharing your own.
+- **Sidebar.** Switch between saved heroes, add a character with **+** and see the next confirmed shop reset for your selected reputation.
+- **Safer saves.** Buddy protects complete stash scans and retries pending raid details and playtime separately for each raid.
+
+Open **Overview → Patch notes → View all ↗** to read the RC196 and RC195 notes offline. If you use a version older than RC139, follow the [manual installation steps](#your-first-raid). Older updaters may reject the larger executable.
 
 ![Looting a jacket in HUNGER with three Damp Rags and the green F7 offers bar](docs/raid-hover.png)
 
 *From a raid. The vendor pays 12 copper for all three Damp Rags. A buyer offered 50 silver for one. Press **F7** to check the orders.*
-
-## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.195/LootTracker-1.0.0-rc.195-win-x64.zip)
-
-[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.195/SHA256SUMS.txt) · [Installation](#your-first-raid) · [RC195 release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.195)
-
-[Join Discord](https://discord.gg/RTkhmy8ZMt) · [☕ Support development on Ko-fi](https://ko-fi.com/wigbolt) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
 
 ## RC195 · A profile for each character
 
 On **Overview**, select **+** in a gray slot, choose a portrait and confirm the hero who should keep your existing Buddy data. Tracking waits until you choose. Add another hero with **+** or select a saved portrait to switch. The gold border marks the active profile.
 
 Switch between raids, before opening your in-game stash. Buddy restarts while HUNGER stays open. Each hero has separate stash scans, crafting plans, raid reports and trader history. Removing a profile keeps its files on disk. Adding the same hero again starts empty.
-
-**View all ↗** opens the full RC195 and RC194 notes. This release also includes the RC194 fixes for stack counts, pouch readings, trader comparisons and stash saves.
 
 ## RC193 · Sell from your stash
 
@@ -83,7 +97,7 @@ Select a raid in **Recent expeditions** to inspect the loot breakdown inside the
 
 ### License change in RC191
 
-You can read, build and change the code, and share free forks under the [HUNGER Buddy Community License 1.0](https://github.com/Wigbolt/HUNGER-Loot-Tracker/blob/v1.0.0-rc.195/LICENSE). Paid versions and fundraising for shared forks are prohibited, including optional donation buttons and links. You can earn money from gameplay videos and livestreams. RC190 and earlier releases keep their original terms.
+You can read, build and change the code, and share free forks under the [HUNGER Buddy Community License 1.0](https://github.com/Wigbolt/HUNGER-Loot-Tracker/blob/v1.0.0-rc.196/LICENSE). Paid versions and fundraising for shared forks are prohibited, including optional donation buttons and links. You can earn money from gameplay videos and livestreams. RC190 and earlier releases keep their original terms.
 
 ## RC190 · Inventory prices 🎄
 
@@ -205,7 +219,7 @@ Move the quantity slider to see how much buyers offer for the whole stack. Selec
 ## Your first raid
 
 1. Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Choose **.NET Desktop Runtime → Windows → x64**.
-2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.195/LootTracker-1.0.0-rc.195-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.195/SHA256SUMS.txt). [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
+2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.196/LootTracker-1.0.0-rc.196-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.196/SHA256SUMS.txt). [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
 3. Set HUNGER to **English**, borderless fullscreen and default UI scale on your primary display. Complete the five setup tabs and click **Save settings**. Choose your character on **Overview** before tracking. You can reopen setup from **Settings**.
 4. **Set your starting inventory before looting.** Open Tab after spawn and wait for the counter. Opening a loot panel first also works, though hidden gear may be estimated. Items already in your bag at the first scan count as starting gear.
 5. Check Tab again after a bag swap or fast transfers. Before leaving, give Buddy one last look at your inventory and leave the XP screen visible briefly. If detection misses the ending, press **Ctrl + F11**.
@@ -309,10 +323,10 @@ At 2304 × 1440 the Sarlat Farm loading title can be missed. The tracker checks 
 
 ## Check your download
 
-RC195 is unsigned. Run this in PowerShell from your download folder and compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** from the same release.
+RC196 is unsigned. Run this in PowerShell from your download folder and compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** from the same release.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.195-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.196-win-x64.zip
 ```
 
 If they differ, stop. A matching hash checks integrity. It cannot verify the publisher independently. Keep Windows security protections enabled.

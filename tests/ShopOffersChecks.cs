@@ -33,7 +33,7 @@ partial class Loot {
                 view.atlasMenu[8].PerformClick();
                 CheckShop(view.page==ShopOffersPage && view.AtlasLinkSelected(8) && view.atlasShopOffers is {Visible:true},
                     "launcher link must open the embedded page");
-                CheckShop(view.atlasMenu[6].Bottom<view.atlasMenu[8].Top && view.atlasMenu[8].Bottom<view.atlasMenu[7].Top,
+                CheckShop(view.atlasMenu[7].Bottom<view.atlasMenu[8].Top && view.atlasMenu[8].Bottom<view.atlasMenu[6].Top,
                     "sidebar order");
                 CheckShop(client.Mode==0 && wire.Reads==0,"opening with community prices off made a request");
                 view.atlasShopOffers.CheckShopStates(view,client,clock,wire,now,previews);
@@ -76,6 +76,9 @@ partial class Loot {
                 Row("Hector",3,39*3600+6*60+32),Row("White Hat Crone",3,536,visible[..3]),
                 Row("Voyant the Rifleman",4,2300,Ask("Cloth Armour Plate",null,1288,3))
             };
+            CheckShop(NextShopReset(data,1,started)=="1:30" && NextShopReset(data,3,started)=="8:28" &&
+                NextShopReset(data,1,started+85)=="35:15" && NextShopReset(data,1,started+2300)=="",
+                "sidebar uses the earliest valid reset for the selected rank and expires old timers");
             wire.Response=JsonSerializer.Serialize(data,JsonSerializerOptions.Web);
             ReadOffers();
             CheckShop(client.ReadState==CommunityReadState.Current && wire.Reads==1 && wire.Writes==0,

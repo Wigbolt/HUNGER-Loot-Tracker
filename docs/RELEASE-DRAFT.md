@@ -4,7 +4,7 @@
 
 ## Shop offers
 
-- Open **Tools → Shop offers** to browse community reports from 19 traders. Choose **Reputation 1–4** and search for an item across shops. Enable **Community prices** in **Settings → Trading Post** to read offers without sharing your own prices.
+- Open **Traders → Shop offers** to browse community reports from 19 traders. Choose **Reputation 1–4** and search for an item across shops. Enable **Community prices** in **Settings → Trading Post** to read offers without sharing your own prices.
 - Compare purchase prices, item icons, badge variants and report counts. Hover over a shortened name to read it in full. Stock quantities are unknown and traders may have more items.
 - Trader portraits are ordered by reset time. Buddy distinguishes an unknown reset from a reported reset with no confirmed offers at your rank. Saved data is labeled when offline.
 - **Ctrl+F** focuses search and **Esc** clears it. Navigate with Tab and the arrow keys. Changing reputation preserves scroll position. A price refresh keeps the same item and badge selected if still available.
@@ -12,6 +12,7 @@
 
 ## Overview and readability
 
+- Switch heroes from the sidebar between raids. Use **+** to add a hero or **…** to see the full roster. **Character** and **Traders** group related tools. The sidebar shows overlay status and the next confirmed shop reset for the selected reputation.
 - The character picker introduced in RC195 has a new layout. Portraits now show **Active**, **Switch** or **Add** so you can see what each card does. Empty slots keep their **+** button and match the darker Overview colors.
 - Add and remove confirmations show the hero and the action. Keyboard focus and screen reader prompts are clearer. Tall windows can show two rows of portraits.
 - Patch notes have illustrated highlights, a single-line version badge and grouped offline notes for RC196 and RC195 under **View all ↗**. **Join Discord** and **Support on Ko-fi** explain where each link goes.

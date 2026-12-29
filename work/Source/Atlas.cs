@@ -174,15 +174,22 @@ partial class Loot {
                 }
                 if(selected){using var bar=new SolidBrush(AtlasGold);g.FillRectangle(bar,0,0,2,r.Height);}
                 var ink=!atlasMenu[i].Enabled?Color.Gray:selected?Color.FromArgb(255,209,140):i==5 || hot?AtlasGold:Color.FromArgb(227,223,214);
+                if(i==5){
+                    DashText(g,atlasMenu[i].Text,new(0,0,r.Width,r.Height),r.Width<100?10:11,ink,true,false,true);
+                    return;
+                }
                 using var font=new Font("Segoe MDL2 Assets",17,GraphicsUnit.Pixel);
-                TextRenderer.DrawText(g,glyph,font,new Rectangle(9,0,32,r.Height),selected || hot || i==5?ink:AtlasSoft,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
-                int left=r.Width<172?37:48;
-                AtlasText(g,atlasMenu[i].Text,new(left,0,r.Width-left,r.Height),r.Width<172?12:i==5 || i==2?14:15,ink);
+                TextRenderer.DrawText(g,glyph,font,new Rectangle(4,0,28,r.Height),selected || hot || i==5?ink:AtlasSoft,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
+                int left=r.Width<172?34:39;
+                string status=i==8?railClock:i==3?(overlayEnabled?"On":"Off"):"";
+                if(status.Length>0)DashText(g,status,new(r.Width-52,0,46,r.Height),11,
+                    i==3?(overlayEnabled?Color.FromArgb(176,207,160):AtlasSoft):AtlasGold,false,false,true);
+                AtlasText(g,atlasMenu[i].Text,new(left,0,r.Width-left-(status.Length>0?49:0),r.Height),r.Width<172?12:14,ink);
             });
         }
         Link(0,"\uE80A","Overview",()=>SelectPage(OverviewPage));
         Link(1,"\uE826","Expeditions",()=>NavigateAtlas(0));
-        Link(2,"\uE8F1","Crafting Assistant",()=>{SelectPage(2);atlasBook.OpenAssistant();});
+        Link(2,"\uE8F1","Crafting",()=>{SelectPage(2);atlasBook.OpenAssistant();});
         Link(6,"\uE719","Trading Post",()=>SelectPage(3));
         Link(8,"\uE7BF","Shop offers",()=>SelectPage(ShopOffersPage));
         Link(7,"\uE7B8","My Stash",()=>SelectPage(4));
@@ -198,14 +205,9 @@ partial class Loot {
         discord=Add("Join Discord",()=>OpenLink(CommunityInvite,"Join Discord"),DrawDiscord);
         dashTips.SetToolTip(discord,"Join HUNGER Buddy on Discord · "+CommunityInvite);
         koFi=Add(KoFiLabel,()=>OpenLink(KoFiUrl,KoFiLabel),(g,r,hot)=>{
-            if(page==0){
-                g.Clear(hot?Color.FromArgb(52,46,36):AtlasInk);
-                DashText(g,"♥",new(0,0,24,r.Height),17,AtlasGold,false,true);
-                DashText(g,KoFiLabel,new(26,0,r.Width-26,r.Height),14,hot?Paper:AtlasGold,true);
-                return;
-            }
-            g.Clear(hot?Color.FromArgb(52,46,36):AtlasRail);
-            var ink=hot?AtlasGold:AtlasSoft;
+            g.Clear(AtlasRail);
+            DashBox(g,r,hot?Color.FromArgb(74,54,30):Color.FromArgb(51,43,33),LandingEdge,5);
+            var ink=Color.FromArgb(255,208,140);
             int y=r.Height/2;
             using var pen=new Pen(ink,1.3f);
             g.SmoothingMode=SmoothingMode.AntiAlias;
@@ -214,6 +216,8 @@ partial class Loot {
             DashText(g,"♥",new(10,0,13,r.Height),9,ink,false,true);
             DashText(g,"Ko-fi",new(32,0,r.Width-32,r.Height),13,ink,true);
         });
+        BuildRail();
+        dashTips.SetToolTip(atlasMenu[8],"Next confirmed shop reset at the selected reputation");
         dashTips.SetToolTip(koFi,KoFiLabel+" · "+KoFiUrl);
     }
     void OpenLink(string url,string title){
@@ -229,9 +233,10 @@ partial class Loot {
         }
         foreach(var b in regions)b.Visible=visible && page==0;
         shortcuts.Visible=visible && !NeedsCharacter;
-        koFi.Visible=visible && page!=OverviewPage;
+        koFi.Visible=discord.Visible=visible;
         if(!visible){
-            discord.Hide();
+            railPulse.Stop();
+            foreach(var button in railHeroes)button.Hide();
             sessionNav.Hide();
             LayoutLanding(false);
             DismissDetail();
@@ -246,11 +251,9 @@ partial class Loot {
         if(atlasMenu[5]!=null)atlasMenu[5].Text=available!=null?"Update available":checking?"Checking…":"Check for updates";
     }
     void DrawDiscord(Graphics g,Rectangle r,bool hot){
-        bool home=page==0;
-        g.Clear(home?AtlasInk:hot?Color.FromArgb(52,46,36):AtlasRail);
-        if(home)DashBox(g,r,hot?Color.FromArgb(67,69,101):Color.FromArgb(49,49,56),
-            hot?Color.FromArgb(141,150,255):Color.FromArgb(83,83,94));
-        var ink=home?Color.White:hot?AtlasGold:AtlasSoft;
+        g.Clear(AtlasRail);
+        DashBox(g,r,hot?Color.FromArgb(57,59,82):Color.FromArgb(41,42,55),Color.FromArgb(67,69,87),5);
+        var ink=Color.FromArgb(202,207,251);
         g.SmoothingMode=SmoothingMode.AntiAlias;
         using var shape=new GraphicsPath();
         shape.AddBezier(0,16,0,11,1,6,4,2);
@@ -262,12 +265,10 @@ partial class Loot {
         shape.AddLine(5,14,8,17);shape.AddLine(8,17,6,20);shape.CloseFigure();
         shape.AddEllipse(7,8,4,5);shape.AddEllipse(16,8,4,5);
         var state=g.Save();
-        if(home)g.TranslateTransform(14,10);
-        else {g.TranslateTransform(4,r.Height/2-6);g.ScaleTransform(.62f,.62f);}
+        g.TranslateTransform(4,r.Height/2-6);g.ScaleTransform(.62f,.62f);
         using var brush=new SolidBrush(ink);
         g.FillPath(brush,shape);g.Restore(state);
-        if(home)DashText(g,"Join Discord",new(51,0,99,r.Height),15,Paper,true);
-        else DashText(g,"Discord",new(26,0,r.Width-26,r.Height),13,ink,true);
+        DashText(g,"Discord",new(25,0,r.Width-25,r.Height),12,ink,true);
     }
     void DrawRegion(Graphics g,Rectangle r,int i,bool hot){
         Landscape(g,i,r);
@@ -292,12 +293,6 @@ partial class Loot {
     int ArtHeight=>Math.Clamp(ClientSize.Height-579,108,181);
     int RecentTop=>ArtHeight+208;
     Rectangle AtlasMetric(int i)=>new(AtlasLeft+(AtlasWidth+14)*i/4,88,(AtlasWidth+14)*(i+1)/4-(AtlasWidth+14)*i/4-(i==3?14:0),88);
-    int LinkStep=>Math.Clamp((ClientSize.Height-240)/10,34,49);
-    int LinkTop(int i){
-        int top=Math.Clamp(ClientSize.Height/5-32,72,126);
-        if(i is 6 or 7 or 8)return LinkTop(2)+(i==6?1:i==8?2:3)*LinkStep;
-        return i<2?top+i*LinkStep:i==2?top+39+2*LinkStep:ClientSize.Height-86-(6-i)*LinkStep;
-    }
     void LayoutAtlas(){
         if(atlasDetail!=null && page!=atlasDetail.SourcePage)DismissDetail();
         AtlasVisible(true);
@@ -307,13 +302,11 @@ partial class Loot {
         for(int i=0;i<atlasMenu.Length;i++)atlasMenu[i].SetBounds(inset,LinkTop(i),RailWidth-2*inset,LinkStep-3);
         foreach(var b in atlasMenu)b.Invalidate();
         helpButton.SetBounds(right-65,h-39,65,30);
-        if(page==0){
-            discord.SetBounds(right-158,26,158,40);
-            koFi.SetBounds(helpButton.Left-186,h-39,174,30);
-        }else{
-            discord.SetBounds(inset,h-50,RailWidth/2-inset-1,36);
-            koFi.SetBounds(RailWidth/2+1,h-50,RailWidth/2-inset-1,36);
-        }
+        LayoutRail(inset);
+        int split=RailWidth/2+3;
+        discord.SetBounds(inset,h-43,split-inset,33);
+        koFi.SetBounds(split+5,h-43,RailWidth-inset-split-5,33);
+        atlasMenu[5].SetBounds(inset+70,h-84,RailWidth-2*inset-70,31);
         shortcuts.SetBounds(AtlasLeft,h-39,176,30);
         LayoutAtlasBook(new Rectangle(AtlasLeft,0,AtlasWidth,h-46),page);
         LayoutTrading(new Rectangle(RailWidth,0,ClientSize.Width-RailWidth,h-46));
@@ -386,14 +379,13 @@ partial class Loot {
         using var rail=new SolidBrush(AtlasRail);
         using var line=new Pen(AtlasRule);
         g.FillRectangle(rail,0,0,RailWidth,h);
-        AtlasBrand(g,RailWidth,Math.Clamp(LinkTop(0)-95,2,20));
-        AtlasLabel(g,"TOOLS",new(31,LinkTop(2)-28,145,22),11,Color.FromArgb(175,167,149),2);
-        if(page!=0 && page!=OverviewPage){
-            g.DrawLine(line,16,h-61,RailWidth-16,h-61);
-            g.DrawLine(line,RailWidth/2,h-43,RailWidth/2,h-21);
-        }
+        AtlasBrand(g,RailWidth,(RailTop-44)/2);
+        foreach(var (id,name) in new[]{(7,"CHARACTER"),(8,"TRADERS")})
+            AtlasLabel(g,name,new(23,LinkTop(id)-RailGroupHeight,RailWidth-32,RailGroupHeight),10,AtlasSoft,1.8f);
+        g.DrawLine(line,12,LinkTop(3)-7,RailWidth-12,LinkTop(3)-7);
+        g.DrawLine(line,12,h-49,RailWidth-12,h-49);
         g.DrawLine(line,x,h-46,x+w,h-46);
-        DashText(g,"v"+Application.ProductVersion,new(RailWidth<190?46:60,h-86,RailWidth-67,19),12,Color.FromArgb(153,153,148));
+        DashText(g,"v"+Application.ProductVersion,new(8,h-84,71,31),10,AtlasSoft);
         if(page==OverviewPage){DrawLanding(g);return;}
         if(page>=2||atlasDetail!=null)return;
         if(page==1){DrawStatistics(g,x,w,h);return;}

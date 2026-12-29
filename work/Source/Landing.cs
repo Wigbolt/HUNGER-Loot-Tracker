@@ -29,12 +29,12 @@ partial class Loot {
     };
     static readonly (string Version,(string Heading,string Detail)[] Entries)[] LandingReleaseNotes={
         ("RC196",[
-            ("Shop offers","Open Tools → Shop offers to browse 19 traders. Enable Community prices in Settings → Trading Post. Sharing your own prices is optional."),
+            ("Shop offers","Open Traders → Shop offers to browse 19 traders. Enable Community prices in Settings → Trading Post. Sharing your own prices is optional."),
             ("","Choose Reputation 1–4 and press Ctrl+F to find an item across shops. Esc clears the search. Use Tab and the arrow keys to navigate."),
             ("","Compare prices, icons, badges and report counts. Hover for full item names. Quantities are unknown and more items may be available."),
             ("","Portraits are sorted by reset time. Saved offers, unknown timers and resets without confirmed offers at your rank are labeled separately."),
             ("","Timers update only the digits. Changing rank keeps your scroll position. Price updates preserve the selected item and badge when available. Switching traders clears the previous offers."),
-            ("Overview","The character cards introduced in RC195 now show Active, Switch or Add below each portrait. Tall windows can display two rows."),
+            ("Overview","Switch heroes from the sidebar between raids. Use + to add a hero or … to see the full roster. Character tools and traders are grouped separately. Shop offers shows the next known reset for your selected reputation."),
             ("","Add and remove prompts show the hero and action. Keyboard focus, screen reader prompts, patch notes and Discord and Ko-fi links are clearer."),
             ("","A bundled Inter-based font improves readability in the launcher, prices, tooltips and report images."),
             ("Profiles and saves","Buddy protects the active character folder and asks you to restore missing profiles instead of starting empty."),

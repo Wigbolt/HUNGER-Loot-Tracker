@@ -305,6 +305,8 @@ partial class Loot
                view.TrackingStarts!=1 || !view.trackingStarted || !view.shortcuts.Visible ||
                !view.atlasMenu[1].Enabled || !view.landingRemoveSlots[0].Visible)
                 throw new Exception("Hugo did not unlock the launcher");
+            if(view.railHeroes[0].AccessibleName!="Hugo, active character" || view.railHeroes[1].AccessibleName!="Add character")
+                throw new Exception("Single character sidebar");
             view.CharacterChosen();
             view.StartTracking();
             if(view.TrackingStarts!=1)throw new Exception("Tracking began more than once");
@@ -442,7 +444,9 @@ partial class Loot
                 if(size.Height>size.Width && view.landingSlots[3].Top<view.landingSlots[0].Bottom)
                     throw new Exception("Tall windows need two rows of portraits");
                 SaveAtlasFrame(view,path,"Overview-roster-"+size.Width);
-                view.landingSlots[2].PerformClick();
+                if(view.railHeroes[1].AccessibleName!="Switch to Serine" || view.railHeroes[2].AccessibleName!="Add character")
+                    throw new Exception("Two character sidebar");
+                view.railHeroes[2].PerformClick();
                 CheckButtons(view.landingSlots,4);
                 CheckLandingBounds(view);
                 SaveAtlasFrame(view,path,"Overview-add-"+size.Width);
@@ -450,6 +454,23 @@ partial class Loot
             }
             view.atlasMenu[1].PerformClick();
             if(view.page!=0)throw new Exception("Expeditions unavailable after character confirmation");
+            view.railHeroes[2].PerformClick();
+            if(view.page!=OverviewPage || view.landingPickerSlot!=2 || !view.landingSlots[0].Focused)
+                throw new Exception("Sidebar add should open the picker from another page");
+            view.landingBack.PerformClick();
+            foreach(string extra in new[]{"Gabriel","Marie","Otto","Eva"}){
+                characters=characters.Save(characters.Add(extra));
+                view.ClientSize=new Size(826,572);
+                view.LayoutHome();
+                if(!view.railHeroes.Any(b=>b.Visible && b.AccessibleName==extra+", active character") ||
+                    view.railHeroes[3].AccessibleName!=(extra=="Gabriel"?"Add character":"Show all characters"))
+                    throw new Exception("Sidebar must retain the active profile and roster access");
+                SaveAtlasFrame(view,path,"Sidebar-"+view.CharacterNames.Length);
+            }
+            view.SelectPage(0);
+            view.railHeroes[3].PerformClick();
+            if(view.page!=OverviewPage || view.landingPickerSlot!=-1 || view.landingSlots.Any(b=>!b.Visible))
+                throw new Exception("Sidebar overflow must open all six profiles");
             view.SelectPage(OverviewPage);
             view.landingNotesButton.PerformClick();
             var ownedNotes=view.landingNotesWindow;
@@ -492,7 +513,7 @@ partial class Loot
             v.journal[0].partial=width==1250;
             v.RefreshStats();
             v.atlasMenu[0].PerformClick();
-            if(v.page!=OverviewPage || v.koFi.Visible || v.discord.Visible || v.raidScroll.Visible ||
+            if(v.page!=OverviewPage || !v.koFi.Visible || !v.discord.Visible || v.raidScroll.Visible ||
                v.reports[0].Visible || v.filterButton.Visible || v.regions[0].Visible || v.sessionNav.Visible ||
                v.bestLink.Visible || v.shareRecap.Visible || v.endRaid.Visible || v.newRun.Visible ||
                !v.shortcuts.Visible || !v.helpButton.Visible)
@@ -517,7 +538,7 @@ partial class Loot
                 throw new Exception("Overview end raid slot "+width);
             v.atlasMenu[1].PerformClick();
             if(v.page!=0 || !v.AtlasLinkSelected(1) || v.AtlasLinkSelected(0) ||
-               !v.sessionNav.Visible || !v.endRaid.Visible || v.endRaid.Text!="End raid" || v.discord.Visible)
+               !v.sessionNav.Visible || !v.endRaid.Visible || v.endRaid.Text!="End raid" || !v.discord.Visible)
                 throw new Exception("Expedition entry "+width);
             if(!panelsOnly){
                 v.atlasMenu[0].PerformClick();
@@ -538,7 +559,7 @@ partial class Loot
                     }finally{characters=previous;}
                 }
                 v.atlasMenu[1].PerformClick();
-                if(!v.endRaid.Visible || v.endRaid.Text!="View report" || v.discord.Visible)
+                if(!v.endRaid.Visible || v.endRaid.Text!="View report" || !v.discord.Visible)
                     throw new Exception("Expeditions report action after save "+width);
                 v.atlasMenu[0].PerformClick();
                 if(v.endRaid.Visible)throw new Exception("Overview report action after return "+width);
@@ -611,21 +632,17 @@ partial class Loot
                 throw new Exception("Return to Expeditions "+width);
             for(int page=0;page<=ShopOffersPage;page++){
                 v.SelectPage(page);
-                if(v.koFi.Visible!=(page!=OverviewPage) || v.discord.Visible!=(page!=OverviewPage) || v.atlasMenu.Length!=9 ||
-                    v.atlasMenu[6].Bottom>v.atlasMenu[8].Top || v.atlasMenu[8].Bottom>v.atlasMenu[7].Top ||
-                    v.atlasMenu[7].Bottom>v.atlasMenu[3].Top || !v.atlasMenu[7].Visible || !v.atlasMenu[8].Visible ||
+                if(!v.koFi.Visible || !v.discord.Visible || v.atlasMenu.Length!=9 ||
+                    v.atlasMenu[7].Bottom>v.atlasMenu[1].Top || v.atlasMenu[1].Bottom>v.atlasMenu[2].Top ||
+                    v.atlasMenu[2].Bottom>v.atlasMenu[8].Top || v.atlasMenu[8].Bottom>v.atlasMenu[6].Top ||
+                    v.atlasMenu[6].Bottom>v.atlasMenu[3].Top || !v.atlasMenu[7].Visible || !v.atlasMenu[8].Visible ||
                     v.shortcuts.Right>=v.helpButton.Left)
                     throw new Exception("Sidebar layout "+width+" page "+page);
                 foreach(var control in v.landingControls)
                     if(control.Visible && page!=OverviewPage)throw new Exception("Overview control visibility "+control.Text);
-                if(page==0){
-                    if(v.discord.Right!=v.AtlasLeft+v.AtlasWidth || v.discord.Width<150 || v.discord.Bottom>=88 ||
-                       v.koFi.Top!=v.helpButton.Top || v.koFi.Right>=v.helpButton.Left ||
-                       v.koFi.Left-v.shortcuts.Right<130 || v.koFi.Text!="Buy me a coffee" ||
-                       v.sessionNav.Right>=v.discord.Left)
-                        throw new Exception("Expedition links "+width);
-                }else if(page!=OverviewPage && (v.discord.Right>v.koFi.Left || v.koFi.Right>v.RailWidth || v.discord.Width<77 ||
-                    v.discord.Top!=v.koFi.Top || v.atlasMenu[5].Bottom+20>v.discord.Top))
+                if(v.discord.Right>v.koFi.Left || v.koFi.Right>v.RailWidth || v.discord.Width<77 ||
+                    v.discord.Top!=v.koFi.Top || v.atlasMenu[5].Bottom>v.discord.Top ||
+                    v.railHeroes[0].Bottom>v.atlasMenu[0].Top || v.atlasMenu[0].Bottom>v.atlasMenu[7].Top)
                     throw new Exception("Sidebar links "+width+" page "+page);
                 if(page==3 && (v.atlasTrade.Left!=v.RailWidth || v.atlasTrade.Right!=v.ClientSize.Width))
                     throw new Exception("Trading Post has an outer gutter");

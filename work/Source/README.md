@@ -128,7 +128,7 @@ The launcher keeps your last inventory reading when the game closes. With market
 
 ## Shop offers
 
-Open **Tools → Shop offers** and choose Reputation 1–4. Use **Ctrl+F** to search across traders and **Esc** to clear the search. Check reset times and saved data labels before visiting a shop. Reports show confirmed offers, not quantities or complete stock. Enable **Community prices** in **Settings → Trading Post** for read-only access.
+Open **Traders → Shop offers** and choose Reputation 1–4. Use **Ctrl+F** to search across traders and **Esc** to clear the search. Check reset times and saved data labels before visiting a shop. Reports show confirmed offers, not quantities or complete stock. Enable **Community prices** in **Settings → Trading Post** for read-only access.
 
 ## Trading Post
 
@@ -136,7 +136,7 @@ Everyone can browse grouped offers from [HUNGER Companion](https://hunger-compan
 
 ## Crafting Assistant and wishlist
 
-Open **Crafting Assistant** in the launcher or press **F6** in the Château. **Craftable now** starts with the recipes you can make most often from your last General Storage scan. The gold count marks the ingredient that runs out first.
+Select **Crafting** in the launcher or press **F6** in the Château. **Craftable now** starts with the recipes you can make most often from your last General Storage scan. The gold count marks the ingredient that runs out first.
 
 - **Total gain** compares crafting the full amount with selling the materials. Estimates assume one output per craft and use available bids with vendor prices as a fallback. Confirm orders before trading.
 - **Almost there** shows recipes missing one or two ingredient types. Check the missing quantities and the cost of buying them. **Most profitable** and **Better to sell** compare the two options.
@@ -166,7 +166,7 @@ Set the number of crafts to compare total vendor sale value with the ingredients
 
 ## HUNGER Buddy launcher
 
-Use the sidebar to open **Crafting Assistant**, **My Stash** or **Trading Post** inside the launcher. Open **Expeditions** for the Atlas, saved reports, and the **View session** button. Select a map to filter the Atlas or select a raid to view its report. During a raid, **Overview** shows **End raid** once Buddy has your starting inventory. After saving, open **Expeditions** to view the report.
+Use the sidebar to open **Crafting**, **My Stash** or **Trading Post** inside the launcher. Open **Expeditions** for the Atlas, saved reports, and the **View session** button. Select a map to filter the Atlas or select a raid to view its report. During a raid, **Overview** shows **End raid** once Buddy has your starting inventory. After saving, open **Expeditions** to view the report.
 
 ## Setup and support
 

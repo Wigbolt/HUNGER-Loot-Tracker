@@ -14,8 +14,7 @@ partial class Loot {
         endRaid.Visible=developerMode || (hasRaidAction && atlasDetail==null &&
             (page==0 || (page==OverviewPage && !reported)));
         newRun.Visible=developerMode;
-        if(discord!=null)
-            discord.Visible=!developerMode && page!=OverviewPage && (page!=0 || atlasDetail==null && !hasRaidAction);
+        atlasMenu[3]?.Invalidate();
     }
     void BuildHome()
     {

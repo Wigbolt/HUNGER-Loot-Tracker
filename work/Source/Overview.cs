@@ -259,7 +259,7 @@ partial class Loot {
         if(NeedsCharacter && displayWarning.Length==0)return;
         string footer=displayWarning.Length>0?displayWarning:shortcutWarning.Length>0?shortcutWarning:
             overlayEnabled?(w<690 && hud.style.mode!=0?"":"Overlay   ·   ")+HudStyle.Modes[hud.style.mode]:"Overlay off";
-        int footerEnd=page==0?koFi.Left:helpButton.Left;
+        int footerEnd=helpButton.Left;
         DashText(g,footer,new(x+187,h-39,Math.Max(0,footerEnd-x-199),30),14,AtlasSoft);
     }
     void DrawStatistics(Graphics g,int x,int w,int h){

@@ -57,6 +57,7 @@ partial class Loot {
         PilotResult[] prices;
         CommunityReadState readState;
         int rank=1;
+        public int Rank=>rank;
         long now;
         float uiScale;
         bool compact,binding,pickedTrader;
@@ -431,7 +432,7 @@ partial class Loot {
             AccessibleName=name,BackColor=Ink,TrackColor=PanelInk,ThumbColor=Color.FromArgb(0x78,0x68,0x4f),TrackWidth=5
         };
 
-        static string ShortClock(long seconds)=>seconds switch{
+        public static string ShortClock(long seconds)=>seconds switch{
             <60=>seconds.ToString(ClockCulture)+"s",
             <3600=>FormattableString.Invariant($"{seconds/60}:{seconds%60:00}"),
             <86400=>FormattableString.Invariant($"{seconds/3600}h {seconds/60%60:00}m"),

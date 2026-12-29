@@ -43,7 +43,7 @@ partial class Loot {
         readonly string folder;
         readonly HttpClient http;
         readonly TimeProvider clock;
-        DateTimeOffset Now=>clock.GetUtcNow();
+        public DateTimeOffset Now=>clock.GetUtcNow();
         sealed record Snapshot(DateTimeOffset Received,PilotResult[] Rows);
         sealed record Pending(DateTimeOffset Seen,PublicReport Report,bool UntilRestock=false,DateTimeOffset NotBefore=default);
         sealed record Outbox(string Consent,DateTimeOffset Next,int Failures,Pending[] Entries);

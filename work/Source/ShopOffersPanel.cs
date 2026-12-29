@@ -15,7 +15,7 @@ partial class Loot {
     void LayoutShopOffers(Rectangle bounds){
         if(page!=ShopOffersPage){atlasShopOffers?.Hide();return;}
         if(atlasShopOffers==null){
-            atlasShopOffers=new ShopOffersPanel(Pilot){Visible=false};
+            atlasShopOffers=new ShopOffersPanel(Pilot,SetRailClock){Visible=false};
             Controls.Add(atlasShopOffers);
         }
         atlasShopOffers.Bounds=bounds;
@@ -62,7 +62,9 @@ partial class Loot {
         float uiScale;
         bool compact,binding,pickedTrader;
 
-        public ShopOffersPanel(TraderPilot pilot){
+        readonly Action<string> showReset;
+        public ShopOffersPanel(TraderPilot pilot,Action<string> showReset){
+            this.showReset=showReset;
             this.pilot=pilot;
             names=CommunityItemNames();
             BackColor=Ink;
@@ -107,7 +109,7 @@ partial class Loot {
 
         public void ReadOffers(){
             _=pilot.Refresh();
-            UpdateOffers(pilot.Prices,pilot.ReadState,DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+            UpdateOffers(pilot.Prices,pilot.ReadState,pilot.Now.ToUnixTimeSeconds());
         }
 
         void UpdateOffers(PilotResult[] snapshot,CommunityReadState state,long seconds){
@@ -128,6 +130,11 @@ partial class Loot {
                 Invalidate();
             }
             if(previous!=seconds && !changed && !expiry)UpdateCountdowns(previous);
+            UpdateRailReset();
+        }
+
+        void UpdateRailReset(){
+            showReset(readState==CommunityReadState.Current?NextShopReset(prices??[],rank,now):"");
         }
 
         void UpdateCountdowns(long previous){
@@ -222,6 +229,7 @@ partial class Loot {
             }
             catalog=ShopTraders(prices??[],names,rank,now);
             BindTraders(resetOffers:true,rankChanged:true);
+            UpdateRailReset();
         }
 
         string TopVendor()=>traders.Items.Count==0?null:(string)traders.Items[traders.TopIndex];

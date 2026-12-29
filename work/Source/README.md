@@ -87,7 +87,7 @@ Finish your raid and close Buddy before backing up `%LOCALAPPDATA%\HungerLootTra
 
 Before RC139, use the manual ZIP instructions below. Older updaters can reject packages over 32 MiB. RC139 and later support up to 128 MiB each for the ZIP and executable.
 
-Update & Restart replaces the executable and saves a timestamped `.bak` beside it. The filename stays the same for shortcuts, so check the version below **Check for updates**. If the new launcher fails its startup check, Buddy attempts to restore the previous executable. Session-only settings reset at restart.
+Update & Restart replaces the executable and saves a timestamped `.bak` beside it. The filename stays the same for shortcuts, so check the version beside **Check for updates**. If the new launcher fails its startup check, Buddy attempts to restore the previous executable. Session-only settings reset at restart.
 
 **Rolling back to RC193:** Close Buddy. Move the current RC196 data folder to a separate location to preserve your profiles. Restore the pre-upgrade backup as `%LOCALAPPDATA%\HungerLootTracker` before starting RC193. RC193 reads the restored folder and cannot open additional RC196 hero profiles.
 

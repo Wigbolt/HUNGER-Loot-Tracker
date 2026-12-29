@@ -77,8 +77,8 @@ partial class Loot {
             button.Show();
             button.Invalidate();
         }
-        railPulse.Start();
-        RefreshRailClock();
+        railPulse.Enabled=page!=ShopOffersPage;
+        if(railPulse.Enabled)RefreshRailClock();
     }
 
     void PaintRailHero(Graphics g,Rectangle r,AtlasAction button,bool hot){
@@ -120,6 +120,9 @@ partial class Loot {
         if(WindowState==FormWindowState.Minimized)return;
         string clock=!NeedsCharacter && pilot?.ReadState==CommunityReadState.Current?
             NextShopReset(pilot.Prices,atlasShopOffers?.Rank??1,pilot.Now.ToUnixTimeSeconds()):"";
+        SetRailClock(clock);
+    }
+    void SetRailClock(string clock){
         if(clock==railClock)return;
         railClock=clock;
         var link=atlasMenu[8];

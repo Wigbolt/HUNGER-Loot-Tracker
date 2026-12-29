@@ -108,6 +108,7 @@ partial class Loot {
             ranks[2].PerformClick();
             CheckShop(rank==3 && ranks[2].Checked && selected.Vendor=="Eloise" && offers.Items.Count==8,
                 "rank change retained the selected trader");
+            CheckShop(view.railClock=="8:28","sidebar clock follows the selected rank immediately");
             CheckSwitchPainting(view,previews);
             var longRow=offers.GetItemRectangle(1);
             SetOfferTip(OfferHintAt(new Point(longRow.Left+1,longRow.Top+1)));

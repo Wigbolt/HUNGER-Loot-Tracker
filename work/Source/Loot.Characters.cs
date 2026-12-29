@@ -155,6 +155,8 @@ partial class Loot {
 
     bool ConfirmCharacter(string hero,string question,string details,bool remove=false){
         using var dialog=ReportWindow("Characters",542,208);
+        dialog.AccessibleName=question;
+        dialog.AccessibleDescription=details;
         dialog.StartPosition=FormStartPosition.CenterParent;
         dialog.TopMost=false;
         dialog.Paint+=(_,e)=>{

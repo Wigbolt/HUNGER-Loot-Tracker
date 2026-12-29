@@ -316,13 +316,14 @@ partial class Loot {
             if(remove){
                 g.Clear(AtlasRail);
                 DrawRemove(g,r,Hot);
+                DrawFocus(g);
             }else if(Hero.Length>0){
-                DrawPortrait(g,r,Hot || (Focused && ShowFocusCues));
+                DrawPortrait(g,r,Focused && ShowFocusCues);
             }
-            DrawFocus(g);
         }
 
-        void DrawPortrait(Graphics g,Rectangle r,bool hot){
+        void DrawPortrait(Graphics g,Rectangle r,bool keyboardFocus){
+            bool hot=Hot || keyboardFocus;
             bool compact=r.Width<122 || r.Height<200;
             DrawHeroImage(g,r,Hero);
             int dim=saved || hot?0:80;
@@ -331,7 +332,7 @@ partial class Loot {
             shade.Blend=new Blend { Positions=new[]{0f,.4f,.82f,1f}, Factors=new[]{0f,0f,.79f,1f} };
             g.FillRectangle(shade,r);
             Color edge=active || hot?LandingAccent:LandingEdge;
-            using var border=new Pen(edge,active?2:1){Alignment=PenAlignment.Inset};
+            using var border=new Pen(edge,keyboardFocus?3:active?2:1){Alignment=PenAlignment.Inset};
             g.DrawRectangle(border,0,0,r.Width-1,r.Height-1);
 
             int baseY=r.Bottom-(compact?25:35);

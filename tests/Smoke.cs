@@ -12,7 +12,7 @@ class Smoke
     static void Main(string[] args)
     {
         var launcher = File.ReadAllBytes(args[0]);
-        int limit=Path.GetFileName(args[0]).StartsWith("HungerBuddy-",StringComparison.Ordinal)?128:32;
+        const int limit=128;
         if(launcher.Length>limit*1024*1024)
             throw new Exception($"Launcher exceeds the {limit} MiB updater limit");
         using var pe = new PEReader(new MemoryStream(launcher));

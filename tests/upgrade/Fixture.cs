@@ -118,6 +118,14 @@ partial class Loot {
         payload[100]^=1;
         RejectUpdate(tag,digest);
         payload=original;
+        using var archive=ZipFile.OpenRead(args[0]);
+        var launcher=archive.GetEntry("LootTracker-"+target+".exe")??throw new InvalidDataException("Missing launcher");
+        if(PackageLimit==32*1024*1024 && (payload.Length>PackageLimit || launcher.Length>PackageLimit)){
+            RejectUpdate(tag,digest);
+            Console.WriteLine($"PASS {current} safely rejected oversized {tag}, previous launcher and profile preserved");
+            Bounds();
+            return;
+        }
         ExpectLocked(path,()=>Install(tag,digest));
         Previous(0);
         failStart=true;
@@ -125,8 +133,7 @@ partial class Loot {
         Previous(1);
         failStart=false;
         Install(tag,digest);
-        using var archive=ZipFile.OpenRead(args[0]);
-        using var exe=archive.GetEntry("LootTracker-"+target+".exe").Open();
+        using var exe=launcher.Open();
         Check(started && startAttempts==2 && SHA256.HashData(exe).SequenceEqual(SHA256.HashData(File.ReadAllBytes(path))),"Swap");
         Unchanged();
         Console.WriteLine($"PASS {current} to {tag} limit={PackageLimit} equal/older, corrupt, digest, locked launcher, rollback, swap, {data.Length} profile files");

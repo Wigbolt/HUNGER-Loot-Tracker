@@ -30,6 +30,7 @@ try{
             Set-Content "$stage/$path" -NoNewline ($parts -join '## Previous releases')
         }
         $candidate=Read-Candidate $stage
+        if($candidate.Limit -ne 128MB){throw 'Package limit must match the RC139+ updater'}
         if($candidate.Version -cne $version -or $candidate.FileVersion -cne $fileVersion){throw 'Version mismatch'}
         Write-Output "PASS $version with historical release notes"
         Reject-Change $paths[0] 'AssemblyFileVersion("' 'AssemblyFileVersion("9.'

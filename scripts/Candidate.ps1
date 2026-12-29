@@ -36,5 +36,6 @@ function Read-Candidate([string]$Root) {
             if($m.Value -cne $version){throw "Version drift in $path"}
         }
     }
-    [pscustomobject]@{Version=$version;FileVersion=$fileVersion;Prefix=$prefix;Base=$base;Limit=$(if($prefix -eq 'LootTracker'){32MB}else{128MB})}
+    # RC139 and later accept either package name with the same bound as Installer.PackageLimit.
+    [pscustomobject]@{Version=$version;FileVersion=$fileVersion;Prefix=$prefix;Base=$base;Limit=128MB}
 }

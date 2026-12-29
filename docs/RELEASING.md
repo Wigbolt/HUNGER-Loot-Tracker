@@ -21,7 +21,7 @@ The candidate check rejects mismatched executable names, version drift and selec
 
 ## Package verification
 
-Find the commit-specific directory under outputs. Verify SHA256SUMS.txt against both archives and the extracted EXE. Check BUILD.txt against the intended commit. Rebuild the extracted source separately and run tests/Smoke.ps1 against that build. Separate builds can have different hashes. Keep the existing LootTracker naming and 32 MiB compatibility ceiling until the updater transition is validated.
+Find the commit-specific directory under outputs. Verify SHA256SUMS.txt against both archives and the extracted EXE. Check BUILD.txt against the intended commit. Rebuild the extracted source separately and run tests/Smoke.ps1 against that build. Separate builds can have different hashes. Both supported package names use the same 128 MiB limit.
 
 Have the maintainer test the extracted package in a fresh folder. Preserve settings, reports and a previous executable for rollback. Use the [release checklist](RELEASE_CHECKLIST.md) and [test guide](TESTING.md). Include an upgrade and failed-start rollback with a previous client.
 
@@ -41,7 +41,7 @@ For RC181 add `-Target 1.0.0-rc.181` and supply the matching Windows ZIP and its
 
 This opt-in test compiles historical selector and installer source under .NET 10. It substitutes local transport and a launch callback. The runtime probe actually runs for clients that implement it. The rehearsal swaps disposable files and checks synthetic preferences. It does not exercise GitHub redirects, live process replacement, Windows account migration, or a full UI restart.
 
-Measure compressed ZIP and uncompressed EXE independently. RC61 through RC101 in the local tag set reject either file above 32 MiB. RC139 and the tested later clients permit 128 MiB. Keep the compatibility cap for direct updates. If either artifact exceeds it, stop packaging and review a verified manual extraction path or a separately approved bridge build within both limits. An old launcher may select the newest asset directly and skip an intermediate release. Retain the old executable and back up the data folder before a manual upgrade.
+Measure the compressed ZIP and uncompressed EXE independently. RC139 and the tested later clients permit 128 MiB each. For packages exceeding 32 MiB in either file, verify that older 32 MiB clients reject the update safely. Include manual upgrade instructions in the release notes. Close Buddy, keep the old executable, back up the data folder, extract the verified Windows ZIP into a fresh folder and start the new executable.
 
 ## Publication boundary
 

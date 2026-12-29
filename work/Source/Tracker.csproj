@@ -15,7 +15,7 @@
     <AssemblyName>$(Harness)</AssemblyName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Harness)'==''">
-    <!-- Keep symbols outside the launcher for older 32 MiB updaters. -->
+    <!-- Keep debug symbols outside the release launcher. -->
     <DebugType Condition="'$(Configuration)'=='Release'">portable</DebugType>
     <PathMap Condition="'$(Configuration)'=='Release'">$(MSBuildProjectDirectory)=/_/Source</PathMap>
     <PublishSingleFile>true</PublishSingleFile>
@@ -44,7 +44,7 @@
     <Compile Include="../../tests/Replay.cs;../../tests/ReplayPerformance.cs;../../tests/PriceReplay.cs" Condition="'$(Harness)'=='Replay'"/>
     <Compile Include="../../tests/Smoke.cs" Condition="'$(Harness)'=='Smoke'"/>
   </ItemGroup>
-  <!-- Leave room for trader templates within the original 32 MiB launcher limit. -->
+  <!-- Compress the embedded catalogs during the build. -->
   <Target Name="PackCatalogs" BeforeTargets="PrepareResourceNames" Condition="'$(Harness)'!='Smoke'">
     <Exec Command="pwsh -NoProfile -NonInteractive -File PackCatalogs.ps1 &quot;$(IntermediateOutputPath).&quot;" />
   </Target>

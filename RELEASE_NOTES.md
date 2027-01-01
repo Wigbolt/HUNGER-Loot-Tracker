@@ -38,7 +38,7 @@ A scanned daily can return to tracking when Buddy reads it as active again, even
 
 ## F4 in the game
 
-With HUNGER focused, press **F4** to review tracked quests, switch steps or **Untrack** a quest without leaving the game. You can open the helper outside the journal. **Esc** or the close button exits directly, even from a map. If another app owns F4, use the launcher.
+With HUNGER focused, press **F4** to review tracked quests, switch steps or **Untrack** a quest without leaving the game. Like the Trading Post, the helper opens in its own focused window so you can click through objectives and maps during a raid. The raid keeps running. **Esc** or the close button exits directly, even from a map. If another app owns F4, use the launcher.
 
 ![The F4 quest helper with sample quests](https://raw.githubusercontent.com/Wigbolt/HUNGER-Loot-Tracker/v1.0.0-rc.197/docs/rc197/helper.png)
 
@@ -59,6 +59,7 @@ A **gold exclamation mark** means an active quest needs the item. **Blue** means
 ## Stash, shop and display fixes
 
 - Review uncertain stash slots, search for the right item and correct an estimate. Suggestions can be enabled per character.
+- Loot markers sit in the upper corner to keep item recognition stable while you inspect a container.
 - Quest marks clear while scrolling the stash and return after the grid settles. Scrolling over the right inventory should leave the left grid alone.
 - The extra gray estimate strip has been removed from loot hover. Regular prices remain available.
 - Improved recognition of both trader layouts at 3840 × 2160 and reading of single quantities and prices. My Stash and the sidebar adapt better to narrow windows and Windows display scaling.

@@ -10,11 +10,15 @@ HUNGER Buddy is an independent fan project by [Wigbolt](https://github.com/Wigbo
 
 **See what your loot is worth before you pick it up.** Hover an item during a raid to compare its vendor value with player bids. HUNGER Buddy tracks your haul as you loot.
 
-## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.197/LootTracker-1.0.0-rc.197-win-x64.zip)
+## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.198/LootTracker-1.0.0-rc.198-win-x64.zip)
 
-[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.197/SHA256SUMS.txt) · [Installation](#your-first-raid) · [RC197 release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.197)
+[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.198/SHA256SUMS.txt) · [Installation](#your-first-raid) · [RC198 release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.198)
 
 [Join Discord](https://discord.gg/RTkhmy8ZMt) · [☕ Support development on Ko-fi](https://ko-fi.com/wigbolt) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
+
+## RC198 · Inventory and quest hotfix
+
+Improved Zweihander recognition, quest icons on hover, ultrawide inventory checks and Scan Review. [Read the hotfix notes](RELEASE_NOTES.md).
 
 ## RC197 · Quests and daily objectives
 
@@ -24,7 +28,7 @@ Open **Quests** to compare objectives, rewards and confirmed stash counts. Use *
 
 ![Quest details, rewards and map preview in the English launcher](docs/rc197/launcher.png)
 
-[Full RC197 patch notes and screenshots](RELEASE_NOTES.md)
+[Full RC197 patch notes and screenshots](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.197)
 
 ## RC196 · Shop offers and a refreshed Overview
 
@@ -229,7 +233,7 @@ Move the quantity slider to see how much buyers offer for the whole stack. Selec
 ## Your first raid
 
 1. Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Choose **.NET Desktop Runtime → Windows → x64**.
-2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.197/LootTracker-1.0.0-rc.197-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.197/SHA256SUMS.txt). [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
+2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.198/LootTracker-1.0.0-rc.198-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.198/SHA256SUMS.txt). [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
 3. Set HUNGER to **English**, borderless fullscreen and default UI scale on your primary display. Complete the five setup tabs and click **Save settings**. Choose your character on **Overview** before tracking. You can reopen setup from **Settings**.
 4. **Set your starting inventory before looting.** Open Tab after spawn and wait for the counter. Opening a loot panel first also works, though hidden gear may be estimated. Items already in your bag at the first scan count as starting gear.
 5. Check Tab again after a bag swap or fast transfers. Before leaving, give Buddy one last look at your inventory and leave the XP screen visible briefly. If detection misses the ending, press **Ctrl + F11**.
@@ -334,10 +338,10 @@ At 2304 × 1440 the Sarlat Farm loading title can be missed. The tracker checks 
 
 ## Check your download
 
-RC197 is unsigned. Run this in PowerShell from your download folder and compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** from the same release.
+RC198 is unsigned. Run this in PowerShell from your download folder and compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** from the same release.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.197-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.198-win-x64.zip
 ```
 
 If they differ, stop. A matching hash checks integrity. It cannot verify the publisher independently. Keep Windows security protections enabled.

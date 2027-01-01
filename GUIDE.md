@@ -2,7 +2,7 @@
 
 Previously HUNGER Loot Tracker. The download and executable still use the LootTracker name so existing clients can update.
 
-**1.0.0-rc.197** · Windows x64 · Unsigned pre-release by [Wigbolt](https://github.com/Wigbolt)
+**1.0.0-rc.198** · Windows x64 · Unsigned pre-release by [Wigbolt](https://github.com/Wigbolt)
 
 A standalone desktop overlay that estimates the value of loot from visible inventory slots and the coin pouch. It reads screen pixels on the primary display. Loot tracking runs locally and works offline.
 
@@ -16,7 +16,7 @@ Map previews use HUNGER Companion online. With tracking enabled Buddy can compar
 
 ## Overview
 
-Buddy opens on **Overview**. In the **Patch notes** card, select **View all ↗** to read the RC197 and RC196 notes offline in a resizable window. Join the community on **Discord** or use **Support on Ko-fi** to leave an optional tip. All features are free.
+Buddy opens on **Overview**. In the **Patch notes** card, select **View all ↗** to read the RC198 and RC197 notes offline in a resizable window. Join the community on **Discord** or use **Support on Ko-fi** to leave an optional tip. All features are free.
 
 [Join Discord](https://discord.gg/RTkhmy8ZMt) · [Support on Ko-fi](https://ko-fi.com/wigbolt)
 
@@ -101,13 +101,13 @@ GitHub receives a standard request with the app name and your IP address. No gam
 
 ## Download and verify
 
-Download the [Windows x64 ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.197/LootTracker-1.0.0-rc.197-win-x64.zip) and [SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.197/SHA256SUMS.txt) from the same GitHub release. Verify the archive before extraction.
+Download the [Windows x64 ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.198/LootTracker-1.0.0-rc.198-win-x64.zip) and [SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.198/SHA256SUMS.txt) from the same GitHub release. Verify the archive before extraction.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.197-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.198-win-x64.zip
 ```
 
-Compare the full hash with the matching ZIP entry. Stop if the values differ. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.197.exe as a standard user.
+Compare the full hash with the matching ZIP entry. Stop if the values differ. A matching hash checks integrity only. Leave Windows protections on. Extract into a fresh folder and run LootTracker-1.0.0-rc.198.exe as a standard user.
 
 ## Setup and preferences
 

@@ -9,7 +9,7 @@
 Buddy now keeps a quest list for each character. Start with **Settings → Quests**. The first time you open this version, the setup window explains both switches. You can change them later without losing progress.
 
 - **Track quests in game** enables automatic recognition, journal feedback and the F4 helper. Switch it off to use the launcher as a manual checklist.
-- **Quest item icons** controls the marks and hover cards on loot and stash items. Leave tracking on and switch icons off for a clear inventory with F4 still available. Stash review warnings and crafting markers are separate.
+- **Quest item icons** controls the marks and hover cards on loot and stash items. Under **Settings → Quests**, choose Regular quests, Dailies, Weeklies and Monthlies independently. These filters apply to active and future quests. Shared items still show the enabled quests. Turning off all icons keeps your choices and leaves F4 available while tracking is on. Stash review warnings and crafting markers are separate.
 
 ![Choose tracking and icons on first launch](https://raw.githubusercontent.com/Wigbolt/HUNGER-Loot-Tracker/v1.0.0-rc.197/docs/rc197/setup.png)
 

@@ -357,11 +357,11 @@ If they differ, stop. A matching hash checks integrity. It cannot verify the pub
 - Opening Quests with tracking enabled can check daily titles online. Map previews load from HUNGER Companion even when browsing manually. These requests send no quest progress or screenshots.
 - Review [security, privacy and removal](SECURITY.md) before sharing logs. This is an independent fan project. Game compatibility and anti-cheat approval are unverified. Check the current game rules before using an overlay.
 
-## Downloads and earlier source
+## English source and builds
 
-Starting with RC197, this repository hosts Windows releases, documentation and issue reports. Download the **win-x64.zip** release asset to run Buddy. GitHub’s automatic archives contain the files in the release tag.
+The [English RC198 source](work/Source) is available on `main` under the [HUNGER Buddy Community License](LICENSE). See [Contributing](CONTRIBUTING.md) to build the app and run the [tests](tests).
 
-[RC196](https://github.com/Wigbolt/HUNGER-Loot-Tracker/tree/v1.0.0-rc.196) is the last public application source snapshot. Earlier tags and their license terms remain available.
+The RC197 and RC198 release tags predate this source snapshot. Use the **win-x64.zip** release asset to run Buddy or [download the source from main](https://github.com/Wigbolt/HUNGER-Loot-Tracker/archive/refs/heads/main.zip) to build it yourself. This English snapshot omits unused translations and language-specific code. Locally built executables have different checksums from the published release.
 
 ## License and credits
 

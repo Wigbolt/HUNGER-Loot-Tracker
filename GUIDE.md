@@ -81,7 +81,7 @@ Open **Expeditions** and select a raid to inspect its loot breakdown inside the 
 
 ### License change in RC191
 
-The included HUNGER Buddy Community License 1.0 applies to this free Windows build. The last public source snapshot is [RC196](https://github.com/Wigbolt/HUNGER-Loot-Tracker/tree/a16a99c72df221e163b49807c5851d3dd7008ece). Paid versions and fundraising for shared forks are prohibited, including optional donation buttons and links. You can earn money from gameplay videos and livestreams. RC190 and earlier releases keep their original terms.
+The included HUNGER Buddy Community License 1.0 applies to this free Windows build. The [English source](https://github.com/Wigbolt/HUNGER-Loot-Tracker/tree/main/work/Source) is available on the main branch. Paid versions and fundraising for shared forks are prohibited, including optional donation buttons and links. You can earn money from gameplay videos and livestreams. RC190 and earlier releases keep their original terms.
 
 ## Updates
 

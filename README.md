@@ -4,17 +4,27 @@
 
 **How it works.** Buddy runs as a separate Windows app. It recognizes items by matching pixels captured from your screen. The overlay does not read HUNGER’s game files or memory, inject code into the game, or modify its installation.
 
-Buddy checks the foreground process name to identify the game window. You can inspect the [screen capture code](work/Source/Duplication.cs), [window checks and capture fallback](work/Source/Loot.cs), and [what the tracker can see](#what-the-tracker-can-see).
+Buddy checks the foreground process name to identify the game window. Read about [what the tracker can see](#what-the-tracker-can-see).
 
 HUNGER Buddy is an independent fan project by [Wigbolt](https://github.com/Wigbolt). Anti-cheat approval is unverified. Check the current game rules before using an overlay.
 
 **See what your loot is worth before you pick it up.** Hover an item during a raid to compare its vendor value with player bids. HUNGER Buddy tracks your haul as you loot.
 
-## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.196/LootTracker-1.0.0-rc.196-win-x64.zip)
+## [⬇ Download for Windows x64 (ZIP)](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.197/LootTracker-1.0.0-rc.197-win-x64.zip)
 
-[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.196/SHA256SUMS.txt) · [Installation](#your-first-raid) · [RC196 release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.196)
+[SHA-256 checksums](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.197/SHA256SUMS.txt) · [Installation](#your-first-raid) · [RC197 release notes](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/tag/v1.0.0-rc.197)
 
 [Join Discord](https://discord.gg/RTkhmy8ZMt) · [☕ Support development on Ko-fi](https://ko-fi.com/wigbolt) · [Report a bug](https://github.com/Wigbolt/HUNGER-Loot-Tracker/issues/new/choose)
+
+## RC197 · Quests and daily objectives
+
+**Settings → Quests** lets you choose in-game tracking and item icons separately. With tracking, automatic detection and the overlay on, open **J** and scroll slowly through each tab. Pause for the confirmation badge. **F5** retries the visible rows.
+
+Open **Quests** to compare objectives, rewards and confirmed stash counts. Use **F4** in HUNGER for the helper and **Show on map** for supported steps. Press **Esc** to exit. You can also keep a manual checklist with tracking off.
+
+![Quest details, rewards and map preview in the English launcher](docs/rc197/launcher.png)
+
+[Full RC197 patch notes and screenshots](RELEASE_NOTES.md)
 
 ## RC196 · Shop offers and a refreshed Overview
 
@@ -22,7 +32,7 @@ HUNGER Buddy is an independent fan project by [Wigbolt](https://github.com/Wigbo
 - **Sidebar.** Switch between saved heroes, add a character with **+** and see the next confirmed shop reset for your selected reputation.
 - **Safer saves.** Buddy protects complete stash scans and retries pending raid details and playtime separately for each raid.
 
-Open **Overview → Patch notes → View all ↗** to read the RC196 and RC195 notes offline. If you use a version older than RC139, follow the [manual installation steps](#your-first-raid). Older updaters may reject the larger executable.
+Open **Overview → Patch notes → View all ↗** to read the latest two versions offline. If you use a version older than RC139, follow the [manual installation steps](#your-first-raid). Older updaters may reject the larger executable.
 
 ![Looting a jacket in HUNGER with three Damp Rags and the green F7 offers bar](docs/raid-hover.png)
 
@@ -97,7 +107,7 @@ Select a raid in **Recent expeditions** to inspect the loot breakdown inside the
 
 ### License change in RC191
 
-You can read, build and change the code, and share free forks under the [HUNGER Buddy Community License 1.0](https://github.com/Wigbolt/HUNGER-Loot-Tracker/blob/v1.0.0-rc.196/LICENSE). Paid versions and fundraising for shared forks are prohibited, including optional donation buttons and links. You can earn money from gameplay videos and livestreams. RC190 and earlier releases keep their original terms.
+The free Windows release is covered by the [HUNGER Buddy Community License 1.0](https://github.com/Wigbolt/HUNGER-Loot-Tracker/blob/v1.0.0-rc.196/LICENSE). Paid versions and fundraising for shared forks are prohibited, including optional donation buttons and links. You can earn money from gameplay videos and livestreams. RC190 and earlier releases keep their original terms.
 
 ## RC190 · Inventory prices 🎄
 
@@ -110,7 +120,7 @@ See vendor prices directly on items in your raid inventory. Pick one of seven st
 - Price labels stay visible through more brief recognition gaps in small containers and player loot. Wide weapons get a second check when the first match disappears.
 - **The Erosion of Conscience** uses the rarity marker to select the Epic or Legendary price. If a title still has conflicting prices, the stash bar shows **Price uncertain**.
 
-We tested two 1440p screenshots scaled to 38 sizes. Both titles worked at 1920 × 1080, 2560 × 1440, 3440 × 1440 and 3840 × 2160. Some sizes still miss one or both titles. [Results by resolution](docs/RC189-missives.csv)
+We tested two 1440p screenshots scaled to 38 sizes. Both titles worked at 1920 × 1080, 2560 × 1440, 3440 × 1440 and 3840 × 2160. Some sizes still miss one or both titles. [Results by resolution](https://github.com/Wigbolt/HUNGER-Loot-Tracker/blob/v1.0.0-rc.196/docs/RC189-missives.csv)
 
 Use **Windowed Fullscreen (Borderless)**. We are still investigating a reported freeze and crash with F6 in exclusive fullscreen.
 
@@ -140,7 +150,7 @@ Use **Windowed Fullscreen (Borderless)**. We are still investigating a reported 
 | Process the first recipe click | 5.20 ms | **3.05 ms** | 41% |
 | Prepare the first price slide | 9.15 ms | **7.73 ms** | 16% |
 
-Local Windows medians. The second table compares separate RC188 development steps. The key test uses one shared icon. Results vary by hardware and scene. [Full timings, slower cases and test methods](docs/RC188-performance.md)
+Local Windows medians. The second table compares separate RC188 development steps. The key test uses one shared icon. Results vary by hardware and scene. [Full timings, slower cases and test methods](https://github.com/Wigbolt/HUNGER-Loot-Tracker/blob/v1.0.0-rc.196/docs/RC188-performance.md)
 
 ## RC188 fixes
 
@@ -198,7 +208,7 @@ Buddy saves your last scan. Grouped bids show the earliest expiry. Check Compani
 
 ![Container loot with individual prices and a total](docs/loot-prices.png)
 
-[Earlier crafting benchmarks](docs/RC181-performance.md) · [Compare RC188 with RC189](https://github.com/Wigbolt/HUNGER-Loot-Tracker/compare/v1.0.0-rc.188...v1.0.0-rc.189) · [Display testing](#display-testing) · [Build from source](#build-from-source)
+[Earlier crafting benchmarks](https://github.com/Wigbolt/HUNGER-Loot-Tracker/blob/v1.0.0-rc.196/docs/RC181-performance.md) · [Compare RC188 with RC189](https://github.com/Wigbolt/HUNGER-Loot-Tracker/compare/v1.0.0-rc.188...v1.0.0-rc.189) · [Display testing](#display-testing) · [Earlier source](#downloads-and-earlier-source)
 
 ## Trading Post
 
@@ -219,7 +229,7 @@ Move the quantity slider to see how much buyers offer for the whole stack. Selec
 ## Your first raid
 
 1. Install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Choose **.NET Desktop Runtime → Windows → x64**.
-2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.196/LootTracker-1.0.0-rc.196-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.196/SHA256SUMS.txt). [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
+2. Download the [Windows ZIP](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.197/LootTracker-1.0.0-rc.197-win-x64.zip) and [SHA256SUMS.txt](https://github.com/Wigbolt/HUNGER-Loot-Tracker/releases/download/v1.0.0-rc.197/SHA256SUMS.txt). [Check the download](#check-your-download), extract the ZIP into a writable folder and run the EXE as a standard user.
 3. Set HUNGER to **English**, borderless fullscreen and default UI scale on your primary display. Complete the five setup tabs and click **Save settings**. Choose your character on **Overview** before tracking. You can reopen setup from **Settings**.
 4. **Set your starting inventory before looting.** Open Tab after spawn and wait for the counter. Opening a loot panel first also works, though hidden gear may be estimated. Items already in your bag at the first scan count as starting gear.
 5. Check Tab again after a bag swap or fast transfers. Before leaving, give Buddy one last look at your inventory and leave the XP screen visible briefly. If detection misses the ending, press **Ctrl + F11**.
@@ -268,11 +278,9 @@ Select a run under **Recent expeditions**. **Picked** includes items you used or
 
 ### How Buddy handles player loot
 
-A digit in a price label could look like a corner mark on an empty slot. [The scanner](work/Source/Loot.cs) now checks for the price label’s borders and visible texture on the item above it. This keeps stacks such as Leather Armour Plate visible without holding the old price after a pickup.
+A digit in a price label could look like a corner mark on an empty slot. The scanner now checks for the price label’s borders and visible texture on the item above it. This keeps stacks such as Leather Armour Plate visible without holding the old price after a pickup.
 
-When the cursor hides a count, [ContainerMemory](work/Source/ContainerMemory.cs) checks the uncovered part of the icon. A match can keep the label visible for another 200 ms. The next clear count takes priority. After scrolling, a returning stack needs a fresh quantity reading. These checks affect displayed prices only. They cannot add a pickup to your haul.
-
-[Player-loot regression tests](tests/ContainerChecks.cs)
+When the cursor hides a count, Buddy checks the uncovered part of the icon. A match can keep the label visible for another 200 ms. The next clear count takes priority. After scrolling, a returning stack needs a fresh quantity reading. These checks affect displayed prices only. They cannot add a pickup to your haul.
 
 ### Setup, settings and match alerts
 
@@ -290,6 +298,9 @@ Open **Settings** to change the HUD, professions, market data or raid alerts aft
 
 | Key | Action |
 | --- | --- |
+| J | Open the game journal. Pause on each tab for automatic quest tracking |
+| F5 | Retry the visible journal rows |
+| F4 | Toggle the quest helper while HUNGER is focused |
 | F6 | Open Crafting Assistant in the Château |
 | F7 | Open Trading Post where available |
 | F8 | Open My Stash in General or Weapon Storage |
@@ -299,7 +310,7 @@ Open **Settings** to change the HUD, professions, market data or raid alerts aft
 | Ctrl + F10 | Mark a recognition issue locally |
 | Ctrl + F11 | End a raid or reopen its report |
 
-**Settings** has separate pages for Overlay, Crafting, Professions, Trading Post and Raids. Use **Customize HUD** for placement and appearance. [Open the full guide](work/Source/README.md) for troubleshooting.
+**Settings** has separate pages for Overlay, Crafting, Professions, Trading Post, Raids and Quests. Use **Customize HUD** for placement and appearance. [Open the full guide](GUIDE.md) for troubleshooting.
 
 ## Display testing
 
@@ -323,10 +334,10 @@ At 2304 × 1440 the Sarlat Farm loading title can be missed. The tracker checks 
 
 ## Check your download
 
-RC196 is unsigned. Run this in PowerShell from your download folder and compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** from the same release.
+RC197 is unsigned. Run this in PowerShell from your download folder and compare all 64 characters with the ZIP entry in **SHA256SUMS.txt** from the same release.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.196-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\LootTracker-1.0.0-rc.197-win-x64.zip
 ```
 
 If they differ, stop. A matching hash checks integrity. It cannot verify the publisher independently. Keep Windows security protections enabled.
@@ -339,19 +350,14 @@ If they differ, stop. A matching hash checks integrity. It cannot verify the pub
 - The tracker checks the foreground process name, cursor position, mouse buttons and shortcut keys. It uses standard Windows overlay windows. It does not inject code into the game, read game memory or automate gameplay.
 - Settings, stash history, run logs, reports and optional diagnostic crops are stored in `%LOCALAPPDATA%\HungerLootTracker`. The tracker can also save recent scan panels on repeated failures or Ctrl + F10. Image capture for diagnostics is off by default. Sharing copies a PNG to the clipboard. Buddy never uploads these files. The community setting controls trader price reports.
 - GitHub update checks are optional. Market sync is enabled by default. It fetches listings without sending your inventory. Discord, Ko-fi and Companion links open on request.
+- Opening Quests with tracking enabled can check daily titles online. Map previews load from HUNGER Companion even when browsing manually. These requests send no quest progress or screenshots.
 - Review [security, privacy and removal](SECURITY.md) before sharing logs. This is an independent fan project. Game compatibility and anti-cheat approval are unverified. Check the current game rules before using an overlay.
 
-## Build from source
+## Downloads and earlier source
 
-On Windows x64 with the [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) installed, extract the matching source archive and run from its root.
+Starting with RC197, this repository hosts Windows releases, documentation and issue reports. Download the **win-x64.zip** release asset to run Buddy. GitHub’s automatic archives contain the files in the release tag.
 
-```powershell
-.\work\Source\build.cmd
-```
-
-[Build](work/Source/build.cmd) without the game or Companion credentials. The first build may restore SDK components. Find the EXE in `work\Source`.
-
-[Contributing and tests](CONTRIBUTING.md) · [Release procedure](docs/RELEASING.md) · [Security contact](SECURITY.md)
+[RC196](https://github.com/Wigbolt/HUNGER-Loot-Tracker/tree/v1.0.0-rc.196) is the last public application source snapshot. Earlier tags and their license terms remain available.
 
 ## License and credits
 
